@@ -13,6 +13,12 @@ const SIZES = [
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole("button", { name, exact: typeof name === "string" });
 
+/** Más rápido que esto, y si cambiaron los botones, dos toques son uno solo. */
+const DOUBLE_TAP = 700;
+
+const box = async (control: Locator) =>
+  (await control.boundingBox()) as { x: number; y: number; width: number; height: number };
+
 /** La parte que está sonando. */
 const playing = (page: Page) => page.getByRole("heading", { level: 2 });
 
@@ -20,7 +26,33 @@ const playing = (page: Page) => page.getByRole("heading", { level: 2 });
 async function load(page: Page) {
   await button(page, "Cargar la canción").click();
   await expect(button(page, "Empezar")).toBeVisible({ timeout: 90_000 });
+  await page.waitForTimeout(DOUBLE_TAP);
 }
+
+/**
+ * Frases que quedaron en varios pedazos de texto. A la vista no se nota, pero un iPhone las lee como
+ * cosas sueltas: «Compás», «2», «de», «4».
+ */
+const broken = (page: Page) =>
+  page.locator("main *").evaluateAll((all) => {
+    const says = (node: Node | null) => node instanceof Text && node.data.trim() !== "";
+    return all
+      .filter((one) => !one.closest("[aria-hidden]"))
+      .filter((one) => [...one.childNodes].some((node) => says(node) && says(node.nextSibling)))
+      .map((one) => one.textContent);
+  });
+
+/** Si la letra entra entera en su lugar, y si un poco más grande seguiría entrando. */
+const lyrics = (page: Page) =>
+  page.locator("main section [data-columns]").evaluate((box: HTMLElement) => {
+    const size = Number.parseFloat(box.style.fontSize);
+    const fits = (more: number) => {
+      box.style.fontSize = `${size + more}px`;
+      return box.scrollHeight <= box.clientHeight && box.scrollWidth <= box.clientWidth;
+    };
+    const larger = fits(2);
+    return { whole: fits(0), larger };
+  });
 
 /** Cualquier error en la consola es una falla, aunque la pantalla se vea bien. */
 test.beforeEach(({ page }) => {
@@ -88,8 +120,10 @@ test("el modo pianista funciona entero sin internet", async ({ page, context }) 
   await button(page, "Subir pistas").click();
   // En pausa no se pierde el lugar.
   await button(page, "Pausa").click();
+  await page.waitForTimeout(DOUBLE_TAP);
   await button(page, /^Seguir desde el compás/).click();
   await expect(playing(page)).toContainText("Verso 2");
+  await page.waitForTimeout(DOUBLE_TAP);
 
   // Rescate: queda solo el pad, y se vuelve a entrar por donde haga falta.
   await button(page, "Solo pad").click();
@@ -99,8 +133,20 @@ test("el modo pianista funciona entero sin internet", async ({ page, context }) 
   await button(page, "Coro").first().click();
   await expect(page.getByText(/^Entra en/)).toBeVisible();
   await expect(page.getByText("Compás 1 de 8")).toBeVisible({ timeout: 6000 });
+  // Aunque se elija enseguida, con la banda todavía apagándose, se vuelve contando.
+  await button(page, "Solo pad").click();
+  await button(page, "Verso 1").click();
+  await expect(page.getByText(/^Entra en/)).toBeVisible();
+  await expect(playing(page)).toContainText("Verso 1");
 
-  await button(page, "Terminar").click();
+  // Se va apagando de a poco. Con un doble toque, el segundo cae en «Parar ya» y no tiene que cortar.
+  await expect(button(page, "Terminar")).toBeEnabled({ timeout: 6000 });
+  const { x, y, width, height } = await box(button(page, "Terminar"));
+  const middle = [x + width / 2, y + height / 2] as const;
+  await page.mouse.click(...middle);
+  await page.waitForTimeout(250);
+  await page.mouse.click(...middle);
+  await page.waitForTimeout(1000);
   await expect(button(page, "Seguir tocando")).toBeVisible();
   await expect(button(page, /^Empezar/)).toBeVisible({ timeout: 15_000 });
 });
@@ -214,6 +260,7 @@ test("todo lo que se usa tocando entra en la pantalla, sin deslizar", async ({ p
         names.filter((name) => name.scrollWidth > name.clientWidth).map((name) => name.textContent),
       );
     expect(cut).toEqual([]);
+    expect(await broken(page)).toEqual([]);
     for (const group of groups) {
       for (const control of await group.getByRole("button").all()) {
         await expect(control).toBeInViewport({ ratio: 1 });
@@ -240,6 +287,13 @@ test("todo lo que se usa tocando entra en la pantalla, sin deslizar", async ({ p
   await page.getByRole("slider", { name: "Master" }).click();
   await page.keyboard.press("Space");
   await expect(button(page, /^Seguir desde/)).toBeVisible();
+  // La letra es lo que se mira de lejos: va tan grande como entre.
+  await button(page, "Letra").click();
+  await map.getByRole("button", { name: "Verso 1" }).click();
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => lyrics(page)).toEqual({ whole: true, larger: false });
+  }
   await button(page, "Orden").click();
   for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height });

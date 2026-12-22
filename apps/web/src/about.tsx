@@ -50,8 +50,7 @@ export function About() {
         <section className="max-w-prose space-y-3 text-lg text-soft">
           <h2 className="text-2xl font-bold tracking-tight text-ink">La canción de ejemplo</h2>
           <p>
-            «{song.title}». {song.credits} Los instrumentos los genera la propia app; no se usa
-            ninguna grabación.
+            {`«${song.title}». ${song.credits} Los instrumentos los genera la propia app; no se usa ninguna grabación.`}
           </p>
         </section>
       </div>

@@ -178,6 +178,7 @@ export function Arranger(props: ArrangerProps) {
   const starts = parts[part]?.bar === bar;
   const seconds = (built.sections.at(-1)?.end ?? 0) / song.timeline.sampleRate;
   const count = tab === "order" ? order.length : parts.length;
+  const size = count === 1 ? "1 parte" : `${count} partes`;
   const tone = tab === "order" ? built.sections[chosen]?.kind : kind;
   const reset = !sameArrangement(draft, original) && (
     <Button
@@ -205,8 +206,7 @@ export function Arranger(props: ArrangerProps) {
             {song.title}
           </h1>
           <p className="mt-1 font-mono text-[0.8125rem] leading-none whitespace-nowrap text-soft flat:mt-0.5 desk:mt-0 desk:text-base">
-            {count === 1 ? "1 parte" : `${count} partes`}
-            {tab === "order" && ` · ${minutes(seconds)}`}
+            {tab === "order" ? `${size} · ${minutes(seconds)}` : size}
           </p>
         </div>
         <Tabs

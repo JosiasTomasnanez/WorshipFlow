@@ -32,9 +32,7 @@ export function Counter({ view, section, turn, beatsPerBar }: CounterProps) {
           <span
             className={`shrink-0 font-mono text-[0.56em] font-semibold tracking-tighter text-bright/75 ${length > 6 ? "hidden sm:inline" : ""}`}
           >
-            <span className="sr-only">
-              vez {turn[0]} de {turn[1]}
-            </span>
+            <span className="sr-only">{`vez ${turn[0]} de ${turn[1]}`}</span>
             <span aria-hidden>
               {turn[0]}/{turn[1]}
             </span>
@@ -81,9 +79,7 @@ function Place({ view: { mode, ending, bar, countdown }, bars }: { view: View; b
     <p
       className={`font-mono font-semibold tracking-tighter ${mode === "paused" ? "text-soft" : ""}`}
     >
-      <span className="sr-only">
-        Compás {bar + 1} de {bars}
-      </span>
+      <span className="sr-only">{`Compás ${bar + 1} de ${bars}`}</span>
       <span aria-hidden>
         {bar + 1}
         <span className="px-[0.3em] font-sans text-[0.62em] font-medium tracking-normal text-soft">

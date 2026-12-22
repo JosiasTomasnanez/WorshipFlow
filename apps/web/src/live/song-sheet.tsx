@@ -83,8 +83,7 @@ export function SongSheet(props: SongSheetProps) {
         <>
           <Part title="Orden y partes">
             <p className="mb-3 text-soft">
-              {arranged ? "Armado por ustedes" : "Como se grabó"}: {song.sections.length} partes,{" "}
-              {minutes(length)}.
+              {`${arranged ? "Armado por ustedes" : "Como se grabó"}: ${song.sections.length} partes, ${minutes(length)}.`}
             </p>
             <Button
               disabled={!onArrange}

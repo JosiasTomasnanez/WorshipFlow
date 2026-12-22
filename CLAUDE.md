@@ -62,7 +62,11 @@ npm run check:repo && npm run check:vendor
 - Los nombres de partes y de pistas van con `ui/name.tsx`, que los achica o los parte para que se lean
   enteros. Los escribe cada equipo y pueden ser largos.
 - Un botón que se usa tocando responde al apoyar el dedo (`ui/press.ts`), salvo el que enciende el
-  audio: ese tiene que esperar al clic.
+  audio: ese tiene que esperar al clic. Si el primer toque cambió los botones, el segundo de un doble
+  toque no cuenta: caería en otro.
+- Una frase es un solo texto (`` {`Compás ${n}`} ``). En pedazos, un iPhone la lee como cosas sueltas.
+- Medir un texto traba la pantalla de un celu lento. `ui/use-fit.ts` y `ui/name.tsx` lo hacen una vez y
+  todos juntos: lo que se agregue, igual.
 - La app nunca se recarga ni se actualiza sola mientras está abierta.
 - Las funciones que también tiene Playback, la app de Secuencias, van con las mismas ideas y teclas.
   El nombre que usa ella se aclara en la ayuda (`live/song-sheet.tsx`).

@@ -38,13 +38,13 @@ export function Recording({ measures, parts, notation, bar, position, onPick }: 
       {parts.map(({ bar: first, name, kind, early }, index) => {
         const own = measures.slice(first, parts[index + 1]?.bar);
         const sung = own.some((measure) => measure.lines.length > 0);
+        const size = own.length === 1 ? "1 compás" : `${own.length} compases`;
         return (
           <section key={first} data-tone={kind} aria-label={name}>
             <h3 className="flex items-baseline justify-between gap-3 px-0.5 pb-1.5 text-sm desk:text-base">
               <span className="truncate font-semibold text-bright">{name}</span>
               <span className="shrink-0 text-soft">
-                {early > 0 && `entra ${early} antes · `}
-                {own.length === 1 ? "1 compás" : `${own.length} compases`}
+                {early > 0 ? `entra ${early} antes · ${size}` : size}
               </span>
             </h3>
             <ol className="grid grid-cols-4 gap-1 @xl:grid-cols-8 desk:gap-1.5">
