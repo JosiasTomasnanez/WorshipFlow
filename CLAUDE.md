@@ -1,7 +1,8 @@
 # WorshipFlow
 
 Reproductor de pistas para tocar en vivo en una iglesia: app web instalable que funciona sin
-internet. El rumbo y las etapas están en `docs/hoja-de-ruta.md`.
+internet. El rumbo y las etapas están en `docs/hoja-de-ruta.md`; lo que ya hace la app de Secuencias
+y no tiene que faltar, en `docs/comparacion.md`.
 
 ## Reglas que no se negocian
 
@@ -20,10 +21,10 @@ internet. El rumbo y las etapas están en `docs/hoja-de-ruta.md`.
 | `crates/wf-decode`   | Lee pistas por partes y salta a la muestra exacta          |
 | `crates/wf-encode`   | Guarda pistas en FLAC con índice completo                  |
 | `crates/wf-engine`   | Reloj, saltos, mezcla y click. Corre en el hilo de audio   |
-| `crates/wf-feeder`   | Mantiene llenos los buffers del motor, desde otro hilo     |
+| `crates/wf-feeder`   | Llena los buffers del motor desde otro hilo, en el orden armado |
 | `crates/wf-demo`     | Himno de ejemplo: genera sus 16 pistas                     |
 | `crates/wf-wasm`     | El motor y el lector, compilados para el navegador         |
-| `apps/web/src`       | `audio/` puente con el motor, `check/` prueba del equipo, `live/` modo pianista |
+| `apps/web/src`       | `audio/` puente con el motor, `song/` la canción y su orden, `live/` modo pianista, `check/` prueba del equipo |
 | `apps/web/maqueta`   | El modo pianista como página suelta, para mostrar          |
 | `vendor/libretracks` | Análisis de tempo y tono, reglas de salto, letra y acordes |
 
@@ -51,13 +52,20 @@ npm run check:repo && npm run check:vendor
 
 ## Pantallas
 
-- **El color dice en qué parte de la canción estamos.** `data-tone` tiñe todo, y `useTone` la página
-  entera; no se usan colores sueltos.
-- El modo en vivo entra entero sin deslizar: probarlo en 360×560 (celu chico con la barra del
-  navegador), 360×640, 844×390, 1024×768 y 1366×768.
+- **El color dice en qué parte de la canción estamos.** `data-tone` elige el tono y de ahí salen
+  `bright` y `pale`; lo demás es gris. No se usan colores sueltos.
+- El modo en vivo entra entero sin deslizar: 360×560 (celu chico con la barra del navegador),
+  360×640, 844×390, 1024×768 y 1366×768. Lo controla `e2e/app.spec.ts`, pero mirarlo igual. También
+  con una canción de veinte partes y nombres largos.
+- Los tamaños de pantalla son las variantes `flat`, `tight`, `tiny`, `low`, `tall` y `desk` de
+  `styles.css`. Los altos son fijos: tocando, nada cambia de lugar.
+- Los nombres de partes y de pistas van con `ui/name.tsx`, que los achica o los parte para que se lean
+  enteros. Los escribe cada equipo y pueden ser largos.
 - Un botón que se usa tocando responde al apoyar el dedo (`ui/press.ts`), salvo el que enciende el
   audio: ese tiene que esperar al clic.
 - La app nunca se recarga ni se actualiza sola mientras está abierta.
+- Las funciones que también tiene Playback, la app de Secuencias, van con las mismas ideas y teclas.
+  El nombre que usa ella se aclara en la ayuda (`live/song-sheet.tsx`).
 
 ## Audio
 
@@ -68,5 +76,9 @@ npm run check:repo && npm run check:vendor
   milisegundos; si entra en pánico, la banda se queda sin pistas. Lo controla `tests/abuse.rs`.
 - **Nunca se corta la música para saltar.** Si el destino no está listo, se espera al compás
   siguiente.
+- **El orden lo arma el lector, no el motor.** `wf-feeder` lee la grabación salteada y une los cortes
+  con un fundido que termina justo en el compás; el motor ve una canción común.
+- **«Entra antes»** (`early`) adelanta el sonido, no el compás: la parte sigue empezando donde dice.
+  Si no hay tiempo o no está listo, se entra en el compás. Nunca demora un salto.
 - Los archivos de prueba se generan en el momento, con código o con ffmpeg.
 - Para medir velocidad: `cargo run --release -p wf-encode --example speed`.

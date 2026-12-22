@@ -1,0 +1,100 @@
+# Comparación con Playback
+
+Playback es la app de Secuencias (MultiTracks), y es lo que muchas bandas ya saben usar. Esta lista
+está para dos cosas: que acá no falte nada de lo que se usa tocando, y que quien viene de ahí
+encuentre lo mismo en el mismo lugar.
+
+Está armada en diciembre de 2026 con su documentación pública, sin tener la app a mano. Lo que dice
+**Etapa** está en la [hoja de ruta](./hoja-de-ruta.md).
+
+## Durante la canción
+
+| En Playback | Acá |
+| --- | --- |
+| Loop en Vivo: repite la parte una vez | Ya está: **Una vez más** |
+| Loop Infinito | Ya está: **Repetir** |
+| Reordenar en Vivo: tocar otra parte para ir ahí | Ya está. Avisa cuántos compases faltan, y con **Saltar ya** no espera a que termine |
+| Fade: se va la banda y queda el click | Ya está: **Bajar pistas** |
+| Pads en 12 tonos, con volumen propio | Ya está, en la vista **Pads** |
+| Pausar, volver al principio, tiempo transcurrido | Ya está |
+| La onda de sonido con las partes marcadas | Ya está, con un color por parte |
+| Entrar con cuenta previa | Ya está, siempre de un compás. Etapa 1: elegir cuántos, o ninguno |
+| Pre-roll: entrar un poco antes para no comerse el comienzo | Ya está: **Entra antes** |
+| Los mismos atajos de teclado | Ya están los de tocar y ver |
+| Letra y acordes | Ya está, en la misma pantalla. En Playback va en otra app |
+| Rescate, si la banda se pierde | Ya está: **Solo pad** apaga todo menos un colchón en el tono |
+| Pasar a otra canción con un fundido | Etapa 2 |
+| Automatizar volumen, silencio y pad en cada parte | Etapa 3 |
+
+## Antes de la canción
+
+| En Playback | Acá |
+| --- | --- |
+| Arreglos: qué partes van, en qué orden y cuántas veces | Ya está: **Orden** |
+| Varios arreglos con nombre por canción | Etapa 2, y también uno propio por repertorio |
+| Crear, mover y renombrar las secciones | Ya está: **Partes**. Se corta compás por compás y se escucha cómo queda la unión |
+| Recortar el principio o el final, y apagar solo al terminar | Etapa 1 |
+| Cambiar el tono y el tempo | Etapa 2, por repertorio |
+| Sonido del click, subdivisiones, acentos y tap tempo | Etapa 1 |
+| Partes de click o pad sin final, hasta que se las suelte | Etapa 1 |
+| Cómo se comporta el pad en cada canción | Etapa 1 |
+| Voz guía que anuncia lo que viene, también si cambia el orden | Etapa 3 |
+
+## Mezcla y salidas
+
+| En Playback | Acá |
+| --- | --- |
+| Volumen, silencio y solo por pista, y volumen general | Ya está, en la vista **Mezcla**, por grupos o por pista |
+| AutoPan: click de un lado y banda del otro | Ya está: **Auto Pan**. Además, cada canal elige su lado |
+| Mezcla guardada por canción | Ya está. Etapa 1: también una general para todas |
+| Pista de referencia, que no sale por los parlantes | Etapa 1 |
+| Hasta 16 salidas separadas | Etapa 5: con la versión instalable |
+
+## Repertorio y equipo
+
+| En Playback | Acá |
+| --- | --- |
+| Cargar canciones propias | Etapa 1 |
+| Biblioteca en la nube, con permisos y filtros | Etapa 2 |
+| Repertorios: orden, notas, duplicar, descargar todo | Etapa 2 |
+| Transiciones: seguir sola, encimar, esperar con el pad | Etapa 2 |
+| Click y pad sin canción, para un momento espontáneo | Etapa 2, como un ítem más del repertorio. El pad ya se puede usar solo |
+| Manejarlo desde otro equipo | Etapa 3 |
+| Sync: la banda ve la misma parte en sus pantallas | Etapa 3. Cómo va a funcionar está en [La banda, en la misma parte](./banda-sincronizada.md) |
+| Pedales y controladores MIDI | Ya andan los pedales de pasar páginas. Etapa 3: MIDI |
+| Ensayar en casa con la propia mezcla | Etapa 3 |
+| MIDI y SMPTE para letras proyectadas y luces | Después de la Etapa 5 |
+| Dos equipos a la vez, por si uno falla | Después de la Etapa 5 |
+
+## Lo que acá es distinto
+
+- **Funciona en cualquier equipo.** Playback necesita un iPad, un iPhone o una Mac.
+- **No hay suscripción.** En Playback, por ejemplo, guardar un arreglo depende del plan.
+- **La letra y los acordes están en la misma pantalla** desde la que se maneja la canción.
+- **No trae catálogo.** Las canciones se compran sueltas, se arman o se separan de una grabación.
+
+## De dónde sale cada cosa
+
+[Guía de uso](https://helpcenter.multitracks.com/en/articles/4944485-playback-user-guide) ·
+[ajustes generales](https://helpcenter.multitracks.com/en/articles/12549860-playback-general-settings-overview) ·
+[atajos](https://helpcenter.multitracks.com/en/articles/5470367-playback-keyboard-shortcuts-mapping) ·
+[crear arreglos](https://helpcenter.multitracks.com/en/articles/6437439-how-to-create-custom-arrangements-in-playback) ·
+[arreglos guardados](https://helpcenter.multitracks.com/en/articles/4832807-playback-custom-arrangements) ·
+[secciones propias](https://helpcenter.multitracks.com/en/articles/5077698-how-to-create-edit-cloud-song-sections-in-playback) ·
+[nombres de secciones](https://helpcenter.multitracks.com/en/articles/9527432-edit-song-section-names-in-playback) ·
+[pre-roll](https://helpcenter.multitracks.com/en/articles/12496495-how-to-song-section-pre-roll-in-playback) ·
+[click sin final](https://helpcenter.multitracks.com/en/articles/6813885-adding-infinite-click-song-sections-within-a-song-in-playback) ·
+[tap tempo](https://helpcenter.multitracks.com/en/articles/6817173-how-to-tap-tempo-in-playback) ·
+[tono y tempo](https://helpcenter.multitracks.com/en/articles/4520655-how-to-change-the-key-and-tempo-of-a-song-in-playback) ·
+[automatizaciones](https://helpcenter.multitracks.com/en/articles/7225305-how-to-automations-in-playback) ·
+[salidas](https://helpcenter.multitracks.com/en/articles/4439220-how-to-bus-routing-in-playback) ·
+[AutoPan](https://helpcenter.multitracks.com/en/articles/4498599-how-to-autopan-in-playback) ·
+[repertorios](https://helpcenter.multitracks.com/en/articles/5189112-playback-setlists) ·
+[momentos espontáneos](https://helpcenter.multitracks.com/en/articles/6860565-how-can-i-use-playback-for-spontaneous-worship) ·
+[control remoto](https://helpcenter.multitracks.com/en/articles/8268134-how-to-playback-remote) ·
+[Sync](https://helpcenter.multitracks.com/en/articles/5451485-how-to-playback-sync) ·
+[MIDI](https://helpcenter.multitracks.com/en/articles/8280193-midi-mapping-controls-explained) ·
+[SMPTE](https://helpcenter.multitracks.com/en/articles/6371444-how-to-smpte-timecode-in-playback) ·
+[equipo de respaldo](https://helpcenter.multitracks.com/en/articles/5413358-how-to-playback-redundancy) ·
+[funciones](https://www.secuencias.com/products/playback/features/) ·
+[planes](https://www.secuencias.com/pricing/)

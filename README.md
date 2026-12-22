@@ -5,16 +5,25 @@ Pistas, click, pad y letra en vivo para la iglesia. Se abre en el navegador de c
 > Basado en [LibreTracks](https://github.com/otonielpv/LibreTracks), de Otoniel Pérez Velarde.
 > *Based on LibreTracks by Otoniel Pérez Velarde.*
 
-**Estado:** Etapa 0, cimientos. Ya toca 16 pistas a la vez, salta de una parte a otra y funciona sin internet, pero solo con un himno de ejemplo. Lo que viene está en la [hoja de ruta](./docs/hoja-de-ruta.md).
+**Estado:** Etapa 0, cimientos. La pantalla en vivo ya funciona entera y sin internet, pero solo con un himno de ejemplo: falta cargar canciones propias.
+
+## Qué hace
+
+- Reproduce los multitracks de una canción, todos exactamente juntos.
+- Salta a cualquier parte, repite un coro o baja la banda en vivo, justo en el compás.
+- Antes de empezar se elige qué partes van, en qué orden y cuántas veces, y los cortes se pueden hacer a mano.
+- Letra y acordes que acompañan, en la misma pantalla desde la que se maneja todo.
+- Consola con volumen, silencio y solo; cada canal sale por la izquierda, por la derecha o por los dos lados.
+- Click propio y pad en los 12 tonos.
 
 ## Qué va a hacer
 
-- Reproducir los multitracks de una canción, todos exactamente juntos.
-- Elegir qué instrumento sale por la izquierda y cuál por la derecha.
-- Click, voz guía y pad en los 12 tonos.
-- Repetir un coro o saltar al puente en vivo, justo en el compás.
-- Una pantalla para cada persona: pianista, director, operador y músicos.
-- Bajar el repertorio y tocarlo entero sin internet.
+- Cargar canciones propias y reconocer solo sus instrumentos, su tempo y su tono.
+- Biblioteca en la nube y repertorios que se bajan para tocar sin internet.
+- Toda la banda en la misma parte, cada uno en su pantalla: pianista, director, operador y músicos.
+- Voz guía que anuncia lo que viene.
+
+Las etapas están en la [hoja de ruta](./docs/hoja-de-ruta.md), y qué tiene y qué falta al lado de la app de Secuencias, en la [comparación](./docs/comparacion.md).
 
 ## Las canciones no están acá
 
