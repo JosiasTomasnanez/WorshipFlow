@@ -10,6 +10,7 @@ import {
   HAVE_GENERATION,
   LOWEST_MARGIN,
   meters,
+  readStatus,
   SEQUENCE,
   type SharedBuffers,
   STATUS,
@@ -48,6 +49,9 @@ interface EngineExports extends WebAssembly.Exports {
   jump(target: number, when: number): void;
   cancel_jump(): void;
   set_loop(section: number): void;
+  lower_band(lowered: number, fade: number): void;
+  set_guide(stem: number, guide: number): void;
+  set_master(gain: number): void;
   set_stem(stem: number, gain: number, left: number, right: number): void;
   set_click(gain: number, left: number, right: number): void;
 }
@@ -94,8 +98,10 @@ export class EngineHost {
   }
 
   run(command: Command) {
-    if (command.type === "stem") this.#mixer.set(`stem ${command.stem}`, command);
-    if (command.type === "click") this.#mixer.set("click", command);
+    if ("stem" in command) this.#mixer.set(`${command.type} ${command.stem}`, command);
+    if (command.type === "click" || command.type === "master") {
+      this.#mixer.set(command.type, command);
+    }
     if (this.#crashes >= MAX_CRASHES) return;
     try {
       this.#apply(command);
@@ -148,12 +154,13 @@ export class EngineHost {
     Atomics.add(this.#control, CRASHES, 1);
     if (this.#crashes >= MAX_CRASHES) return;
     try {
-      const phase = this.#control[STATUS] as number;
-      const position = this.#control[STATUS + 1] as number;
+      const before = readStatus(this.#setup.buffers);
       this.#start();
       for (const command of this.#mixer.values()) this.#apply(command);
-      this.#engine.jump(position, WHEN.now);
-      if (phase > 0) this.#engine.play(0);
+      if (!before) return;
+      if (before.lowered) this.#engine.lower_band(1, 0);
+      this.#engine.jump(before.position, WHEN.now);
+      if (before.phase !== "stopped") this.#engine.play(0);
     } catch {
       this.#crashes = MAX_CRASHES;
     }
@@ -178,6 +185,12 @@ export class EngineHost {
       }
       case "click":
         return engine.set_click(command.gain, command.route.left, command.route.right);
+      case "master":
+        return engine.set_master(command.gain);
+      case "guide":
+        return engine.set_guide(command.stem, 1);
+      case "band":
+        return engine.lower_band(Number(command.lowered), command.fade);
     }
   }
 
@@ -203,6 +216,8 @@ export class EngineHost {
         return current ? Atomics.load(control, at + FILLED) : 0;
       },
       read: (deck: number, from: number, frames: number, out: number) => {
+        const margin = Atomics.load(control, deck * DECK_WORDS + FILLED) - from - frames;
+        if (margin < (control[LOWEST_MARGIN] as number)) control[LOWEST_MARGIN] = margin;
         const floats = this.#floats;
         let to = out >> 2;
         for (let stem = 0; stem < stems; stem++) {
@@ -215,12 +230,7 @@ export class EngineHost {
         }
       },
       consumed: (deck: number, frames: number) => {
-        const at = deck * DECK_WORDS;
-        Atomics.store(control, at + CONSUMED, frames);
-        // El plato que espera su turno todavía no usó nada: no dice cuánto margen hay.
-        if (frames === 0) return;
-        const margin = Atomics.load(control, at + FILLED) - frames;
-        if (margin < (control[LOWEST_MARGIN] as number)) control[LOWEST_MARGIN] = margin;
+        Atomics.store(control, deck * DECK_WORDS + CONSUMED, frames);
       },
     };
   }

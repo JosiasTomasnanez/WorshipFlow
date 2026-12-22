@@ -71,3 +71,14 @@ fn sounds_the_same_every_time() {
         assert!(stem(&demo, id) == stem(&demo, id), "{id}");
     }
 }
+
+/// La interfaz dibuja la canción con esos números: tienen que ser los de lo que suena.
+#[test]
+fn the_saved_outline_is_what_it_sounds_like() {
+    let saved: Vec<u8> = serde_json::from_str(include_str!("../wave.json")).unwrap();
+    let outline = Demo::new(false).outline();
+    assert_eq!(saved.len(), outline.len());
+    for (at, (saved, now)) in saved.iter().zip(&outline).enumerate() {
+        assert!(saved.abs_diff(*now) <= 1, "valor {at}: {saved} contra {now}");
+    }
+}

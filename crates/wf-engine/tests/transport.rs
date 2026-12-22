@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{frame_number, noise, song, Dice, Rig, BAR, BEAT, FADE, RATE, SECTION};
+use common::{decode, frame_number, noise, song, Dice, Rig, BAR, BEAT, FADE, RATE, SECTION};
 use wf_engine::{Phase, Rest, Route, When};
 
 /// Los tramos que sonaron de corrido: primer cuadro y último. Ignora silencios y fundidos.
@@ -249,6 +249,89 @@ fn an_accidental_ending_can_be_undone() {
     assert_eq!(rig.engine.status().phase, Phase::Playing);
 }
 
+/// La banda a la izquierda y la guía a la derecha: así se sabe qué hace cada una.
+fn band_and_guide() -> Rig {
+    let mut rig = Rig::new(song(2, 16), frame_number);
+    rig.engine.set_stem(0, 1.0, Route::LEFT);
+    rig.engine.set_stem(1, 1.0, Route::RIGHT);
+    rig.engine.set_guide(1, true);
+    silent_click(rig)
+}
+
+#[test]
+fn lowering_the_band_leaves_the_guide_and_the_place_untouched() {
+    let mut rig = band_and_guide();
+    rig.play();
+    rig.until_position(BAR);
+    rig.engine.lower_band(true, RATE);
+    assert!(rig.engine.status().lowered);
+    rig.until_position(3 * BAR);
+    assert_eq!(rig.heard().last(), Some(&-1), "la banda tendría que estar callada");
+
+    rig.engine.lower_band(false, RATE);
+    assert!(!rig.engine.status().lowered);
+    rig.until_position(3 * BAR + 2 * i64::from(RATE));
+    rig.blocks(1);
+    let guide = decode(&rig.right);
+    assert_eq!(stretches(&guide).len(), 1, "la guía no se corta nunca");
+    assert_eq!(rig.heard().last(), guide.last(), "la banda vuelve en el lugar exacto");
+    assert_eq!(rig.engine.status().dropouts, 0);
+}
+
+#[test]
+fn the_band_fades_evenly_and_can_turn_back_halfway() {
+    let mut rig = silent_click(Rig::new(song(1, 16), |_, _, _| 0.8));
+    rig.play();
+    rig.until_position(BAR);
+    let from = rig.left.len();
+    rig.engine.lower_band(true, FADE_OUT);
+    rig.until_position(BAR + i64::from(FADE_OUT / 2));
+    let half = *rig.left.last().unwrap();
+    assert!((half - 0.2).abs() < 0.01, "a la mitad se oye {half}");
+    rig.engine.lower_band(false, FADE_OUT);
+    rig.until_position(BAR + 2 * i64::from(FADE_OUT));
+    assert_eq!(*rig.left.last().unwrap(), 0.8);
+    assert!(rig.left[from..].windows(2).all(|pair| (pair[1] - pair[0]).abs() < 0.0001));
+}
+
+#[test]
+fn the_next_song_starts_with_the_band_up() {
+    let mut rig = band_and_guide();
+    rig.play();
+    rig.engine.lower_band(true, 0);
+    rig.until_position(BAR);
+    rig.engine.stop(0, Rest::Start);
+    rig.until(|engine| engine.status().phase == Phase::Stopped);
+    assert!(!rig.engine.status().lowered);
+    rig.left.clear();
+    rig.play();
+    rig.until_position(BAR);
+    assert_eq!(stretches(&rig.heard())[0].0, 0);
+}
+
+#[test]
+fn the_master_moves_everything_without_jumps() {
+    let mut rig = Rig::new(song(1, 16), |_, _, _| 0.8);
+    rig.engine.set_click(0.0, Route::STEREO);
+    rig.play();
+    rig.until_position(1000);
+    rig.engine.set_master(0.25);
+    let from = rig.left.len();
+    rig.blocks(20);
+    assert!((rig.left.last().unwrap() - 0.2).abs() < 1e-6);
+    assert!(rig.left[from..].windows(2).all(|pair| (pair[1] - pair[0]).abs() < 0.002));
+    // También al click, que no pasa por las pistas.
+    rig.engine.set_stem(0, 0.0, Route::STEREO);
+    rig.engine.set_click(1.0, Route::STEREO);
+    rig.until_position(2 * BAR);
+    let click = |samples: &[f32]| samples.iter().fold(0.0_f32, |peak, now| peak.max(now.abs()));
+    let quiet = click(&rig.left[rig.left.len() - BAR as usize..]);
+    rig.engine.set_master(1.0);
+    rig.until_position(3 * BAR + BEAT);
+    let loud = click(&rig.left[rig.left.len() - BAR as usize..]);
+    assert!((quiet / loud - 0.25).abs() < 0.01, "{quiet} contra {loud}");
+}
+
 #[test]
 fn the_count_in_leads_exactly_to_the_downbeat() {
     let mut rig = Rig::new(song(1, 16), frame_number);
@@ -308,6 +391,213 @@ fn the_click_follows_the_music_through_jumps() {
     assert!(clicks.len() > 12);
     assert!(clicks.windows(2).all(|pair| pair[1] - pair[0] == BEAT), "{clicks:?}");
     assert!(rig.left.iter().all(|sample| *sample == 0.0));
+}
+
+/// Dieciséis compases en los que la parte `section` se empieza a oír `beats` golpes antes.
+fn eager(section: usize, beats: i64) -> Rig {
+    let mut song = song(1, 16);
+    song.sections[section].early = beats * BEAT;
+    silent_click(Rig::new(song, frame_number))
+}
+
+#[test]
+fn a_part_that_comes_early_is_not_cut_when_jumping_to_it() {
+    // Hacia adelante y hacia atrás.
+    for (from, to) in [(0, 2), (3, 1)] {
+        let mut rig = eager(to, 2);
+        let (from, to) = (from * SECTION, to as i64 * SECTION);
+        rig.engine.jump(from, When::Now);
+        rig.play();
+        rig.until_position(from + BAR);
+        rig.engine.jump(to, When::Bar);
+        // Lo que se promete es el compás, no el adelanto.
+        let status = rig.engine.status();
+        assert_eq!(status.position + status.pending.unwrap().lead.unwrap(), from + 2 * BAR);
+        rig.until(|engine| engine.status().entry == to);
+        assert_eq!(rig.engine.status().phase, Phase::Playing);
+        rig.until_position(to + BAR);
+        rig.blocks(1);
+
+        let heard = stretches(&rig.heard());
+        let leaves_at = from + 2 * BAR - 2 * BEAT;
+        assert_eq!(heard.len(), 2, "{heard:?}");
+        assert_eq!(heard[0], (from, leaves_at - FADE - 1));
+        assert_eq!(heard[1].0, to - 2 * BEAT);
+        // El compás llega cuando tenía que llegar.
+        let downbeat = rig.heard().iter().position(|frame| *frame == to).unwrap();
+        let start = rig.heard().iter().position(|frame| *frame == from).unwrap();
+        assert_eq!((downbeat - start) as i64, 2 * BAR);
+        assert_eq!(rig.engine.status().dropouts, 0);
+    }
+}
+
+#[test]
+fn a_late_order_enters_on_the_bar_without_the_early_part() {
+    // Se pide un golpe antes del final, y la parte se adelanta dos.
+    let mut rig = eager(2, 2);
+    rig.play();
+    rig.until_position(SECTION - BEAT);
+    rig.engine.jump(2 * SECTION, When::SectionEnd);
+    rig.until_position(2 * SECTION + BAR);
+    rig.blocks(1);
+    let heard = stretches(&rig.heard());
+    assert_eq!(heard, [(0, SECTION - FADE - 1), (2 * SECTION, heard[1].1)]);
+}
+
+#[test]
+fn an_early_part_that_is_not_ready_does_not_delay_the_jump() {
+    let mut rig = eager(2, 2);
+    rig.play();
+    // Con esta demora no llega al adelanto, pero sí al compás.
+    rig.feed.delay = 100;
+    rig.until_position(SECTION - 2 * BEAT - 2000);
+    rig.engine.jump(2 * SECTION, When::SectionEnd);
+    rig.until_position(2 * SECTION + BAR);
+    rig.blocks(1);
+    let heard = stretches(&rig.heard());
+    assert_eq!(heard, [(0, SECTION - FADE - 1), (2 * SECTION, heard[1].1)]);
+    assert_eq!(rig.engine.status().dropouts, 0);
+}
+
+/// Primero se pide para el final de la parte y después "ya": lo preparado sirve igual.
+#[test]
+fn hurrying_a_jump_reuses_what_was_ready() {
+    let mut rig = eager(2, 2);
+    rig.play();
+    rig.until_position(1000);
+    rig.engine.jump(2 * SECTION, When::SectionEnd);
+    rig.until_position(2 * BAR - BEAT);
+    // Si pidiera el audio de nuevo no llegaría.
+    rig.feed.delay = 1000;
+    rig.engine.jump(2 * SECTION, When::Bar);
+    rig.until_position(2 * SECTION + BAR);
+    rig.blocks(1);
+    let heard = stretches(&rig.heard());
+    assert_eq!(heard, [(0, 2 * BAR - FADE - 1), (2 * SECTION, heard[1].1)]);
+}
+
+#[test]
+fn repeating_an_early_part_keeps_perfect_time() {
+    let mut rig = eager(1, 1);
+    rig.play();
+    rig.until_position(SECTION + BAR);
+    rig.engine.set_loop(Some(1));
+    let mut passes = 0;
+    let mut last = 0;
+    rig.until(|engine| {
+        let position = engine.status().position;
+        passes += usize::from(position < last);
+        last = position;
+        passes == 4
+    });
+    assert_eq!(rig.engine.status().looping, Some(1));
+    rig.engine.set_loop(None);
+    rig.until(|engine| engine.status().phase == Phase::Stopped);
+    rig.blocks(1);
+
+    let heard = stretches(&rig.heard());
+    let pass = (SECTION - BEAT, 2 * SECTION - BEAT - FADE - 1);
+    assert_eq!(heard[0], (0, pass.1));
+    assert!(heard[1..4].iter().all(|stretch| *stretch == pass), "{heard:?}");
+    assert_eq!(heard[4], (SECTION - BEAT, 4 * SECTION - 1));
+    let downbeats: Vec<_> =
+        (0..).zip(rig.heard()).filter(|(_, frame)| *frame == SECTION).map(|(at, _)| at).collect();
+    assert_eq!(downbeats.len(), 5);
+    assert!(downbeats.windows(2).all(|pair: &[i64]| pair[1] - pair[0] == SECTION));
+}
+
+#[test]
+fn an_early_part_sounds_over_the_end_of_the_count() {
+    let mut rig = Rig::new(eager(1, 1).engine.song().clone(), frame_number);
+    rig.engine.set_stem(0, 1.0, Route::LEFT);
+    rig.engine.set_click(1.0, Route::RIGHT);
+    rig.engine.jump(SECTION, When::Now);
+    rig.blocks(40);
+    rig.left.clear();
+    rig.right.clear();
+    rig.engine.play(4);
+    // Se sigue contando hasta el compás, aunque ya suene.
+    let mut last = SECTION - BAR;
+    while rig.engine.status().phase == Phase::CountIn {
+        let status = rig.engine.status();
+        assert_eq!((status.entry, status.position), (SECTION, last));
+        rig.block();
+        last += 128;
+    }
+    assert!((SECTION..SECTION + 128).contains(&rig.engine.status().position));
+    rig.until_position(SECTION + BAR);
+    rig.blocks(1);
+
+    let latency = rig.engine.latency() as i64;
+    let clicks: Vec<_> = (0..9).map(|n| n * BEAT + latency).collect();
+    assert_eq!(onsets(&rig.right), clicks);
+    let first = rig.heard().iter().position(|frame| *frame == SECTION - BEAT).unwrap() as i64;
+    assert_eq!(first, 3 * BEAT + latency);
+}
+
+#[test]
+fn starting_right_away_skips_the_early_part() {
+    let mut rig = eager(1, 4);
+    rig.engine.jump(SECTION, When::Now);
+    rig.blocks(40);
+    rig.left.clear();
+    rig.play();
+    rig.until_position(SECTION + BAR);
+    assert_eq!(stretches(&rig.heard())[0].0, SECTION);
+}
+
+/// Aunque lo que suena está grabado sobre el final de otra parte, ya se está en la nueva.
+#[test]
+fn while_the_early_part_sounds_everything_counts_from_the_new_one() {
+    let entering = || {
+        let mut rig = eager(1, 2);
+        rig.engine.jump(3 * SECTION, When::Now);
+        rig.play();
+        rig.until_position(3 * SECTION + 1000);
+        rig.engine.jump(SECTION, When::Bar);
+        rig.until(|engine| engine.status().entry == SECTION);
+        assert!(rig.engine.status().position < SECTION);
+        rig
+    };
+    let leaves_at = |rig: &Rig| {
+        let status = rig.engine.status();
+        status.position + status.pending.unwrap().lead.unwrap()
+    };
+    let mut rig = entering();
+    rig.engine.jump(2 * SECTION, When::SectionEnd);
+    assert_eq!(leaves_at(&rig), 2 * SECTION);
+    rig.engine.jump(2 * SECTION, When::Bar);
+    assert_eq!(leaves_at(&rig), SECTION);
+
+    let mut rig = entering();
+    rig.engine.set_loop(Some(1));
+    rig.blocks(1);
+    assert_eq!(leaves_at(&rig), 2 * SECTION);
+
+    let mut rig = entering();
+    rig.engine.stop(0, Rest::Here);
+    rig.until(|engine| engine.status().phase == Phase::Stopped);
+    assert_eq!(rig.engine.status().position, SECTION);
+}
+
+#[test]
+fn changing_the_entry_over_the_early_part_keeps_the_count() {
+    let mut rig = eager(1, 2);
+    rig.engine.jump(SECTION, When::Now);
+    rig.blocks(40);
+    rig.left.clear();
+    rig.engine.play(4);
+    rig.until(|engine| engine.status().position > SECTION - 2 * BEAT + 5000);
+    rig.engine.jump(3 * SECTION, When::Now);
+    assert_eq!(rig.engine.status().phase, Phase::CountIn);
+    rig.until_position(3 * SECTION + BAR);
+    rig.blocks(1);
+    // Se mide adentro de cada tramo: la última muestra de un fundido es casi igual a la original.
+    let heard = rig.heard();
+    let when = |wanted: i64| heard.iter().position(|frame| *frame == wanted).unwrap() as i64;
+    let start = rig.engine.latency() as i64;
+    assert_eq!(when(SECTION - 2 * BEAT + 1000), start + 2 * BEAT + 1000);
+    assert_eq!(when(3 * SECTION + 1000), start + 4 * BEAT + 1000);
 }
 
 /// Para las canciones que solo tienen tempo y acordes.

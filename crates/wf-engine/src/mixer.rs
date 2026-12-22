@@ -110,7 +110,7 @@ pub(crate) fn decay(level: f32, frames: usize) -> f32 {
     }
 }
 
-/// Un valor que va de a poco hacia otro.
+/// Un volumen que va de a poco hacia otro.
 pub(crate) struct Ramp {
     now: f32,
     target: f32,
@@ -134,20 +134,27 @@ impl Ramp {
         self.left
     }
 
-    /// Aplica el volumen a cada canal de `out`, desde el cuadro `at`.
-    pub fn apply(&mut self, out: &mut [f32], stride: usize, at: usize, frames: usize) {
+    /// Hacia dónde va, aunque todavía no haya llegado.
+    pub fn target(&self) -> f32 {
+        self.target
+    }
+
+    /// Escribe en `gains` el volumen de cada cuadro. Devuelve si hay algo que aplicar: lo normal es
+    /// que valga uno todo el tiempo.
+    pub fn fill(&mut self, gains: &mut [f32]) -> bool {
         if self.left == 0 && self.now == 1.0 {
-            return;
+            return false;
         }
-        for offset in 0..frames {
+        for gain in gains {
             if self.left > 0 {
                 self.left -= 1;
-                self.now = if self.left == 0 { self.target } else { self.now + self.step };
+                // Se cuenta desde el final. Sumando de a pasos se junta error, y en un fundido largo
+                // el último daba un saltito.
+                self.now = self.target - self.step * self.left as f32;
             }
-            for channel in out.chunks_exact_mut(stride) {
-                channel[at + offset] *= self.now;
-            }
+            *gain = self.now;
         }
+        true
     }
 }
 

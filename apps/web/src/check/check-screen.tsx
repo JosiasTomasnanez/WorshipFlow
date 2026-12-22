@@ -14,7 +14,6 @@ import { type ReactNode, useCallback, useState } from "react";
 import { BackLink } from "../ui/back-link";
 import { Button } from "../ui/button";
 import { StemMeters } from "../ui/stem-meters";
-import { useTone } from "../ui/use-tone";
 import { useWakeLock } from "../ui/use-wake-lock";
 import { EarTest } from "./ear-test";
 import { LockTest } from "./lock-test";
@@ -30,29 +29,28 @@ const ICONS: Record<Finding["level"], LucideIcon> = {
   tip: Lightbulb,
 };
 
-function Page({ tone = "base", children }: { tone?: string; children: ReactNode }) {
-  useTone(tone);
-  return (
-    <main className="min-h-dvh bg-ground text-ink transition-colors duration-700">
-      <div className="screen-pad mx-auto flex min-h-dvh max-w-3xl flex-col gap-6">
-        <BackLink />
-        {children}
-      </div>
-    </main>
-  );
-}
+const Page = ({ tone, children }: { tone?: string; children: ReactNode }) => (
+  <main data-tone={tone} className="min-h-dvh bg-ground text-ink">
+    <div className="screen-pad mx-auto flex min-h-dvh max-w-3xl flex-col gap-6">
+      <BackLink />
+      {children}
+    </div>
+  </main>
+);
 
 const Title = ({ children }: { children: ReactNode }) => (
-  <h1 className="text-4xl leading-[1.05] font-bold text-balance sm:text-5xl">{children}</h1>
+  <h1 className="text-4xl leading-[1.05] font-bold tracking-[-0.035em] text-balance sm:text-5xl">
+    {children}
+  </h1>
 );
 
 function Finds({ findings }: { findings: readonly Finding[] }) {
   return (
-    <ul className="grid gap-5">
+    <ul className="grid gap-5 rounded-[1.125rem] bg-deep p-4 inset-ring inset-ring-line sm:p-6">
       {findings.map(({ level, title, advice }) => {
         const Icon = ICONS[level];
         return (
-          <li key={title} className="grid grid-cols-[1.75rem_1fr] gap-3">
+          <li key={title} data-tone={level} className="grid grid-cols-[1.75rem_1fr] gap-3">
             <Icon aria-hidden className="mt-0.5 size-6 text-bright" />
             <div>
               <h2 className="text-lg font-semibold">{title}</h2>
@@ -94,12 +92,14 @@ export function CheckScreen() {
           <Title>{titles[step]}</Title>
           <p className="mt-3 text-lg text-soft">{notes[step]}</p>
         </div>
-        <StemMeters
-          stems={song.stems}
-          level={(stem) =>
-            step === "preparing" ? Number(stem < done) : (player.current?.stemLevel(stem) ?? 0)
-          }
-        />
+        <div className="rounded-[1.125rem] bg-deep p-4 inset-ring inset-ring-line sm:p-6">
+          <StemMeters
+            stems={song.stems}
+            level={(stem) =>
+              step === "preparing" ? Number(stem < done) : (player.current?.stemLevel(stem) ?? 0)
+            }
+          />
+        </div>
         <p className="text-soft tabular-nums">
           {step === "steady"
             ? "Faltan unos segundos"
@@ -197,7 +197,7 @@ function Result({ results, player, amend, again }: ResultProps) {
         </p>
       </div>
 
-      <Finds findings={verdict.findings} />
+      {verdict.findings.length > 0 && <Finds findings={verdict.findings} />}
 
       {extra === "ears" && player.current && (
         <EarTest

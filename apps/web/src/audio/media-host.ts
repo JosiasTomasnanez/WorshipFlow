@@ -21,6 +21,7 @@ export interface OpenFile {
 
 interface MediaExports extends WebAssembly.Exports {
   memory: WebAssembly.Memory;
+  order(count: number): number;
   open(count: number): number;
   step(): number;
   stem_failed(stem: number): number;
@@ -52,8 +53,10 @@ export class MediaHost {
     this.#media = new WebAssembly.Instance(module, imports).exports as MediaExports;
   }
 
-  /** Abre todas las pistas para reproducirlas. */
-  open() {
+  /** Abre todas las pistas para reproducirlas en ese orden, o como se grabaron. */
+  open(order: Int32Array = new Int32Array()) {
+    const at = this.#media.order(order.length);
+    new Int32Array(this.#media.memory.buffer, at, order.length).set(order);
     const result = this.#media.open(this.#files.length);
     if (result > 0) {
       const problem = PROBLEMS[(result % 10) - 1] ?? "unreadable";

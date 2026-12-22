@@ -5,8 +5,8 @@ mod common;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
-use common::{frame_number, noise, song, Dice, Rig, BAR, RATE, SECTION};
-use wf_engine::{Beat, Engine, Phase, Rest, Route, Song, When};
+use common::{frame_number, noise, song, Dice, Rig, BAR, BEAT, RATE, SECTION};
+use wf_engine::{Beat, Engine, Phase, Rest, Route, Section, Song, When};
 
 thread_local! {
     static WATCHING: Cell<bool> = const { Cell::new(false) };
@@ -38,7 +38,7 @@ static WATCHER: Watcher = Watcher;
 fn random_order(engine: &mut Engine, dice: &mut Dice, length: i64) {
     let place = i64::from(dice.roll(length.max(1) as u32 + 1000)) - 500;
     let when = [When::Now, When::Beat, When::Bar, When::SectionEnd][dice.roll(4) as usize];
-    match dice.roll(12) {
+    match dice.roll(15) {
         0..=3 => engine.jump(place, when),
         4 | 5 => engine.play(dice.roll(9)),
         6 => engine.stop(dice.roll(20_000), Rest::Start),
@@ -49,13 +49,25 @@ fn random_order(engine: &mut Engine, dice: &mut Dice, length: i64) {
             let route = Route { left: dice.roll(4) as u8, right: dice.roll(4) as u8 };
             engine.set_stem(dice.roll(20) as usize, dice.roll(200) as f32 / 100.0, route);
         }
-        _ => engine.set_click(dice.roll(200) as f32 / 100.0, Route::LEFT),
+        11 => engine.set_click(dice.roll(200) as f32 / 100.0, Route::LEFT),
+        12 => engine.lower_band(dice.roll(2) == 0, dice.roll(20_000)),
+        13 => engine.set_guide(dice.roll(20) as usize, dice.roll(2) == 0),
+        _ => engine.set_master(dice.roll(125) as f32 / 100.0),
     }
+}
+
+/// Dieciséis compases con partes que se adelantan al compás.
+fn eager(stems: usize) -> Song {
+    let mut song = song(stems, 16);
+    for (section, beats) in song.sections.iter_mut().zip([0, 2, 1, 4]) {
+        section.early = beats * BEAT;
+    }
+    song
 }
 
 #[test]
 fn the_audio_thread_never_asks_for_memory() {
-    let mut rig = Rig::new(song(16, 16), noise);
+    let mut rig = Rig::new(eager(16), noise);
     let mut dice = Dice(5);
     let mut out = [0.0; 256];
     for _ in 0..20_000 {
@@ -87,7 +99,9 @@ fn random_orders_never_break_the_engine() {
             beats: (0..dice.roll(60))
                 .map(|_| Beat { frame: mark(&mut dice), downbeat: dice.roll(4) == 0 })
                 .collect(),
-            sections: (0..dice.roll(6)).map(|_| mark(&mut dice)).collect(),
+            sections: (0..dice.roll(6))
+                .map(|_| Section { start: mark(&mut dice), early: mark(&mut dice) / 4 })
+                .collect(),
         };
         let mut rig = Rig::new(broken, mirrored);
         rig.engine.set_click(0.0, Route::STEREO);
@@ -104,6 +118,8 @@ fn random_orders_never_break_the_engine() {
             // Las dos pistas siempre con la misma mezcla: tienen que anularse.
             rig.engine.set_stem(0, 1.0, Route::STEREO);
             rig.engine.set_stem(1, 1.0, Route::STEREO);
+            rig.engine.set_guide(0, false);
+            rig.engine.set_guide(1, false);
             rig.engine.set_click(0.0, Route::STEREO);
             rig.block();
         }
@@ -127,7 +143,7 @@ fn random_orders_never_break_the_engine() {
 #[test]
 fn the_block_size_does_not_change_the_result() {
     let render = |size: usize| {
-        let mut rig = Rig::new(song(2, 16), noise);
+        let mut rig = Rig::new(eager(2), noise);
         rig.blocks(20);
         rig.engine.set_loop(Some(1));
         rig.engine.jump(SECTION + BAR, When::Now);

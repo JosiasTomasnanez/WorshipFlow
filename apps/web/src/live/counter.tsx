@@ -1,0 +1,123 @@
+import { Repeat, Repeat1 } from "lucide-react";
+import type { Section } from "../song/demo";
+import type { View } from "./look";
+
+interface CounterProps {
+  view: View;
+  section: Section;
+  /** Si va varias veces seguidas, cuál es esta y cuántas son. */
+  turn: [at: number, of: number] | null;
+  beatsPerBar: number;
+}
+
+/** En un celu un nombre largo va más chico, y si hace falta en dos renglones. Nunca se corta. */
+const nameSize = (letters: number) =>
+  letters > 10 ? "text-[0.64em]" : letters > 8 ? "text-[0.74em]" : "";
+
+/** Dónde estamos: la parte, el compás y el golpe. Se ve en todas las vistas. */
+export function Counter({ view, section, turn, beatsPerBar }: CounterProps) {
+  const once = view.queued?.section === view.section;
+  const Mark = view.repeating ? Repeat : once ? Repeat1 : null;
+  const { length } = section.name;
+  return (
+    <header className="flex h-(--head) shrink-0 items-center justify-between gap-3 border-b border-line px-4 text-3xl leading-none max-[380px]:text-[1.625rem] flat:text-2xl tight:text-[1.625rem] desk:px-6.5 desk:text-[clamp(2rem,5.4dvh,2.75rem)]">
+      <h2 className="flex min-w-0 items-center gap-2 font-bold tracking-[-0.035em] text-bright">
+        <span
+          lang="es"
+          className={`line-clamp-2 pb-[0.12em] leading-[1.02] sm:line-clamp-1 sm:text-[1em] ${nameSize(length)}`}
+        >
+          {section.name}
+        </span>
+        {turn && (
+          <span
+            className={`shrink-0 font-mono text-[0.56em] font-semibold tracking-tighter text-bright/75 ${length > 6 ? "hidden sm:inline" : ""}`}
+          >
+            <span className="sr-only">
+              vez {turn[0]} de {turn[1]}
+            </span>
+            <span aria-hidden>
+              {turn[0]}/{turn[1]}
+            </span>
+          </span>
+        )}
+        {Mark && (
+          <Mark
+            aria-label={view.repeating ? "repitiendo" : "una vez más"}
+            // En un celu ya lo dicen el mapa y el botón, y acá no entra.
+            className="hidden size-[0.7em] shrink-0 stroke-[2.5] sm:block"
+          />
+        )}
+      </h2>
+      <div className="flex shrink-0 items-center gap-3.5 desk:gap-6.5">
+        <Place view={view} bars={section.bars} />
+        {/* Donde no entra todo, el lugar lo necesita el nombre. */}
+        <span
+          className={
+            view.mode === "padOnly" || view.ending ? "hidden sm:block" : "max-[340px]:hidden"
+          }
+        >
+          <Lights beats={beatsPerBar} current={view.beat} />
+        </span>
+      </div>
+    </header>
+  );
+}
+
+function Place({ view: { mode, ending, bar, countdown }, bars }: { view: View; bars: number }) {
+  if (mode === "padOnly") return <Note>Suena solo el pad</Note>;
+  if (ending) return <Note>Se está apagando</Note>;
+  if (mode === "waiting") return <Note>{bars === 1 ? "1 compás" : `${bars} compases`}</Note>;
+  if (mode === "countIn") {
+    return (
+      <p className="flex items-center gap-[0.35em] sm:items-baseline">
+        <span className="max-w-min text-right text-[0.56em] leading-none font-medium text-soft sm:max-w-none sm:text-[0.62em]">
+          Entra en
+        </span>{" "}
+        <span className="font-mono font-semibold">{countdown}</span>
+      </p>
+    );
+  }
+  return (
+    <p
+      className={`font-mono font-semibold tracking-tighter ${mode === "paused" ? "text-soft" : ""}`}
+    >
+      <span className="sr-only">
+        Compás {bar + 1} de {bars}
+      </span>
+      <span aria-hidden>
+        {bar + 1}
+        <span className="px-[0.3em] font-sans text-[0.62em] font-medium tracking-normal text-soft">
+          de
+        </span>
+        {bars}
+      </span>
+    </p>
+  );
+}
+
+const Note = ({ children }: { children: string }) => (
+  <p className="max-w-[6.2em] text-right text-base leading-tight font-medium text-balance text-soft sm:max-w-none desk:text-xl">
+    {children}
+  </p>
+);
+
+/** El pulso, para verlo de reojo. El primer golpe del compás es blanco. */
+function Lights({ beats, current }: { beats: number; current: number }) {
+  return (
+    <span aria-hidden className="flex gap-1.5 desk:gap-2">
+      {Array.from({ length: beats }, (_, beat) => {
+        const lit =
+          beat === 0
+            ? "bg-white shadow-[0_0_1em_rgb(255_255_255/0.55)]"
+            : "bg-bright shadow-[0_0_1em_var(--tone)]";
+        return (
+          <span
+            // biome-ignore lint/suspicious/noArrayIndexKey: las luces no cambian de lugar.
+            key={beat}
+            className={`rounded-[28%] text-base ${beats > 4 ? "size-3 desk:size-4.5" : "size-4 flat:size-3.5 tight:size-3.5 desk:size-6"} ${beat === current ? lit : "bg-white/12"}`}
+          />
+        );
+      })}
+    </span>
+  );
+}

@@ -8,6 +8,22 @@ pub struct Beat {
     pub downbeat: bool,
 }
 
+/// Una parte de la canción. Llega hasta donde empieza la siguiente.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Section {
+    pub start: i64,
+    /// Cuántos cuadros antes ya se la oye, si la voz se adelanta al compás. Eso está grabado sobre
+    /// el final de la parte de antes.
+    pub early: i64,
+}
+
+impl Section {
+    /// Una parte que empieza justo en el compás.
+    pub fn at(start: i64) -> Self {
+        Self { start, early: 0 }
+    }
+}
+
 /// Lo que el motor necesita saber de una canción. Todo se mide en cuadros de audio.
 #[derive(Debug, Clone, Default)]
 pub struct Song {
@@ -15,8 +31,8 @@ pub struct Song {
     pub length: i64,
     /// En orden. Vacío si la canción no tiene un pulso marcado.
     pub beats: Vec<Beat>,
-    /// Comienzo de cada sección, en orden. Cada una llega hasta donde empieza la siguiente.
-    pub sections: Vec<i64>,
+    /// En orden.
+    pub sections: Vec<Section>,
 }
 
 /// En qué momento se hace un salto.
@@ -44,20 +60,29 @@ impl Song {
         self.beats.retain(|beat| (0..=length).contains(&beat.frame));
         self.beats.sort_by_key(|beat| beat.frame);
         self.beats.dedup_by_key(|beat| beat.frame);
-        self.sections.retain(|start| (0..length).contains(start));
-        self.sections.sort_unstable();
-        self.sections.dedup();
+        self.sections.retain(|section| (0..length).contains(&section.start));
+        self.sections.sort_by_key(|section| section.start);
+        self.sections.dedup_by_key(|section| section.start);
+        for section in &mut self.sections {
+            section.early = section.early.clamp(0, section.start);
+        }
         self
     }
 
     pub fn section_at(&self, position: i64) -> Option<usize> {
-        self.sections.partition_point(|start| *start <= position).checked_sub(1)
+        self.sections.partition_point(|section| section.start <= position).checked_sub(1)
     }
 
     pub fn section_range(&self, section: usize) -> Option<Range<i64>> {
-        let start = *self.sections.get(section)?;
-        let end = self.sections.get(section + 1).copied().unwrap_or(self.length);
+        let start = self.sections.get(section)?.start;
+        let end = self.sections.get(section + 1).map_or(self.length, |next| next.start);
         (start < end).then_some(start..end)
+    }
+
+    /// Cuánto se adelanta lo que empieza en `start`. Por el medio de una parte, nada.
+    pub(crate) fn early(&self, start: i64) -> i64 {
+        let found = self.sections.binary_search_by_key(&start, |section| section.start);
+        found.map_or(0, |section| self.sections[section].early)
     }
 
     /// Próximo momento para saltar, desde `earliest` en adelante. `None` es "cuanto antes".
@@ -114,7 +139,7 @@ mod tests {
             stems: 1,
             length: 2400,
             beats: (0..24).map(|n| Beat { frame: n * 100, downbeat: n % 4 == 0 }).collect(),
-            sections: vec![0, 800, 1600],
+            sections: [0, 800, 1600].map(Section::at).into(),
         }
     }
 
@@ -128,6 +153,17 @@ mod tests {
         assert_eq!(song.section_range(1), Some(800..1600));
         assert_eq!(song.section_range(2), Some(1600..2400));
         assert_eq!(song.section_range(3), None);
+    }
+
+    #[test]
+    fn only_the_start_of_a_part_can_come_early() {
+        let mut song = song();
+        song.sections[1].early = 200;
+        song.sections[2].early = -5;
+        song.sections[0].early = 100;
+        let song = song.tidy();
+        assert_eq!([0, 800, 1600].map(|start| song.early(start)), [0, 200, 0]);
+        assert_eq!([-1, 799, 801, 9999].map(|start| song.early(start)), [0; 4]);
     }
 
     #[test]

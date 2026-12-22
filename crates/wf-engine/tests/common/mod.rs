@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 
-use wf_engine::{Beat, Engine, Feed, Phase, Song, DECKS};
+use wf_engine::{Beat, Engine, Feed, Phase, Section, Song, DECKS};
 
 pub const RATE: u32 = 44_100;
 /// Lo que dura el fundido de un salto.
@@ -154,7 +154,7 @@ pub fn song(stems: usize, bars: i64) -> Song {
         stems,
         length: bars * 4 * BEAT,
         beats: (0..bars * 4).map(|n| Beat { frame: n * BEAT, downbeat: n % 4 == 0 }).collect(),
-        sections: (0..bars / 4).map(|n| n * SECTION).collect(),
+        sections: (0..bars / 4).map(|n| Section::at(n * SECTION)).collect(),
     }
 }
 

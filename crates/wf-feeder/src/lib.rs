@@ -3,10 +3,15 @@
 //! Lee los archivos y deja audio listo en los dos platos del motor. Puede atrasarse un segundo sin
 //! que se note, porque eso es lo que hay guardado; el hilo de audio, en cambio, no espera a nadie.
 
+mod order;
+
 use std::sync::Arc;
 
 use wf_decode::{DecodeError, Source, StemReader};
 use wf_engine::{DECKS, READY_FRAMES};
+
+use crate::order::Piece;
+pub use crate::order::{Cut, Order};
 
 /// Cuadros que se preparan por vez. Es lo justo para que un plato pueda empezar a sonar.
 pub const CHUNK: usize = READY_FRAMES as usize;
@@ -31,6 +36,7 @@ pub trait Rings {
 
 pub struct Feeder {
     decks: [Deck; DECKS],
+    order: Order,
     chunk: Vec<f32>,
     /// Pistas que en algún momento no se pudieron leer.
     failed: Vec<bool>,
@@ -48,22 +54,28 @@ struct Stem {
     reader: StemReader,
     /// Dónde termina la pista. Se aprende al llegar si el archivo no lo dice.
     end: Option<u64>,
+    /// Cuánto dura el cruce entre dos partes, en cuadros.
+    fade: i64,
+    /// Corte que ya está cruzado en `mix`.
+    seam: Option<usize>,
+    mix: Vec<f32>,
+    incoming: Vec<f32>,
 }
 
 impl Feeder {
-    /// Abre todas las pistas. El error indica cuál falló.
-    pub fn open(sources: Vec<Arc<dyn Source>>) -> Result<Self, (usize, DecodeError)> {
+    /// Abre todas las pistas, para tocarlas en ese orden. El error indica cuál falló.
+    pub fn open(sources: Vec<Arc<dyn Source>>, order: Order) -> Result<Self, (usize, DecodeError)> {
         let mut decks: [Deck; DECKS] = Default::default();
         let mut failed = Vec::new();
         for (index, source) in sources.into_iter().enumerate() {
             let first = StemReader::open(source).map_err(|error| (index, error))?;
             for deck in &mut decks {
                 let reader = first.reopen().map_err(|error| (index, error))?;
-                deck.stems.push(Stem { end: reader.info().frames, reader });
+                deck.stems.push(Stem::new(reader));
             }
             failed.push(false);
         }
-        Ok(Self { decks, chunk: vec![0.0; CHUNK * 2], failed })
+        Ok(Self { decks, order, chunk: vec![0.0; CHUNK * 2], failed })
     }
 
     pub fn stem_failed(&self, stem: usize) -> bool {
@@ -103,7 +115,7 @@ impl Feeder {
         deck.filled = deck.filled.max(rings.consumed(index));
         let from = deck.origin + deck.filled as i64;
         for (number, stem) in deck.stems.iter_mut().enumerate() {
-            if stem.read_at(from, &mut self.chunk).is_err() {
+            if stem.read_at(&self.order, from, &mut self.chunk).is_err() {
                 self.failed[number] = true;
             }
             rings.write(index, number, deck.filled, &self.chunk);
@@ -114,9 +126,83 @@ impl Feeder {
 }
 
 impl Stem {
-    /// Llena `out` con lo que suena desde `from`. Antes del comienzo, después del final y donde no
-    /// se pueda leer va silencio.
-    fn read_at(&mut self, from: i64, out: &mut [f32]) -> Result<(), DecodeError> {
+    fn new(reader: StemReader) -> Self {
+        let info = reader.info();
+        Self {
+            reader,
+            end: info.frames,
+            // Diez milisegundos, igual que los saltos del motor.
+            fade: i64::from(info.sample_rate / 100).max(1),
+            seam: None,
+            mix: Vec::new(),
+            incoming: Vec::new(),
+        }
+    }
+
+    /// Llena `out` con lo que suena desde el cuadro `from` de la canción armada. Donde no se pueda
+    /// leer va silencio, y sigue con lo que viene.
+    fn read_at(&mut self, order: &Order, from: i64, out: &mut [f32]) -> Result<(), DecodeError> {
+        let (mut at, mut result) = (from, Ok(()));
+        let mut rest = &mut *out;
+        while rest.len() > 1 {
+            let (piece, until) = order.piece(at, self.fade);
+            let left = until.saturating_sub(at);
+            let frames = left.min(rest.len() as i64 / 2);
+            let (part, after) = std::mem::take(&mut rest).split_at_mut(frames as usize * 2);
+            let read = match piece {
+                Piece::Silence => {
+                    part.fill(0.0);
+                    Ok(())
+                }
+                Piece::Recorded(shift) => self.recorded(at + shift, part),
+                Piece::Seam(cut) => {
+                    let read = self.join(order, cut);
+                    let from = self.mix.len() - left as usize * 2;
+                    part.copy_from_slice(&self.mix[from..from + part.len()]);
+                    read
+                }
+            };
+            result = result.and(read);
+            at += frames;
+            rest = after;
+        }
+        order.fade_out(from, out);
+        result
+    }
+
+    /// Prepara entero el cruce entre lo que termina en un corte y lo que empieza ahí. Primero lee lo
+    /// que termina, que es donde estaba el lector, y queda listo para seguir con lo nuevo.
+    fn join(&mut self, order: &Order, cut: usize) -> Result<(), DecodeError> {
+        if self.seam == Some(cut) {
+            return Ok(());
+        }
+        let start = order.seam_start(cut, self.fade);
+        let samples = (order.cuts[cut].at - start) as usize * 2;
+        let (mut mix, mut incoming) =
+            (std::mem::take(&mut self.mix), std::mem::take(&mut self.incoming));
+        mix.resize(samples, 0.0);
+        incoming.resize(samples, 0.0);
+        let leaving = match cut.checked_sub(1) {
+            Some(before) => self.recorded(start + order.cuts[before].shift(), &mut mix),
+            None => {
+                mix.fill(0.0);
+                Ok(())
+            }
+        };
+        let arriving = self.recorded(start + order.cuts[cut].shift(), &mut incoming);
+        let frames = mix.chunks_exact_mut(2).zip(incoming.chunks_exact(2));
+        for (n, (old, new)) in frames.enumerate() {
+            let turn = (n as f32 + 0.5) / (samples / 2) as f32 * std::f32::consts::FRAC_PI_2;
+            let (up, down) = turn.sin_cos();
+            old[0] = old[0] * down + new[0] * up;
+            old[1] = old[1] * down + new[1] * up;
+        }
+        (self.mix, self.incoming, self.seam) = (mix, incoming, Some(cut));
+        leaving.and(arriving)
+    }
+
+    /// Lo que hay en el archivo desde `from`. Antes del comienzo y después del final es silencio.
+    fn recorded(&mut self, from: i64, out: &mut [f32]) -> Result<(), DecodeError> {
         let before = from.saturating_neg().clamp(0, (out.len() / 2) as i64) as usize;
         let (silence, music) = out.split_at_mut(before * 2);
         silence.fill(0.0);

@@ -10,6 +10,9 @@ use serde::Deserialize;
 
 pub const SAMPLE_RATE: u32 = 44_100;
 
+/// Valores por compás que da [`Demo::outline`].
+pub const OUTLINE_PER_BAR: usize = 16;
+
 /// La ficha de la canción. La interfaz lee el mismo archivo.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -128,6 +131,25 @@ impl Demo {
     /// Genera una pista entera, en estéreo entrelazado.
     pub fn render(&self, stem: usize) -> Vec<f32> {
         parts::render(self, &self.stems[stem])
+    }
+
+    /// Qué tan fuerte suena la banda en cada momento, de 0 a 100. Es el dibujo de la canción.
+    ///
+    /// La interfaz lo lee ya hecho, de `wave.json`: para calcularlo hay que generar todo.
+    pub fn outline(&self) -> Vec<u8> {
+        let slot = self.beat * self.beats_per_bar / OUTLINE_PER_BAR;
+        let mut mix = vec![0.0; self.bars.len() * OUTLINE_PER_BAR * slot * 2];
+        for (index, id) in self.stems.iter().enumerate() {
+            // El click no es música: aplanaría el dibujo.
+            if id != "click" {
+                let samples = self.render(index);
+                mix.iter_mut().zip(samples).for_each(|(total, sample)| *total += sample);
+            }
+        }
+        let power = |part: &[f32]| part.iter().map(|sample| sample * sample).sum::<f32>();
+        let levels: Vec<f32> = mix.chunks_exact(slot * 2).map(|part| power(part).sqrt()).collect();
+        let loudest = levels.iter().copied().fold(f32::EPSILON, f32::max);
+        levels.iter().map(|level| (level / loudest * 100.0).round() as u8).collect()
     }
 }
 

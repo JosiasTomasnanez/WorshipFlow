@@ -1,0 +1,50 @@
+import { X } from "lucide-react";
+import { type ReactNode, useEffect, useRef } from "react";
+
+interface SheetProps {
+  title: string;
+  detail?: string;
+  onClose: () => void;
+  /** Recibe cómo cerrarlo desde adentro. */
+  children: (close: () => void) => ReactNode;
+}
+
+/** Un panel que tapa la pantalla: desde abajo en un celu, al costado donde hay lugar. */
+export function Sheet({ title, detail, onClose, children }: SheetProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const close = () => dialog.current?.close();
+  useEffect(() => {
+    dialog.current?.showModal();
+    // El foco va al panel entero: si no, Safari recuadra el botón de cerrar.
+    dialog.current?.focus();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      tabIndex={-1}
+      onClose={onClose}
+      onClick={(event) => event.target === dialog.current && close()}
+      onKeyDown={(event) => event.stopPropagation()}
+      aria-label={title}
+      className="m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl bg-ground text-ink inset-ring inset-ring-line outline-none backdrop:bg-black/65 sm:mt-0 sm:ml-auto sm:h-dvh sm:max-h-none sm:max-w-md sm:rounded-none"
+    >
+      <div className="screen-pad space-y-7">
+        <header className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight">{title}</h2>
+            {detail && <p className="mt-1 text-sm text-soft text-pretty">{detail}</p>}
+          </div>
+          <button
+            type="button"
+            aria-label="Cerrar"
+            onClick={close}
+            className="-mt-2 -mr-2 grid size-12 shrink-0 place-items-center rounded-xl"
+          >
+            <X aria-hidden className="size-7" />
+          </button>
+        </header>
+        {children(close)}
+      </div>
+    </dialog>
+  );
+}

@@ -8,7 +8,8 @@ const song = demoSong("full");
 
 const load: LoadDeck = async (context, { timeline }, onProgress, signal) => {
   const files = await prepareDemo(song, {
-    onProgress: (done, total) => onProgress(`Preparando ${done} de ${total}`),
+    onProgress: (done, total) =>
+      onProgress({ text: `Preparando ${done} de ${total}`, done: done / total }),
     signal,
   });
   return Player.open({ context, timeline, files });

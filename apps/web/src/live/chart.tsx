@@ -2,6 +2,9 @@ import { useEffect } from "react";
 import { type Notation, type Syllable, spell, words } from "../song/chords";
 import type { Section } from "../song/demo";
 import { useFit } from "../ui/use-fit";
+import { useProgress } from "../ui/use-progress";
+import { Wave } from "../ui/wave";
+import { progress } from "./look";
 
 interface ChartProps {
   section: Section;
@@ -9,18 +12,24 @@ interface ChartProps {
   /** Renglón y compás por los que va, si está sonando. */
   line?: number | undefined;
   bar?: number | undefined;
-  /** Tamaño máximo de la letra, en píxeles. */
-  largest?: number;
+  /** Cuadro que se está oyendo. */
+  position: () => number;
 }
 
 /** La letra con sus acordes, o los compases si la parte es instrumental. */
-export function Chart({ section, notation, line, bar, largest = 60 }: ChartProps) {
-  const box = useFit<HTMLDivElement>(`${section.start} ${notation}`, largest);
-  const sung = section.lines.length > 0;
-  const step = (sung ? line : bar) ?? 0;
+export function Chart(props: ChartProps) {
+  const { section, notation, line } = props;
+  return section.lines.length > 0 ? (
+    <Lyrics section={section} notation={notation} line={line} largest={60} numbered />
+  ) : (
+    <Bars {...props} />
+  );
+}
 
-  // Si no entra entera, se acompaña lo que va sonando. No se usa `scrollIntoView` porque también
-  // movería la página que contiene a esta.
+/** Si no entra entero, se acompaña lo que va sonando. */
+function useFollow(content: string, largest: number, step: number, columns: 1 | 2) {
+  const box = useFit<HTMLElement>(content, largest, columns);
+  // No se usa `scrollIntoView` porque también movería la página que contiene a esta.
   // biome-ignore lint/correctness/useExhaustiveDependencies: otra parte empieza desde arriba.
   useEffect(() => {
     const element = box.current;
@@ -28,62 +37,85 @@ export function Chart({ section, notation, line, bar, largest = 60 }: ChartProps
     if (!element || !current) return;
     const top = current.offsetTop - (element.clientHeight - current.offsetHeight) / 2;
     element.scrollTo({ top, behavior: "smooth" });
-  }, [box, step, section]);
+  }, [box, step, content]);
+  return box;
+}
 
+interface LyricsProps {
+  section: Section;
+  notation: Notation;
+  line?: number | undefined;
+  /** Tamaño máximo de la letra, en píxeles. */
+  largest: number;
+  /** Con el número de compás al costado. */
+  numbered?: boolean;
+}
+
+export function Lyrics({ section, notation, line, largest, numbered }: LyricsProps) {
+  const box = useFollow(`${section.start} ${notation}`, largest, line ?? 0, 2);
+  const half = Math.ceil(section.lines.length / 2);
   return (
     <div
-      ref={box}
-      className="relative flex min-h-0 flex-col justify-center-safe overflow-y-auto overscroll-contain"
+      ref={box as React.RefObject<HTMLDivElement | null>}
+      className={`relative grid min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-none data-[columns=2]:grid-cols-2 ${numbered ? "content-center-safe py-2 desk:py-3" : "content-start gap-x-8"}`}
     >
-      {sung ? (
-        section.lines.map((text, index) => (
-          <p
-            key={text}
-            data-step
-            className={`pb-[0.3em] leading-[1.15] font-medium transition-opacity ${line === undefined || line === index ? "" : "opacity-60"}`}
-          >
-            {words(text).map((word, at) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: las palabras no cambian de lugar.
-              <Word key={at} word={word} notation={notation} />
-            ))}
-          </p>
-        ))
-      ) : (
-        <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {section.chords.map((names, index) => (
-            <li
-              // biome-ignore lint/suspicious/noArrayIndexKey: los compases no cambian de lugar.
-              key={index}
-              data-step
-              className={`flex items-center justify-evenly rounded-xl px-2 py-[0.5em] leading-none font-bold transition-colors ${index === bar ? "bg-bright text-ground" : "bg-raised text-bright"}`}
-            >
-              {names.split(" ").map((name) => (
-                <span key={name}>{spell(name, notation)}</span>
-              ))}
-            </li>
-          ))}
-        </ol>
-      )}
+      {[0, half].map((from) => (
+        <div key={from}>
+          {section.lines.slice(from, from + half).map(({ text, bar }, offset) => {
+            const index = from + offset;
+            const on = index === line;
+            return (
+              <p
+                key={index}
+                data-step
+                className={`leading-[1.12] font-semibold tracking-[-0.018em] transition-colors duration-150 ${on ? "bg-bright/15 text-white" : numbered ? "text-ink/75" : "text-ink/65"} ${numbered ? "grid grid-cols-[1.15em_minmax(0,1fr)] px-[0.6em] pb-[0.34em]" : "pb-[0.3em]"}`}
+              >
+                {numbered && (
+                  <span
+                    aria-hidden
+                    className={`pt-[1.7em] font-mono text-[0.6em] leading-[1.87] font-medium tracking-normal ${on ? "text-bright" : "text-soft/80"}`}
+                  >
+                    {bar !== section.lines[index - 1]?.bar && bar + 1}
+                  </span>
+                )}
+                <span className="block text-balance">
+                  {words(text).map((word, at) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: las palabras no cambian de lugar.
+                    <Word key={at} word={word} notation={notation} lit={on} />
+                  ))}
+                </span>
+              </p>
+            );
+          })}
+        </div>
+      ))}
     </div>
   );
 }
 
-function Word({ word, notation }: { word: readonly Syllable[]; notation: Notation }) {
+interface WordProps {
+  word: readonly Syllable[];
+  notation: Notation;
+  lit: boolean;
+}
+
+function Word({ word, notation, lit }: WordProps) {
   return (
     <span className="inline-block whitespace-pre">
-      {word.map(({ chord, text }) => {
+      {word.map(({ chord, text }, at) => {
         const name = chord && spell(chord, notation);
         return (
           <span
-            key={`${chord}-${text}`}
-            className="relative inline-block pt-[0.95em]"
+            // biome-ignore lint/suspicious/noArrayIndexKey: las sílabas no cambian de lugar.
+            key={at}
+            className="relative inline-block pt-[0.98em]"
             // Un acorde largo sobre una sílaba corta no tiene que pisar al siguiente.
-            style={name ? { minWidth: `${name.length * 0.42 + 0.2}em` } : undefined}
+            style={name ? { minWidth: `${name.length * 0.42 + 0.14}em` } : undefined}
           >
             {name && (
               <span
                 aria-hidden
-                className="absolute top-0 left-0 text-[0.72em] leading-[1.3] font-bold text-bright"
+                className={`absolute top-[0.32em] left-0 font-mono text-[0.7em] leading-[1.06] tracking-normal ${lit ? "text-bright" : "text-bright/80"}`}
               >
                 {name}
               </span>
@@ -93,5 +125,85 @@ function Word({ word, notation }: { word: readonly Syllable[]; notation: Notatio
         );
       })}
     </span>
+  );
+}
+
+const columns = (bars: number) => {
+  if (bars === 1) return "";
+  if (bars <= 4) return "grid-cols-2 flat:grid-cols-4";
+  return bars <= 8 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-4";
+};
+
+/** Una parte sin letra: su sonido y los acordes de cada compás. */
+function Bars({ section, notation, bar, position }: ChartProps) {
+  const { chords, wave, start, end } = section;
+  const box = useFollow(`${start} ${notation}`, 60, bar ?? 0, 1);
+  const whole = useProgress<HTMLDivElement>(() => progress(start, end, position()));
+  const length = (end - start) / chords.length;
+  return (
+    <>
+      <div ref={whole} className="p-4 flat:hidden tiny:hidden desk:px-6.5">
+        <Wave
+          values={wave}
+          bar={4.4}
+          gap={3.4}
+          played="text-bright"
+          className="h-18 text-bright/40 tight:h-11 desk:h-24"
+        />
+      </div>
+      <ol
+        ref={box as React.RefObject<HTMLOListElement | null>}
+        className={`relative grid min-h-0 flex-1 auto-rows-[1fr] gap-px overflow-y-auto overscroll-contain border-t border-line bg-line scrollbar-none ${columns(chords.length)}`}
+      >
+        {chords.map((names, index) => (
+          <Bar
+            // biome-ignore lint/suspicious/noArrayIndexKey: los compases no cambian de lugar.
+            key={index}
+            number={index + 1}
+            chords={names.split(" ").map((name) => spell(name, notation))}
+            state={bar === undefined || index > bar ? "ahead" : index === bar ? "now" : "past"}
+            done={() => progress(start + index * length, start + (index + 1) * length, position())}
+          />
+        ))}
+      </ol>
+    </>
+  );
+}
+
+interface BarProps {
+  number: number;
+  chords: readonly string[];
+  state: "past" | "now" | "ahead";
+  done: () => number;
+}
+
+function Bar({ number, chords, state, done }: BarProps) {
+  const now = state === "now";
+  const cell = useProgress<HTMLLIElement>(() => (now ? done() : 0));
+  const color = { past: "text-ink/45", now: "text-white", ahead: "text-ink/75" }[state];
+  return (
+    <li
+      ref={cell}
+      data-step
+      className={`relative grid place-items-center bg-deep px-[0.3em] py-[0.42em] font-mono leading-none font-semibold tracking-[-0.06em] ${color}`}
+    >
+      {now && (
+        <span aria-hidden className="absolute inset-0 overflow-hidden bg-bright/13">
+          <span className="playhead absolute inset-y-0 right-full w-full border-r-2 border-bright bg-bright/26" />
+        </span>
+      )}
+      <span
+        aria-hidden
+        className={`absolute top-2.5 left-3 text-sm leading-none font-medium tracking-normal ${now ? "text-pale" : "text-soft/80"}`}
+      >
+        {number}
+      </span>
+      <span className="relative flex gap-[0.32em]">
+        {chords.map((name, at) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: los acordes no cambian de lugar.
+          <span key={at}>{name}</span>
+        ))}
+      </span>
+    </li>
   );
 }

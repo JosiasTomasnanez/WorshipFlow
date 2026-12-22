@@ -1,191 +1,221 @@
-import { ArrowLeft, Repeat, SlidersHorizontal } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Status } from "../audio/protocol";
-import { type Notation, spell } from "../song/chords";
+import {
+  type Arrangement,
+  arrange,
+  sameArrangement,
+  saveArrangement,
+  savedArrangement,
+  turn,
+} from "../song/arrangement";
+import type { Notation } from "../song/chords";
 import type { Section, Song } from "../song/demo";
+import { recall, remember } from "../ui/memory";
 import { useFrame } from "../ui/use-frame";
+import { useFreeKeys } from "../ui/use-free-keys";
 import { useStayPut } from "../ui/use-stay-put";
-import { useTone } from "../ui/use-tone";
 import { useWakeLock } from "../ui/use-wake-lock";
+import { Arranger } from "./arranger";
 import { Chart } from "./chart";
 import { Controls } from "./controls";
-import { look, type View } from "./look";
+import { Counter } from "./counter";
+import { shortcutFor } from "./keys";
+import { look, QUIET, type View } from "./look";
+import { freshMix } from "./mix";
+import { Mixer } from "./mixer";
 import { NextUp } from "./next-up";
-import { SoundPanel } from "./sound-panel";
-import type { Stage } from "./stage";
-import { Strip } from "./strip";
+import { Pads } from "./pads";
+import { SongMap } from "./song-map";
+import { SongSheet } from "./song-sheet";
+import { type Panel, TopBar } from "./top-bar";
 import { type LoadDeck, useStage } from "./use-stage";
 
 const STILL: Status = {
   phase: "stopped",
   position: 0,
+  entry: 0,
   ready: false,
   pending: null,
   looping: null,
   ending: false,
+  lowered: false,
   dropouts: 0,
   time: 0,
 };
 
-/** Lo que manda un pedal de pasar páginas, y lo mismo en cualquier teclado. */
-const PEDALS: Record<string, (stage: Stage) => void> = {
-  PageDown: (stage) => stage.advance(),
-  ArrowRight: (stage) => stage.advance(),
-  PageUp: (stage) => stage.toggleRepeat(),
-  ArrowLeft: (stage) => stage.toggleRepeat(),
-};
+/** Otra vez la misma tecla vuelve a la letra. */
+const PANEL_KEYS: Record<string, Panel> = { m: "mix", p: "pads" };
+const NOTATION = "acordes";
 
 interface LiveScreenProps {
+  /** La canción como se grabó. */
   song: Song;
   load: LoadDeck;
-  /** Una línea debajo del título, por ejemplo para avisar que es una muestra. */
   note?: string;
   /** Es una pantalla más de la app, y se puede volver al inicio. */
   home?: boolean;
 }
 
 /** El modo pianista: se lee de lejos y se maneja con un toque, sin dejar de tocar. */
-export function LiveScreen({ song, load, note, home = false }: LiveScreenProps) {
-  const { stage, channels, setChannels, loading, problem, open } = useStage(song, load);
-  const [view, setView] = useState<View>(() =>
-    look(song, STILL, 0, { padOnly: false, entry: 0, soon: false }),
+export function LiveScreen({ song: recorded, load, note, home = false }: LiveScreenProps) {
+  const [arrangement, setArrangement] = useState<Arrangement>(() => savedArrangement(recorded));
+  const arranged = useMemo(() => arrange(recorded, arrangement), [recorded, arrangement]);
+  const [arranging, setArranging] = useState(false);
+  /** Mientras se la arma, la versión que se está escuchando. */
+  const [trial, setTrial] = useState<Song | null>(null);
+  const song = trial ?? arranged;
+  const { stage, mix, setMix, loading, problem, open } = useStage(song, load);
+  const [seen, setSeen] = useState<{ song: Song; view: View } | null>(null);
+  // Lo último que se vio de otra versión no sirve para esta.
+  const view = useMemo(
+    () => (seen?.song === song ? seen.view : look(song, STILL, 0, QUIET)),
+    [seen, song],
   );
-  const [panel, setPanel] = useState(false);
-  const [notation, setNotation] = useState<Notation>("letters");
-  const idle = view.mode === "waiting";
+  const [panel, setPanel] = useState<Panel>("chart");
+  const [details, setDetails] = useState(false);
+  const [notation, setNotation] = useState<Notation>(() =>
+    recall(NOTATION) === "latin" ? "latin" : "letters",
+  );
+  const stopped = view.mode === "waiting" || view.mode === "paused";
+  const quiet = !loading && (stopped || view.mode === "padOnly") && !view.ending;
+  const place = stage && view.mode !== "waiting" && view.mode !== "padOnly";
 
   useFrame(() => {
     const next = stage?.view();
-    if (next && JSON.stringify(next) !== JSON.stringify(view)) setView(next);
+    if (next && JSON.stringify(next) !== JSON.stringify(view)) setSeen({ song, view: next });
   });
   useWakeLock(stage !== null);
-  useStayPut(home && !idle);
+  useStayPut(home && (arranging || !stopped));
+  useFreeKeys();
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const action = PEDALS[event.key];
-      if (!stage || !action || panel) return;
+      const shortcut = shortcutFor(event);
+      const other = PANEL_KEYS[event.key.toLowerCase()];
+      if (!stage || details || arranging || !(shortcut || other)) return;
       event.preventDefault();
-      if (!event.repeat) action(stage);
+      if (event.repeat) return;
+      if (shortcut) shortcut.action(stage);
+      else if (other) setPanel((now) => (now === other ? "chart" : other));
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
-  }, [stage, panel]);
+  }, [stage, details, arranging]);
+  const back = () => {
+    setArranging(false);
+    setTrial(null);
+  };
 
   const section = song.sections[view.section] as Section;
-  const playing = view.mode === "playing";
-  useTone(section.kind);
+  const hushed = [...mix.groups, ...mix.tracks].some((channel) => channel.muted || channel.solo);
   return (
-    <main className="h-full bg-ground text-ink transition-colors duration-500 select-none">
-      <div className="live screen-pad mx-auto grid h-full max-w-6xl gap-3 desk:max-w-[100rem] flat:gap-2 tight:gap-2">
-        <header className="flex items-start gap-3 [grid-area:header]">
-          {home && idle && (
-            <a
-              href="#inicio"
-              aria-label="Volver al inicio"
-              className="-ml-3 grid size-12 shrink-0 place-items-center"
-            >
-              <ArrowLeft aria-hidden className="size-6" />
-            </a>
-          )}
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-2xl leading-tight font-bold flat:text-lg">{song.title}</h1>
-            <p className="truncate text-soft flat:text-sm">
-              {spell(song.key, notation)}, {song.tempo} bpm
-              {note && `. ${note}`}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setPanel(true)}
-            aria-label="Sonido"
-            className="grid size-12 shrink-0 place-items-center rounded-xl bg-raised"
-          >
-            <SlidersHorizontal aria-hidden className="size-6" />
-          </button>
-        </header>
-
-        <div className="space-y-2 [grid-area:strip]">
-          <Strip
-            song={song}
-            stage={stage}
-            current={view.section}
-            queued={view.queued?.section ?? null}
-          />
-          <Lights beats={song.beatsPerBar} current={view.beat} />
-        </div>
-
-        <section className="grid min-h-0 grid-rows-[auto_1fr] gap-2 [grid-area:chart] flat:gap-1">
-          <Heading view={view} section={section} />
-          <Chart
-            section={section}
+    <main data-tone={section.kind} className="h-full bg-ground text-ink select-none">
+      <div
+        data-panel={arranging ? "arranger" : panel}
+        data-closed={!(stage || arranging) || undefined}
+        className="live screen-pad mx-auto h-full max-w-6xl desk:max-w-[100rem]"
+      >
+        {arranging ? (
+          <Arranger
+            song={recorded}
+            saved={arrangement}
             notation={notation}
-            line={playing ? view.line : undefined}
-            bar={playing ? view.bar : undefined}
+            stage={stage}
+            view={view}
+            loading={loading}
+            problem={problem}
+            onTry={(version) => {
+              setTrial(version);
+              open();
+            }}
+            onCancel={back}
+            onDone={(next) => {
+              saveArrangement(recorded, next);
+              // Si quedó igual no hace falta abrirla de nuevo.
+              if (!sameArrangement(next, arrangement)) setArrangement(next);
+              back();
+            }}
           />
-        </section>
+        ) : (
+          <>
+            <TopBar
+              song={song}
+              notation={notation}
+              seconds={view.seconds}
+              note={note}
+              back={home && stopped}
+              panel={panel}
+              onPanel={setPanel}
+              hushed={hushed}
+              onDetails={() => setDetails(true)}
+            />
+            <SongMap
+              label="Partes de la canción"
+              song={song}
+              view={view}
+              {...(stage && {
+                position: () => stage.position(),
+                onPick: (index: number) => stage.goTo(index),
+              })}
+            />
 
-        <NextUp song={song} view={view} stage={stage} notation={notation} />
-        <Controls
-          view={view}
-          stage={stage}
-          loading={loading}
-          problem={problem}
-          open={open}
-          last={view.section === song.sections.length - 1}
-        />
+            <section className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[1.125rem] bg-deep inset-ring inset-ring-line [grid-area:panel]">
+              <Counter
+                view={view}
+                section={section}
+                turn={turn(song.sections, view.section)}
+                beatsPerBar={song.beatsPerBar}
+              />
+              {panel === "chart" && (
+                <Chart
+                  key={section.start}
+                  section={section}
+                  notation={notation}
+                  line={place ? view.line : undefined}
+                  bar={place ? view.bar : undefined}
+                  position={() => stage?.position() ?? 0}
+                />
+              )}
+              {panel === "mix" && <Mixer mix={mix} onChange={setMix} stage={stage} />}
+              {panel === "pads" && (
+                <Pads
+                  songKey={song.key}
+                  view={view}
+                  stage={stage}
+                  notation={notation}
+                  mix={mix}
+                  onMix={setMix}
+                />
+              )}
+            </section>
+
+            {panel === "chart" && <NextUp song={song} view={view} notation={notation} />}
+            <Controls
+              song={song}
+              view={view}
+              stage={stage}
+              loading={loading}
+              problem={problem}
+              open={open}
+              onArrange={() => setArranging(true)}
+            />
+          </>
+        )}
       </div>
-      {panel && (
-        <SoundPanel
-          channels={channels}
-          onChange={setChannels}
+      {details && (
+        <SongSheet
+          song={song}
+          arranged={song !== recorded}
+          // Es abrir la canción de nuevo: nunca con algo sonando.
+          onArrange={quiet ? () => setArranging(true) : undefined}
           notation={notation}
-          onNotation={setNotation}
-          onClose={() => setPanel(false)}
+          onNotation={(next) => {
+            setNotation(next);
+            remember(NOTATION, next);
+          }}
+          onReset={() => setMix(freshMix(song))}
+          onClose={() => setDetails(false)}
         />
       )}
     </main>
-  );
-}
-
-/** El pulso, para verlo de reojo. El primer golpe del compás es blanco. */
-function Lights({ beats, current }: { beats: number; current: number }) {
-  return (
-    <div aria-hidden className="flex gap-1.5">
-      {Array.from({ length: beats }, (_, beat) => {
-        const lit = beat === 0 ? "bg-white" : "bg-bright";
-        return (
-          <span
-            // biome-ignore lint/suspicious/noArrayIndexKey: las luces no cambian de lugar.
-            key={beat}
-            className={`h-3 flex-1 rounded-full flat:h-2 tight:h-2 ${beat === current ? lit : "bg-raised"}`}
-          />
-        );
-      })}
-    </div>
-  );
-}
-
-function detail({ mode, ending, bar }: View, section: Section): string {
-  if (mode === "waiting") return "";
-  if (mode === "padOnly") return "Suena solo el pad";
-  if (ending) return "Se está apagando";
-  return `Compás ${bar + 1} de ${section.bars}`;
-}
-
-function Heading({ view, section }: { view: View; section: Section }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3">
-      <h2 className="flex items-center gap-2 text-3xl leading-tight font-bold text-bright flat:text-2xl tight:text-2xl">
-        {section.name}
-        {view.repeating && <Repeat aria-label="repitiendo" className="size-6" />}
-      </h2>
-      {view.mode === "countIn" ? (
-        <p className="text-3xl leading-tight font-bold tabular-nums flat:text-2xl tight:text-2xl">
-          Entra en {view.countdown}
-        </p>
-      ) : (
-        <p className="text-soft tabular-nums">{detail(view, section)}</p>
-      )}
-    </div>
   );
 }

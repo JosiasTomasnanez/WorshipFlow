@@ -6,6 +6,7 @@
  */
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
+import { arrange, recorded } from "../song/arrangement";
 import { demoSong } from "../song/demo";
 import { EngineHost } from "./engine-host";
 import { MediaHost, type OpenFile, StemError } from "./media-host";
@@ -15,6 +16,8 @@ import {
   CAPACITY,
   type Command,
   CRASHES,
+  encodeMarks,
+  encodeOrder,
   type Route,
   readStatus,
   type SharedBuffers,
@@ -63,6 +66,9 @@ const LEFT: Route = { left: 0, right: 0 };
 const STEREO: Route = { left: 0, right: 1 };
 const song = demoSong("short");
 const [click, kick, , , , , bass, , , piano] = song.stems.map((_, stem) => stem) as number[];
+const starts = song.sections.map((section) => section.start);
+const [, VERSE, CHORUS] = starts as [number, number, number];
+const BEAT = (song.timeline.sampleRate * 60) / song.tempo;
 
 /** El motor arranca un cruce antes del primer golpe, para que el ataque suene entero. */
 const RUN_UP = 441;
@@ -75,12 +81,12 @@ class Rig {
   readonly out = [new Float32Array(BLOCK), new Float32Array(BLOCK)];
   time = 0;
 
-  constructor(files: MemoryFile[], audio?: ArrayBufferLike) {
+  constructor(files: MemoryFile[], { timeline } = song, audio?: ArrayBufferLike) {
     this.buffers = allocate(files.length, 2, SharedArrayBuffer, audio);
     const { buffers } = this;
-    this.engine = new EngineHost({ wasm: engineWasm, buffers, timeline: song.timeline });
+    this.engine = new EngineHost({ wasm: engineWasm, buffers, timeline });
     this.media = new MediaHost(mediaModule, files, buffers);
-    this.media.open();
+    this.media.open(encodeOrder(timeline));
     this.run({ type: "click", gain: 0, route: STEREO });
     this.blocks(1);
     while (this.media.step());
@@ -105,6 +111,16 @@ class Rig {
       }
     }
     return peaks;
+  }
+
+  /** Lo que sale por la izquierda en los próximos bloques. */
+  record(count: number): number[] {
+    const heard: number[] = [];
+    for (let n = 0; n < count; n++) {
+      this.blocks(1);
+      heard.push(...(this.out[0] as Float32Array));
+    }
+    return heard;
   }
 
   status(): Status {
@@ -155,13 +171,111 @@ describe("la canción de ejemplo", () => {
   });
 });
 
+describe("la canción armada en otro orden", () => {
+  const { parts } = recorded(song);
+  const eager = parts.map((part, index) => ({ ...part, early: index === 2 ? 1 : 0 }));
+  const moved = arrange(song, { parts: eager, order: [0, 2, 1, 2] });
+  const [, chorus, verse] = moved.sections.map((section) => section.start) as number[];
+  /** Despacio, para que el limitador no cambie nada. */
+  const quiet: Command = { type: "master", gain: 0.3 };
+  const from = (rig: Rig, target: number) => {
+    rig.run(quiet, { type: "jump", target, when: "now" }, { type: "play", countIn: 0 });
+    return rig.record(60).slice(RUN_UP + 200);
+  };
+
+  it("cada parte suena igual que en la grabación", () => {
+    const original = from(new Rig(demo), VERSE);
+    expect(Math.max(...original)).toBeGreaterThan(0.02);
+    expect(from(new Rig(demo, moved), verse as number)).toEqual(original);
+  });
+
+  it("pasa sola de una a otra, con lo que se adelanta, y termina", () => {
+    const rig = new Rig(demo, moved);
+    rig.run(quiet, { type: "jump", target: (chorus as number) - 2 * BEAT, when: "now" });
+    rig.run({ type: "play", countIn: 0 });
+    // Un golpe antes de que termine la primera ya se oye lo que está grabado antes del coro.
+    const before = rig.record(Math.ceil((2.5 * BEAT) / BLOCK)).slice(RUN_UP + BEAT + 200);
+    const original = new Rig(demo);
+    original.run(quiet, { type: "jump", target: CHORUS - 2 * BEAT, when: "now" });
+    original.run({ type: "play", countIn: 0 });
+    expect(before).toEqual(
+      original.record(Math.ceil((2.5 * BEAT) / BLOCK)).slice(RUN_UP + BEAT + 200),
+    );
+    rig.run({ type: "jump", target: moved.timeline.length - 3 * BEAT, when: "now" });
+    rig.blocks(Math.ceil((3.2 * BEAT) / BLOCK));
+    expect(rig.status()).toMatchObject({ phase: "stopped", position: 0, dropouts: 0 });
+  });
+
+  it("al saltar tocando también entra antes, y ya cuenta como la parte nueva", () => {
+    const rig = new Rig(demo, moved);
+    rig.run({ type: "jump", target: verse as number, when: "now" }, { type: "play", countIn: 0 });
+    rig.blocks(20);
+    rig.run({ type: "jump", target: chorus as number, when: "bar" });
+    while (rig.status().entry !== chorus) rig.blocks(1);
+    const early = (chorus as number) - rig.status().position;
+    expect(early).toBeLessThanOrEqual(BEAT);
+    expect(early).toBeGreaterThan(BEAT - BLOCK);
+    expect(rig.status()).toMatchObject({ phase: "playing", pending: null, dropouts: 0 });
+  });
+
+  it("las marcas van al cuadro más cercano sin perder cuál es el primer golpe", () => {
+    const beats = [0, 1000.5, 2000.6].map((frame, n) => ({ frame, downbeat: n < 2 }));
+    const sections = [{ start: 1000.5, early: 99.7 }];
+    expect([...encodeMarks({ ...song.timeline, beats, sections })]).toEqual([
+      1,
+      1001 * 2 + 1,
+      2001 * 2,
+      1001,
+      100,
+    ]);
+  });
+});
+
+describe("los volúmenes de todo", () => {
+  const start: Command[] = [
+    { type: "jump", target: CHORUS, when: "now" },
+    { type: "play", countIn: 0 },
+  ];
+
+  it("la perilla general mueve las pistas y el click por igual", () => {
+    const [loud, soft] = [0.4, 0.1].map((gain) => {
+      const rig = new Rig(demo);
+      rig.run({ type: "master", gain }, { type: "click", gain: 0.5, route: STEREO }, ...start);
+      rig.blocks(20);
+      return rig.blocks(300)[0];
+    }) as [number, number];
+    expect(loud).toBeGreaterThan(0.1);
+    expect(soft / loud).toBeCloseTo(0.25, 2);
+  });
+
+  it("al bajar la banda queda la guía, y la canción no pierde el lugar", () => {
+    const rig = new Rig(demo);
+    rig.run({ type: "stem", stem: click as number, gain: 1, route: LEFT });
+    for (const [stem] of song.stems.entries()) {
+      if (stem !== click) rig.run({ type: "stem", stem, gain: 1, route: { left: 1, right: 1 } });
+    }
+    rig.run({ type: "guide", stem: click as number }, ...start);
+    rig.blocks(100);
+    const { position } = rig.status();
+    rig.run({ type: "band", lowered: true, fade: 10_000 });
+    rig.blocks(100);
+    const [guide, band] = rig.blocks(300);
+    expect(guide).toBeGreaterThan(0.1);
+    expect(band).toBe(0);
+    expect(rig.status()).toMatchObject({ lowered: true, position: position + 400 * BLOCK });
+    rig.run({ type: "band", lowered: false, fade: 1000 });
+    rig.blocks(20);
+    expect(rig.blocks(300)[1]).toBeGreaterThan(0.1);
+  });
+});
+
 describe("la memoria de otra canción", () => {
   it("sirve para la próxima, y nunca se oye lo que tenía", () => {
     // Más grande de lo que hace falta y llena de ruido.
     const used = new SharedArrayBuffer(audioBytes(demo.length + 3));
     new Float32Array(used).fill(1);
     const clean = new Rig(demo);
-    const reused = new Rig(demo, used);
+    const reused = new Rig(demo, song, used);
     const same = (count: number, steps: number) => {
       let equal = true;
       for (let n = 0; n < count; n++) {
@@ -224,6 +338,20 @@ describe("cada lado", () => {
   });
 });
 
+/** Una excepción en el medio del cálculo deja al motor inservible, igual que un pánico. */
+function crash(rig: Rig) {
+  const load = Atomics.load;
+  Atomics.load = () => {
+    Atomics.load = load;
+    throw new WebAssembly.RuntimeError("unreachable");
+  };
+  rig.blocks(1);
+  expect(Atomics.load).toBe(load);
+  expect(words(rig.buffers)[CRASHES]).toBe(1);
+  // Hasta que el motor nuevo dice en qué anda.
+  rig.blocks(10);
+}
+
 describe("cuando algo falla", () => {
   it("levanta otro motor en el mismo punto y con la misma mezcla", () => {
     const rig = new Rig(demo);
@@ -233,22 +361,28 @@ describe("cuando algo falla", () => {
     rig.blocks(500);
     const before = rig.status();
 
-    // Una excepción en el medio del cálculo deja al motor inservible, igual que un pánico.
-    const load = Atomics.load;
-    Atomics.load = () => {
-      Atomics.load = load;
-      throw new WebAssembly.RuntimeError("unreachable");
-    };
-    rig.blocks(1);
-    expect(Atomics.load).toBe(load);
-    expect(words(rig.buffers)[CRASHES]).toBe(1);
-
+    crash(rig);
     const [left, right] = rig.blocks(60);
     expect(Math.min(left, right)).toBeGreaterThan(0.1);
     const after = rig.status();
     expect(after.phase).toBe("playing");
     expect(after.position - before.position).toBeGreaterThan(0);
-    expect(after.position - before.position).toBeLessThanOrEqual(62 * BLOCK);
+    expect(after.position - before.position).toBeLessThanOrEqual(72 * BLOCK);
+  });
+
+  it("si la banda estaba baja, no vuelve de golpe", () => {
+    const rig = new Rig(demo);
+    rig.run({ type: "guide", stem: click as number }, { type: "master", gain: 0.5 });
+    rig.run({ type: "stem", stem: click as number, gain: 0, route: STEREO });
+    rig.run({ type: "jump", target: CHORUS, when: "now" }, { type: "play", countIn: 0 });
+    rig.run({ type: "band", lowered: true, fade: 0 });
+    rig.blocks(100);
+    expect(rig.blocks(50)).toEqual([0, 0]);
+    crash(rig);
+    expect(rig.status()).toMatchObject({ phase: "playing", lowered: true });
+    expect(rig.blocks(300)).toEqual([0, 0]);
+    rig.run({ type: "band", lowered: false, fade: 0 });
+    expect(Math.max(...rig.blocks(300))).toBeGreaterThan(0.05);
   });
 
   it("una pista que se corta no calla a las demás", () => {

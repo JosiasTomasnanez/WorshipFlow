@@ -59,6 +59,21 @@ export abstract class Deck {
     this.send({ type: "loop", section });
   }
 
+  /** Baja la banda en `fade` segundos, o la vuelve a subir. La canción sigue, y el click también. */
+  lowerBand(lowered: boolean, fade: number) {
+    const frames = Math.round(fade * this.timeline.sampleRate);
+    this.send({ type: "band", lowered, fade: frames });
+  }
+
+  /** Marca una pista como guía: sigue sonando con la banda baja. */
+  setGuide(stem: number) {
+    this.send({ type: "guide", stem });
+  }
+
+  setMaster(gain: number) {
+    this.send({ type: "master", gain });
+  }
+
   setStem(stem: number, gain: number, route = STEREO) {
     this.send({ type: "stem", stem, gain, route });
   }

@@ -1,83 +1,109 @@
 import type { Status } from "../audio/protocol";
-import type { Song } from "../song/demo";
+import type { Section, Song } from "../song/demo";
 
 /** Lo que muestra la pantalla en un momento dado. */
 export interface View {
-  mode: "waiting" | "countIn" | "playing" | "padOnly";
+  /** `waiting` es parada al principio de una parte; `paused`, en el medio. */
+  mode: "waiting" | "paused" | "countIn" | "playing" | "padOnly";
   /** Se está apagando para terminar. */
   ending: boolean;
+  /** La banda está baja y sigue el click. */
+  lowered: boolean;
   section: number;
   /** Compás dentro de la sección y golpe dentro del compás, contando desde 0. */
   bar: number;
   beat: number;
-  /** Renglón de la letra por el que va. */
+  /** Renglón de la letra por el que va, o -1 si todavía no empezó ninguno. */
   line: number;
   /** Cuánto falta para entrar, en golpes, mientras se cuenta. */
   countdown: number;
   repeating: boolean;
-  /** La sección que viene, contando el salto pedido. Si se está repitiendo, la que sigue al soltar. */
+  /** La parte que sigue en el orden de la canción. */
+  following: number | null;
+  /** La que viene de verdad, contando el salto pedido. */
   next: number | null;
   /** Salto pedido. `soon` es al próximo compás; si no, al terminar la sección. */
   queued: { section: number; soon: boolean; beats: number | null } | null;
+  /** Segundos de canción que ya pasaron. */
+  seconds: number;
+  /** Nota del pad que está sonando, en semitonos desde Do. */
+  pad: number | null;
 }
 
 /** Lo que el motor no sabe y la pantalla sí. */
 export interface Intent {
-  padOnly: boolean;
-  /** Sección a la que se está entrando. */
-  entry: number;
+  pad: number | null;
   soon: boolean;
 }
 
+export const QUIET: Intent = { pad: null, soon: false };
+
+/**
+ * El motor cuenta cuadros enteros, y los golpes de muchos tempos caen entre dos. Sin este margen, justo
+ * al empezar una parte parecería que todavía es la anterior.
+ */
+const MARGIN = 0.5;
+
 export function sectionAt(song: Song, position: number): number {
-  const index = song.sections.findIndex((section) => position < section.end);
+  const index = song.sections.findIndex((section) => position + MARGIN < section.end);
   return index < 0 ? song.sections.length - 1 : index;
 }
 
+/** Cuánto se recorrió entre dos cuadros, de 0 a 1. Afuera de ellos no hay nada recorrido. */
+export const progress = (from: number, to: number, position: number) =>
+  position < from || position >= to ? 0 : (position - from) / (to - from);
+
+export const barFrames = (song: Song) =>
+  (song.timeline.sampleRate * 60 * song.beatsPerBar) / song.tempo;
+
 /** `heard` es el cuadro que se está oyendo: la luz y el golpe tienen que coincidir. */
 export function look(song: Song, status: Status, heard: number, intent: Intent): View {
-  const beatFrames = (song.timeline.sampleRate * 60) / song.tempo;
+  const beatFrames = barFrames(song) / song.beatsPerBar;
   const counting = status.phase === "countIn";
   const moving = status.phase === "playing";
   const stopped = status.phase === "stopped";
-  const padOnly = intent.padOnly && (stopped || status.ending);
-  const at = Math.max(0, heard);
-  const index = counting ? intent.entry : sectionAt(song, at);
-  const section = song.sections[index] as Song["sections"][number];
+  const padOnly = intent.pad !== null && (stopped || status.ending);
+  // Hasta llegar, lo que se muestra es por dónde se entra: en la cuenta, mientras suena lo que se
+  // adelanta de una parte, y lo que tarda en oírse un salto.
+  const at = Math.max(0, status.entry, heard);
+  const index = sectionAt(song, at);
+  const section = song.sections[index] as Section;
 
-  // En la cuenta los golpes son negativos: el módulo los devuelve a 0, 1, 2, 3.
-  const beats = Math.floor((heard - section.start) / beatFrames);
+  const inside = at - section.start + MARGIN;
+  const bar = Math.min(section.bars - 1, Math.floor(inside / barFrames(song)));
+  const line = section.lines.findLastIndex((line) => line.bar <= bar);
+  // Antes de llegar los golpes son negativos: el módulo los devuelve a 0, 1, 2, 3.
+  const beats = Math.floor((heard + MARGIN - section.start) / beatFrames);
   const inBar = ((beats % song.beatsPerBar) + song.beatsPerBar) % song.beatsPerBar;
-  const bar = Math.min(section.bars - 1, Math.max(0, Math.floor(beats / song.beatsPerBar)));
-  const line = Math.floor((bar / section.bars) * section.lines.length);
+  const countdown = Math.max(1, Math.ceil((at - heard - MARGIN) / beatFrames));
 
   // Durante la cuenta lo pendiente es la entrada misma, no un salto pedido.
   const pending = moving && !status.pending?.looped ? status.pending : null;
-  const wanted = pending && sectionAt(song, pending.target);
-  const queued =
-    wanted === null
-      ? null
-      : {
-          section: wanted,
-          soon: intent.soon,
-          beats:
-            pending?.lead == null
-              ? null
-              : Math.max(1, Math.ceil((pending.lead + status.position - heard) / beatFrames)),
-        };
-  const repeating = !stopped && status.looping !== null;
+  const queued = pending && {
+    section: sectionAt(song, pending.target),
+    soon: intent.soon,
+    beats:
+      pending.lead === null
+        ? null
+        : Math.max(1, Math.ceil((pending.lead + status.position - heard) / beatFrames)),
+  };
   const following = index + 1 < song.sections.length ? index + 1 : null;
+  const resting = inside > 1 && at < section.end ? "paused" : "waiting";
 
   return {
-    mode: padOnly ? "padOnly" : moving ? "playing" : counting ? "countIn" : "waiting",
+    mode: padOnly ? "padOnly" : moving ? "playing" : counting ? "countIn" : resting,
     ending: status.ending,
+    lowered: status.lowered,
     section: index,
-    bar: stopped ? 0 : bar,
+    bar,
     beat: stopped ? -1 : inBar,
-    line: stopped ? 0 : line,
-    countdown: counting ? Math.max(1, -beats) : 0,
-    repeating,
+    line,
+    countdown: counting ? countdown : 0,
+    repeating: !stopped && status.looping !== null,
+    following,
     next: queued ? queued.section : following,
     queued,
+    seconds: Math.floor(at / song.timeline.sampleRate),
+    pad: intent.pad,
   };
 }

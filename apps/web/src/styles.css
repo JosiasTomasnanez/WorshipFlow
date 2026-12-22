@@ -1,20 +1,29 @@
 /* Las pantallas se buscan acá, sin importar desde qué carpeta se arme la página. */
 @import "tailwindcss" source(".");
-@import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
+@import "@fontsource-variable/geist/wght.css";
+@import "@fontsource-variable/geist-mono/wght.css";
 
 /*
- * El color dice dónde estamos. Cada parte de la canción tiñe toda la pantalla, así quien toca lo
- * percibe sin leer. `data-tone` elige el tinte y todos los demás colores salen de ahí. El de la
- * página entera lo pone `ui/use-tone.ts`.
+ * Un estudio de noche: todo oscuro, y lo único con color es lo que está encendido.
+ *
+ * El color dice en qué parte de la canción estamos, así quien toca lo percibe sin leer. `data-tone`
+ * lo elige, y de ese único valor salen `bright` y sus variantes.
  */
 @theme inline {
-  --font-sans: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
-  --color-ground: oklch(0.25 calc(0.065 * var(--tint)) var(--hue));
-  --color-raised: oklch(0.34 calc(0.08 * var(--tint)) var(--hue));
-  --color-edge: oklch(0.52 calc(0.1 * var(--tint)) var(--hue));
-  --color-bright: oklch(0.86 calc(0.1 * var(--tint)) var(--hue));
-  --color-soft: oklch(0.83 calc(0.035 * var(--tint)) var(--hue));
-  --color-ink: oklch(0.985 0.004 var(--hue));
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+
+  --color-ground: #101215;
+  /* Donde se lee: casi negro, para que la letra resalte. */
+  --color-deep: #090b0d;
+  --color-raised: #1a1d22;
+  --color-line: rgb(255 255 255 / 0.09);
+  --color-ink: #eef0f3;
+  --color-soft: #9ba4af;
+  /* Letra sobre un color lleno. */
+  --color-dark: #0b0d10;
+  --color-bright: var(--tone);
+  --color-pale: color-mix(in oklab, var(--tone) 62%, white);
 }
 
 :root {
@@ -23,54 +32,44 @@
 
 :root,
 [data-tone="base"] {
-  --hue: 205;
-  --tint: 0.85;
+  --tone: oklch(0.92 0.012 250);
 }
 
 [data-tone="intro"],
 [data-tone="ending"] {
-  --hue: 265;
-  --tint: 0.4;
+  --tone: oklch(0.78 0.03 250);
 }
 
 [data-tone="verse"] {
-  --hue: 240;
-  --tint: 1.1;
+  --tone: oklch(0.74 0.15 246);
 }
 
 [data-tone="prechorus"] {
-  --hue: 180;
-  --tint: 0.9;
+  --tone: oklch(0.8 0.13 185);
 }
 
 [data-tone="chorus"] {
-  --hue: 8;
-  --tint: 1.2;
+  --tone: oklch(0.74 0.185 42);
 }
 
 [data-tone="bridge"] {
-  --hue: 50;
-  --tint: 1;
+  --tone: oklch(0.83 0.16 92);
 }
 
 [data-tone="interlude"] {
-  --hue: 312;
-  --tint: 1;
+  --tone: oklch(0.76 0.145 304);
 }
 
 [data-tone="ready"] {
-  --hue: 158;
-  --tint: 1;
+  --tone: oklch(0.8 0.17 155);
 }
 
 [data-tone="careful"] {
-  --hue: 72;
-  --tint: 1;
+  --tone: oklch(0.83 0.16 82);
 }
 
 [data-tone="no"] {
-  --hue: 28;
-  --tint: 1.5;
+  --tone: oklch(0.7 0.19 25);
 }
 
 @layer base {
@@ -91,33 +90,13 @@
   }
 
   :focus-visible {
-    outline: 3px solid var(--color-bright);
+    outline: 3px solid var(--tone);
     outline-offset: 3px;
   }
 
-  button,
+  button:enabled,
   a {
     cursor: pointer;
-  }
-}
-
-@utility screen-pad {
-  --edge: 1.25rem;
-  padding-top: max(var(--edge), env(safe-area-inset-top));
-  padding-right: max(var(--edge), env(safe-area-inset-right));
-  padding-bottom: max(var(--edge), env(safe-area-inset-bottom));
-  padding-left: max(var(--edge), env(safe-area-inset-left));
-
-  @variant flat {
-    --edge: 0.75rem;
-  }
-
-  @variant tight {
-    --edge: 1rem;
-  }
-
-  @variant tiny {
-    --edge: 0.75rem;
   }
 }
 
@@ -127,24 +106,222 @@
 @custom-variant tight (@media (orientation: portrait) and (max-height: 700px));
 /* El mismo, con las barras del navegador puestas. */
 @custom-variant tiny (@media (orientation: portrait) and (max-height: 600px));
-/* Pantalla grande: entra también la letra de lo que sigue. */
-@custom-variant desk (@media (min-width: 1200px) and (min-height: 600px));
+/* Cualquier celu al que le falta alto, parado o acostado. */
+@custom-variant low (
+  @media ((orientation: landscape) and (max-height: 520px)) or (
+      (orientation: portrait) and (max-height: 700px)
+    )
+);
+/* Tablet parada: lo que sigue entra abajo. */
+@custom-variant tall (@media (min-width: 640px) and (max-width: 999px) and (min-height: 900px));
+/* Tablet acostada o computadora: lo que sigue entra al costado. */
+@custom-variant desk (@media (min-width: 1000px) and (min-height: 600px));
 
-/* El modo en vivo entra entero en la pantalla, sin deslizar. */
-@utility live {
-  grid-template-areas: "header" "strip" "chart" "next" "controls";
-  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
-  grid-template-columns: minmax(0, 1fr);
+@utility screen-pad {
+  --edge: 1rem;
+  padding-top: max(var(--edge), env(safe-area-inset-top));
+  padding-right: max(var(--edge), env(safe-area-inset-right));
+  padding-bottom: max(var(--edge), env(safe-area-inset-bottom));
+  padding-left: max(var(--edge), env(safe-area-inset-left));
 
   @variant flat {
-    grid-template-areas: "strip header" "chart controls" "next controls";
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    grid-template-columns: minmax(0, 1fr) 13rem;
+    --edge: 0.75rem;
+  }
+
+  @variant tiny {
+    --edge: 0.75rem;
+  }
+
+  @variant tall {
+    --edge: 1.5rem;
   }
 
   @variant desk {
-    grid-template-areas: "header header" "strip strip" "chart next" "controls controls";
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
-    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+    --edge: 1.5rem;
+  }
+}
+
+/*
+ * El modo en vivo entra entero en la pantalla, sin deslizar. Los altos son fijos para cada equipo: si
+ * cambiaran tocando, la letra se acomodaría de nuevo en plena canción.
+ */
+@utility live {
+  --head: 3.5rem;
+  --controls: 9.75rem;
+  /* Las filas del mapa: la más alta que puede ser, cuánto se reparten entre todas y la más baja. */
+  --row-most: 3.625rem;
+  --rows-room: 9.5rem;
+  --row-least: 2rem;
+  --gap: 0.375rem;
+
+  display: grid;
+  gap: 0.75rem;
+  grid-template-areas: "top" "map" "panel" "controls";
+  grid-template-rows: auto auto minmax(0, 1fr) var(--controls);
+  grid-template-columns: minmax(0, 1fr);
+
+  @variant sm {
+    --row-most: 4.5rem;
+    --rows-room: 7rem;
+    --row-least: 2.5rem;
+    --gap: 0.25rem;
+  }
+
+  @variant tight {
+    --head: 3.125rem;
+    --controls: 7.625rem;
+    --row-most: 2.875rem;
+    --rows-room: 8rem;
+    --row-least: 1.875rem;
+    gap: 0.5rem;
+  }
+
+  @variant tiny {
+    --head: 2.75rem;
+    --controls: 6.625rem;
+    --row-most: 2.5rem;
+    --rows-room: 7rem;
+    --row-least: 1.75rem;
+  }
+
+  @variant flat {
+    --head: 2.75rem;
+    --row-most: 5.25rem;
+    --rows-room: 5.25rem;
+    --row-least: 1.75rem;
+    gap: 0.5rem;
+    grid-template-areas: "map top" "panel controls";
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 14.5rem;
+  }
+
+  @variant tall {
+    --controls: 11.25rem;
+    --row-most: 5.25rem;
+    --rows-room: 7.5rem;
+    --row-least: 2.75rem;
+    grid-template-areas: "top" "map" "panel" "next" "controls";
+    grid-template-rows: auto auto minmax(0, 1fr) 15rem var(--controls);
+  }
+
+  /* Una notebook es ancha pero baja: todo se achica un poco para dejarle lugar a la letra. */
+  @variant desk {
+    --head: clamp(3.25rem, 10dvh, 5.25rem);
+    --controls: clamp(4rem, 11dvh, 5.75rem);
+    --row-most: clamp(3.75rem, 13dvh, 6.75rem);
+    --rows-room: clamp(5.5rem, 17dvh, 8.5rem);
+    --row-least: 2.5rem;
+    gap: clamp(0.625rem, 2dvh, 1rem);
+    grid-template-areas: "top top" "map map" "panel next" "controls controls";
+    grid-template-rows: auto auto minmax(0, 1fr) var(--controls);
+    grid-template-columns: minmax(0, 1fr) clamp(17rem, 28%, 24rem);
+  }
+
+  /* Con la canción sin cargar hay un solo botón. */
+  &[data-closed] {
+    --controls: max-content;
+  }
+
+  /* La mezcla y los pads usan también el lugar de lo que sigue. */
+  &:not([data-panel="chart"]) {
+    @variant tall {
+      grid-template-areas: "top" "map" "panel" "panel" "controls";
+    }
+
+    @variant desk {
+      grid-template-areas: "top top" "map map" "panel panel" "controls controls";
+    }
+  }
+}
+
+/* Cuantas más filas tiene el mapa, más bajas son. `--rows` lo pone `live/song-map.tsx`. */
+@utility map-rows {
+  --row: clamp(var(--row-least), var(--rows-room) / var(--rows), var(--row-most));
+  /* Qué tan alta quedó, de 0 a 1: con más alto, más aire entre el nombre y el borde. */
+  --air: calc(var(--row) / 5rem);
+  height: calc(var(--rows) * var(--row) + (var(--rows) - 1) * var(--gap));
+}
+
+/* Las partes para elegir: con más lugar que el mapa, son más altas y se aciertan mejor. */
+@utility palette {
+  --row-most: 5.5rem;
+  --rows-room: 17rem;
+  --row-least: 3rem;
+  --gap: 0.5rem;
+
+  @variant low {
+    --row-most: 4rem;
+    --rows-room: 9rem;
+    --row-least: 2.75rem;
+  }
+}
+
+/* Una tecla apagada, con la luz de arriba. */
+@utility key {
+  background: linear-gradient(#22262c, #1a1d22);
+  color: var(--color-ink);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.09),
+    0 1px 0 black;
+}
+
+/* La misma, encendida. */
+@utility key-lit {
+  background: var(--tone);
+  color: var(--color-dark);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.4),
+    0 0 1.75rem color-mix(in oklab, var(--tone) 42%, transparent);
+}
+
+/* Una parte de la canción, como un clip de un programa de grabación. */
+@utility clip {
+  background: color-mix(in oklab, var(--tone) 15%, var(--color-ground));
+  color: color-mix(in oklab, var(--tone) 62%, white);
+
+  &[data-wide][data-past] {
+    background: color-mix(in oklab, var(--tone) 9%, var(--color-ground));
+    color: color-mix(in oklab, var(--tone) 45%, var(--color-soft));
+  }
+
+  &[aria-current] {
+    background: var(--tone);
+    color: var(--color-dark);
+    font-weight: 700;
+    box-shadow: 0 0 1.625rem color-mix(in oklab, var(--tone) 42%, transparent);
+
+    /* Con lugar para la canción entera, por dónde va lo dice la aguja. */
+    &[data-wide] {
+      background: color-mix(in oklab, var(--tone) 30%, var(--color-ground));
+      color: white;
+      box-shadow: none;
+    }
+  }
+}
+
+/*
+ * Lo que ya sonó. `--done` va de 0 a 1 y lo mueve `ui/use-progress.ts` en cada cuadro. Se recorta un
+ * poco más afuera, porque la punta de cada rayita sobresale.
+ */
+@utility played {
+  clip-path: inset(-4px calc(100% - var(--done, 0) * 100%) -4px -4px);
+}
+
+/* La aguja: se corre todo su ancho. */
+@utility playhead {
+  transform: translateX(calc(var(--done, 0) * 100%));
+}
+
+@utility filled {
+  transform: scaleX(var(--done, 0));
+  transform-origin: left;
+}
+
+/* Se desliza sin mostrar la barra: en la consola taparía los nombres. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
   }
 }

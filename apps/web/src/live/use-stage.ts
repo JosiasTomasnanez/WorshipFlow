@@ -4,31 +4,77 @@ import type { Deck } from "../audio/deck";
 import { explain } from "../audio/explain";
 import { Pad } from "../audio/pad";
 import type { Song } from "../song/demo";
-import { type Channel, Stage } from "./stage";
+import { type Mix, savedMix, saveMix } from "./mix";
+import { Stage } from "./stage";
 
 /** Consigue las pistas y deja la canción lista. */
 export type LoadDeck = (
   context: AudioContext,
   song: Song,
-  onProgress: (text: string) => void,
+  onProgress: (progress: Loading) => void,
   signal: AbortSignal,
 ) => Promise<Deck>;
 
+export interface Loading {
+  text: string;
+  /** De 0 a 1, si se sabe. */
+  done?: number;
+}
+
+/** Lo que sigue abierto aunque cambie el orden de la canción: así el pad no se corta. */
+interface Sound {
+  context: AudioContext;
+  pad: Pad;
+}
+
+/** Abre la canción cuando se prende el sonido, y la vuelve a abrir si es otra. */
 export function useStage(song: Song, load: LoadDeck) {
+  const [sound, setSound] = useState<Sound | null>(null);
   const [stage, setStage] = useState<Stage | null>(null);
-  const [channels, setAll] = useState<Channel[]>([]);
-  const [loading, setLoading] = useState<string | null>(null);
+  const [mix, setMix] = useState<Mix>(() => savedMix(song));
+  const [loading, setLoading] = useState<Loading | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const release = useRef<(() => void) | null>(null);
-  const leaving = useRef(new AbortController());
+  const chosen = useRef(mix);
+  chosen.current = mix;
+
+  /** Tiene que responder a un toque: si no, el navegador no lo deja sonar. */
+  const open = () => {
+    if (sound) return;
+    const context = openAudio(song.timeline.sampleRate);
+    setSound({ context, pad: new Pad(context) });
+  };
+
+  useEffect(() => () => void sound?.context.close(), [sound]);
 
   useEffect(() => {
-    leaving.current = new AbortController();
-    return () => {
-      leaving.current.abort();
-      release.current?.();
+    if (!sound) return;
+    const { context, pad } = sound;
+    const leaving = new AbortController();
+    const { signal } = leaving;
+    let deck: Deck | null = null;
+    const start = async () => {
+      setProblem(null);
+      setLoading({ text: "Cargando" });
+      try {
+        const next = await load(context, song, (now) => !signal.aborted && setLoading(now), signal);
+        if (signal.aborted) return next.close();
+        deck = next;
+        setStage(new Stage(song, next, pad, chosen.current));
+      } catch (error) {
+        if (signal.aborted) return;
+        setProblem(explain(error));
+        setSound(null);
+      }
+      setLoading(null);
     };
-  }, []);
+    void start();
+    return () => {
+      leaving.abort();
+      // Suelta la memoria antes de que la próxima la necesite.
+      deck?.close();
+      setStage(null);
+    };
+  }, [sound, song, load]);
 
   // Una llamada o un aviso pueden dejar el audio en pausa: el próximo toque lo despierta.
   useEffect(() => {
@@ -42,34 +88,16 @@ export function useStage(song: Song, load: LoadDeck) {
     };
   }, [stage]);
 
-  const open = useCallback(async () => {
-    // Va antes que cualquier espera: el navegador solo deja sonar si responde a un toque.
-    const context = openAudio(song.timeline.sampleRate);
-    const { signal } = leaving.current;
-    setProblem(null);
-    setLoading("Cargando");
-    try {
-      const deck = await load(context, song, setLoading, signal);
-      release.current = () => {
-        deck.close();
-        void context.close();
-      };
-      if (signal.aborted) return release.current();
-      const ready = new Stage(song, deck, new Pad(context));
-      setAll(ready.channels());
-      setStage(ready);
-    } catch (error) {
-      void context.close();
-      setProblem(explain(error));
-    } finally {
-      setLoading(null);
-    }
-  }, [song, load]);
+  const mixer = useCallback(
+    (next: Mix) => {
+      stage?.setMix(next);
+      setMix(next);
+      saveMix(next);
+    },
+    [stage],
+  );
 
-  const setChannels = (next: Channel[]) => {
-    for (const channel of next) stage?.setChannel(channel);
-    setAll(next);
-  };
-
-  return { stage, channels, setChannels, loading, problem, open };
+  // Al cambiar de canción, la anterior todavía está un instante.
+  const ready = stage?.song === song ? stage : null;
+  return { stage: ready, mix, setMix: mixer, loading, problem, open };
 }

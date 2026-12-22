@@ -23,13 +23,15 @@ export const FILLED = 4;
 export const WAKE = 16;
 export const SEQUENCE = 17;
 export const STATUS = 18;
-export const STATUS_WORDS = 9;
+export const STATUS_WORDS = 11;
 /** Veces que el motor se cayó y hubo que levantarlo. */
-export const CRASHES = 27;
+export const CRASHES = STATUS + STATUS_WORDS;
 /** Lo menos que llegó a haber guardado, en cuadros. */
-export const LOWEST_MARGIN = 28;
-const TIME_BYTES = 120;
-const LEVELS_BYTES = 128;
+export const LOWEST_MARGIN = CRASHES + 1;
+const WORDS = LOWEST_MARGIN + 1;
+/** La hora ocupa el doble, y tiene que empezar en un casillero par. */
+const TIME_BYTES = Math.ceil(WORDS / 2) * 8;
+const LEVELS_BYTES = TIME_BYTES + 8;
 
 export interface SharedBuffers {
   control: ArrayBufferLike;
@@ -57,7 +59,7 @@ export function allocate(
   return { control, audio, stems, outputs };
 }
 
-export const words = (buffers: SharedBuffers) => new Int32Array(buffers.control, 0, 30);
+export const words = (buffers: SharedBuffers) => new Int32Array(buffers.control, 0, WORDS);
 export const clock = (buffers: SharedBuffers) => new Float64Array(buffers.control, TIME_BYTES, 1);
 export const meters = (buffers: SharedBuffers) => new Float32Array(buffers.control, LEVELS_BYTES);
 
@@ -69,6 +71,8 @@ export interface Status {
   phase: Phase;
   /** Cuadro de la canción. */
   position: number;
+  /** Por dónde se entró. Hasta llegar ahí suena la cuenta, o lo que se adelanta de esa parte. */
+  entry: number;
   /** Puede empezar a sonar ya. */
   ready: boolean;
   /** Salto pedido, y cuántos cuadros faltan si ya se sabe. */
@@ -77,6 +81,8 @@ export interface Status {
   looping: number | null;
   /** Está bajando el volumen para terminar. */
   ending: boolean;
+  /** Las pistas de la banda están bajas, o bajando. El click sigue. */
+  lowered: boolean;
   /** Veces que faltó audio. */
   dropouts: number;
   /** Hora del reloj de audio a la que corresponde `position`. */
@@ -85,25 +91,51 @@ export interface Status {
 
 const orNull = (value: number) => (value < 0 ? null : value);
 
+/** En el orden en que los escribe el motor. */
+type StatusWords = [
+  phase: number,
+  position: number,
+  ready: number,
+  target: number,
+  lead: number,
+  looped: number,
+  looping: number,
+  ending: number,
+  dropouts: number,
+  lowered: number,
+  entry: number,
+];
+
 /** Lee el estado, o `null` si justo se estaba escribiendo. */
 export function readStatus(buffers: SharedBuffers): Status | null {
   const control = words(buffers);
   for (let attempt = 0; attempt < 8; attempt++) {
     const before = Atomics.load(control, SEQUENCE);
     if (before % 2 !== 0) continue;
-    const [phase, position, ready, target, lead, looped, looping, ending, dropouts] = control.slice(
-      STATUS,
-      STATUS + STATUS_WORDS,
-    ) as unknown as [number, number, number, number, number, number, number, number, number];
+    const [
+      phase,
+      position,
+      ready,
+      target,
+      lead,
+      looped,
+      looping,
+      ending,
+      dropouts,
+      lowered,
+      entry,
+    ] = [...control.slice(STATUS, STATUS + STATUS_WORDS)] as StatusWords;
     const time = clock(buffers)[0] ?? 0;
     if (Atomics.load(control, SEQUENCE) !== before) continue;
     return {
       phase: PHASES[phase] ?? "stopped",
       position,
+      entry,
       ready: ready === 1,
       pending: target < 0 ? null : { target, lead: orNull(lead), looped: looped === 1 },
       looping: orNull(looping),
       ending: ending === 1,
+      lowered: lowered === 1,
       dropouts,
       time,
     };
@@ -128,26 +160,53 @@ export type Command =
   | { type: "cancelJump" }
   | { type: "loop"; section: number | null }
   | { type: "stem"; stem: number; gain: number; route: Route }
-  | { type: "click"; gain: number; route: Route };
+  | { type: "click"; gain: number; route: Route }
+  | { type: "master"; gain: number }
+  /** Una guía sigue sonando con la banda baja, igual que el click. */
+  | { type: "guide"; stem: number }
+  | { type: "band"; lowered: boolean; fade: number };
 
 export interface Beat {
   frame: number;
   downbeat: boolean;
 }
 
-/** Lo que el motor necesita saber de una canción. Todo en cuadros. */
+/** Dónde empieza una sección, y cuántos cuadros antes ya se la oye. */
+export interface Entry {
+  start: number;
+  early: number;
+}
+
+/** Desde el cuadro `at`, la canción suena como lo que está grabado desde `from`. */
+export interface Cut {
+  at: number;
+  from: number;
+}
+
+/** Lo que hace falta saber de una canción para tocarla. Todo en cuadros. */
 export interface Timeline {
   sampleRate: number;
   length: number;
   beats: readonly Beat[];
-  /** Dónde empieza cada sección. */
-  sections: readonly number[];
+  sections: readonly Entry[];
+  /** De qué lugar de lo grabado sale cada tramo. Tal como se grabó, es uno solo. */
+  cuts: readonly Cut[];
+  /** Desde acá se va apagando hasta el final, si la grabación no termina ahí. */
+  fadeFrom: number;
 }
 
-/** Las marcas de la canción, como las lee `load` del lado de Rust. */
+/** En qué orden se toca lo grabado, como lo lee `open` del lado de Rust. */
+export function encodeOrder({ cuts, fadeFrom, length }: Timeline): Int32Array {
+  return Int32Array.from([fadeFrom, length, ...cuts.flatMap(({ at, from }) => [at, from])]);
+}
+
+/**
+ * Las marcas de la canción, como las lee `load` del lado de Rust. Con muchos tempos caen entre dos
+ * cuadros: van al más cercano, que es lo mismo que hace `Deck.jump`.
+ */
 export function encodeMarks({ beats, sections }: Timeline): Int32Array {
   return Int32Array.from([
-    ...beats.map(({ frame, downbeat }) => frame * 2 + Number(downbeat)),
-    ...sections,
+    ...beats.map(({ frame, downbeat }) => Math.round(frame) * 2 + Number(downbeat)),
+    ...sections.flatMap(({ start, early }) => [Math.round(start), Math.round(early)]),
   ]);
 }

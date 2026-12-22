@@ -15,4 +15,4 @@ mod song;
 
 pub use engine::{Engine, Feed, Pending, Phase, Rest, Status, DECKS, READY_FRAMES};
 pub use mixer::Route;
-pub use song::{Beat, Song, When};
+pub use song::{Beat, Section, Song, When};

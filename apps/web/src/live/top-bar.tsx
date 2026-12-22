@@ -1,0 +1,85 @@
+import { ArrowLeft, ChevronDown, SlidersVertical, TextInitial, Waves } from "lucide-react";
+import { type Notation, spell } from "../song/chords";
+import type { Song } from "../song/demo";
+import { Tabs } from "../ui/tabs";
+import { minutes } from "../ui/time";
+
+export type Panel = "chart" | "mix" | "pads";
+
+const PANELS = [
+  { id: "chart", name: "Letra", icon: TextInitial },
+  { id: "mix", name: "Mezcla", icon: SlidersVertical },
+  { id: "pads", name: "Pads", icon: Waves },
+] as const;
+
+interface TopBarProps {
+  song: Song;
+  notation: Notation;
+  seconds: number;
+  /** Una palabra al lado del título, por ejemplo para avisar que es una muestra. */
+  note?: string | undefined;
+  /** Se puede volver al inicio. */
+  back: boolean;
+  panel: Panel;
+  onPanel: (panel: Panel) => void;
+  /** Hay algo callado: conviene saberlo sin entrar a la mezcla. */
+  hushed: boolean;
+  onDetails: () => void;
+}
+
+export function TopBar(props: TopBarProps) {
+  const { song, notation, seconds, note, back, panel, onPanel, hushed, onDetails } = props;
+  const length = (song.sections.at(-1)?.end ?? 0) / song.timeline.sampleRate;
+  return (
+    <header className="flex min-w-0 items-center gap-2 [grid-area:top] flat:flex-wrap flat:gap-y-1.5 desk:gap-4">
+      {back && (
+        <a
+          href="#inicio"
+          aria-label="Volver al inicio"
+          className="-mr-1 -ml-2.5 grid h-12 w-10 shrink-0 place-items-center rounded-xl flat:h-9"
+        >
+          <ArrowLeft aria-hidden className="size-5.5" />
+        </a>
+      )}
+      <div className="@container relative min-w-0 flex-1 flat:flex flat:min-h-9 flat:items-center flat:justify-between flat:gap-3 desk:flex desk:items-center desk:gap-4">
+        <h1 className="min-w-0 text-xl leading-tight font-semibold tracking-tight flat:text-base desk:text-2xl">
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={onDetails}
+            // Se abre tocando también los datos de abajo.
+            className="flex max-w-full items-center gap-1 after:absolute after:inset-0 after:rounded-lg"
+          >
+            <span className="truncate">{song.title}</span>
+            <ChevronDown aria-hidden className="size-4.5 shrink-0 text-soft" />
+          </button>
+        </h1>
+        <p className="mt-1 flex items-center gap-x-2 overflow-hidden font-mono text-[0.8125rem] leading-none whitespace-nowrap text-soft flat:mt-0 flat:shrink-0 desk:mt-0 desk:shrink-0 desk:text-[0.9375rem]">
+          <span className="font-semibold text-ink desk:rounded-md desk:px-2 desk:py-1.5 desk:inset-ring desk:inset-ring-line">
+            {spell(song.key, notation)}
+          </span>
+          <span className="flat:hidden desk:rounded-md desk:px-2 desk:py-1.5 desk:inset-ring desk:inset-ring-line">
+            {song.tempo}
+            <span className="hidden @min-[10.5rem]:inline"> bpm</span>
+          </span>
+          <span className="hidden desk:inline desk:rounded-md desk:px-2 desk:py-1.5 desk:inset-ring desk:inset-ring-line">
+            {song.beatsPerBar}/4
+          </span>
+          <span className="desk:ml-2 desk:text-xl desk:text-ink">
+            {minutes(seconds)}
+            <span className="text-soft">/{minutes(length)}</span>
+          </span>
+          {note && <span className="hidden font-sans @min-[17rem]:inline">{note}</span>}
+        </p>
+      </div>
+      <Tabs
+        label="Vistas"
+        tabs={PANELS.map((tab) =>
+          tab.id === "mix" ? { ...tab, alert: hushed && "hay algo callado" } : tab,
+        )}
+        value={panel}
+        onChange={onPanel}
+      />
+    </header>
+  );
+}

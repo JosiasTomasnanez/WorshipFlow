@@ -2,7 +2,7 @@
 use std::hint::black_box;
 use std::time::Instant;
 
-use wf_engine::{Beat, Engine, Feed, Rest, Song, When};
+use wf_engine::{Beat, Engine, Feed, Rest, Section, Song, When};
 
 const RATE: u32 = 44_100;
 
@@ -26,7 +26,7 @@ fn main() {
             stems,
             length: i64::from(RATE) * 600,
             beats: (0..1200).map(|n| Beat { frame: n * 22_050, downbeat: n % 4 == 0 }).collect(),
-            sections: vec![0],
+            sections: vec![Section::at(0)],
         };
         let noise = (0..stems * 256).map(|n| ((n * 7919) % 2000) as f32 / 20_000.0 - 0.05);
         let mut feed = Ready(noise.collect());

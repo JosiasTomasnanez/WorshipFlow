@@ -73,6 +73,11 @@ class PhoneTest: XCTestCase {
         button.tap()
     }
 
+    /// Uno que además dice cuánto falta o desde dónde, como «Saltar ya».
+    func button(startingWith name: String) -> XCUIElement {
+        page.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+    }
+
     func see(_ words: String, within seconds: TimeInterval = 20) {
         XCTAssertTrue(text(words).waitForExistence(timeout: seconds), "no apareció «\(words)»")
     }
@@ -121,9 +126,11 @@ final class Online: PhoneTest {
         see("Compás 2 de 4")
         photo("intro")
 
-        // El segundo toque salta en el próximo compás, sin esperar a que termine la parte.
+        // Un toque espera a que termine la parte. «Saltar ya» va en el próximo compás.
         tap("Verso 2")
-        tap("Verso 2")
+        let jump = button(startingWith: "Saltar ya")
+        XCTAssertTrue(jump.waitForExistence(timeout: 5), "no ofrece saltar ya")
+        jump.tap()
         see("Compás 2 de 8")
         photo("verso")
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -137,12 +144,40 @@ final class Online: PhoneTest {
         tap("Coro")
         see("Compás 2 de 8")
         photo("coro")
-        tap("Sonido")
+        tap("Mezcla", as: .switch)
         tap("Click a la izquierda, banda a la derecha", as: .switch)
-        photo("sonido")
-        tap("Cerrar")
+        photo("mezcla")
+        tap("Pads", as: .switch)
+        photo("pads")
+        tap("Letra", as: .switch)
         tap("Terminar")
-        XCTAssertTrue(page.buttons["Empezar"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(button(startingWith: "Empezar").waitForExistence(timeout: 20))
+    }
+
+    /// Otro orden abre de nuevo los mismos archivos y los lee salteados.
+    func testArrangement() {
+        openInSafari("pianista")
+        tap("Cargar la canción")
+        tap("Orden", within: 120)
+        tap("Una vez más")
+        photo("orden")
+        tap("Partes", as: .switch)
+        // Al elegirla, la lista baja sola hasta sus compases.
+        tap("Coro")
+        tap("Compás 17")
+        let cut = button(startingWith: "Cortar acá")
+        XCTAssertTrue(cut.waitForExistence(timeout: 5), "no ofrece cortar")
+        cut.tap()
+        photo("partes")
+        tap("Escuchar")
+        see("Parar", within: 60)
+        tap("Parar")
+        tap("Listo")
+        tap("Empezar", within: 60)
+        see("Compás 2 de 4")
+        photo("otro orden")
+        // La intro va dos veces y la segunda empieza sola.
+        see("vez 2 de 2")
     }
 
     /// La agrega a la pantalla de inicio, que es como se recomienda usarla.

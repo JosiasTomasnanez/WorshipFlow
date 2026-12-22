@@ -10,7 +10,7 @@ use std::sync::Arc;
 use wf_decode::{DecodeError, Source};
 use wf_demo::{Demo, SAMPLE_RATE};
 use wf_encode::{FlacWriter, Sink};
-use wf_feeder::{Feeder, Rings};
+use wf_feeder::{Cut, Feeder, Order, Rings};
 
 // Los tamaños y lugares van como `f64`, que llega exacto hasta archivos de miles de terabytes.
 #[link(wasm_import_module = "files")]
@@ -82,8 +82,26 @@ impl Rings for Shared {
 }
 
 thread_local! {
+    static ORDER: RefCell<Vec<i32>> = const { RefCell::new(Vec::new()) };
     static FEEDER: RefCell<Option<Feeder>> = const { RefCell::new(None) };
     static DEMO: RefCell<Option<Demo>> = const { RefCell::new(None) };
+}
+
+/// Reserva lugar para escribir en qué orden se toca, antes de llamar a [`open`]: primero entre qué
+/// cuadros se va apagando, y después los cortes, con sus dos cuadros cada uno.
+#[no_mangle]
+pub extern "C" fn order(count: u32) -> *mut i32 {
+    ORDER.with_borrow_mut(|order| {
+        *order = vec![0; count as usize];
+        order.as_mut_ptr()
+    })
+}
+
+fn chosen_order() -> Order {
+    let numbers: Vec<i64> = ORDER.take().into_iter().map(i64::from).collect();
+    let [start, end, cuts @ ..] = numbers.as_slice() else { return Order::default() };
+    let cuts = cuts.chunks_exact(2).map(|cut| Cut { at: cut[0], from: cut[1] }).collect();
+    Order::new(cuts, *start..*end)
 }
 
 /// Abre las pistas `0..count`. Devuelve 0 si salió bien; si no, el número de la primera que falló
@@ -91,7 +109,7 @@ thread_local! {
 #[no_mangle]
 pub extern "C" fn open(count: u32) -> u32 {
     let sources = (0..count).map(|file| Arc::new(File(file)) as Arc<dyn Source>).collect();
-    match Feeder::open(sources) {
+    match Feeder::open(sources, chosen_order()) {
         Ok(feeder) => {
             FEEDER.set(Some(feeder));
             0

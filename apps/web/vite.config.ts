@@ -43,8 +43,8 @@ export default defineConfig({
         description: "Pistas, click y letra para tocar en vivo, también sin internet.",
         lang: "es-AR",
         display: "standalone",
-        background_color: "#00292e",
-        theme_color: "#00292e",
+        background_color: "#101215",
+        theme_color: "#101215",
         icons: [
           { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "/icon-512.png", sizes: "512x512", type: "image/png" },

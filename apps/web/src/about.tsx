@@ -3,7 +3,12 @@ import { demoSong } from "./song/demo";
 import { BackLink } from "./ui/back-link";
 
 const Link = ({ href, children }: { href: string; children: ReactNode }) => (
-  <a href={href} target="_blank" rel="noreferrer" className="text-bright underline">
+  <a
+    href={href}
+    target="_blank"
+    rel="noreferrer"
+    className="font-medium text-ink underline decoration-soft underline-offset-4"
+  >
     {children}
   </a>
 );
@@ -18,7 +23,9 @@ export function About() {
     <main className="min-h-dvh bg-ground">
       <div className="screen-pad mx-auto max-w-3xl space-y-8">
         <BackLink />
-        <h1 className="text-4xl font-bold sm:text-5xl">Acerca de WorshipFlow</h1>
+        <h1 className="text-4xl leading-[1.05] font-bold tracking-[-0.035em] sm:text-5xl">
+          Acerca de WorshipFlow
+        </h1>
         <section className="max-w-prose space-y-3 text-lg text-soft">
           <p>
             Reproductor de pistas para tocar en vivo, pensado para una iglesia. Es software libre:
@@ -30,7 +37,7 @@ export function About() {
           </p>
         </section>
         <section className="max-w-prose space-y-3 text-lg text-soft">
-          <h2 className="text-2xl font-bold text-ink">Basado en LibreTracks</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-ink">Basado en LibreTracks</h2>
           <p>
             Based on <Link href="https://github.com/otonielpv/LibreTracks">LibreTracks</Link> by
             Otoniel Pérez Velarde.
@@ -41,7 +48,7 @@ export function About() {
           </p>
         </section>
         <section className="max-w-prose space-y-3 text-lg text-soft">
-          <h2 className="text-2xl font-bold text-ink">La canción de ejemplo</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-ink">La canción de ejemplo</h2>
           <p>
             «{song.title}». {song.credits} Los instrumentos los genera la propia app; no se usa
             ninguna grabación.

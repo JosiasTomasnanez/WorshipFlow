@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { LiveScreen } from "../src/live/live-screen";
-import type { LoadDeck } from "../src/live/use-stage";
+import type { LoadDeck, Loading } from "../src/live/use-stage";
 import { demoSong, type Song } from "../src/song/demo";
 import { InlinePlayer } from "./inline-player";
 import "../src/styles.css";
@@ -13,26 +13,46 @@ const song: Song = {
   stems: GROUPS.map((kind) => ({ id: kind, name: kind, kind })),
 };
 
-const load: LoadDeck = async (context, { timeline, stems }, onProgress) => {
+async function download({ stems }: Song, onProgress: (progress: Loading) => void) {
+  const sizes: number[] = [];
   let received = 0;
-  const files = await Promise.all(
+  return Promise.all(
     stems.map(async ({ id }) => {
       const response = await fetch(`./audio/${id}.mp3`);
       if (!response.ok || !response.body) throw new Error(`no se pudo descargar ${id}`);
+      sizes.push(Number(response.headers.get("content-length")));
       const chunks: Uint8Array[] = [];
       const reader = response.body.getReader();
       for (let part = await reader.read(); !part.done; part = await reader.read()) {
         chunks.push(part.value);
         received += part.value.length;
-        onProgress(`Descargando, ${(received / 1e6).toFixed(1).replace(".", ",")} MB`);
+        const total =
+          sizes.length === stems.length ? sizes.reduce((sum, size) => sum + size, 0) : 0;
+        onProgress({
+          text: `Descargando, ${(received / 1e6).toFixed(1).replace(".", ",")} MB`,
+          ...(total > 0 && { done: Math.min(1, received / total) }),
+        });
       }
       return new Uint8Array(await new Blob(chunks as BlobPart[]).arrayBuffer());
     }),
   );
-  onProgress("Preparando");
-  return InlinePlayer.open(context, timeline, files);
+}
+
+/** Se bajan una sola vez. Con otro orden la canción se abre de nuevo, pero los archivos son los mismos. */
+let files: Promise<Uint8Array[]> | null = null;
+
+const load: LoadDeck = async (context, song, onProgress) => {
+  files ??= download(song, onProgress);
+  try {
+    const stems = await files;
+    onProgress({ text: "Preparando", done: 1 });
+    return await InlinePlayer.open(context, song.timeline, stems);
+  } catch (error) {
+    files = null;
+    throw error;
+  }
 };
 
 createRoot(document.getElementById("root") as HTMLElement).render(
-  <LiveScreen song={song} load={load} note="Es una muestra" />,
+  <LiveScreen song={song} load={load} note="Muestra" />,
 );

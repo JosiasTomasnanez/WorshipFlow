@@ -1,99 +1,87 @@
-import { X } from "lucide-react";
-import { type Notation, plain, spell } from "../song/chords";
+import { type Notation, spell } from "../song/chords";
 import type { Section, Song } from "../song/demo";
-import { press } from "../ui/press";
-import { Chart } from "./chart";
+import { Lyrics } from "./chart";
 import type { View } from "./look";
-import type { Stage } from "./stage";
 
 interface NextUpProps {
   song: Song;
   view: View;
-  stage: Stage | null;
   notation: Notation;
 }
 
-/**
- * Lo que viene, con su color, para prepararse antes de llegar. En una pantalla grande entra también
- * su letra.
- */
-export function NextUp({ song, view, stage, notation }: NextUpProps) {
-  const { mode, next, queued, repeating } = view;
-  const section = mode === "padOnly" || next === null ? undefined : song.sections[next];
-  const title = section
-    ? `${repeating ? "Al dejar de repetir," : "Sigue"} ${section.name}`
-    : mode === "padOnly"
-      ? "Tocá una parte y vuelven a entrar"
-      : "Después de esto termina";
+function heading({ mode, queued, section, repeating }: View): string {
+  if (mode === "padOnly" || mode === "waiting" || mode === "paused") return "Después sigue";
+  if (queued?.section === section) return "Una vez más";
+  if (queued?.soon) return queued.beats === null ? "Salta a" : `En ${queued.beats} salta a`;
+  if (queued) return "Al terminar salta a";
+  return repeating ? "Al dejar de repetir" : "Sigue";
+}
 
+/** Lo que viene, con su color y su letra, para prepararse antes de llegar. Solo donde entra. */
+export function NextUp({ song, view, notation }: NextUpProps) {
+  const section = view.next === null ? null : (song.sections[view.next] as Section);
+  // Una parte sin letra ocupa poco: alcanza el lugar para adelantar también la siguiente.
+  const after = section?.lines.length === 0 ? song.sections[(view.next as number) + 1] : undefined;
   return (
-    <aside
-      data-tone={section?.kind ?? "ending"}
-      className="grid min-h-0 [grid-area:next] desk:grid-rows-[auto_1fr] desk:gap-3 desk:overflow-hidden desk:rounded-2xl desk:bg-ground desk:p-3"
-    >
-      {section && queued ? (
-        <Queued section={section} queued={queued} stage={stage} notation={notation} />
+    <aside className="hidden min-h-0 flex-col overflow-hidden rounded-[1.125rem] bg-deep inset-ring inset-ring-line [grid-area:next] tall:flex desk:flex">
+      {section ? (
+        <Preview section={section} heading={heading(view)} notation={notation} fill={!after} />
       ) : (
-        <p className="flex min-h-14 flex-col justify-center rounded-xl bg-raised px-4 py-2 flat:min-h-10 flat:py-1 tight:min-h-10 tight:py-1">
-          <span className="truncate text-lg leading-tight font-bold text-bright">{title}</span>
-          {section && (
-            <span className="truncate text-sm text-soft flat:hidden tight:hidden desk:hidden">
-              {preview(section, notation)}
-            </span>
-          )}
-        </p>
+        <Heading name="termina" kind="ending">
+          Después de esto
+        </Heading>
       )}
-      {section && (
-        <div className="hidden min-h-0 text-soft desk:grid">
-          <Chart section={section} notation={notation} largest={34} />
-        </div>
-      )}
+      {after && <Preview section={after} heading="Y después" notation={notation} fill />}
     </aside>
   );
 }
 
-const preview = (section: Section, notation: Notation) =>
-  section.lines[0]
-    ? plain(section.lines[0])
-    : section.chords
-        .flatMap((bar) => bar.split(" "))
-        .map((chord) => spell(chord, notation))
-        .join("  ");
-
-interface QueuedProps {
+interface PreviewProps {
   section: Section;
-  queued: NonNullable<View["queued"]>;
-  stage: Stage | null;
+  heading: string;
   notation: Notation;
+  /** Ocupa todo el lugar que queda. */
+  fill: boolean;
 }
 
-/** El salto que se pidió: cuándo llega, cómo adelantarlo y cómo arrepentirse. */
-function Queued({ section, queued, stage, notation }: QueuedProps) {
-  const { soon, beats } = queued;
+function Preview({ section, heading, notation, fill }: PreviewProps) {
   return (
-    <div className="flex gap-2">
-      <button
-        type="button"
-        {...press(() => stage?.goTo(queued.section))}
-        className="min-h-14 min-w-0 flex-1 rounded-xl bg-bright px-4 py-1.5 text-left text-ground flat:min-h-10 tight:min-h-10"
-      >
-        <span className="block truncate text-lg leading-tight font-bold">
-          {soon
-            ? `Salta a ${section.name}${beats === null ? "" : ` en ${beats}`}`
-            : `Al terminar, salta a ${section.name}`}
-        </span>
-        <span className="block truncate text-sm font-medium flat:hidden tight:hidden">
-          {soon ? preview(section, notation) : "Tocá de nuevo para saltar ya"}
-        </span>
-      </button>
-      <button
-        type="button"
-        aria-label="Cancelar el salto"
-        {...press(() => stage?.cancelJump())}
-        className="grid w-14 shrink-0 place-items-center rounded-xl bg-raised"
-      >
-        <X aria-hidden className="size-6" />
-      </button>
+    <div
+      data-tone={section.kind}
+      className={`flex min-h-0 flex-col not-first:border-t not-first:border-line ${fill ? "flex-1" : ""}`}
+    >
+      <Heading name={section.name} kind={section.kind}>
+        {heading}
+      </Heading>
+      <div className="flex min-h-0 flex-1 flex-col px-6 pt-1 pb-4 tall:pb-2">
+        {section.lines.length > 0 ? (
+          <Lyrics section={section} notation={notation} largest={26} />
+        ) : (
+          <p className="flex flex-wrap gap-x-[1em] gap-y-1 pt-3 font-mono text-2xl font-semibold text-ink/65 tall:text-xl">
+            {section.chords.map((names, bar) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: los compases no cambian de lugar.
+              <span key={bar}>
+                {names
+                  .split(" ")
+                  .map((name) => spell(name, notation))
+                  .join(" ")}
+              </span>
+            ))}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
+
+const Heading = ({ name, kind, children }: { name: string; kind: string; children: string }) => (
+  <h3
+    data-tone={kind}
+    className="flex flex-wrap items-baseline gap-x-2.5 border-b border-line px-6 py-4 text-lg leading-tight font-medium text-soft tall:py-2.5 tall:text-base"
+  >
+    {children}
+    <span className="text-[1.75rem] leading-tight font-bold tracking-[-0.03em] text-bright tall:text-2xl">
+      {name}
+    </span>
+  </h3>
+);

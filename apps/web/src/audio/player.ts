@@ -7,6 +7,7 @@ import {
   CAPACITY,
   type Command,
   CRASHES,
+  encodeOrder,
   LOWEST_MARGIN,
   type SharedBuffers,
   type Timeline,
@@ -39,6 +40,18 @@ function takeSpare(stems: number): ArrayBufferLike | undefined {
   const taken = spare;
   spare = null;
   return taken;
+}
+
+const equipped = new WeakMap<AudioContext, Promise<void>>();
+
+/** Le enseña a una salida de audio a usar el motor. Con una vez alcanza para todas sus canciones. */
+function equip(context: AudioContext): Promise<void> {
+  const known = equipped.get(context);
+  if (known) return known;
+  const added = context.audioWorklet.addModule(workletUrl);
+  equipped.set(context, added);
+  added.catch(() => equipped.delete(context));
+  return added;
 }
 
 /** Suelta los archivos. Si el lector no contesta podría seguir escribiendo: su memoria no se usa. */
@@ -80,12 +93,12 @@ export class Player extends Deck {
     try {
       const [wasm] = await Promise.all([
         fetch(wasmUrl).then((response) => response.arrayBuffer()),
-        context.audioWorklet.addModule(workletUrl),
+        equip(context),
         closing,
       ]);
       const outputs = Math.max(2, context.destination.channelCount);
       buffers = allocate(files.length, outputs, SharedArrayBuffer, takeSpare(files.length));
-      await media.ask({ type: "play", files, buffers });
+      await media.ask({ type: "play", files, order: encodeOrder(timeline), buffers });
       const setup: EngineSetup = { wasm, buffers, timeline };
       const output = new AudioWorkletNode(context, "worshipflow", {
         numberOfInputs: 0,

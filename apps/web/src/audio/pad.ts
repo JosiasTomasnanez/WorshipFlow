@@ -27,12 +27,16 @@ export function tonic(key: string): number {
  * de ningún archivo, así que siempre está listo.
  */
 export class Pad {
+  /** Se prendió a mano: no se va cuando entra la banda. */
+  held = false;
   readonly #context: AudioContext;
   readonly #level: GainNode;
   /** Un camino por cada forma de salir: a los dos lados, solo izquierda y solo derecha. */
   readonly #ways: { stereo: GainNode; left: GainNode; right: GainNode };
   readonly #space: ConvolverNode;
-  #sounding: { envelope: GainNode; oscillators: OscillatorNode[] } | null = null;
+  readonly #meter: AnalyserNode;
+  readonly #samples: Float32Array<ArrayBuffer>;
+  #sounding: { note: number; envelope: GainNode; oscillators: OscillatorNode[] } | null = null;
 
   constructor(context: AudioContext) {
     this.#context = context;
@@ -40,6 +44,9 @@ export class Pad {
     this.#space = context.createConvolver();
     this.#space.buffer = room(context, 3.5);
     this.#space.connect(this.#level);
+    this.#meter = new AnalyserNode(context, { fftSize: 1024 });
+    this.#samples = new Float32Array(this.#meter.fftSize);
+    this.#level.connect(this.#meter);
 
     const mono = () =>
       new GainNode(context, { gain: 0, channelCount: 1, channelCountMode: "explicit" });
@@ -52,8 +59,15 @@ export class Pad {
     sides.connect(context.destination);
   }
 
-  get playing() {
-    return this.#sounding !== null;
+  /** La nota que está sonando, en semitonos desde Do. */
+  get note(): number | null {
+    return this.#sounding?.note ?? null;
+  }
+
+  /** Lo más fuerte que sonó en este instante, para el medidor. */
+  level(): number {
+    this.#meter.getFloatTimeDomainData(this.#samples);
+    return this.#samples.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
   }
 
   setLevel(gain: number, route: Route = STEREO) {
@@ -65,7 +79,8 @@ export class Pad {
     }
   }
 
-  play(key: string, attack = 1.2) {
+  /** Suena `note`, en semitonos desde Do. Si había otra, una se va mientras entra la nueva. */
+  play(note: number, attack = 1.2) {
     this.stop(attack);
     const context = this.#context;
     const now = context.currentTime;
@@ -80,7 +95,7 @@ export class Pad {
     drift.connect(depth).connect(tone.frequency);
     const oscillators = [drift];
 
-    const root = 48 + tonic(key);
+    const root = 48 + note;
     for (const [semitones, level] of VOICES) {
       for (const side of [-1, 1]) {
         const frequency = 440 * 2 ** ((root + semitones - 69) / 12);
@@ -96,7 +111,7 @@ export class Pad {
       }
     }
     for (const oscillator of oscillators) oscillator.start();
-    this.#sounding = { envelope, oscillators };
+    this.#sounding = { note, envelope, oscillators };
   }
 
   /** Se va apagando en `release` segundos, después de esperar `delay`. */

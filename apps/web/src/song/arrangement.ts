@@ -1,0 +1,210 @@
+import type { Beat, Cut, Entry } from "../audio/protocol";
+import { recall, remember } from "../ui/memory";
+import type { Line, Section, SectionKind, Song } from "./demo";
+
+/** Una parte de lo grabado. Llega hasta donde empieza la siguiente. */
+export interface Part {
+  /** Compás en el que empieza, contando desde 0 en toda la grabación. */
+  bar: number;
+  name: string;
+  kind: SectionKind;
+  /** Cuántos golpes antes del compás ya se la oye, si la voz se adelanta. */
+  early: number;
+}
+
+/** Cómo va una canción: por dónde se cortó la grabación y en qué orden se tocan las partes. */
+export interface Arrangement {
+  parts: readonly Part[];
+  /** Qué partes van, una atrás de la otra. La misma puede ir varias veces. */
+  order: readonly number[];
+}
+
+/** Más partes que estas no entran en el mapa de un celu chico. */
+export const LONGEST = 40;
+export const LONGEST_NAME = 24;
+
+const KINDS: readonly [RegExp, SectionKind][] = [
+  [/^(pre|sub)\W*(coro|chorus|estribillo)/i, "prechorus"],
+  [/^(coro|chorus|estribillo)/i, "chorus"],
+  [/^(verso|verse|estrofa)/i, "verse"],
+  [/^(puente|bridge)/i, "bridge"],
+  [/^intro/i, "intro"],
+  [/^(final|fin|salida|outro|ending|tag)\b/i, "ending"],
+];
+
+/** El color sale del nombre. Lo que no se conoce va como una parte instrumental. */
+export const kindOf = (name: string): SectionKind =>
+  KINDS.find(([pattern]) => pattern.test(name.trim()))?.[1] ?? "interlude";
+
+/** Un compás de lo grabado, con lo que hace falta para reconocerlo. */
+export interface Measure {
+  start: number;
+  end: number;
+  chords: string;
+  lines: readonly string[];
+  wave: readonly number[];
+}
+
+export function measures(song: Song): Measure[] {
+  const starts = song.timeline.beats.filter((beat) => beat.downbeat).map((beat) => beat.frame);
+  const end = song.sections.at(-1)?.end ?? 0;
+  return song.sections.flatMap(({ bars, chords, lines, wave }, index) => {
+    const before = song.sections.slice(0, index).reduce((sum, section) => sum + section.bars, 0);
+    return Array.from({ length: bars }, (_, bar) => ({
+      start: starts[before + bar] ?? end,
+      end: starts[before + bar + 1] ?? end,
+      chords: chords[bar] ?? "",
+      lines: lines.filter((line) => line.bar === bar).map((line) => line.text),
+      wave: wave.slice((bar * wave.length) / bars, ((bar + 1) * wave.length) / bars),
+    }));
+  });
+}
+
+/** Las partes y el orden con los que vino la canción. */
+export function recorded(song: Song): Arrangement {
+  let bar = 0;
+  const parts = song.sections.map(({ name, kind, early, bars }) => {
+    const part = { bar, name, kind, early };
+    bar += bars;
+    return part;
+  });
+  return { parts, order: parts.map((_, part) => part) };
+}
+
+const same = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
+
+export const sameArrangement = (one: Arrangement, other: Arrangement) =>
+  same(one.order, other.order) && same(one.parts, other.parts);
+
+/** La grabación tal cual, pero separada en otras partes. */
+export function recut(song: Song, parts: readonly Part[]): Song {
+  if (same(parts, recorded(song).parts)) return song;
+  const all = measures(song);
+  const sections = parts.map(({ bar, name, kind, early }, index): Section => {
+    const own = all.slice(bar, parts[index + 1]?.bar);
+    return {
+      name,
+      kind,
+      early,
+      start: own[0]?.start ?? 0,
+      end: own.at(-1)?.end ?? 0,
+      bars: own.length,
+      // Un renglón va con la parte donde empieza, aunque el corte lo agarre por la mitad.
+      lines: own.flatMap(({ lines }, at) => lines.map((text): Line => ({ text, bar: at }))),
+      chords: own.map((measure) => measure.chords),
+      wave: own.flatMap((measure) => measure.wave),
+    };
+  });
+  const entries = sections.map(
+    (section, index): Entry => ({
+      start: section.start,
+      early: pickup(song, section, sections[index - 1]),
+    }),
+  );
+  return { ...song, sections, timeline: { ...song.timeline, sections: entries } };
+}
+
+/**
+ * La canción como se la va a tocar. Los archivos no cambian: `cuts` le dice al lector de dónde sacar
+ * cada tramo, y para todo lo demás es una canción como cualquiera.
+ */
+export function arrange(song: Song, { parts, order }: Arrangement): Song {
+  const source = recut(song, parts);
+  if (order.length === 0 || same(order, recorded(source).order)) return source;
+  const { timeline } = source;
+  const sections: Section[] = [];
+  const entries: Entry[] = [];
+  const beats: Beat[] = [];
+  const cuts: Cut[] = [];
+  let at = 0;
+  let next = Number.NaN;
+  for (const part of order) {
+    const section = source.sections[part] as Section;
+    // En cuadros enteros: con muchos tempos las marcas caen entre dos, y el error se iría sumando.
+    const [start, end] = [Math.round(section.start), Math.round(section.end)];
+    const early = pickup(source, section, sections.at(-1));
+    if (start !== next) cuts.push({ at: at - early, from: start - early });
+    for (const { frame, downbeat } of timeline.beats) {
+      if (frame >= section.start && frame < section.end) {
+        beats.push({ frame: at + Math.round(frame) - start, downbeat });
+      }
+    }
+    sections.push({ ...section, start: at, end: at + end - start });
+    entries.push({ start: at, early });
+    at += end - start;
+    next = end;
+  }
+  const last = sections.at(-1) as Section;
+  // El final grabado se deja sonar como es. Si se termina en otra parte, el golpe que viene después
+  // suena y se va apagando en un compás: cortada justo ahí parecería un error.
+  const whole = order.at(-1) === source.sections.length - 1;
+  const rest = whole ? timeline.length - next : (last.end - last.start) / last.bars;
+  const length = Math.round(at + rest);
+  return {
+    ...source,
+    sections,
+    timeline: {
+      ...timeline,
+      length,
+      beats,
+      sections: entries,
+      cuts,
+      fadeFrom: whole ? length : at,
+    },
+  };
+}
+
+/** Cuántos cuadros antes de su compás se oye ya una parte, sobre el final de la de antes. */
+function pickup({ timeline }: Song, { start, early }: Section, before?: Section): number {
+  if (early === 0 || !before) return 0;
+  const [first] = timeline.beats.filter((beat) => beat.frame < start).slice(-early);
+  const frames = Math.round(start) - Math.round(first?.frame ?? start);
+  // Una parte más corta que eso no se llegaría a oír.
+  return frames < before.end - before.start ? frames : 0;
+}
+
+/** Cuando una parte va varias veces seguidas, cuál es esta y cuántas son. */
+export function turn(sections: readonly Section[], index: number): [at: number, of: number] | null {
+  const name = sections[index]?.name;
+  let [first, last] = [index, index];
+  while (sections[first - 1]?.name === name) first--;
+  while (sections[last + 1]?.name === name) last++;
+  return last > first ? [index - first + 1, last - first + 1] : null;
+}
+
+const KEY = "arreglo";
+
+/** Se guarda por canción. Lo que no se entienda, o no sea de esta canción, es como no tener nada. */
+export function savedArrangement(song: Song): Arrangement {
+  const saved = recall(`${KEY} ${song.title}`) as Partial<Arrangement> | null;
+  return saved && valid(song, saved) ? saved : recorded(song);
+}
+
+export function saveArrangement(song: Song, { parts, order }: Arrangement) {
+  const own = { parts, order };
+  remember(`${KEY} ${song.title}`, sameArrangement(own, recorded(song)) ? null : own);
+}
+
+function valid(song: Song, saved: Partial<Arrangement>): saved is Arrangement {
+  const { parts, order } = saved;
+  const some = (list: unknown): list is readonly unknown[] =>
+    Array.isArray(list) && list.length > 0 && list.length <= LONGEST;
+  if (!some(parts) || !some(order)) return false;
+  const total = song.sections.reduce((sum, section) => sum + section.bars, 0);
+  const whole = (value: unknown, below: number) =>
+    Number.isInteger(value) && (value as number) >= 0 && (value as number) < below;
+  return (
+    parts[0]?.bar === 0 &&
+    parts.every(
+      (part, at) =>
+        whole(part?.bar, total) &&
+        part.bar > (parts[at - 1]?.bar ?? -1) &&
+        typeof part.name === "string" &&
+        part.name.length > 0 &&
+        part.name.length <= LONGEST_NAME &&
+        typeof part.kind === "string" &&
+        whole(part.early, song.beatsPerBar + 1),
+    ) &&
+    order.every((part) => whole(part, parts.length))
+  );
+}

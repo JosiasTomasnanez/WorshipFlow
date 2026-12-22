@@ -5,7 +5,7 @@
 
 use std::cell::RefCell;
 
-use wf_engine::{Beat, Engine, Feed, Phase, Rest, Route, Song, When};
+use wf_engine::{Beat, Engine, Feed, Phase, Rest, Route, Section, Song, When};
 
 #[link(wasm_import_module = "feed")]
 extern "C" {
@@ -40,7 +40,7 @@ impl Feed for Shared {
 }
 
 /// Lugares de [`Player::status`], en el mismo orden que en `protocol.ts`.
-const STATUS_WORDS: usize = 9;
+const STATUS_WORDS: usize = 11;
 const NONE: i32 = -1;
 
 struct Player {
@@ -62,7 +62,8 @@ fn with<T: Default>(action: impl FnOnce(&mut Player) -> T) -> T {
 }
 
 /// Reserva lugar para escribir las marcas de la canción antes de llamar a [`load`]: primero los
-/// golpes (el cuadro por dos, más uno si es el primero del compás) y después las secciones.
+/// golpes (el cuadro por dos, más uno si es el primero del compás) y después, de a pares, dónde
+/// empieza cada sección y cuánto se adelanta.
 #[no_mangle]
 pub extern "C" fn marks(count: u32) -> *mut i32 {
     MARKS.with_borrow_mut(|marks| {
@@ -89,7 +90,10 @@ pub extern "C" fn load(
             .iter()
             .map(|mark| Beat { frame: i64::from(mark >> 1), downbeat: mark & 1 == 1 })
             .collect(),
-        sections: sections.iter().map(|start| i64::from(*start)).collect(),
+        sections: sections
+            .chunks_exact(2)
+            .map(|section| Section { start: section[0].into(), early: section[1].into() })
+            .collect(),
     };
     let (stems, outputs) = (stems as usize, (outputs as usize).max(1));
     PLAYER.set(Some(Player {
@@ -132,6 +136,8 @@ pub extern "C" fn status() -> *const i32 {
             status.looping.map_or(NONE, |section| section as i32),
             i32::from(status.ending),
             status.dropouts as i32,
+            i32::from(status.lowered),
+            status.entry as i32,
         ];
         player.status.as_ptr()
     })
@@ -185,6 +191,21 @@ pub extern "C" fn cancel_jump() {
 #[no_mangle]
 pub extern "C" fn set_loop(section: i32) {
     with(|player| player.engine.set_loop(usize::try_from(section).ok()));
+}
+
+#[no_mangle]
+pub extern "C" fn lower_band(lowered: u32, fade: u32) {
+    with(|player| player.engine.lower_band(lowered != 0, fade));
+}
+
+#[no_mangle]
+pub extern "C" fn set_guide(stem: u32, guide: u32) {
+    with(|player| player.engine.set_guide(stem as usize, guide != 0));
+}
+
+#[no_mangle]
+pub extern "C" fn set_master(gain: f32) {
+    with(|player| player.engine.set_master(safe(gain)));
 }
 
 #[no_mangle]

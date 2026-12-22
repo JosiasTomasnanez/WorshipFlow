@@ -1,8 +1,26 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { heard, listen } from "./listen";
+
+/** Celu chico con la barra del navegador, sin ella, acostado, tablet y notebook. */
+const SIZES = [
+  [360, 560],
+  [360, 640],
+  [844, 390],
+  [1024, 768],
+  [1366, 768],
+] as const;
 
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole("button", { name, exact: typeof name === "string" });
+
+/** La parte que está sonando. */
+const playing = (page: Page) => page.getByRole("heading", { level: 2 });
+
+/** Abre la canción de ejemplo. La primera vez la tiene que armar. */
+async function load(page: Page) {
+  await button(page, "Cargar la canción").click();
+  await expect(button(page, "Empezar")).toBeVisible({ timeout: 90_000 });
+}
 
 /** Cualquier error en la consola es una falla, aunque la pantalla se vea bien. */
 test.beforeEach(({ page }) => {
@@ -46,8 +64,6 @@ test("la prueba del equipo llega hasta el resultado sin cortes", async ({ page }
 test("el modo pianista funciona entero sin internet", async ({ page, context }) => {
   await listen(page);
   await page.goto("/");
-  const bars = page.locator('meta[name="theme-color"]');
-  const calm = (await bars.getAttribute("content")) as string;
   // Queda guardada apenas se abre por primera vez.
   await page.evaluate(() => navigator.serviceWorker.ready);
   await context.setOffline(true);
@@ -55,21 +71,25 @@ test("el modo pianista funciona entero sin internet", async ({ page, context }) 
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
 
   await page.getByRole("link", { name: /Modo pianista/ }).click();
-  await button(page, "Cargar la canción").click();
-  await button(page, "Empezar").click({ timeout: 90_000 });
-  const section = page.getByRole("heading", { level: 2 });
+  await load(page);
+  await button(page, "Empezar").click();
   await expect(page.getByText("Entra en 1")).toBeVisible();
   await expect(page.getByText("Compás 1 de 4")).toBeVisible();
   await expect.poll(async () => (await heard(page)).left).toBeGreaterThan(0.05);
 
-  // Un toque espera a que termine la parte; el segundo salta en el próximo compás.
+  // Un toque espera a que termine la parte. «Saltar ya» va en el próximo compás.
   await button(page, "Verso 2").click();
-  await expect(button(page, /^Al terminar, salta a Verso 2/)).toBeVisible();
-  await button(page, "Verso 2").click();
-  await expect(section).toHaveText("Verso 2", { timeout: 6000 });
+  await button(page, /^Saltar ya Verso 2/).click();
+  await expect(playing(page)).toContainText("Verso 2", { timeout: 6000 });
   await expect(page.getByText("Sobre una cruz")).toBeVisible();
-  // Las barras del navegador también toman el color de la parte.
-  await expect(bars).not.toHaveAttribute("content", calm);
+
+  // La banda se va de a poco, y vuelve con el mismo botón.
+  await button(page, "Bajar pistas").click();
+  await button(page, "Subir pistas").click();
+  // En pausa no se pierde el lugar.
+  await button(page, "Pausa").click();
+  await button(page, /^Seguir desde el compás/).click();
+  await expect(playing(page)).toContainText("Verso 2");
 
   // Rescate: queda solo el pad, y se vuelve a entrar por donde haga falta.
   await button(page, "Solo pad").click();
@@ -82,18 +102,17 @@ test("el modo pianista funciona entero sin internet", async ({ page, context }) 
 
   await button(page, "Terminar").click();
   await expect(button(page, "Seguir tocando")).toBeVisible();
-  await expect(button(page, "Empezar")).toBeVisible({ timeout: 15_000 });
+  await expect(button(page, /^Empezar/)).toBeVisible({ timeout: 15_000 });
 });
 
 test("manda el click a la izquierda y la banda a la derecha", async ({ page }) => {
   await listen(page);
   await page.goto("/#pianista");
-  await button(page, "Cargar la canción").click();
-  await expect(button(page, "Empezar")).toBeVisible({ timeout: 90_000 });
-  await button(page, "Sonido").click();
+  await load(page);
+  await button(page, "Mezcla").click();
   await button(page, "Click a la izquierda, banda a la derecha").click();
-  await page.getByLabel("Click", { exact: true }).fill("0");
-  await button(page, "Cerrar").click();
+  const click = page.getByRole("slider", { name: "Click", exact: true });
+  await click.press("Home");
   await button(page, "Empezar").click();
   await expect(page.getByText("Compás 2 de 4")).toBeVisible({ timeout: 10_000 });
 
@@ -102,15 +121,141 @@ test("manda el click a la izquierda y la banda a la derecha", async ({ page }) =
   expect(band.right).toBeGreaterThan(0.05);
   expect(band.left).toBeLessThan(0.0001);
 
-  await button(page, "Sonido").click();
-  await page.getByLabel("Click", { exact: true }).fill("0.7");
+  await click.press("End");
   await expect.poll(async () => (await heard(page)).left).toBeGreaterThan(0.05);
+  // Con el click solo, la que se calla es la banda.
+  await button(page, "Click solo").click();
+  await expect.poll(async () => (await heard(page)).right).toBeLessThan(0.0001);
+});
+
+test("se arma otro orden, queda guardado y va pasando solo", async ({ page }) => {
+  await listen(page);
+  await page.goto("/#pianista");
+  await load(page);
+  await button(page, "Orden").click();
+
+  // El final, después de la intro. No tiene sentido para cantar, pero dura solo dos compases.
+  const order = page.getByRole("group", { name: "Así va a ir" }).getByRole("button");
+  const recording = page.getByRole("group", { name: "Partes grabadas" });
+  await recording.getByRole("button", { name: "Final" }).click();
+  await order.filter({ hasText: "Interludio" }).click();
+  await button(page, "Quitar").click();
+  await button(page, "Una vez más").click();
+  await button(page, "Deshacer").click();
+  const form = ["Intro", "Final", "Verso 1", "Coro", "Verso 2", "Coro", "Coro", "Final"];
+  await expect(order).toHaveText(form);
+  await button(page, "Listo").click();
+
+  // Al volver otro día sigue igual.
+  await page.reload();
+  await load(page);
+  const map = page.getByRole("group", { name: "Partes de la canción" }).getByRole("button");
+  await expect(map).toHaveText(form);
+
+  await map.nth(1).click();
+  await button(page, "Empezar desde Final").click();
+  await expect(playing(page)).toContainText("Final");
+  await expect(page.getByText("Compás 2 de 2")).toBeVisible({ timeout: 10_000 });
+  // Sin tocar nada sigue con el verso, que en la grabación está en otro lado.
+  await expect(playing(page)).toContainText("Verso 1", { timeout: 6000 });
+  await expect(page.getByText("Compás 2 de 8")).toBeVisible({ timeout: 6000 });
+  expect((await heard(page)).left).toBeGreaterThan(0.05);
+});
+
+test("se corta una parte a mano y al tocar se puede ir ahí", async ({ page }) => {
+  await listen(page);
+  await page.goto("/#pianista");
+  await load(page);
+  await button(page, "Orden").click();
+  await button(page, "Partes").click();
+  await button(page, "Compás 17").click();
+  await button(page, /^Cortar acá/).click();
+  await button(page, "Nombre").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Puente" }).click();
+  await button(page, "Entra antes").click();
+  const parts = page.getByRole("group", { name: "Partes grabadas" }).getByRole("button");
+  const cut = ["Intro", "Verso 1", "Coro", "Puente", "Interludio", "Verso 2", "Coro", "Coro"];
+  await expect(parts).toHaveText([...cut, "Final"]);
+
+  // Antes de guardarlo se puede escuchar.
+  await button(page, "Escuchar").click();
+  await expect.poll(async () => (await heard(page)).left).toBeGreaterThan(0.05);
+  await button(page, "Parar").click();
+
+  // Irse sin querer no pierde lo armado.
+  await button(page, "Salir").click();
+  await button(page, "Seguir armando").click();
+  await button(page, "Listo").click();
+
+  await button(page, "Empezar").click();
+  await expect(page.getByText("Compás 1 de 4")).toBeVisible({ timeout: 10_000 });
+  await button(page, "Puente").click();
+  await button(page, /^Saltar ya Puente/).click();
+  await expect(playing(page)).toContainText("Puente", { timeout: 6000 });
+  await expect(page.getByText("Compás 2 de 4")).toBeVisible({ timeout: 6000 });
+  // La letra también se cortó: queda solo la segunda mitad del coro.
+  await expect(page.getByText("Jesús,")).toBeVisible();
+  await expect(page.getByText("primero")).toHaveCount(0);
+});
+
+test("todo lo que se usa tocando entra en la pantalla, sin deslizar", async ({ page }) => {
+  await page.goto("/#pianista");
+  await load(page);
+  const fits = async (...groups: Locator[]) => {
+    const size = page.viewportSize() as { width: number; height: number };
+    const whole = await page.evaluate(() => {
+      const { scrollWidth: width, scrollHeight: height } = document.documentElement;
+      return { width, height };
+    });
+    expect(whole).toEqual(size);
+    const cut = await page
+      .locator("main [lang=es]")
+      .evaluateAll((names) =>
+        names.filter((name) => name.scrollWidth > name.clientWidth).map((name) => name.textContent),
+      );
+    expect(cut).toEqual([]);
+    for (const group of groups) {
+      for (const control of await group.getByRole("button").all()) {
+        await expect(control).toBeInViewport({ ratio: 1 });
+      }
+    }
+  };
+  const views = page.getByRole("navigation");
+  const map = page.getByRole("group", { name: "Partes de la canción" });
+  const names = ["Repetir", "Una vez más", /^Siguiente ya/, "Bajar pistas", "Solo pad", "Pausa"];
+  await button(page, "Empezar").click();
+  await expect(page.getByText("Compás 1 de 4")).toBeVisible({ timeout: 10_000 });
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    for (const view of ["Mezcla", "Pistas", "Pads", "Letra"]) {
+      await button(page, view).click();
+      await fits(views, map);
+      for (const name of [...names, "Terminar"]) {
+        await expect(button(page, name)).toBeInViewport({ ratio: 1 });
+      }
+    }
+  }
+  // Lo que se toca no se queda con el teclado: la barra espaciadora siempre pausa.
+  await button(page, "Mezcla").click();
+  await page.getByRole("slider", { name: "Master" }).click();
+  await page.keyboard.press("Space");
+  await expect(button(page, /^Seguir desde/)).toBeVisible();
+  await button(page, "Orden").click();
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    for (const view of ["Partes", "Orden"]) {
+      await button(page, view).click();
+      await fits(views);
+      for (const name of ["Escuchar", "Deshacer", "Listo"]) {
+        await expect(button(page, name)).toBeInViewport({ ratio: 1 });
+      }
+    }
+  }
 });
 
 test("si está abierta en otra pestaña avisa, y al cerrarla sigue", async ({ page, context }) => {
   await page.goto("/#pianista");
-  await button(page, "Cargar la canción").click();
-  await expect(button(page, "Empezar")).toBeVisible({ timeout: 90_000 });
+  await load(page);
 
   const second = await context.newPage();
   await second.goto("/#pianista");

@@ -1,7 +1,13 @@
 import { Deck } from "../src/audio/deck";
 import { EngineHost } from "../src/audio/engine-host";
 import { MediaHost, type OpenFile } from "../src/audio/media-host";
-import { allocate, type Command, type SharedBuffers, type Timeline } from "../src/audio/protocol";
+import {
+  allocate,
+  type Command,
+  encodeOrder,
+  type SharedBuffers,
+  type Timeline,
+} from "../src/audio/protocol";
 import engineUrl from "../src/audio/wasm/engine.wasm?url";
 import mediaUrl from "../src/audio/wasm/media.wasm?url";
 
@@ -64,7 +70,7 @@ export class InlinePlayer extends Deck {
     ]);
     const buffers = allocate(stems.length, 2, ArrayBuffer);
     const media = new MediaHost(module, stems.map(inMemory), buffers);
-    media.open();
+    media.open(encodeOrder(timeline));
     const engine = new EngineHost({ wasm, buffers, timeline });
     return new InlinePlayer({ context, timeline, buffers, engine, media });
   }

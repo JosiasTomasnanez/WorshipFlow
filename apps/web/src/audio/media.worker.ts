@@ -7,7 +7,7 @@ export type Problem = MediaProblem | StorageProblem | "unknown";
 /** Lo que se le puede pedir a este hilo. */
 export type MediaRequest =
   | { type: "load"; module: WebAssembly.Module }
-  | { type: "play"; files: readonly string[]; buffers: SharedBuffers }
+  | { type: "play"; files: readonly string[]; order: Int32Array; buffers: SharedBuffers }
   | { type: "renderDemo"; stem: number; short: boolean; file: string }
   | { type: "failedStems" }
   | { type: "close" };
@@ -70,7 +70,7 @@ async function handle(request: MediaRequest): Promise<unknown> {
       const files = await openAll(request.files, false);
       try {
         const host = new MediaHost(wasm, files, request.buffers);
-        host.open();
+        host.open(request.order);
         playing = { host, files };
       } catch (error) {
         for (const file of files) file.close();
