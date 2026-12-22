@@ -1,0 +1,218 @@
+/// A qué canal de salida va cada lado de una pista. Los canales se cuentan desde cero.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Route {
+    pub left: u8,
+    pub right: u8,
+}
+
+impl Route {
+    pub const STEREO: Self = Self { left: 0, right: 1 };
+    pub const LEFT: Self = Self::mono(0);
+    pub const RIGHT: Self = Self::mono(1);
+
+    /// Junta los dos lados en un solo canal.
+    pub const fn mono(channel: u8) -> Self {
+        Self { left: channel, right: channel }
+    }
+
+    /// Cuánto de cada lado llega a un canal de salida.
+    fn share(self, output: usize) -> [f32; 2] {
+        // Al sumar los dos lados se baja a la mitad: así nunca satura.
+        let level = if self.left == self.right { 0.5 } else { 1.0 };
+        [self.left, self.right].map(|to| if usize::from(to) == output { level } else { 0.0 })
+    }
+}
+
+/// Un canal de la mezcla. Los cambios de volumen y de salida son graduales, para que mover una
+/// perilla no haga ruido.
+pub(crate) struct Strip {
+    gains: Box<[Gain]>,
+    ramp_left: usize,
+    level: f32,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Gain {
+    now: [f32; 2],
+    target: [f32; 2],
+    step: [f32; 2],
+}
+
+impl Strip {
+    pub fn new(outputs: usize) -> Self {
+        let mut strip =
+            Self { gains: vec![Gain::default(); outputs].into(), ramp_left: 0, level: 0.0 };
+        strip.set(1.0, Route::STEREO, 0);
+        strip
+    }
+
+    pub fn set(&mut self, gain: f32, route: Route, ramp: usize) {
+        for (output, slot) in self.gains.iter_mut().enumerate() {
+            slot.target = route.share(output).map(|share| share * gain);
+            if ramp == 0 {
+                slot.now = slot.target;
+            } else {
+                for side in 0..2 {
+                    slot.step[side] = (slot.target[side] - slot.now[side]) / ramp as f32;
+                }
+            }
+        }
+        self.ramp_left = ramp;
+    }
+
+    /// Suma `input` (estéreo entrelazado) a cada canal de `out`, desde el cuadro `at`.
+    pub fn mix(&mut self, input: &[f32], out: &mut [f32], stride: usize, at: usize) {
+        let frames = input.len() / 2;
+        let ramp = self.ramp_left.min(frames);
+        for (channel, slot) in out.chunks_exact_mut(stride).zip(self.gains.iter_mut()) {
+            let channel = &mut channel[at..at + frames];
+            let (moving, steady) = channel.split_at_mut(ramp);
+            for (out, frame) in moving.iter_mut().zip(input.chunks_exact(2)) {
+                slot.now[0] += slot.step[0];
+                slot.now[1] += slot.step[1];
+                *out += frame[0] * slot.now[0] + frame[1] * slot.now[1];
+            }
+            if ramp == self.ramp_left {
+                slot.now = slot.target;
+            }
+            let [left, right] = slot.now;
+            if left != 0.0 || right != 0.0 {
+                for (out, frame) in steady.iter_mut().zip(input[ramp * 2..].chunks_exact(2)) {
+                    *out += frame[0] * left + frame[1] * right;
+                }
+            }
+        }
+        self.ramp_left -= ramp;
+        self.measure(input);
+    }
+
+    fn measure(&mut self, input: &[f32]) {
+        let peak = input.iter().fold(0.0_f32, |peak, sample| peak.max(sample.abs()));
+        let gain =
+            self.gains.iter().flat_map(|slot| slot.now).fold(0.0_f32, |gain, now| gain.max(now));
+        self.level = decay(self.level, input.len() / 2).max(peak * gain);
+    }
+
+    /// Nivel para el medidor: sube de golpe y baja de a poco.
+    pub fn level(&self) -> f32 {
+        self.level
+    }
+}
+
+/// Cae a la mitad cada 0,1 segundos, más o menos.
+pub(crate) fn decay(level: f32, frames: usize) -> f32 {
+    let level = level * (1.0 - frames as f32 / 6400.0).max(0.0);
+    // Los números casi nulos hacen trabajar de más al procesador.
+    if level < 1e-5 {
+        0.0
+    } else {
+        level
+    }
+}
+
+/// Un valor que va de a poco hacia otro.
+pub(crate) struct Ramp {
+    now: f32,
+    target: f32,
+    step: f32,
+    left: usize,
+}
+
+impl Ramp {
+    pub fn at(value: f32) -> Self {
+        Self { now: value, target: value, step: 0.0, left: 0 }
+    }
+
+    pub fn go(&mut self, target: f32, frames: usize) {
+        self.target = target;
+        self.left = frames.max(1);
+        self.step = (target - self.now) / self.left as f32;
+    }
+
+    /// Cuadros que faltan para llegar.
+    pub fn left(&self) -> usize {
+        self.left
+    }
+
+    /// Aplica el volumen a cada canal de `out`, desde el cuadro `at`.
+    pub fn apply(&mut self, out: &mut [f32], stride: usize, at: usize, frames: usize) {
+        if self.left == 0 && self.now == 1.0 {
+            return;
+        }
+        for offset in 0..frames {
+            if self.left > 0 {
+                self.left -= 1;
+                self.now = if self.left == 0 { self.target } else { self.now + self.step };
+            }
+            for channel in out.chunks_exact_mut(stride) {
+                channel[at + offset] *= self.now;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn mix_once(strip: &mut Strip, input: &[f32], outputs: usize) -> Vec<Vec<f32>> {
+        let frames = input.len() / 2;
+        let mut out = vec![0.0; frames * outputs];
+        strip.mix(input, &mut out, frames, 0);
+        out.chunks(frames).map(<[f32]>::to_vec).collect()
+    }
+
+    #[test]
+    fn each_route_goes_where_it_says() {
+        let input = [0.4, 0.2];
+        for (route, expected) in [
+            (Route::STEREO, [0.4, 0.2, 0.0, 0.0]),
+            (Route::LEFT, [0.3, 0.0, 0.0, 0.0]),
+            (Route::RIGHT, [0.0, 0.3, 0.0, 0.0]),
+            (Route { left: 2, right: 3 }, [0.0, 0.0, 0.4, 0.2]),
+            (Route::mono(3), [0.0, 0.0, 0.0, 0.3]),
+            // Una salida que este equipo no tiene: silencio, no un error.
+            (Route::mono(9), [0.0; 4]),
+        ] {
+            let mut strip = Strip::new(4);
+            strip.set(1.0, route, 0);
+            let out = mix_once(&mut strip, &input, 4);
+            for (channel, value) in expected.into_iter().enumerate() {
+                assert!((out[channel][0] - value).abs() < 1e-7, "{route:?} canal {channel}");
+            }
+        }
+    }
+
+    #[test]
+    fn moving_a_fader_never_jumps() {
+        let mut strip = Strip::new(2);
+        let input = [1.0; 200];
+        strip.set(0.0, Route::STEREO, 441);
+        let mut last = 1.0;
+        for block in 0..8 {
+            if block == 2 {
+                // Se arrepiente en el medio, y además cambia de salida.
+                strip.set(0.8, Route::LEFT, 441);
+            }
+            for value in &mix_once(&mut strip, &input, 2)[0] {
+                assert!((value - last).abs() < 0.004, "salto de {last} a {value}");
+                last = *value;
+            }
+        }
+        assert_eq!(last, 0.8);
+        assert_eq!(mix_once(&mut strip, &input, 2)[1], [0.0; 100]);
+    }
+
+    #[test]
+    fn the_meter_rises_at_once_and_falls_slowly() {
+        let mut strip = Strip::new(2);
+        mix_once(&mut strip, &[0.5; 256], 2);
+        assert_eq!(strip.level(), 0.5);
+        mix_once(&mut strip, &[0.0; 256], 2);
+        assert!(strip.level() > 0.4);
+        for _ in 0..1000 {
+            mix_once(&mut strip, &[0.0; 256], 2);
+        }
+        assert_eq!(strip.level(), 0.0);
+    }
+}

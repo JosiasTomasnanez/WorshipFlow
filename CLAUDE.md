@@ -19,6 +19,8 @@ internet. El rumbo y las etapas están en `docs/hoja-de-ruta.md`.
 |---|---|
 | `crates/wf-decode` | Lee pistas por partes y salta a la muestra exacta |
 | `crates/wf-encode` | Guarda pistas en FLAC con índice completo |
+| `crates/wf-engine` | Reloj, saltos, mezcla y click. Corre en el hilo de audio |
+| `crates/wf-feeder` | Mantiene llenos los buffers del motor, desde otro hilo |
 | `vendor/libretracks` | Análisis de tempo y tono, reglas de salto, letra y acordes |
 
 ## Comandos
@@ -42,5 +44,9 @@ npm run check:repo && npm run check:vendor
 - **La muestra N es siempre la misma**, se llegue tocando o saltando. Toda prueba de saltos incluye
   volver hacia atrás: el lector de FLAC de Symphonia pierde bloques ahí, por eso existe `flac.rs`.
 - **Nada desplaza una pista.** Lo dañado o lo que falta suena como silencio del mismo largo.
+- **`Engine::process` no reserva memoria, no espera y no puede fallar.** En el navegador tiene 3
+  milisegundos; si entra en pánico, la banda se queda sin pistas. Lo controla `tests/abuse.rs`.
+- **Nunca se corta la música para saltar.** Si el destino no está listo, se espera al compás
+  siguiente.
 - Los archivos de prueba se generan en el momento, con código o con ffmpeg.
 - Para medir velocidad: `cargo run --release -p wf-encode --example speed`.

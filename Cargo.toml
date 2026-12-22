@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/wf-decode",
     "crates/wf-encode",
+    "crates/wf-engine",
     "vendor/libretracks/crates/libretracks-core",
     "vendor/libretracks/crates/libretracks-analysis",
     "vendor/libretracks/crates/libretracks-audio",
