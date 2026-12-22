@@ -16,7 +16,7 @@ interface WaveProps {
 
 /** El dibujo del sonido. Lo que ya pasó lo marca `--done`, de `useProgress`. */
 export function Wave({ values, bar = 2.4, gap = 1.9, played, className = "" }: WaveProps) {
-  const [box, size] = useSize<HTMLSpanElement>();
+  const [box, size] = useSize<HTMLSpanElement>(values);
   const path = draw(values, size, bar, gap);
   const line = <path d={path} stroke="currentColor" strokeWidth={bar} strokeLinecap="round" />;
   return (

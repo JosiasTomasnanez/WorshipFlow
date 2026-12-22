@@ -255,6 +255,7 @@ export function Arranger(props: ArrangerProps) {
 
       {tab === "order" ? (
         <Panel
+          key="order"
           title="Agregar una parte"
           hint={
             problem ??
@@ -275,6 +276,7 @@ export function Arranger(props: ArrangerProps) {
         </Panel>
       ) : (
         <Panel
+          key="parts"
           title={name}
           tinted
           hint={

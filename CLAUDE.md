@@ -67,6 +67,10 @@ npm run check:repo && npm run check:vendor
 - Una frase es un solo texto (`` {`Compás ${n}`} ``). En pedazos, un iPhone la lee como cosas sueltas.
 - Medir un texto traba la pantalla de un celu lento. `ui/use-fit.ts` y `ui/name.tsx` lo hacen una vez y
   todos juntos: lo que se agregue, igual.
+- Lo primero que se pinta después de un toque ya es lo definitivo. Si una medida cambia con el
+  contenido, se le pasa a `ui/use-size.ts`: el navegador avisa tarde y se vería un parpadeo.
+- Lo que se enciende no cambia de ancho (ni negrita, ni otra letra): cortaría el nombre o correría al
+  resto.
 - La app nunca se recarga ni se actualiza sola mientras está abierta.
 - Las funciones que también tiene Playback, la app de Secuencias, van con las mismas ideas y teclas.
   El nombre que usa ella se aclara en la ayuda (`live/song-sheet.tsx`).

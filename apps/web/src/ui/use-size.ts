@@ -7,10 +7,14 @@ export interface Size {
   font: number;
 }
 
-/** El lugar que ocupa un elemento, para dibujar justo a esa medida. */
-export function useSize<T extends HTMLElement>(): [RefObject<T | null>, Size] {
+/**
+ * El lugar que ocupa un elemento, para dibujar justo a esa medida. Si lo que tiene adentro puede
+ * cambiarla, va en `content`: el navegador avisa tarde y se vería un instante con la medida anterior.
+ */
+export function useSize<T extends HTMLElement>(content?: unknown): [RefObject<T | null>, Size] {
   const box = useRef<T>(null);
   const [size, setSize] = useState<Size>({ width: 0, height: 0, font: 16 });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: se vuelve a medir al cambiar lo de adentro.
   useLayoutEffect(() => {
     const element = box.current;
     if (!element) return;
@@ -27,6 +31,6 @@ export function useSize<T extends HTMLElement>(): [RefObject<T | null>, Size] {
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [content]);
   return [box, size];
 }

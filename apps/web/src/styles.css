@@ -294,10 +294,10 @@
     color: color-mix(in oklab, var(--tone) 45%, var(--color-soft));
   }
 
+  /* Sin negrita: es más ancha, y el nombre se cortaría o correría a los demás justo al encenderse. */
   &[aria-current] {
     background: var(--tone);
     color: var(--color-dark);
-    font-weight: 700;
     box-shadow: 0 0 1.625rem color-mix(in oklab, var(--tone) 42%, transparent);
 
     /* Con lugar para la canción entera, por dónde va lo dice la aguja. */

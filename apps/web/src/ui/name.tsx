@@ -1,74 +1,107 @@
 import { useLayoutEffect, useRef } from "react";
 import { onLateFonts } from "./fonts";
 
-/** De lo que mejor se lee de lejos a lo que peor: el tamaño de la letra, y si se parte la palabra. */
-const TRIES: readonly (readonly [size: number, split: boolean])[] = [
-  [1, false],
-  [0.95, false],
-  [0.9, false],
-  [0.85, false],
-  [0.8, false],
-  [1, true],
-  [0.75, false],
-  [0.7, false],
-  [0.8, true],
+/** El tamaño de la letra, y qué se puede partir para pasar al segundo renglón. */
+type Try = readonly [size: number, wrap: "nothing" | "words" | "letters"];
+
+/** De lo que mejor se lee de lejos a lo que peor. */
+const TRIES: readonly Try[] = [
+  [1, "words"],
+  [0.95, "words"],
+  [0.9, "words"],
+  [0.85, "words"],
+  [0.8, "words"],
+  [1, "letters"],
+  [0.75, "words"],
+  [0.7, "words"],
+  [0.8, "letters"],
 ];
 
-const whole = ({ scrollWidth, clientWidth, scrollHeight, clientHeight }: HTMLElement) =>
-  scrollWidth <= clientWidth && scrollHeight < clientHeight * 1.3;
+/** En un título, mejor en un renglón aunque sea un poco más chico. */
+const TITLE: readonly Try[] = [
+  [1, "nothing"],
+  [0.92, "nothing"],
+  [0.84, "nothing"],
+  [0.76, "nothing"],
+  [0.9, "words"],
+  [0.8, "words"],
+  [0.7, "words"],
+  [0.68, "nothing"],
+  [0.6, "nothing"],
+  [0.6, "words"],
+  [0.8, "letters"],
+  [0.7, "letters"],
+  [0.6, "letters"],
+];
 
-const waiting = new Set<HTMLElement>();
+/** Se lee entero en uno o dos renglones, y no se sale de donde está. */
+function whole(element: HTMLElement) {
+  const { scrollWidth, clientWidth, scrollHeight, clientHeight, parentElement } = element;
+  const room = parentElement?.clientHeight ?? clientHeight;
+  return (
+    scrollWidth <= clientWidth && scrollHeight < clientHeight * 1.3 && clientHeight <= room + 1
+  );
+}
+
+const waiting = new Map<HTMLElement, readonly Try[]>();
 
 /**
  * Los nombres que aparecen juntos se miden juntos: primero se cambian todos y después se miran. De a uno,
  * el navegador tendría que acomodar la pantalla de nuevo para cada nombre.
  */
-function fit(element: HTMLElement) {
+function fit(element: HTMLElement, tries: readonly Try[]) {
   if (waiting.size === 0) queueMicrotask(fitAll);
-  waiting.add(element);
+  waiting.set(element, tries);
 }
 
 /** Se prueba en vez de calcular: cada navegador redondea a su manera lo que mide un texto. */
 function fitAll() {
   let left = [...waiting];
   waiting.clear();
-  for (const [size, split] of TRIES) {
-    for (const element of left) {
+  for (let turn = 0; left.length > 0; turn++) {
+    for (const [element, tries] of left) {
+      const [size, wrap] = tries[turn] as Try;
       element.style.fontSize = `${size}em`;
-      element.toggleAttribute("data-split", split);
+      element.dataset.wrap = wrap;
     }
-    left = left.filter((element) => !whole(element));
-    if (left.length === 0) return;
+    left = left.filter(([element, tries]) => turn + 1 < tries.length && !whole(element));
   }
+}
+
+interface NameProps {
+  children: string;
+  title?: boolean;
+  className?: string;
 }
 
 /**
  * Un nombre que se lee entero en el lugar que haya, en uno o dos renglones. Ocupa todo el ancho que
  * le den.
  */
-export function Name({ children: name }: { children: string }) {
+export function Name({ children: name, title = false, className = "" }: NameProps) {
   const box = useRef<HTMLSpanElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: se vuelve a medir al cambiar el texto.
   useLayoutEffect(() => {
     const element = box.current;
     if (!element) return;
+    const tries = title ? TITLE : TRIES;
     let width = element.clientWidth;
-    fit(element);
-    onLateFonts(() => fit(element));
+    fit(element, tries);
+    onLateFonts(() => fit(element, tries));
     // El alto lo cambia esto mismo: solo importa el ancho, y recién en el cuadro siguiente.
     const observer = new ResizeObserver(() => {
       if (element.clientWidth === width) return;
       width = element.clientWidth;
-      requestAnimationFrame(() => fit(element));
+      requestAnimationFrame(() => fit(element, tries));
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [name]);
+  }, [name, title]);
   return (
     <span
       ref={box}
       lang="es"
-      className="line-clamp-2 w-full min-w-0 data-split:wrap-anywhere data-split:hyphens-auto"
+      className={`line-clamp-2 w-full min-w-0 data-[wrap=letters]:wrap-anywhere data-[wrap=letters]:hyphens-auto data-[wrap=nothing]:whitespace-nowrap ${className}`}
     >
       {name}
     </span>

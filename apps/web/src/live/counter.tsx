@@ -1,5 +1,6 @@
 import { Repeat, Repeat1 } from "lucide-react";
 import type { Section } from "../song/demo";
+import { Name } from "../ui/name";
 import type { View } from "./look";
 
 interface CounterProps {
@@ -10,27 +11,20 @@ interface CounterProps {
   beatsPerBar: number;
 }
 
-/** En un celu un nombre largo va más chico, y si hace falta en dos renglones. Nunca se corta. */
-const nameSize = (letters: number) =>
-  letters > 10 ? "text-[0.64em]" : letters > 8 ? "text-[0.74em]" : "";
-
 /** Dónde estamos: la parte, el compás y el golpe. Se ve en todas las vistas. */
 export function Counter({ view, section, turn, beatsPerBar }: CounterProps) {
   const once = view.queued?.section === view.section;
   const Mark = view.repeating ? Repeat : once ? Repeat1 : null;
-  const { length } = section.name;
+  const pulse = view.mode !== "padOnly" && !view.ending;
   return (
     <header className="flex h-(--head) shrink-0 items-center justify-between gap-3 border-b border-line px-4 text-3xl leading-none max-[380px]:text-[1.625rem] flat:text-2xl tight:text-[1.625rem] desk:px-6.5 desk:text-[clamp(2rem,5.4dvh,2.75rem)]">
-      <h2 className="flex min-w-0 items-center gap-2 font-bold tracking-[-0.035em] text-bright">
-        <span
-          lang="es"
-          className={`line-clamp-2 pb-[0.12em] leading-[1.02] sm:line-clamp-1 sm:text-[1em] ${nameSize(length)}`}
-        >
+      <h2 className="flex h-[calc(100%-0.25rem)] min-w-0 items-center gap-2 leading-[1.02] font-bold tracking-[-0.035em] text-bright">
+        <Name title className="pb-[0.12em]">
           {section.name}
-        </span>
+        </Name>
         {turn && (
           <span
-            className={`shrink-0 font-mono text-[0.56em] font-semibold tracking-tighter text-bright/75 ${length > 6 ? "hidden sm:inline" : ""}`}
+            className={`shrink-0 font-mono text-[0.56em] font-semibold tracking-tighter text-bright/75 ${section.name.length > 6 ? "hidden sm:inline" : ""}`}
           >
             <span className="sr-only">{`vez ${turn[0]} de ${turn[1]}`}</span>
             <span aria-hidden>
@@ -46,14 +40,12 @@ export function Counter({ view, section, turn, beatsPerBar }: CounterProps) {
           />
         )}
       </h2>
-      <div className="flex shrink-0 items-center gap-3.5 desk:gap-6.5">
-        <Place view={view} bars={section.bars} />
-        {/* Donde no entra todo, el lugar lo necesita el nombre. */}
-        <span
-          className={
-            view.mode === "padOnly" || view.ending ? "hidden sm:block" : "max-[340px]:hidden"
-          }
-        >
+      {/* Ocupa siempre lo mismo: si no, el nombre cambiaría de tamaño al empezar o al parar. */}
+      <div className="grid shrink-0 grid-cols-[minmax(6.2rem,auto)_auto] items-center justify-items-end gap-x-3.5 *:row-start-1 sm:grid-cols-[minmax(8rem,auto)_auto] desk:grid-cols-[minmax(10rem,auto)_auto] desk:gap-x-6.5">
+        <div className={pulse ? "" : "col-span-full"}>
+          <Place view={view} bars={section.bars} />
+        </div>
+        <span className={`col-start-2 max-[340px]:hidden ${pulse ? "" : "invisible"}`}>
           <Lights beats={beatsPerBar} current={view.beat} />
         </span>
       </div>

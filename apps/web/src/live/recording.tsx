@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useLayoutEffect, useRef } from "react";
 import type { Measure, Part } from "../song/arrangement";
 import { type Notation, plain, spell } from "../song/chords";
 import { tap } from "../ui/press";
@@ -21,16 +21,20 @@ interface RecordingProps {
 /** La grabación compás por compás, separada en sus partes: ahí se elige dónde empieza cada una. */
 export function Recording({ measures, parts, notation, bar, position, onPick }: RecordingProps) {
   const [box, { width }] = useSize<HTMLDivElement>();
+  const open = useRef(false);
   // Al cortar o al girar el equipo todo se corre: el compás elegido no se tiene que perder de vista.
   // biome-ignore lint/correctness/useExhaustiveDependencies: el compás y las partes mueven todo.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!width) return;
+    // Al abrirla ya está en su lugar. Después se desliza, así se entiende qué se movió.
+    const behavior = open.current ? "smooth" : "instant";
+    open.current = true;
     const list = box.current?.parentElement;
     const cell = box.current?.querySelector("[aria-current]")?.getBoundingClientRect();
     if (!list || !cell) return;
     const { top, bottom, height } = list.getBoundingClientRect();
     if (cell.top >= top && cell.bottom <= bottom) return;
-    list.scrollBy({ top: cell.top - top - (height - cell.height) / 3, behavior: "smooth" });
+    list.scrollBy({ top: cell.top - top - (height - cell.height) / 3, behavior });
   }, [bar, parts, width]);
 
   return (

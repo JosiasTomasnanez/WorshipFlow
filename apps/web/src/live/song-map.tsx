@@ -47,7 +47,7 @@ interface SongMapProps {
  * cada una se encuentra de memoria en el mismo lugar.
  */
 export function SongMap({ label, song, ...map }: SongMapProps) {
-  const [box, size] = useSize<HTMLFieldSetElement>();
+  const [box, size] = useSize<HTMLFieldSetElement>(song);
   const names = song.sections.map((section) => section.name);
   const { rows, columns } = layout(names, size);
   const style = { "--rows": rows.length, "--columns": columns } as CSSProperties;

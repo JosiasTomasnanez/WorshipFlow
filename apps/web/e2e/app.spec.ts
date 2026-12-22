@@ -42,6 +42,16 @@ const broken = (page: Page) =>
       .map((one) => one.textContent);
   });
 
+/** Nombres de partes o de pistas que no se leen enteros. */
+const cut = (page: Page) =>
+  page
+    .locator("main [lang=es]")
+    .evaluateAll((names) =>
+      names
+        .filter((n) => n.scrollWidth > n.clientWidth || n.scrollHeight >= n.clientHeight * 1.3)
+        .map((name) => name.textContent),
+    );
+
 /** Si la letra entra entera en su lugar, y si un poco más grande seguiría entrando. */
 const lyrics = (page: Page) =>
   page.locator("main section [data-columns]").evaluate((box: HTMLElement) => {
@@ -254,12 +264,7 @@ test("todo lo que se usa tocando entra en la pantalla, sin deslizar", async ({ p
       return { width, height };
     });
     expect(whole).toEqual(size);
-    const cut = await page
-      .locator("main [lang=es]")
-      .evaluateAll((names) =>
-        names.filter((name) => name.scrollWidth > name.clientWidth).map((name) => name.textContent),
-      );
-    expect(cut).toEqual([]);
+    expect(await cut(page)).toEqual([]);
     expect(await broken(page)).toEqual([]);
     for (const group of groups) {
       for (const control of await group.getByRole("button").all()) {
@@ -303,6 +308,39 @@ test("todo lo que se usa tocando entra en la pantalla, sin deslizar", async ({ p
       for (const name of ["Escuchar", "Deshacer", "Listo"]) {
         await expect(button(page, name)).toBeInViewport({ ratio: 1 });
       }
+    }
+  }
+  // Agregar una parte puede sumar una fila: las ondas siguen ahí, sin parpadear.
+  await page.setViewportSize({ width: 402, height: 714 });
+  const again = await button(page, "Una vez más").elementHandle();
+  const drawn = await page
+    .getByRole("group", { name: "Así va a ir" })
+    .evaluate(async (map, again) => {
+      again?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      // Acá el navegador todavía no pintó nada.
+      await new Promise(requestAnimationFrame);
+      return [...map.querySelectorAll("button")].map((part) => !!part.querySelector("path[d^=M]"));
+    }, again);
+  expect(drawn).toEqual(Array(9).fill(true));
+});
+
+test("un nombre largo se lee entero, también cuando su parte se enciende", async ({ page }) => {
+  const names = ["Instrumental", "Pre-coro 2", "Espontáneo", "Interludio", "Puente instrumental"];
+  names.push("Congregación", "Acompañamiento", "Coro final a capela");
+  const parts = names.map((name, n) => ({ bar: n * 4, name, kind: "interlude", early: 0 }));
+  const order = [...parts, ...parts, ...parts].slice(0, 20).map((_, n) => n % parts.length);
+  await page.addInitScript((saved) => {
+    localStorage.setItem("arreglo En la cruz", saved);
+  }, JSON.stringify({ parts, order }));
+  await page.goto("/#pianista");
+  await load(page);
+  const map = page.getByRole("group", { name: "Partes de la canción" }).getByRole("button");
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    for (const [n, name] of names.entries()) {
+      await map.nth(n).click();
+      await expect(playing(page)).toContainText(name);
+      expect(await cut(page)).toEqual([]);
     }
   }
 });
