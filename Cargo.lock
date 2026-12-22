@@ -579,6 +579,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "wf-demo"
+version = "0.1.0"
+dependencies = [
+ "libretracks-analysis",
+ "serde",
+ "serde_json",
+ "wf-encode",
+]
+
+[[package]]
 name = "wf-encode"
 version = "0.1.0"
 dependencies = [
@@ -597,6 +607,23 @@ dependencies = [
  "wf-decode",
  "wf-encode",
  "wf-engine",
+]
+
+[[package]]
+name = "wf-wasm-engine"
+version = "0.1.0"
+dependencies = [
+ "wf-engine",
+]
+
+[[package]]
+name = "wf-wasm-media"
+version = "0.1.0"
+dependencies = [
+ "wf-decode",
+ "wf-demo",
+ "wf-encode",
+ "wf-feeder",
 ]
 
 [[package]]

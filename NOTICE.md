@@ -19,9 +19,11 @@ Esta atribución es obligatoria según la sección 7(b) de su licencia: tiene qu
 | Componente | Uso | Licencia |
 |---|---|---|
 | [Symphonia](https://github.com/pdeljanov/Symphonia) | Leer FLAC, MP3, M4A y WAV | MPL-2.0 |
+| [flacenc](https://github.com/yotarok/flacenc-rs) | Guardar en FLAC | Apache-2.0 |
 | [React](https://react.dev) | Interfaz | MIT |
 | [Tailwind CSS](https://tailwindcss.com) | Estilos | MIT |
-| [Zustand](https://github.com/pmndrs/zustand) | Estado de la interfaz | MIT |
+| [Lucide](https://lucide.dev) | Íconos | ISC |
+| [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) | Tipografía | OFL-1.1 |
 
 El resto de las dependencias, con su versión exacta, está en `Cargo.lock` y `package-lock.json`.
 

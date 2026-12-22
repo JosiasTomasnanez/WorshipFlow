@@ -4,6 +4,14 @@ export default defineConfig({
   test: {
     projects: [
       {
+        test: {
+          name: "web",
+          root: "apps/web",
+          environment: "node",
+          include: ["src/**/*.test.ts"],
+        },
+      },
+      {
         // Las pruebas propias de LibreTracks, tal como vienen.
         test: {
           name: "libretracks",

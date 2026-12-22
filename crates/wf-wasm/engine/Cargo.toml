@@ -1,0 +1,15 @@
+[package]
+name = "wf-wasm-engine"
+description = "El motor, para el hilo de audio del navegador"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+wf-engine = { path = "../../wf-engine" }

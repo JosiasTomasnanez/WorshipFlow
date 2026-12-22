@@ -3,7 +3,7 @@ node_modules/
 target/
 dist/
 *.tsbuildinfo
-apps/web/public/wasm/
+apps/web/src/audio/wasm/
 .wrangler/
 
 # Resultados de pruebas

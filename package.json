@@ -12,11 +12,18 @@
     "apps/*"
   ],
   "scripts": {
+    "wasm": "scripts/build-wasm.sh",
+    "dev": "npm run dev -w apps/web",
+    "build": "npm run build -w apps/web",
+    "lint": "biome check",
+    "format": "biome check --write",
+    "test": "vitest run",
     "check:repo": "node scripts/check-repo.mjs",
-    "check:vendor": "scripts/vendor-libretracks.sh --check",
-    "test": "vitest run"
+    "check:vendor": "scripts/vendor-libretracks.sh --check"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@playwright/test": "^1.63.0",
     "@types/node": "^22.20.8",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",

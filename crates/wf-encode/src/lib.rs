@@ -66,7 +66,7 @@ impl<S: Sink> FlacWriter<S> {
             StreamInfo::new(sample_rate as usize, channels, bits as usize).map_err(invalid)?;
         let mut writer = Self {
             sink,
-            config: config::Encoder::default().into_verified().map_err(|(_, e)| invalid(e))?,
+            config: fast_config()?,
             info,
             sample_rate,
             channels,
@@ -170,6 +170,16 @@ impl<S: Sink> FlacWriter<S> {
         }
         self.sink.write_at(0, &out)
     }
+}
+
+/// Casi cinco veces más rápido que lo que trae por defecto, a cambio de archivos un 5 % más
+/// grandes. Con 16 pistas es la diferencia entre esperar segundos o minutos.
+fn fast_config() -> io::Result<Verified<config::Encoder>> {
+    let mut config = config::Encoder::default();
+    config.subframe_coding.use_lpc = false;
+    config.stereo_coding.use_leftside = false;
+    config.stereo_coding.use_rightside = false;
+    config.into_verified().map_err(|(_, error)| invalid(error))
 }
 
 fn block_header(kind: u8, len: usize, last: bool) -> [u8; 4] {

@@ -1,0 +1,243 @@
+import {
+  CAPACITY,
+  CONSUMED,
+  type Command,
+  CRASHES,
+  clock,
+  DECK_WORDS,
+  encodeMarks,
+  FILLED,
+  HAVE_GENERATION,
+  LOWEST_MARGIN,
+  meters,
+  SEQUENCE,
+  type SharedBuffers,
+  STATUS,
+  STATUS_WORDS,
+  type Timeline,
+  WAKE,
+  WANT_GENERATION,
+  WANT_ORIGIN,
+  WHEN,
+  words,
+} from "./protocol";
+
+export interface EngineSetup {
+  /** El módulo sin compilar: Safari no deja mandarle uno compilado al hilo de audio. */
+  wasm: ArrayBuffer;
+  buffers: SharedBuffers;
+  timeline: Timeline;
+}
+
+interface EngineExports extends WebAssembly.Exports {
+  memory: WebAssembly.Memory;
+  marks(count: number): number;
+  load(
+    sampleRate: number,
+    outputs: number,
+    maxFrames: number,
+    stems: number,
+    length: number,
+    beats: number,
+  ): void;
+  process(frames: number): number;
+  status(): number;
+  levels(): number;
+  play(countIn: number): void;
+  stop(fade: number, rewind: number): void;
+  jump(target: number, when: number): void;
+  cancel_jump(): void;
+  set_loop(section: number): void;
+  set_stem(stem: number, gain: number, left: number, right: number): void;
+  set_click(gain: number, left: number, right: number): void;
+}
+
+/** Hoy todos los navegadores piden de a 128 cuadros, pero la norma permite que cambie. */
+const MAX_FRAMES = 2048;
+/** Los medidores se refrescan cada tantos bloques: la vista no nota más que eso. */
+const METER_EVERY = 8;
+/** Caídas seguidas, sin un solo bloque sano en el medio, a partir de las que no se insiste. */
+const MAX_CRASHES = 5;
+/** Separa los pedidos de un motor de los del que lo reemplaza después de una caída. */
+const GENERATIONS_PER_LIFE = 1 << 20;
+
+/**
+ * El motor corriendo en el hilo de audio.
+ *
+ * Nada de lo que pase acá adentro puede dejar a la banda sin pistas: si el motor falla, se levanta
+ * otro en el mismo punto de la canción.
+ */
+export class EngineHost {
+  readonly #module: WebAssembly.Module;
+  readonly #setup: EngineSetup;
+  readonly #control: Int32Array;
+  readonly #clock: Float64Array;
+  readonly #meters: Float32Array;
+  readonly #audio: Float32Array;
+  /** Lo último que se pidió de cada perilla, para reponerlo si hay que levantar otro motor. */
+  readonly #mixer = new Map<string, Command>();
+  #engine!: EngineExports;
+  #floats!: Float32Array;
+  #ints!: Int32Array;
+  #life = -1;
+  #crashes = 0;
+  #blocks = 0;
+
+  constructor(setup: EngineSetup) {
+    this.#setup = setup;
+    this.#module = new WebAssembly.Module(setup.wasm);
+    this.#control = words(setup.buffers);
+    this.#clock = clock(setup.buffers);
+    this.#meters = meters(setup.buffers);
+    this.#audio = new Float32Array(setup.buffers.audio);
+    this.#start();
+  }
+
+  run(command: Command) {
+    if (command.type === "stem") this.#mixer.set(`stem ${command.stem}`, command);
+    if (command.type === "click") this.#mixer.set("click", command);
+    if (this.#crashes >= MAX_CRASHES) return;
+    try {
+      this.#apply(command);
+    } catch {
+      this.#recover();
+    }
+  }
+
+  /** Llena un bloque: un arreglo por canal de salida. */
+  process(out: Float32Array[], time: number) {
+    const frames = out[0]?.length ?? 0;
+    if (frames === 0 || this.#crashes >= MAX_CRASHES) return;
+    try {
+      const start = this.#engine.process(frames) >> 2;
+      for (let channel = 0; channel < out.length; channel++) {
+        const samples = out[channel] as Float32Array;
+        const from = start + channel * frames;
+        for (let n = 0; n < frames; n++) samples[n] = this.#floats[from + n] as number;
+      }
+      this.#publish(time);
+      this.#crashes = 0;
+    } catch {
+      this.#recover();
+    }
+  }
+
+  #start() {
+    const { buffers, timeline } = this.#setup;
+    this.#life++;
+    const instance = new WebAssembly.Instance(this.#module, { feed: this.#feed() });
+    this.#engine = instance.exports as EngineExports;
+    const marks = encodeMarks(timeline);
+    const at = this.#engine.marks(marks.length);
+    new Int32Array(this.#engine.memory.buffer, at, marks.length).set(marks);
+    this.#engine.load(
+      timeline.sampleRate,
+      buffers.outputs,
+      MAX_FRAMES,
+      buffers.stems,
+      timeline.length,
+      timeline.beats.length,
+    );
+    // Después de cargar, el motor ya no pide memoria: estas vistas valen para siempre.
+    this.#floats = new Float32Array(this.#engine.memory.buffer);
+    this.#ints = new Int32Array(this.#engine.memory.buffer);
+  }
+
+  #recover() {
+    this.#crashes++;
+    Atomics.add(this.#control, CRASHES, 1);
+    if (this.#crashes >= MAX_CRASHES) return;
+    try {
+      const phase = this.#control[STATUS] as number;
+      const position = this.#control[STATUS + 1] as number;
+      this.#start();
+      for (const command of this.#mixer.values()) this.#apply(command);
+      this.#engine.jump(position, WHEN.now);
+      if (phase > 0) this.#engine.play(0);
+    } catch {
+      this.#crashes = MAX_CRASHES;
+    }
+  }
+
+  #apply(command: Command) {
+    const engine = this.#engine;
+    switch (command.type) {
+      case "play":
+        return engine.play(command.countIn);
+      case "stop":
+        return engine.stop(command.fade, Number(command.rewind));
+      case "jump":
+        return engine.jump(command.target, WHEN[command.when]);
+      case "cancelJump":
+        return engine.cancel_jump();
+      case "loop":
+        return engine.set_loop(command.section ?? -1);
+      case "stem": {
+        const { stem, gain, route } = command;
+        return engine.set_stem(stem, gain, route.left, route.right);
+      }
+      case "click":
+        return engine.set_click(command.gain, command.route.left, command.route.right);
+    }
+  }
+
+  /** Lo que el motor le pide a la memoria compartida. */
+  #feed() {
+    const { stems } = this.#setup.buffers;
+    const control = this.#control;
+    const audio = this.#audio;
+    const base = this.#life * GENERATIONS_PER_LIFE;
+    const ring = CAPACITY * 2;
+    return {
+      request: (deck: number, generation: number, origin: number) => {
+        const at = deck * DECK_WORDS;
+        Atomics.store(control, at + CONSUMED, 0);
+        Atomics.store(control, at + WANT_ORIGIN, origin);
+        Atomics.store(control, at + WANT_GENERATION, base + generation);
+        Atomics.add(control, WAKE, 1);
+        Atomics.notify(control, WAKE);
+      },
+      filled: (deck: number, generation: number) => {
+        const at = deck * DECK_WORDS;
+        const current = Atomics.load(control, at + HAVE_GENERATION) === base + generation;
+        return current ? Atomics.load(control, at + FILLED) : 0;
+      },
+      read: (deck: number, from: number, frames: number, out: number) => {
+        const floats = this.#floats;
+        let to = out >> 2;
+        for (let stem = 0; stem < stems; stem++) {
+          const start = (deck * stems + stem) * ring;
+          let at = (from * 2) % ring;
+          for (let n = frames * 2; n > 0; n--) {
+            floats[to++] = audio[start + at] as number;
+            if (++at === ring) at = 0;
+          }
+        }
+      },
+      consumed: (deck: number, frames: number) => {
+        const at = deck * DECK_WORDS;
+        Atomics.store(control, at + CONSUMED, frames);
+        // El plato que espera su turno todavía no usó nada: no dice cuánto margen hay.
+        if (frames === 0) return;
+        const margin = Atomics.load(control, at + FILLED) - frames;
+        if (margin < (control[LOWEST_MARGIN] as number)) control[LOWEST_MARGIN] = margin;
+      },
+    };
+  }
+
+  #publish(time: number) {
+    const from = this.#engine.status() >> 2;
+    Atomics.add(this.#control, SEQUENCE, 1);
+    for (let n = 0; n < STATUS_WORDS; n++) {
+      this.#control[STATUS + n] = this.#ints[from + n] as number;
+    }
+    this.#clock[0] = time;
+    Atomics.add(this.#control, SEQUENCE, 1);
+    if (this.#blocks++ % METER_EVERY === 0) {
+      const levels = this.#engine.levels() >> 2;
+      for (let n = 0; n < this.#meters.length; n++) {
+        this.#meters[n] = this.#floats[levels + n] as number;
+      }
+    }
+  }
+}

@@ -1,0 +1,254 @@
+/**
+ * El motor y el lector de verdad, compilados como en el navegador, compartiendo memoria.
+ *
+ * Acá los dos se turnan en un solo hilo, así el resultado es siempre el mismo. La prueba con hilos
+ * reales está en `e2e/`.
+ */
+import { readFileSync } from "node:fs";
+import { beforeAll, describe, expect, it } from "vitest";
+import { demoSong } from "../song/demo";
+import { EngineHost } from "./engine-host";
+import { MediaHost, type OpenFile, StemError } from "./media-host";
+import {
+  allocate,
+  CAPACITY,
+  type Command,
+  CRASHES,
+  type Route,
+  readStatus,
+  type SharedBuffers,
+  type Status,
+  words,
+} from "./protocol";
+
+const wasm = (name: string) => {
+  const bytes = readFileSync(new URL(`./wasm/${name}.wasm`, import.meta.url));
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) as ArrayBuffer;
+};
+const engineWasm = wasm("engine");
+const mediaModule = new WebAssembly.Module(wasm("media"));
+
+class MemoryFile implements OpenFile {
+  bytes = new Uint8Array(0);
+  broken = false;
+
+  getSize() {
+    return this.bytes.length;
+  }
+
+  read(to: Uint8Array, { at }: { at: number }) {
+    if (this.broken) throw new Error("se desconectó");
+    const part = this.bytes.subarray(at, at + to.length);
+    to.set(part);
+    return part.length;
+  }
+
+  write(from: Uint8Array, { at }: { at: number }) {
+    if (at + from.length > this.bytes.length) {
+      const bigger = new Uint8Array(at + from.length);
+      bigger.set(this.bytes);
+      this.bytes = bigger;
+    }
+    this.bytes.set(from, at);
+    return from.length;
+  }
+
+  flush() {}
+  close() {}
+}
+
+const BLOCK = 128;
+const LEFT: Route = { left: 0, right: 0 };
+const STEREO: Route = { left: 0, right: 1 };
+const song = demoSong("short");
+const [click, kick, , , , , bass, , , piano] = song.stems.map((_, stem) => stem) as number[];
+
+/** El motor arranca un cruce antes del primer golpe, para que el ataque suene entero. */
+const RUN_UP = 441;
+
+/** Todo el camino del audio, avanzando de a un bloque. */
+class Rig {
+  readonly buffers: SharedBuffers;
+  readonly engine: EngineHost;
+  readonly media: MediaHost;
+  readonly out = [new Float32Array(BLOCK), new Float32Array(BLOCK)];
+  time = 0;
+
+  constructor(files: MemoryFile[]) {
+    this.buffers = allocate(files.length, 2);
+    const { buffers } = this;
+    this.engine = new EngineHost({ wasm: engineWasm, buffers, timeline: song.timeline });
+    this.media = new MediaHost(mediaModule, files, buffers);
+    this.media.open();
+    this.run({ type: "click", gain: 0, route: STEREO });
+    this.blocks(1);
+    while (this.media.step());
+    this.blocks(1);
+  }
+
+  run(...commands: Command[]) {
+    for (const command of commands) this.engine.run(command);
+  }
+
+  /** Avanza y devuelve lo más fuerte que salió por cada lado. */
+  blocks(count: number, steps = 2) {
+    const peaks: [number, number] = [0, 0];
+    for (let n = 0; n < count; n++) {
+      this.engine.process(this.out, this.time);
+      this.time += BLOCK / song.timeline.sampleRate;
+      for (let step = 0; step < steps && this.media.step(); step++);
+      for (const side of [0, 1] as const) {
+        for (const sample of this.out[side] as Float32Array) {
+          peaks[side] = Math.max(peaks[side], Math.abs(sample));
+        }
+      }
+    }
+    return peaks;
+  }
+
+  status(): Status {
+    return readStatus(this.buffers) as Status;
+  }
+}
+
+let demo: MemoryFile[];
+
+beforeAll(() => {
+  demo = song.stems.map((_, stem) => {
+    const file = new MemoryFile();
+    const frames = new MediaHost(mediaModule, [file]).renderDemo(stem, true);
+    expect(frames).toBe(song.timeline.length);
+    return file;
+  });
+}, 60_000);
+
+describe("la canción de ejemplo", () => {
+  it("suena entera, con saltos, sin que falte audio", () => {
+    const rig = new Rig(demo);
+    expect(rig.status()).toMatchObject({ phase: "stopped", position: 0, ready: true });
+    rig.run({ type: "play", countIn: 0 });
+    const chorus = song.sections[2]?.start as number;
+    let loudest = 0;
+    for (let turn = 0; turn < 40; turn++) {
+      const target = turn % 2 ? chorus : (turn * 98_765) % song.timeline.length;
+      rig.run({ type: "jump", target, when: (["now", "beat", "bar"] as const)[turn % 3] ?? "now" });
+      rig.run({ type: "play", countIn: 0 });
+      loudest = Math.max(loudest, ...rig.blocks(300, 1));
+    }
+    expect(rig.status().dropouts).toBe(0);
+    expect(loudest).toBeGreaterThan(0.5);
+    expect(loudest).toBeLessThanOrEqual(1);
+  });
+
+  it("avanza al ritmo del reloj y termina sola", () => {
+    const rig = new Rig(demo);
+    rig.run({ type: "play", countIn: 0 });
+    rig.blocks(1000);
+    const { position, time } = rig.status();
+    expect(position).toBe(1000 * BLOCK - RUN_UP);
+    expect(time).toBeCloseTo((1001 * BLOCK) / song.timeline.sampleRate, 6);
+    rig.run({ type: "jump", target: song.timeline.length - 5000, when: "now" });
+    rig.blocks(200);
+    expect(rig.status().phase).toBe("stopped");
+  });
+});
+
+describe("cada lado", () => {
+  it("manda el click a la izquierda y la banda a la derecha", () => {
+    const rig = new Rig(demo);
+    const right: Route = { left: 1, right: 1 };
+    song.stems.forEach((_, stem) => {
+      rig.run({ type: "stem", stem, gain: 0, route: right });
+    });
+    rig.run({ type: "stem", stem: click as number, gain: 1, route: LEFT });
+    rig.run({ type: "play", countIn: 0 });
+    rig.blocks(20);
+    const onlyClick = rig.blocks(400);
+    expect(onlyClick[0]).toBeGreaterThan(0.1);
+    expect(onlyClick[1]).toBe(0);
+
+    rig.run({ type: "stem", stem: click as number, gain: 0, route: LEFT });
+    rig.run({ type: "stem", stem: piano as number, gain: 1, route: right });
+    rig.blocks(40);
+    const onlyPiano = rig.blocks(400);
+    expect(onlyPiano[0]).toBe(0);
+    expect(onlyPiano[1]).toBeGreaterThan(0.1);
+  });
+
+  it("mezcla en la salida solo lo que tiene volumen", () => {
+    const rig = new Rig(demo);
+    song.stems.forEach((_, stem) => {
+      rig.run({ type: "stem", stem, gain: 0, route: STEREO });
+    });
+    rig.run({ type: "play", countIn: 0 });
+    rig.blocks(40);
+    expect(rig.blocks(200)).toEqual([0, 0]);
+    rig.run({ type: "stem", stem: bass as number, gain: 1, route: STEREO });
+    rig.run({ type: "stem", stem: kick as number, gain: 1, route: STEREO });
+    rig.run({ type: "jump", target: song.sections[2]?.start as number, when: "now" });
+    expect(Math.min(...rig.blocks(400))).toBeGreaterThan(0.2);
+  });
+});
+
+describe("cuando algo falla", () => {
+  it("levanta otro motor en el mismo punto y con la misma mezcla", () => {
+    const rig = new Rig(demo);
+    const chorus = song.sections[2]?.start as number;
+    rig.run({ type: "stem", stem: click as number, gain: 0, route: STEREO });
+    rig.run({ type: "jump", target: chorus, when: "now" }, { type: "play", countIn: 0 });
+    rig.blocks(500);
+    const before = rig.status();
+
+    // Una excepción en el medio del cálculo deja al motor inservible, igual que un pánico.
+    const load = Atomics.load;
+    Atomics.load = () => {
+      Atomics.load = load;
+      throw new WebAssembly.RuntimeError("unreachable");
+    };
+    rig.blocks(1);
+    expect(Atomics.load).toBe(load);
+    expect(words(rig.buffers)[CRASHES]).toBe(1);
+
+    const [left, right] = rig.blocks(60);
+    expect(Math.min(left, right)).toBeGreaterThan(0.1);
+    const after = rig.status();
+    expect(after.phase).toBe("playing");
+    expect(after.position - before.position).toBeGreaterThan(0);
+    expect(after.position - before.position).toBeLessThanOrEqual(62 * BLOCK);
+  });
+
+  it("una pista que se corta no calla a las demás", () => {
+    const files = demo.map((file) => {
+      const copy = new MemoryFile();
+      copy.bytes = file.bytes;
+      return copy;
+    });
+    const rig = new Rig(files);
+    rig.run({ type: "play", countIn: 0 });
+    rig.blocks(100);
+    (files[piano as number] as MemoryFile).broken = true;
+    rig.run({ type: "jump", target: song.sections[2]?.start as number, when: "now" });
+    expect(Math.min(...rig.blocks(800))).toBeGreaterThan(0.2);
+    expect(rig.media.failedStems()).toEqual([piano]);
+    expect(rig.status().dropouts).toBe(0);
+  });
+
+  it("dice qué pista no se puede abrir y por qué", () => {
+    const text = new MemoryFile();
+    text.bytes = new TextEncoder().encode("esto no es audio ".repeat(200));
+    const files = [demo[0] as MemoryFile, text];
+    const media = new MediaHost(mediaModule, files, allocate(2, 2));
+    expect(() => media.open()).toThrow(new StemError(1, "unsupported"));
+  });
+
+  it("si el disco no responde, la canción sigue corriendo y vuelve en su lugar", () => {
+    const rig = new Rig(demo);
+    rig.run({ type: "play", countIn: 0 });
+    const blocks = Math.ceil(CAPACITY / BLOCK) + 200;
+    rig.blocks(blocks, 0);
+    expect(rig.status().dropouts).toBe(1);
+    rig.blocks(50, 2);
+    expect(rig.status()).toMatchObject({ dropouts: 1, position: (blocks + 50) * BLOCK - RUN_UP });
+    expect(Math.min(...rig.blocks(400, 2))).toBeGreaterThan(0.1);
+  });
+});

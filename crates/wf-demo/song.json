@@ -1,0 +1,65 @@
+{
+  "title": "En la cruz",
+  "credits": "Letra: Isaac Watts y Ralph E. Hudson. Versión en español: Pedro Grado Valdés. Dominio público.",
+  "key": "D",
+  "tempo": 84,
+  "beatsPerBar": 4,
+  "stems": [
+    { "id": "click", "name": "Click", "kind": "click" },
+    { "id": "kick", "name": "Bombo", "kind": "drums" },
+    { "id": "snare", "name": "Redoblante", "kind": "drums" },
+    { "id": "hats", "name": "Hi-hat", "kind": "drums" },
+    { "id": "shaker", "name": "Shaker", "kind": "drums" },
+    { "id": "cymbals", "name": "Platos", "kind": "drums" },
+    { "id": "bass", "name": "Bajo", "kind": "bass" },
+    { "id": "acoustic", "name": "Guitarra acústica", "kind": "guitar" },
+    { "id": "electric", "name": "Guitarra eléctrica", "kind": "guitar" },
+    { "id": "piano", "name": "Piano", "kind": "keys" },
+    { "id": "rhodes", "name": "Piano eléctrico", "kind": "keys" },
+    { "id": "organ", "name": "Órgano", "kind": "keys" },
+    { "id": "strings", "name": "Cuerdas", "kind": "strings" },
+    { "id": "pad", "name": "Colchón", "kind": "strings" },
+    { "id": "choir", "name": "Coros", "kind": "voices" },
+    { "id": "bells", "name": "Campanitas", "kind": "keys" }
+  ],
+  "sections": [
+    { "name": "Intro", "kind": "intro", "bars": ["D", "G D", "D A", "D"], "lines": [] },
+    {
+      "name": "Verso 1",
+      "kind": "verse",
+      "bars": ["D", "G D", "D", "A", "D D7", "G", "D A", "D"],
+      "lines": [
+        "[D]Me hirió el pecado, [G]fui a Je[D]sús,",
+        "mos[D]tréle mi do[A]lor;",
+        "per[D]dido, e[D7]rrante, [G]vi su luz,",
+        "ben[D]díjome en [A]su a[D]mor."
+      ]
+    },
+    {
+      "name": "Coro",
+      "kind": "chorus",
+      "bars": ["D", "G D", "D", "A7", "D D7", "G", "D A", "D"],
+      "lines": [
+        "En la [D]cruz, en la cruz, do pri[G]mero vi la [D]luz,",
+        "y las [D]manchas de mi alma yo la[A7]vé;",
+        "fue a[D]llí por [D7]fe do [G]vi a Jesús,",
+        "y [D]siempre fe[A]liz con él se[D]ré."
+      ]
+    },
+    {
+      "name": "Verso 2",
+      "kind": "verse",
+      "bars": ["D", "G D", "D", "A", "D D7", "G", "D A", "D"],
+      "lines": [
+        "[D]Sobre una cruz, mi [G]buen Se[D]ñor",
+        "su [D]sangre derra[A]mó",
+        "por [D]este [D7]pobre [G]pecador,",
+        "a [D]quien a[A]sí sal[D]vó."
+      ]
+    },
+    { "name": "Interludio", "kind": "interlude", "bars": ["D", "G D", "D A", "D"], "lines": [] },
+    { "name": "Final", "kind": "ending", "bars": ["G D", "D"], "lines": [] }
+  ],
+  "form": ["Intro", "Verso 1", "Coro", "Interludio", "Verso 2", "Coro", "Coro", "Final"],
+  "shortForm": ["Intro", "Verso 1", "Coro", "Final"]
+}

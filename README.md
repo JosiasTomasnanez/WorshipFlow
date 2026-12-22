@@ -32,6 +32,8 @@ npm install
 | Comando | Qué hace |
 |---|---|
 | `cargo test --workspace` | Pruebas del motor de audio y de las piezas de LibreTracks |
+| `npm run wasm` | Compila el motor para el navegador. Va antes que los dos que siguen |
+| `npm run dev` | Abre la app en `localhost:5173` |
 | `npm test` | Pruebas de la parte web |
 | `npm run check:repo` | Revisa que no haya audio ni claves |
 

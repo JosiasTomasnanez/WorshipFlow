@@ -1,0 +1,17 @@
+[package]
+name = "wf-demo"
+description = "Canción de ejemplo: un himno de dominio público con 16 pistas sintetizadas"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+libretracks-analysis = { path = "../../vendor/libretracks/crates/libretracks-analysis" }
+wf-encode = { path = "../wf-encode" }

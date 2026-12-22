@@ -15,12 +15,12 @@ internet. El rumbo y las etapas están en `docs/hoja-de-ruta.md`.
 
 ## Estructura
 
-| Carpeta | Qué hay |
-|---|---|
-| `crates/wf-decode` | Lee pistas por partes y salta a la muestra exacta |
-| `crates/wf-encode` | Guarda pistas en FLAC con índice completo |
-| `crates/wf-engine` | Reloj, saltos, mezcla y click. Corre en el hilo de audio |
-| `crates/wf-feeder` | Mantiene llenos los buffers del motor, desde otro hilo |
+| Carpeta              | Qué hay                                                    |
+| -------------------- | ---------------------------------------------------------- |
+| `crates/wf-decode`   | Lee pistas por partes y salta a la muestra exacta          |
+| `crates/wf-encode`   | Guarda pistas en FLAC con índice completo                  |
+| `crates/wf-engine`   | Reloj, saltos, mezcla y click. Corre en el hilo de audio   |
+| `crates/wf-feeder`   | Mantiene llenos los buffers del motor, desde otro hilo     |
 | `vendor/libretracks` | Análisis de tempo y tono, reglas de salto, letra y acordes |
 
 ## Comandos
@@ -29,7 +29,9 @@ internet. El rumbo y las etapas están en `docs/hoja-de-ruta.md`.
 cargo test --workspace      # motor y piezas de LibreTracks; necesita ffmpeg
 cargo clippy -p <crate> --all-targets
 cargo fmt -p <crate>        # nunca `cargo fmt --all`: tocaría vendor/
+npm run wasm                # compila los módulos; hace falta antes de `npm test` y `npm run dev`
 npm test                    # interfaz y charts
+npm run lint                # `npm run format` corrige lo que se puede
 npm run check:repo && npm run check:vendor
 ```
 

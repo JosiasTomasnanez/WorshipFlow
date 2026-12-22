@@ -1,0 +1,165 @@
+import type { Measurements, Stretch } from "./measure";
+
+export type Level = "ready" | "careful" | "no";
+
+export interface Finding {
+  level: Level | "tip";
+  title: string;
+  advice: string;
+}
+
+export interface Verdict {
+  level: Level;
+  headline: string;
+  findings: readonly Finding[];
+}
+
+const HEADLINES: Record<Level, string> = {
+  ready: "Listo para tocar en vivo",
+  careful: "Sirve, con cuidado",
+  no: "Este equipo no alcanza",
+};
+
+const SEVERITY = { tip: 0, ready: 0, careful: 1, no: 2 } as const;
+
+/** Hasta acá se puede tapar con un silencio que casi no se nota. */
+const TOLERABLE_LOSS = 0.25;
+/** Una canción con 16 pistas ocupa más o menos esto. */
+const SONG_BYTES = 250e6;
+
+export const decimal = (value: number, digits = 1) =>
+  value.toLocaleString("es-AR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+export function judge(results: Measurements): Verdict {
+  const findings = [...playback(results), ...sound(results), ...storage(results)];
+  const worst = Math.max(0, ...findings.map((finding) => SEVERITY[finding.level]));
+  const level: Level = worst === 2 ? "no" : worst === 1 ? "careful" : "ready";
+  return { level, headline: HEADLINES[level], findings };
+}
+
+/** Lo que falta para poder tocar, o `null` si está todo. */
+export function missing({ essentials, apple }: Measurements["environment"]): Finding | null {
+  if (Object.values(essentials).every(Boolean)) return null;
+  const update = apple
+    ? "Actualizá el iPhone o iPad a iOS 16.4 o más nuevo y abrila en Safari."
+    : "Actualizá Chrome, Edge o Safari a la última versión.";
+  return essentials.files
+    ? {
+        level: "no",
+        title: "Este navegador es viejo o está limitado",
+        advice: `${update} Si la abriste desde WhatsApp o Facebook, abrila en el navegador.`,
+      }
+    : {
+        level: "no",
+        title: "Este navegador no deja guardar las pistas",
+        advice: "Si es una ventana privada o de incógnito, abrila en una ventana común.",
+      };
+}
+
+const cuts = ({ dropouts, lost }: Stretch) => dropouts > 0 || lost > 0;
+const times = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+function playback({ steady, jumping, jumps, crashes, failedStems }: Measurements): Finding[] {
+  const findings: Finding[] = [];
+  const close =
+    "Cerrá otras apps y pestañas, enchufá el cargador y sacá el ahorro de batería. Después probá de nuevo.";
+  if (cuts(steady)) {
+    const bad = steady.dropouts > 2 || steady.lost > TOLERABLE_LOSS;
+    findings.push({
+      level: bad ? "no" : "careful",
+      title: bad ? "El sonido se corta seguido" : "Hubo algún corte breve",
+      advice: close,
+    });
+  } else if (cuts(jumping)) {
+    findings.push({
+      level: "careful",
+      title: "Se cortó al saltar de una parte a otra",
+      advice: close,
+    });
+  }
+  if (crashes > 0) {
+    findings.push({
+      level: "careful",
+      title: `El motor se reinició ${times(crashes, "vez", "veces")}`,
+      advice:
+        "Siguió sonando, pero no debería pasar. Compartí este resultado para que se pueda revisar.",
+    });
+  }
+  if (failedStems > 0) {
+    findings.push({
+      level: "no",
+      title: `${times(failedStems, "pista no se pudo", "pistas no se pudieron")} leer`,
+      advice: "Puede ser falta de espacio o un problema del almacenamiento del equipo.",
+    });
+  }
+  if (!cuts(steady) && steady.margin < 1) {
+    findings.push({
+      level: "careful",
+      title: "Lee las pistas con lo justo",
+      advice: `La reserva bajó a ${decimal(steady.margin)} segundos. ${close}`,
+    });
+  }
+  const slowest = Math.max(0, ...jumps);
+  if (slowest > 1) {
+    findings.push({
+      level: "careful",
+      title: `Preparar un salto tardó ${decimal(slowest)} segundos`,
+      advice: "La música no se corta, pero el salto puede llegar un compás después de pedirlo.",
+    });
+  }
+  return findings;
+}
+
+function sound({ ears, locked, environment }: Measurements): Finding[] {
+  const findings: Finding[] = [];
+  if (ears === "mixed") {
+    findings.push({
+      level: "careful",
+      title: "Izquierda y derecha salen mezcladas",
+      advice:
+        "Si estás con el parlante del equipo es normal. Con auriculares o cable, revisá que el cable sea estéreo y que no esté activado el audio mono en Accesibilidad.",
+    });
+  } else if (ears === "swapped") {
+    findings.push({
+      level: "tip",
+      title: "Los lados están al revés",
+      advice: "Das vuelta los auriculares o los cables en la consola y listo.",
+    });
+  } else if (ears === "silent") {
+    findings.push({
+      level: "careful",
+      title: "Un lado no se escucha",
+      advice: "Revisá el volumen, el cable y que la ficha esté bien enchufada.",
+    });
+  }
+  const keepOn = environment.wakeLock
+    ? "Mientras se toca, la app deja la pantalla encendida sola. No la bloquees con el botón."
+    : "Poné en 'nunca' el apagado automático de pantalla antes de tocar.";
+  if (locked !== undefined && locked < 0.97) {
+    findings.push({ level: "tip", title: "Se corta con la pantalla bloqueada", advice: keepOn });
+  } else if (!environment.wakeLock) {
+    findings.push({ level: "careful", title: "La pantalla se puede apagar sola", advice: keepOn });
+  }
+  return findings;
+}
+
+function storage({ environment }: Measurements): Finding[] {
+  const findings: Finding[] = [];
+  const songs = environment.free === null ? null : Math.floor(environment.free / SONG_BYTES);
+  if (songs !== null && songs < 15) {
+    findings.push({
+      level: "careful",
+      title: `Entran unas ${songs} canciones`,
+      advice: "Liberá espacio antes de descargar un repertorio.",
+    });
+  }
+  if (environment.apple && !environment.installed) {
+    findings.push({
+      level: "tip",
+      title: "Agregala a la pantalla de inicio",
+      advice:
+        "En Safari, tocá Compartir y después 'Agregar a inicio'. Si no, iPhone puede borrar lo descargado cuando pasan días sin usarla.",
+    });
+  }
+  return findings;
+}

@@ -1,10 +1,12 @@
 // Frena el commit de audio o de claves. Corre en CI y con `npm run check:repo`.
 import { execFileSync } from "node:child_process";
-import { openSync, readSync, closeSync, readFileSync, statSync } from "node:fs";
+import { closeSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 import path from "node:path";
 
 const AUDIO_EXTENSIONS = new Set(
-  ".wav .mp3 .m4a .mp4 .aac .flac .ogg .opus .aif .aiff .wma .zip .rar .7z .ltset .ltpkg .als .rpp".split(" "),
+  ".wav .mp3 .m4a .mp4 .aac .flac .ogg .opus .aif .aiff .wma .zip .rar .7z .ltset .ltpkg .als .rpp".split(
+    " ",
+  ),
 );
 
 // Primeros bytes de cada formato: atrapa un audio aunque le cambien el nombre.
@@ -20,21 +22,29 @@ const AUDIO_SIGNATURES = [
 
 const SECRETS = [
   { name: "clave privada", pattern: /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----/ },
-  { name: "token de GitHub", pattern: /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})\b/ },
+  {
+    name: "token de GitHub",
+    pattern: /\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})\b/,
+  },
   { name: "clave de AWS o R2", pattern: /\bAKIA[0-9A-Z]{16}\b/ },
   { name: "clave de API", pattern: /\bsk-[A-Za-z0-9_-]{32,}\b/ },
   {
     name: "credencial escrita en el código",
-    pattern: /\b(?:api[_-]?token|api[_-]?key|secret(?:_access)?[_-]?key|password)\b["']?\s*[:=]\s*["'][A-Za-z0-9+/_-]{24,}["']/i,
+    pattern:
+      /\b(?:api[_-]?token|api[_-]?key|secret(?:_access)?[_-]?key|password)\b["']?\s*[:=]\s*["'][A-Za-z0-9+/_-]{24,}["']/i,
   },
 ];
 
 const SECRET_FILES = /(^|\/)(\.env(\.(?!example$)[^/]+)?|\.dev\.vars|[^/]+\.(pem|key|p12|pfx))$/;
 
-const files = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
-  encoding: "utf8",
-  maxBuffer: 64 * 1024 * 1024,
-})
+const files = execFileSync(
+  "git",
+  ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+  {
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  },
+)
   .split("\0")
   .filter(Boolean);
 

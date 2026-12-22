@@ -1,0 +1,18 @@
+[package]
+name = "wf-wasm-media"
+description = "Lectura y guardado de pistas, para un hilo aparte del navegador"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+wf-decode = { path = "../../wf-decode" }
+wf-demo = { path = "../../wf-demo" }
+wf-encode = { path = "../../wf-encode" }
+wf-feeder = { path = "../../wf-feeder" }
