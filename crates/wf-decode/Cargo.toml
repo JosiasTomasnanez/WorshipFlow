@@ -1,0 +1,26 @@
+[package]
+name = "wf-decode"
+description = "Lee pistas de audio por partes y salta a la muestra exacta"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+symphonia = { version = "0.6.1", default-features = false, features = [
+    "aac",
+    "aiff",
+    "alac",
+    "flac",
+    "isomp4",
+    "mp3",
+    "opt-simd",
+    "pcm",
+    "wav",
+] }
+thiserror.workspace = true
+
+[dev-dependencies]
+hound = "3.5"
