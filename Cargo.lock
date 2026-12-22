@@ -591,6 +591,15 @@ name = "wf-engine"
 version = "0.1.0"
 
 [[package]]
+name = "wf-feeder"
+version = "0.1.0"
+dependencies = [
+ "wf-decode",
+ "wf-encode",
+ "wf-engine",
+]
+
+[[package]]
 name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
