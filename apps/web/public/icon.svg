@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>WorshipFlow</title>
+  <rect width="512" height="512" fill="#00292e"/>
+  <g fill="none" stroke-width="66" stroke-linecap="round">
+    <path stroke="#8adcff" d="M112 166 184 346"/>
+    <path stroke="#ffb0c1" d="M184 346 256 206"/>
+    <path stroke="#dcb8ff" d="M256 206 328 346"/>
+    <path stroke="#ffc48a" d="M328 346 400 166"/>
+  </g>
+</svg>

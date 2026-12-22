@@ -15,10 +15,12 @@
     "wasm": "scripts/build-wasm.sh",
     "dev": "npm run dev -w apps/web",
     "build": "npm run build -w apps/web",
+    "preview": "npm run preview -w apps/web",
     "maqueta": "scripts/build-maqueta.sh",
     "lint": "biome check",
     "format": "biome check --write",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "check:repo": "node scripts/check-repo.mjs",
     "check:vendor": "scripts/vendor-libretracks.sh --check"
   },

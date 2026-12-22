@@ -1,4 +1,6 @@
-import { ArrowRight, Gauge, Info, Piano } from "lucide-react";
+import { ArrowRight, Download, Gauge, Info, Piano } from "lucide-react";
+import { Button } from "./ui/button";
+import { useInstall } from "./ui/install";
 
 const ENTRIES = [
   {
@@ -25,6 +27,7 @@ const ENTRIES = [
 ] as const;
 
 export function Home() {
+  const install = useInstall();
   return (
     <main className="grid min-h-dvh grid-rows-[1fr_auto] bg-ground">
       <header className="screen-pad mx-auto flex w-full max-w-5xl flex-col justify-end gap-3 pb-8">
@@ -32,6 +35,11 @@ export function Home() {
         <p className="max-w-md text-xl text-soft text-balance">
           Pistas, click y letra para tocar en vivo. En cualquier equipo y sin internet.
         </p>
+        {install && (
+          <Button icon={Download} onClick={install} className="mt-3 self-start">
+            Instalar en este equipo
+          </Button>
+        )}
       </header>
       <nav>
         {ENTRIES.map(({ href, tone, icon: Icon, title, detail }) => (
