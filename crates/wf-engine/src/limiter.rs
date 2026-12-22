@@ -1,5 +1,6 @@
-/// Lo más alto que puede salir: un pelo por debajo del máximo digital.
-const CEILING: f32 = 0.98;
+/// Lo más alto que puede salir: un decibel menos que el máximo digital. Entre muestra y muestra la
+/// onda sube un poco más, y sin ese margen los conversores baratos distorsionan.
+const CEILING: f32 = 0.891;
 const LOOKAHEAD_SECONDS: f32 = 0.0015;
 const RELEASE_SECONDS: f32 = 0.12;
 
@@ -99,7 +100,7 @@ mod tests {
     #[test]
     fn quiet_audio_comes_out_untouched() {
         let mut limiter = Limiter::new(44_100);
-        let input = noise(10_000, 0.97);
+        let input = noise(10_000, CEILING - 0.001);
         let mut output = input.clone();
         output.chunks_mut(128).for_each(|block| limiter.process(block));
         let delay = limiter.latency();

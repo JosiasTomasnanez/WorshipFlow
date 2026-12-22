@@ -6,9 +6,10 @@ import type { LoadDeck } from "./use-stage";
 
 const song = demoSong("full");
 
-const load: LoadDeck = async (context, { timeline }, onProgress) => {
+const load: LoadDeck = async (context, { timeline }, onProgress, signal) => {
   const files = await prepareDemo(song, {
     onProgress: (done, total) => onProgress(`Preparando ${done} de ${total}`),
+    signal,
   });
   return Player.open({ context, timeline, files });
 };

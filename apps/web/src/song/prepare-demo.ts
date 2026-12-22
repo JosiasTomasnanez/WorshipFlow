@@ -1,13 +1,13 @@
 import { Media } from "../audio/media";
-import { fileSize, removeFile } from "../audio/storage";
+import { isComplete, removeFile, removeOthers } from "../audio/storage";
 import mediaUrl from "../audio/wasm/media.wasm?url";
 import type { Song } from "./demo";
 
+const PREFIX = "demo-";
 /** Cambia sola cuando cambia el sintetizador, así nunca suena una versión vieja. */
-const VERSION = /[^/]*$/.exec(mediaUrl.replace(/\W+/g, "-"))?.[0] ?? "";
+const VERSION = `${/[^/]*$/.exec(mediaUrl.replace(/\W+/g, "-"))?.[0] ?? ""}.flac`;
 
-const fileName = (song: Song, stem: number) =>
-  `demo-${song.sections.length}-${stem}${VERSION}.flac`;
+const fileName = (song: Song, stem: number) => `${PREFIX}${song.sections.length}-${stem}${VERSION}`;
 
 export interface PrepareOptions {
   /** Hacerla de nuevo aunque ya esté, para medir cuánto tarda. */
@@ -18,46 +18,50 @@ export interface PrepareOptions {
 
 /** Genera las pistas de la canción de ejemplo y devuelve los nombres de los archivos. */
 export async function prepareDemo(song: Song, options: PrepareOptions = {}): Promise<string[]> {
+  const { fresh, onProgress, signal } = options;
+  await removeOthers(PREFIX, (name) => name.endsWith(VERSION));
   const files = song.stems.map((_, stem) => fileName(song, stem));
   const missing: number[] = [];
   for (const [stem, file] of files.entries()) {
-    if (options.fresh) await removeFile(file);
-    if (options.fresh || !(await fileSize(file))) missing.push(stem);
+    if (fresh) await removeFile(file);
+    if (!(await isComplete(file))) missing.push(stem);
   }
   let done = files.length - missing.length;
-  options.onProgress?.(done, files.length);
+  onProgress?.(done, files.length);
 
-  // Varios hilos a la vez, pero dejando libre uno para la pantalla.
-  const helpers = Math.min(
-    missing.length,
-    Math.max(1, (navigator.hardwareConcurrency || 2) - 1),
-    4,
-  );
-  await Promise.all(
-    Array.from({ length: helpers }, async () => {
+  const team: Media[] = [];
+  const problems: unknown[] = [];
+  /** Frena todo: después de un error nadie puede seguir trabajando, ni avisando que avanza. */
+  const halt = (reason: unknown) => {
+    problems.push(reason);
+    missing.length = 0;
+    for (const media of team) media.stop();
+  };
+  const onAbort = () => halt(signal?.reason);
+  if (signal?.aborted) onAbort();
+  signal?.addEventListener("abort", onAbort, { once: true });
+
+  const help = async () => {
+    try {
       const media = await Media.start();
-      try {
-        for (let stem = missing.shift(); stem !== undefined; stem = missing.shift()) {
-          options.signal?.throwIfAborted();
-          const file = files[stem] as string;
-          try {
-            await media.ask({
-              type: "renderDemo",
-              stem,
-              short: song.sections.length <= 4,
-              file,
-            });
-          } catch (error) {
-            // Un archivo a medio hacer parecería listo la próxima vez.
-            await removeFile(file);
-            throw error;
-          }
-          options.onProgress?.(++done, files.length);
-        }
-      } finally {
-        media.stop();
+      team.push(media);
+      for (let stem = missing.shift(); stem !== undefined; stem = missing.shift()) {
+        const file = files[stem] as string;
+        await media.ask({ type: "renderDemo", stem, short: song.sections.length <= 4, file });
+        if (problems.length > 0) return;
+        onProgress?.(++done, files.length);
       }
-    }),
-  );
+    } catch (error) {
+      halt(error);
+    }
+  };
+  // Varios hilos a la vez, pero dejando libre uno para la pantalla.
+  const cores = navigator.hardwareConcurrency || 2;
+  const helpers = Math.min(missing.length, Math.max(1, cores - 1), 4);
+  await Promise.all(Array.from({ length: helpers }, help));
+
+  signal?.removeEventListener("abort", onAbort);
+  for (const media of team) media.stop();
+  if (problems.length > 0) throw problems[0];
   return files;
 }

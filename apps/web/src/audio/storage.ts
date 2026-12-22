@@ -54,12 +54,26 @@ export async function openFile(name: string, create: boolean): Promise<OpenFile>
   }
 }
 
-export async function fileSize(name: string): Promise<number | null> {
+/** La marca de FLAC se escribe recién al terminar: sin ella, el archivo quedó a medio hacer. */
+export async function isComplete(name: string): Promise<boolean> {
   try {
     const handle = await (await folder()).getFileHandle(name);
-    return (await handle.getFile()).size;
+    return (await (await handle.getFile()).slice(0, 4).text()) === "fLaC";
   } catch {
-    return null;
+    return false;
+  }
+}
+
+/** Borra lo que empieza con `prefix`, salvo `keep`. Es limpieza: si no se puede, se sigue igual. */
+export async function removeOthers(prefix: string, keep: (name: string) => boolean) {
+  try {
+    const names: string[] = [];
+    for await (const name of (await folder()).keys()) names.push(name);
+    for (const name of names) {
+      if (name.startsWith(prefix) && !keep(name)) await removeFile(name);
+    }
+  } catch {
+    // Quedará para la próxima vez.
   }
 }
 

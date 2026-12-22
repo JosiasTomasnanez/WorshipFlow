@@ -1,8 +1,11 @@
+use std::cell::RefCell;
+use std::io;
 use std::process::{Command, Stdio};
+use std::rc::Rc;
 use std::sync::Arc;
 
 use wf_decode::StemReader;
-use wf_encode::FlacWriter;
+use wf_encode::{FlacWriter, Sink};
 
 fn signal(frames: usize, scale: f32) -> Vec<f32> {
     let mut noise = 0x1234_5678_u32;
@@ -135,6 +138,29 @@ fn it_works_when_the_length_was_a_bad_guess() {
 #[test]
 fn an_empty_track_is_an_error() {
     assert!(FlacWriter::new(Vec::new(), 44_100, 2, 16, 0).unwrap().finish().is_err());
+}
+
+/// Si la app se cierra mientras guarda, lo que quedó no puede pasar por una pista completa.
+#[test]
+fn an_unfinished_file_does_not_open() {
+    #[derive(Clone)]
+    struct Shared(Rc<RefCell<Vec<u8>>>);
+    impl Sink for Shared {
+        fn write_at(&mut self, offset: u64, data: &[u8]) -> io::Result<()> {
+            self.0.borrow_mut().write_at(offset, data)
+        }
+    }
+
+    let samples = signal(50_000, 32768.0);
+    for before in [Vec::new(), encode(&samples, 16, 50_000)] {
+        let file = Shared(Rc::new(RefCell::new(before)));
+        let mut writer = FlacWriter::new(file.clone(), 44_100, 2, 16, 50_000).unwrap();
+        writer.write(&samples[..60_000]).unwrap();
+        drop(writer);
+        let bytes = file.0.borrow().clone();
+        assert!(bytes.len() > 10_000);
+        assert!(StemReader::open(Arc::new(bytes)).is_err());
+    }
 }
 
 #[test]

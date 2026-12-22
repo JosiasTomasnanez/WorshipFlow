@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { openAudio } from "../audio/context";
-import { MediaError } from "../audio/media";
+import { explain } from "../audio/explain";
 import { Player } from "../audio/player";
 import { demoSong } from "../song/demo";
 import { prepareDemo } from "../song/prepare-demo";
@@ -27,17 +27,6 @@ export type CheckState =
   | { step: "jumping"; done: number }
   | { step: "done"; results: Measurements }
   | { step: "failed"; message: string };
-
-const MESSAGES: Partial<Record<MediaError["problem"], string>> = {
-  busy: "La app está abierta en otra pestaña o ventana. Cerrala y probá de nuevo.",
-  full: "No hay espacio para guardar la canción de ejemplo. Liberá unos 100 MB y probá de nuevo.",
-  blocked:
-    "El navegador no deja guardar archivos. Si es una ventana de incógnito, abrila en una común.",
-};
-
-const explain = (error: unknown) =>
-  (error instanceof MediaError && MESSAGES[error.problem]) ||
-  `Algo no funcionó: ${error instanceof Error ? error.message : String(error)}`;
 
 /** Lleva la prueba de principio a fin. El reproductor queda abierto para las pruebas de oído. */
 export function useCheck() {

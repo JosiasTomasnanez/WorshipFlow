@@ -81,7 +81,9 @@ impl<S: Sink> FlacWriter<S> {
             smallest_block: usize::MAX,
             largest_block: 0,
         };
-        writer.write_header()?;
+        // La marca de FLAC se pone recién al cerrar: si la app se cierra a mitad de camino, el
+        // archivo no se puede confundir con uno completo.
+        writer.sink.write_at(0, &[0; 4])?;
         Ok(writer)
     }
 
@@ -141,7 +143,7 @@ impl<S: Sink> FlacWriter<S> {
         (4 + 4 + STREAM_INFO_LEN + 4 + SEEK_POINT_LEN * self.index_capacity) as u64
     }
 
-    /// Escribe la cabecera. La primera vez reserva el lugar; al cerrar, pone los datos reales.
+    /// Escribe la cabecera en el lugar que quedó reservado al principio.
     fn write_header(&mut self) -> io::Result<()> {
         let mut out = Vec::with_capacity(self.audio_start() as usize);
         out.extend_from_slice(b"fLaC");
@@ -149,8 +151,7 @@ impl<S: Sink> FlacWriter<S> {
         out.extend_from_slice(&block_header(0, STREAM_INFO_LEN, false));
         out.extend_from_slice(&(BLOCK as u16).to_be_bytes());
         out.extend_from_slice(&(BLOCK as u16).to_be_bytes());
-        let smallest = if self.frames == 0 { 0 } else { self.smallest_block };
-        out.extend_from_slice(&(smallest as u32).to_be_bytes()[1..]);
+        out.extend_from_slice(&(self.smallest_block as u32).to_be_bytes()[1..]);
         out.extend_from_slice(&(self.largest_block as u32).to_be_bytes()[1..]);
         // 20 bits de frecuencia, 3 de canales, 5 de resolución y 36 de duración.
         let packed = u64::from(self.sample_rate) << 44

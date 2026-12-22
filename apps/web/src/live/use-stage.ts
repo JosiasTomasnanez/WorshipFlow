@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { openAudio } from "../audio/context";
 import type { Deck } from "../audio/deck";
+import { explain } from "../audio/explain";
 import { Pad } from "../audio/pad";
 import type { Song } from "../song/demo";
 import { type Channel, Stage } from "./stage";
@@ -10,6 +11,7 @@ export type LoadDeck = (
   context: AudioContext,
   song: Song,
   onProgress: (text: string) => void,
+  signal: AbortSignal,
 ) => Promise<Deck>;
 
 export function useStage(song: Song, load: LoadDeck) {
@@ -18,12 +20,12 @@ export function useStage(song: Song, load: LoadDeck) {
   const [loading, setLoading] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const release = useRef<(() => void) | null>(null);
-  const gone = useRef(false);
+  const leaving = useRef(new AbortController());
 
   useEffect(() => {
-    gone.current = false;
+    leaving.current = new AbortController();
     return () => {
-      gone.current = true;
+      leaving.current.abort();
       release.current?.();
     };
   }, []);
@@ -43,21 +45,22 @@ export function useStage(song: Song, load: LoadDeck) {
   const open = useCallback(async () => {
     // Va antes que cualquier espera: el navegador solo deja sonar si responde a un toque.
     const context = openAudio(song.timeline.sampleRate);
+    const { signal } = leaving.current;
     setProblem(null);
     setLoading("Cargando");
     try {
-      const deck = await load(context, song, setLoading);
+      const deck = await load(context, song, setLoading, signal);
       release.current = () => {
         deck.close();
         void context.close();
       };
-      if (gone.current) return release.current();
+      if (signal.aborted) return release.current();
       const ready = new Stage(song, deck, new Pad(context));
       setAll(ready.channels());
       setStage(ready);
     } catch (error) {
       void context.close();
-      setProblem(`No se pudo cargar: ${error instanceof Error ? error.message : String(error)}`);
+      setProblem(explain(error));
     } finally {
       setLoading(null);
     }

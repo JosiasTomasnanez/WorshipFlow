@@ -14,11 +14,8 @@ export default defineConfig({
   use: {
     baseURL: published ?? "http://localhost:4173",
   },
-  projects: [
-    { name: "chromium", use: { ...devices["Pixel 7"] } },
-    // El motor de Safari. No es un iPhone, pero avisa si algo de la app no existe ahí.
-    { name: "webkit", use: { ...devices["iPhone 15"] } },
-  ],
+  // Safari no está: el de Playwright trabaja como ventana privada, y así no se pueden guardar pistas.
+  projects: [{ name: "chromium", use: { ...devices["Pixel 7"] } }],
   webServer: published
     ? undefined
     : {
