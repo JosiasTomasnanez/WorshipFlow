@@ -254,6 +254,16 @@
     --rows-room: 9rem;
     --row-least: 2.75rem;
   }
+
+  @variant tall {
+    --row-most: 9rem;
+  }
+
+  @variant desk {
+    --row-most: clamp(6rem, 18dvh, 10rem);
+    --rows-room: clamp(10rem, 27dvh, 18rem);
+    --gap: 0.625rem;
+  }
 }
 
 /* Una tecla apagada, con la luz de arriba. */
