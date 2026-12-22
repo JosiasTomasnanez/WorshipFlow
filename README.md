@@ -5,7 +5,7 @@ Pistas, click, pad y letra en vivo para la iglesia. Se abre en el navegador de c
 > Basado en [LibreTracks](https://github.com/otonielpv/LibreTracks), de Otoniel Pérez Velarde.
 > *Based on LibreTracks by Otoniel Pérez Velarde.*
 
-**Estado:** Etapa 0, cimientos. Todavía no sirve para tocar en vivo. Lo que viene está en la [hoja de ruta](./docs/hoja-de-ruta.md).
+**Estado:** Etapa 0, cimientos. Ya toca 16 pistas a la vez, salta de una parte a otra y funciona sin internet, pero solo con un himno de ejemplo. Lo que viene está en la [hoja de ruta](./docs/hoja-de-ruta.md).
 
 ## Qué va a hacer
 
@@ -22,10 +22,9 @@ Este repositorio tiene solo el programa. Los audios y las letras de las cancione
 
 ## Para programar
 
-Hace falta Node 22.19 o más nuevo y Rust estable con el destino web:
+Hace falta Node 22.19 o más nuevo y [Rust](https://rustup.rs). La versión de Rust se instala sola la primera vez.
 
 ```sh
-rustup target add wasm32-unknown-unknown
 npm install
 ```
 
@@ -35,7 +34,11 @@ npm install
 | `npm run wasm` | Compila el motor para el navegador. Va antes que los dos que siguen |
 | `npm run dev` | Abre la app en `localhost:5173` |
 | `npm test` | Pruebas de la parte web |
+| `npm run build` | Compila la app para publicarla |
+| `npm run test:e2e -- --trace off` | Prueba lo compilado en un navegador de verdad: sonido, saltos y modo sin internet |
 | `npm run check:repo` | Revisa que no haya audio ni claves |
+
+Cada cambio se prueba solo en GitHub. Cómo se publica está en [docs/publicar.md](./docs/publicar.md).
 
 ## Licencia
 

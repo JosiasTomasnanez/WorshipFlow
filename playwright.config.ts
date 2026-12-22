@@ -13,9 +13,12 @@ export default defineConfig({
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
   use: {
     baseURL: published ?? "http://localhost:4173",
-    launchOptions: { args: ["--autoplay-policy=no-user-gesture-required"] },
   },
-  projects: [{ name: "chromium", use: { ...devices["Pixel 7"] } }],
+  projects: [
+    { name: "chromium", use: { ...devices["Pixel 7"] } },
+    // El motor de Safari. No es un iPhone, pero avisa si algo de la app no existe ahí.
+    { name: "webkit", use: { ...devices["iPhone 15"] } },
+  ],
   webServer: published
     ? undefined
     : {

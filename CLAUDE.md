@@ -21,6 +21,10 @@ internet. El rumbo y las etapas están en `docs/hoja-de-ruta.md`.
 | `crates/wf-encode`   | Guarda pistas en FLAC con índice completo                  |
 | `crates/wf-engine`   | Reloj, saltos, mezcla y click. Corre en el hilo de audio   |
 | `crates/wf-feeder`   | Mantiene llenos los buffers del motor, desde otro hilo     |
+| `crates/wf-demo`     | Himno de ejemplo: genera sus 16 pistas                     |
+| `crates/wf-wasm`     | El motor y el lector, compilados para el navegador         |
+| `apps/web/src`       | `audio/` puente con el motor, `check/` prueba del equipo, `live/` modo pianista |
+| `apps/web/maqueta`   | El modo pianista como página suelta, para mostrar          |
 | `vendor/libretracks` | Análisis de tempo y tono, reglas de salto, letra y acordes |
 
 ## Comandos
@@ -31,15 +35,26 @@ cargo clippy -p <crate> --all-targets
 cargo fmt -p <crate>        # nunca `cargo fmt --all`: tocaría vendor/
 npm run wasm                # compila los módulos; hace falta antes de `npm test` y `npm run dev`
 npm test                    # interfaz y charts
+npm run build && npm run test:e2e -- --trace off   # en un navegador, con sonido y sin internet
 npm run lint                # `npm run format` corrige lo que se puede
 npm run check:repo && npm run check:vendor
 ```
 
 ## Convenciones
 
-- Identificadores y nombres de pruebas en inglés; comentarios, documentos y commits en español.
+- Identificadores en inglés, también los nombres de pruebas en Rust. Comentarios, documentos,
+  commits y descripciones de las pruebas web en español.
 - Los textos de la app van en español rioplatense, sin tecnicismos: la usa alguien mientras toca.
 - Los comentarios explican por qué, no qué.
+
+## Pantallas
+
+- **El color dice en qué parte de la canción estamos.** `data-tone` tiñe todo; no se usan colores
+  sueltos.
+- El modo en vivo entra entero sin deslizar: probarlo en 360×640, 844×390, 1024×768 y 1366×768.
+- Un botón que se usa tocando responde al apoyar el dedo (`ui/press.ts`), salvo el que enciende el
+  audio: ese tiene que esperar al clic.
+- La app nunca se recarga ni se actualiza sola mientras está abierta.
 
 ## Audio
 
