@@ -15,6 +15,7 @@ test.beforeEach(({ page }) => {
 });
 
 test("la prueba del equipo llega hasta el resultado sin cortes", async ({ page }) => {
+  await listen(page);
   await page.goto("/#prueba");
   await button(page, "Empezar la prueba").click();
   await expect(page.getByText("Armando una canción de ejemplo")).toBeVisible();
@@ -25,6 +26,21 @@ test("la prueba del equipo llega hasta el resultado sin cortes", async ({ page }
   await expect(report).toContainText("16 pistas: 12 s, 0 cortes");
   await expect(report).toContainText("Con 10 saltos");
   await expect(report).toContainText("Reinicios del motor: 0. Pistas con error: 0");
+
+  // De oído: primero suena el click de un lado y después el piano del otro.
+  const sides = async () => {
+    await page.waitForTimeout(1500);
+    const { left, right } = await heard(page);
+    return [left > 0.02, right > 0.02];
+  };
+  await button(page, "Probar izquierda y derecha").click();
+  expect(await sides()).toEqual([true, false]);
+  await button(page, "Izquierda").click();
+  expect(await sides()).toEqual([false, true]);
+  await button(page, "Derecha").click();
+  await expect(
+    page.getByRole("heading", { name: "Izquierda y derecha salen separadas" }),
+  ).toBeVisible();
 });
 
 test("el modo pianista funciona entero sin internet", async ({ page, context }) => {

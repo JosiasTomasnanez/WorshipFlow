@@ -1,4 +1,4 @@
-import type { Measurements, Stretch } from "./measure";
+import type { Ears, Measurements, Stretch } from "./measure";
 
 export type Level = "ready" | "careful" | "no";
 
@@ -54,6 +54,17 @@ export function missing({ essentials, apple }: Measurements["environment"]): Fin
         title: "Este navegador no deja guardar las pistas",
         advice: "Si es una ventana privada o de incógnito, abrila en una ventana común.",
       };
+}
+
+/** Por dónde dijo la persona que se oye algo. */
+export type Side = "left" | "right" | "both" | "none";
+
+/** Compara lo que se oyó con lo que se mandó: el click a la izquierda y el piano a la derecha. */
+export function compareSides(click: Side, piano: Side): Ears {
+  if (click === "none" || piano === "none") return "silent";
+  if (click === "left" && piano === "right") return "separate";
+  if (click === "right" && piano === "left") return "swapped";
+  return "mixed";
 }
 
 const cuts = ({ dropouts, lost }: Stretch) => dropouts > 0 || lost > 0;
@@ -112,7 +123,13 @@ function playback({ steady, jumping, jumps, crashes, failedStems }: Measurements
 
 function sound({ ears, locked, environment }: Measurements): Finding[] {
   const findings: Finding[] = [];
-  if (ears === "mixed") {
+  if (ears === "separate") {
+    findings.push({
+      level: "ready",
+      title: "Izquierda y derecha salen separadas",
+      advice: "Se puede mandar el click a un lado y la banda al otro.",
+    });
+  } else if (ears === "mixed") {
     findings.push({
       level: "careful",
       title: "Izquierda y derecha salen mezcladas",
@@ -135,7 +152,13 @@ function sound({ ears, locked, environment }: Measurements): Finding[] {
   const keepOn = environment.wakeLock
     ? "Mientras se toca, la app deja la pantalla encendida sola. No la bloquees con el botón."
     : "Poné en 'nunca' el apagado automático de pantalla antes de tocar.";
-  if (locked !== undefined && locked < 0.97) {
+  if (locked !== undefined && locked >= 0.97) {
+    findings.push({
+      level: "ready",
+      title: "Sigue sonando con la pantalla bloqueada",
+      advice: "Igual conviene dejarla encendida, para ver la letra y las partes.",
+    });
+  } else if (locked !== undefined) {
     findings.push({ level: "tip", title: "Se corta con la pantalla bloqueada", advice: keepOn });
   } else if (!environment.wakeLock) {
     findings.push({ level: "careful", title: "La pantalla se puede apagar sola", advice: keepOn });

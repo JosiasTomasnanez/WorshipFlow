@@ -7,6 +7,8 @@ license.workspace = true
 
 [lib]
 crate-type = ["cdylib"]
+# Lo prueban `npm test` y `npm run test:e2e`.
+test = false
 
 [lints]
 workspace = true

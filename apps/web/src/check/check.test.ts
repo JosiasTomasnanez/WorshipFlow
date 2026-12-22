@@ -3,7 +3,7 @@ import { ClockWatch } from "./clock-watch";
 import { deviceName, type Environment } from "./environment";
 import type { Measurements, Stretch } from "./measure";
 import { report } from "./report";
-import { judge, missing } from "./verdict";
+import { compareSides, judge, missing } from "./verdict";
 
 const environment: Environment = {
   device: "Android 14, Chrome 143",
@@ -58,6 +58,16 @@ describe("el veredicto", () => {
     const results = { ...good, environment: iphone, locked: 0.2, ears: "swapped" } as const;
     expect(judge(results).level).toBe("ready");
     expect(levels(results)).toEqual(["tip", "tip", "tip"]);
+  });
+
+  it("confirma lo que se probó de oído", () => {
+    expect(compareSides("left", "right")).toBe("separate");
+    expect(compareSides("right", "left")).toBe("swapped");
+    expect(compareSides("both", "both")).toBe("mixed");
+    expect(compareSides("left", "none")).toBe("silent");
+    const heard = { ...good, ears: "separate", locked: 1 } as const;
+    expect(judge(heard).level).toBe("ready");
+    expect(levels(heard)).toEqual(["ready", "ready"]);
   });
 
   it("explica qué falta en un navegador que no sirve", () => {

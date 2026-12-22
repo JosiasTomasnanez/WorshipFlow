@@ -10,6 +10,15 @@ import { type Measurements, measure, timeJump, wait, waitUntilReady } from "./me
 export const song = demoSong("short");
 export const JUMPS = 10;
 const STEADY_SECONDS = 12;
+const CHORUS = song.sections.findIndex((section) => section.kind === "chorus");
+
+/** Toca el coro, donde suenan todos, hasta que se le pida otra cosa. */
+export function playChorus(player: Player) {
+  player.jump(song.sections[CHORUS]?.start ?? 0, "now");
+  // Va después: cada salto termina la repetición anterior.
+  player.repeat(CHORUS);
+  player.play();
+}
 
 export type CheckState =
   | { step: "intro" }
@@ -85,7 +94,7 @@ async function run(
   report: (state: CheckState) => void,
   opened: (player: Player) => void,
 ): Promise<Measurements> {
-  const { timeline, stems, sections } = song;
+  const { timeline, stems } = song;
   report({ step: "preparing", done: 0 });
   const started = performance.now();
   const files = await prepareDemo(song, {
@@ -106,11 +115,9 @@ async function run(
   // El multitrack ya trae su click: con los dos a la vez se oiría doble.
   player.setClick(0);
 
-  // Arranca donde tocan todos. El primer segundo no cuenta: se está acomodando.
+  // El primer segundo no cuenta: se está acomodando.
   report({ step: "steady" });
-  const chorus = sections.findIndex((section) => section.kind === "chorus");
-  player.jump(sections[chorus]?.start ?? 0, "now");
-  player.play();
+  playChorus(player);
   await wait(1000, signal);
   const steady = await measure(player, () => wait(STEADY_SECONDS * 1000, signal));
 

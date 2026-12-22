@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Player } from "../audio/player";
+import { playChorus } from "./use-check";
 
 /** Menos que esto no alcanza para que el sistema llegue a dormir la app. */
 const SHORTEST = 6;
@@ -9,8 +10,7 @@ export function LockTest({ player, onDone }: { player: Player; onDone: (heard: n
   const [tooShort, setTooShort] = useState(false);
 
   useEffect(() => {
-    player.repeat(2);
-    player.play();
+    playChorus(player);
     let left: { wall: number; audio: number; dropouts: number } | null = null;
     const look = async () => {
       const now = {
