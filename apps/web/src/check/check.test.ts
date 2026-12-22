@@ -81,27 +81,44 @@ describe("el veredicto", () => {
 });
 
 describe("el reloj del audio", () => {
-  /** El reloj del audio avanza de a 20 ms, como en un celular. */
-  const run = (seconds: number, gaps: Record<number, number> = {}, drift = 0) => {
+  interface Conditions {
+    /** Cuánto falta, y en qué segundo. */
+    gaps?: Record<number, number>;
+    drift?: number;
+    /** El reloj del audio avanza de a saltitos: 20 ms en un celular, el doble con bluetooth. */
+    step?: number;
+    /** Cuántas veces por segundo se llega a mirar. */
+    looks?: number;
+  }
+  const run = ({ gaps = {}, drift = 0, step = 0.02, looks = 40 }: Conditions) => {
     const watch = new ClockWatch();
-    let missed = 0;
-    for (let n = 0; n < seconds * 40; n++) {
-      const wall = n * 0.025 + Math.sin(n * 7) * 0.003;
-      missed += gaps[n] ?? 0;
-      watch.add(wall, Math.floor((wall * (1 - drift) - missed) / 0.02) * 0.02);
+    for (let n = 0; n < 30 * looks; n++) {
+      const wall = n / looks + Math.sin(n * 7) * 0.003;
+      const missed = Object.entries(gaps).reduce(
+        (sum, [at, gap]) => sum + (wall > +at ? gap : 0),
+        0,
+      );
+      watch.add(wall, Math.floor((wall * (1 - drift) - missed) / step) * step);
     }
     return watch.lost();
   };
 
   it("no inventa cortes donde no hay", () => {
-    expect(run(30)).toBe(0);
+    expect(run({})).toBe(0);
     // Dos relojes nunca van exactamente a la misma velocidad.
-    expect(run(30, {}, 0.0001)).toBe(0);
+    expect(run({ drift: 0.0001 })).toBe(0);
   });
 
   it("suma lo que faltó", () => {
-    expect(run(30, { 300: 0.05 })).toBeCloseTo(0.05, 1);
-    expect(run(30, { 100: 0.1, 500: 0.2, 900: 0.3 })).toBeCloseTo(0.6, 1);
+    expect(run({ gaps: { 7: 0.05 } })).toBeCloseTo(0.05, 1);
+    expect(run({ gaps: { 2: 0.1, 12: 0.2, 22: 0.3 } })).toBeCloseTo(0.6, 1);
+  });
+
+  it("con la pantalla trabada no confunde llegar tarde a mirar con un corte", () => {
+    for (const looks of [5, 7, 9, 11]) {
+      expect(run({ step: 0.043, looks })).toBe(0);
+      expect(run({ step: 0.043, looks, gaps: { 12: 0.05 } })).toBeCloseTo(0.05, 1);
+    }
   });
 });
 

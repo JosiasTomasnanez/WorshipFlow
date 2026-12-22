@@ -27,9 +27,14 @@ export class ClockWatch {
 
   /** Segundos de audio que no llegaron a sonar. */
   lost(): number {
+    // Lo que faltó no vuelve. Si más adelante el atraso es menor, no faltó nada: el equipo estaba
+    // ocupado con la pantalla y se llegó tarde a mirar.
+    const lags = this.#windows.map((_, second) => Math.min(...this.#windows.slice(second)));
+    // El último segundo confirma al anterior, pero a él no lo confirma nadie.
+    lags.pop();
     let lost = 0;
-    for (const [index, lag] of this.#windows.entries()) {
-      const before = this.#windows[index - 1];
+    for (const [second, lag] of lags.entries()) {
+      const before = lags[second - 1];
       if (before !== undefined && lag - before > NOISE) lost += lag - before;
     }
     return lost;
