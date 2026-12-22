@@ -32,11 +32,15 @@ pub enum Phase {
     Playing,
 }
 
-/// Dónde queda parada la canción cuando se detiene.
+/// Qué pasa cuando el volumen termina de bajar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Rest {
+    /// La canción queda parada donde estaba.
     Here,
+    /// Queda parada en el principio.
     Start,
+    /// Cuenta `count_in` golpes y entra por `target`.
+    Enter { target: i64, count_in: u32 },
 }
 
 /// Lo que la pantalla necesita mostrar.
@@ -220,11 +224,22 @@ impl Engine {
         self.arm(next.target, start, next.when, next.looped);
     }
 
+    /// Entra por `target` con `count_in` golpes de cuenta previa. Si algo todavía suena, primero se
+    /// calla: si no, la banda volvería de golpe y sin que nadie la espere.
+    pub fn enter(&mut self, target: i64, count_in: u32) {
+        if self.phase == Phase::Playing || self.fading {
+            self.stop(0, Rest::Enter { target, count_in });
+        } else {
+            self.jump(target, When::Now);
+            self.play(count_in);
+        }
+    }
+
     /// Baja el volumen durante `fade` cuadros y se detiene.
     pub fn stop(&mut self, fade: u32, rest: Rest) {
         self.rest = Some(rest);
         self.queued = None;
-        if rest == Rest::Start {
+        if rest != Rest::Here {
             self.looping = None;
         }
         if self.phase == Phase::Playing || self.fading {
@@ -239,8 +254,13 @@ impl Engine {
 
     /// Va a otro punto de la canción. Si está sonando, en el momento que indica `when`.
     pub fn jump(&mut self, target: i64, when: When) {
-        let target = target.clamp(0, (self.song.length - 1).max(0));
+        let target = target.clamp(0, self.last());
         self.looping = None;
+        if let Some(Rest::Enter { target: entry, .. }) = &mut self.rest {
+            // Está por contar: igual que durante la cuenta, solo cambia por dónde se entra.
+            *entry = target;
+            return;
+        }
         self.keep_going();
         if self.fading {
             self.queued = Some((target, when));
@@ -609,9 +629,12 @@ impl Engine {
 
     /// Queda parada, con el otro plato listo para volver a empezar.
     fn halt(&mut self) {
-        let position = match self.rest.take() {
-            Some(Rest::Here) => self.place().clamp(0, (self.song.length - 1).max(0)),
-            _ => 0,
+        let (position, count_in) = match self.rest.take() {
+            Some(Rest::Here) => (self.place().clamp(0, self.last()), None),
+            Some(Rest::Enter { target, count_in }) => {
+                (target.clamp(0, self.last()), Some(count_in))
+            }
+            Some(Rest::Start) | None => (0, None),
         };
         self.phase = Phase::Stopped;
         (self.position, self.entry) = (position, position);
@@ -622,6 +645,9 @@ impl Engine {
         self.click.silence();
         self.next = None;
         self.arm(position, Start::Held, When::Now, false);
+        if let Some(count_in) = count_in {
+            self.play(count_in);
+        }
     }
 
     /// Cancela un final en curso. Devuelve si había uno.
@@ -665,6 +691,11 @@ impl Engine {
     /// Cuadro que dice en qué parte de la canción estamos.
     fn place(&self) -> i64 {
         self.position.max(self.entry)
+    }
+
+    /// El último cuadro por el que se puede entrar.
+    fn last(&self) -> i64 {
+        (self.song.length - 1).max(0)
     }
 
     /// Ya suena lo que se adelanta de la primera parte, pero la cuenta no terminó.

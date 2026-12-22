@@ -143,13 +143,13 @@ describe("la canción de ejemplo", () => {
   it("suena entera, con saltos, sin que falte audio", () => {
     const rig = new Rig(demo);
     expect(rig.status()).toMatchObject({ phase: "stopped", position: 0, ready: true });
-    rig.run({ type: "play", countIn: 0 });
+    rig.run({ type: "play" });
     const chorus = song.sections[2]?.start as number;
     let loudest = 0;
     for (let turn = 0; turn < 40; turn++) {
       const target = turn % 2 ? chorus : (turn * 98_765) % song.timeline.length;
       rig.run({ type: "jump", target, when: (["now", "beat", "bar"] as const)[turn % 3] ?? "now" });
-      rig.run({ type: "play", countIn: 0 });
+      rig.run({ type: "play" });
       loudest = Math.max(loudest, ...rig.blocks(300, 1));
     }
     expect(rig.status().dropouts).toBe(0);
@@ -159,7 +159,7 @@ describe("la canción de ejemplo", () => {
 
   it("avanza al ritmo del reloj y termina sola", () => {
     const rig = new Rig(demo);
-    rig.run({ type: "play", countIn: 0 });
+    rig.run({ type: "play" });
     rig.blocks(1000);
     const { position, time } = rig.status();
     expect(position).toBe(1000 * BLOCK - RUN_UP);
@@ -179,7 +179,7 @@ describe("la canción armada en otro orden", () => {
   /** Despacio, para que el limitador no cambie nada. */
   const quiet: Command = { type: "master", gain: 0.3 };
   const from = (rig: Rig, target: number) => {
-    rig.run(quiet, { type: "jump", target, when: "now" }, { type: "play", countIn: 0 });
+    rig.run(quiet, { type: "jump", target, when: "now" }, { type: "play" });
     return rig.record(60).slice(RUN_UP + 200);
   };
 
@@ -192,12 +192,12 @@ describe("la canción armada en otro orden", () => {
   it("pasa sola de una a otra, con lo que se adelanta, y termina", () => {
     const rig = new Rig(demo, moved);
     rig.run(quiet, { type: "jump", target: (chorus as number) - 2 * BEAT, when: "now" });
-    rig.run({ type: "play", countIn: 0 });
+    rig.run({ type: "play" });
     // Un golpe antes de que termine la primera ya se oye lo que está grabado antes del coro.
     const before = rig.record(Math.ceil((2.5 * BEAT) / BLOCK)).slice(RUN_UP + BEAT + 200);
     const original = new Rig(demo);
     original.run(quiet, { type: "jump", target: CHORUS - 2 * BEAT, when: "now" });
-    original.run({ type: "play", countIn: 0 });
+    original.run({ type: "play" });
     expect(before).toEqual(
       original.record(Math.ceil((2.5 * BEAT) / BLOCK)).slice(RUN_UP + BEAT + 200),
     );
@@ -208,7 +208,7 @@ describe("la canción armada en otro orden", () => {
 
   it("al saltar tocando también entra antes, y ya cuenta como la parte nueva", () => {
     const rig = new Rig(demo, moved);
-    rig.run({ type: "jump", target: verse as number, when: "now" }, { type: "play", countIn: 0 });
+    rig.run({ type: "jump", target: verse as number, when: "now" }, { type: "play" });
     rig.blocks(20);
     rig.run({ type: "jump", target: chorus as number, when: "bar" });
     while (rig.status().entry !== chorus) rig.blocks(1);
@@ -232,10 +232,7 @@ describe("la canción armada en otro orden", () => {
 });
 
 describe("los volúmenes de todo", () => {
-  const start: Command[] = [
-    { type: "jump", target: CHORUS, when: "now" },
-    { type: "play", countIn: 0 },
-  ];
+  const start: Command[] = [{ type: "jump", target: CHORUS, when: "now" }, { type: "play" }];
 
   it("la perilla general mueve las pistas y el click por igual", () => {
     const [loud, soft] = [0.4, 0.1].map((gain) => {
@@ -290,7 +287,7 @@ describe("la memoria de otra canción", () => {
     for (let turn = 0; turn < 12; turn++) {
       const target = (turn * 98_765) % song.timeline.length;
       for (const rig of [clean, reused]) {
-        rig.run({ type: "jump", target, when: "now" }, { type: "play", countIn: 0 });
+        rig.run({ type: "jump", target, when: "now" }, { type: "play" });
       }
       // Lee lo justo para saltar y se queda atrás: lo que falta tiene que ser silencio.
       expect(same(3, 1)).toBe(true);
@@ -309,7 +306,7 @@ describe("cada lado", () => {
       rig.run({ type: "stem", stem, gain: 0, route: right });
     });
     rig.run({ type: "stem", stem: click as number, gain: 1, route: LEFT });
-    rig.run({ type: "play", countIn: 0 });
+    rig.run({ type: "play" });
     rig.blocks(20);
     const onlyClick = rig.blocks(400);
     expect(onlyClick[0]).toBeGreaterThan(0.1);
@@ -328,7 +325,7 @@ describe("cada lado", () => {
     song.stems.forEach((_, stem) => {
       rig.run({ type: "stem", stem, gain: 0, route: STEREO });
     });
-    rig.run({ type: "play", countIn: 0 });
+    rig.run({ type: "play" });
     rig.blocks(40);
     expect(rig.blocks(200)).toEqual([0, 0]);
     rig.run({ type: "stem", stem: bass as number, gain: 1, route: STEREO });
@@ -357,7 +354,7 @@ describe("cuando algo falla", () => {
     const rig = new Rig(demo);
     const chorus = song.sections[2]?.start as number;
     rig.run({ type: "stem", stem: click as number, gain: 0, route: STEREO });
-    rig.run({ type: "jump", target: chorus, when: "now" }, { type: "play", countIn: 0 });
+    rig.run({ type: "jump", target: chorus, when: "now" }, { type: "play" });
     rig.blocks(500);
     const before = rig.status();
 
@@ -374,7 +371,7 @@ describe("cuando algo falla", () => {
     const rig = new Rig(demo);
     rig.run({ type: "guide", stem: click as number }, { type: "master", gain: 0.5 });
     rig.run({ type: "stem", stem: click as number, gain: 0, route: STEREO });
-    rig.run({ type: "jump", target: CHORUS, when: "now" }, { type: "play", countIn: 0 });
+    rig.run({ type: "jump", target: CHORUS, when: "now" }, { type: "play" });
     rig.run({ type: "band", lowered: true, fade: 0 });
     rig.blocks(100);
     expect(rig.blocks(50)).toEqual([0, 0]);
@@ -392,7 +389,7 @@ describe("cuando algo falla", () => {
       return copy;
     });
     const rig = new Rig(files);
-    rig.run({ type: "play", countIn: 0 });
+    rig.run({ type: "play" });
     rig.blocks(100);
     (files[piano as number] as MemoryFile).broken = true;
     rig.run({ type: "jump", target: song.sections[2]?.start as number, when: "now" });
@@ -411,7 +408,7 @@ describe("cuando algo falla", () => {
 
   it("si el disco no responde, la canción sigue corriendo y vuelve en su lugar", () => {
     const rig = new Rig(demo);
-    rig.run({ type: "play", countIn: 0 });
+    rig.run({ type: "play" });
     const blocks = Math.ceil(CAPACITY / BLOCK) + 200;
     rig.blocks(blocks, 0);
     expect(rig.status().dropouts).toBe(1);

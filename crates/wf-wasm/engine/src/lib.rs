@@ -161,8 +161,13 @@ pub extern "C" fn levels() -> *const f32 {
 }
 
 #[no_mangle]
-pub extern "C" fn play(count_in: u32) {
-    with(|player| player.engine.play(count_in));
+pub extern "C" fn play() {
+    with(|player| player.engine.play(0));
+}
+
+#[no_mangle]
+pub extern "C" fn enter(target: i32, count_in: u32) {
+    with(|player| player.engine.enter(i64::from(target), count_in));
 }
 
 #[no_mangle]

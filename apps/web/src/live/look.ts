@@ -34,9 +34,11 @@ export interface View {
 export interface Intent {
   pad: number | null;
   soon: boolean;
+  /** Lo que se apaga es una pausa. Dura tan poco que avisarlo sería un parpadeo. */
+  pausing: boolean;
 }
 
-export const QUIET: Intent = { pad: null, soon: false };
+export const QUIET: Intent = { pad: null, soon: false, pausing: false };
 
 /**
  * El motor cuenta cuadros enteros, y los golpes de muchos tempos caen entre dos. Sin este margen, justo
@@ -75,7 +77,9 @@ export function look(song: Song, status: Status, heard: number, intent: Intent):
   // Antes de llegar los golpes son negativos: el módulo los devuelve a 0, 1, 2, 3.
   const beats = Math.floor((heard + MARGIN - section.start) / beatFrames);
   const inBar = ((beats % song.beatsPerBar) + song.beatsPerBar) % song.beatsPerBar;
-  const countdown = Math.max(1, Math.ceil((at - heard - MARGIN) / beatFrames));
+  const toEntry = Math.max(1, Math.ceil((at - heard - MARGIN) / beatFrames));
+  // Lo que tarda en oírse el primer golpe de la cuenta no es un golpe más, y todavía no hay ninguno.
+  const unheard = counting && toEntry > song.beatsPerBar;
 
   // Durante la cuenta lo pendiente es la entrada misma, no un salto pedido.
   const pending = moving && !status.pending?.looped ? status.pending : null;
@@ -92,13 +96,13 @@ export function look(song: Song, status: Status, heard: number, intent: Intent):
 
   return {
     mode: padOnly ? "padOnly" : moving ? "playing" : counting ? "countIn" : resting,
-    ending: status.ending,
+    ending: status.ending && !intent.pausing,
     lowered: status.lowered,
     section: index,
     bar,
-    beat: stopped ? -1 : inBar,
+    beat: stopped || unheard ? -1 : inBar,
     line,
-    countdown: counting ? countdown : 0,
+    countdown: counting ? Math.min(song.beatsPerBar, toEntry) : 0,
     repeating: !stopped && status.looping !== null,
     following,
     next: queued ? queued.section : following,

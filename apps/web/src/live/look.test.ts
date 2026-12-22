@@ -46,6 +46,11 @@ describe("dónde estamos", () => {
     expect(counts.map((view) => view.countdown)).toEqual([4, 3, 2, 1]);
     expect(counts.map((view) => view.beat)).toEqual([0, 1, 2, 3]);
     expect(counts[0]).toMatchObject({ mode: "countIn", section: CHORUS, line: 0 });
+    // Con unos parlantes Bluetooth el primer golpe tarda en oírse, y no por eso hay cinco.
+    expect(at(entry - BAR - 9000, { phase: "countIn", entry })).toMatchObject({
+      countdown: 4,
+      beat: -1,
+    });
   });
 
   it("mientras suena lo que se adelanta de una parte, ya se está en ella", () => {
@@ -111,6 +116,12 @@ describe("dónde estamos", () => {
     expect(at(start(VERSE) + 50, { phase: "stopped" }, { pad: 2 }).mode).toBe("padOnly");
     expect(at(start(VERSE) + 50, { ending: true }, { pad: 2 }).mode).toBe("padOnly");
     expect(at(start(VERSE) + 50, {}, { pad: 2 })).toMatchObject({ mode: "playing", pad: 2 });
+  });
+
+  it("avisa que se está apagando, menos en una pausa: dura un parpadeo", () => {
+    expect(at(start(VERSE), { ending: true })).toMatchObject({ mode: "playing", ending: true });
+    const pausing = at(start(VERSE), { ending: true }, { pausing: true });
+    expect(pausing).toMatchObject({ mode: "playing", ending: false });
   });
 
   it("dice los segundos que pasaron", () => {

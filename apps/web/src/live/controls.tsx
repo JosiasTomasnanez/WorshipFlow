@@ -13,9 +13,9 @@ import {
   Waves,
   X,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { type MouseEvent, type PointerEvent, type ReactNode, useRef } from "react";
 import type { Song } from "../song/demo";
-import { press } from "../ui/press";
+import { DOUBLE_TAP, press } from "../ui/press";
 import { LiveButton } from "./live-button";
 import type { View } from "./look";
 import type { Stage } from "./stage";
@@ -32,14 +32,51 @@ interface ControlsProps {
   onArrange: () => void;
 }
 
+/** Cada momento tiene sus botones. */
+function momentOf({ mode, ending, seconds }: View) {
+  if (mode === "countIn" || (mode === "playing" && !ending)) return "going";
+  if (mode === "playing") return "ending";
+  if (mode === "padOnly") return "padOnly";
+  return seconds === 0 ? "beginning" : "still";
+}
+
 /** Solo lo que sirve en cada momento. Lo que se usa tocando está siempre en el mismo lugar. */
 export function Controls(props: ControlsProps) {
   const { song, view, stage, loading, problem, open, onArrange } = props;
-  if (!stage) return <Opening loading={loading} problem={problem} open={open} />;
-  if (view.mode === "countIn" || (view.mode === "playing" && !view.ending)) {
-    return <Playing song={song} view={view} stage={stage} />;
-  }
-  return <Resting song={song} view={view} stage={stage} onArrange={onArrange} />;
+  const moment = stage ? momentOf(view) : "opening";
+  const firstTap = useFirstTap(moment);
+  return (
+    <div className="contents" {...firstTap}>
+      {!stage ? (
+        <Opening loading={loading} problem={problem} open={open} />
+      ) : moment === "going" ? (
+        <Playing song={song} view={view} stage={stage} />
+      ) : (
+        <Resting song={song} view={view} stage={stage} onArrange={onArrange} />
+      )}
+    </div>
+  );
+}
+
+/**
+ * A veces un toque cambia todos los botones: donde estaba «Terminar» aparece «Parar ya». El segundo de
+ * un doble toque caería ahí y cortaría la música de golpe.
+ */
+function useFirstTap(moment: string) {
+  const first = useRef({ at: Number.NEGATIVE_INFINITY, moment });
+  const ignored = useRef(false);
+  return {
+    onPointerDownCapture: (event: PointerEvent) => {
+      const { at, moment: before } = first.current;
+      ignored.current = before !== moment && event.timeStamp - at < DOUBLE_TAP;
+      if (ignored.current) event.stopPropagation();
+      else first.current = { at: event.timeStamp, moment };
+    },
+    onClickCapture: (event: MouseEvent) => {
+      // Con el teclado o un lector de pantalla no hay dedo que caiga en otro lado.
+      if (ignored.current && event.detail > 0) event.stopPropagation();
+    },
+  };
 }
 
 interface ActionsProps {

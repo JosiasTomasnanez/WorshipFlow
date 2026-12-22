@@ -355,6 +355,52 @@ fn the_count_in_leads_exactly_to_the_downbeat() {
     assert_eq!(start, 4 * BEAT + latency);
 }
 
+/// Después de apagar la banda se elige por dónde volver, muchas veces antes de que termine de irse.
+#[test]
+fn entering_over_a_fade_out_still_counts_first() {
+    let mut rig = Rig::new(song(1, 16), frame_number);
+    rig.engine.set_stem(0, 1.0, Route::LEFT);
+    rig.engine.set_click(1.0, Route::RIGHT);
+    rig.engine.jump(3 * SECTION, When::Now);
+    rig.play();
+    rig.until_position(3 * SECTION + BEAT / 2);
+    rig.engine.set_loop(Some(3));
+    rig.engine.stop(FADE_OUT, Rest::Here);
+    rig.blocks(40);
+    rig.left.clear();
+    rig.right.clear();
+    rig.engine.enter(SECTION, 4);
+    // Con dos dedos a la vez vale el último, y también cuenta.
+    rig.engine.jump(2 * SECTION, When::Now);
+    rig.until(|engine| engine.status().phase == Phase::CountIn);
+    let status = rig.engine.status();
+    assert_eq!((status.entry, status.ending, status.looping), (2 * SECTION, false, None));
+    rig.until_position(2 * SECTION + BAR);
+    rig.blocks(1);
+
+    // Lo que sonaba se calla en un fundido, y ahí mismo empieza la cuenta.
+    let count = FADE + rig.engine.latency() as i64;
+    let clicks: Vec<_> = (0..9).map(|n| n * BEAT + count).collect();
+    assert_eq!(onsets(&rig.right), clicks);
+    let start = count + 4 * BEAT;
+    assert_eq!(rig.heard()[start as usize], 2 * SECTION);
+    let silence = &rig.left[count as usize..(start - FADE) as usize];
+    assert!(silence.iter().all(|sample| *sample == 0.0));
+}
+
+#[test]
+fn entering_from_a_standstill_counts_right_away() {
+    let mut rig = Rig::new(song(1, 16), frame_number);
+    rig.blocks(40);
+    rig.engine.enter(SECTION, 4);
+    let status = rig.engine.status();
+    assert_eq!((status.phase, status.position), (Phase::CountIn, SECTION - BAR));
+    // Durante la cuenta no se cuenta de nuevo: solo cambia por dónde se entra.
+    rig.blocks(100);
+    rig.engine.enter(2 * SECTION, 4);
+    assert_eq!(rig.engine.status().position, 2 * SECTION - BAR + 100 * 128);
+}
+
 /// Dónde empieza cada golpe del click.
 fn onsets(samples: &[f32]) -> Vec<i64> {
     let mut found = Vec::new();

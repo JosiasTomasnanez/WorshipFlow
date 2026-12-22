@@ -44,7 +44,8 @@ interface EngineExports extends WebAssembly.Exports {
   process(frames: number): number;
   status(): number;
   levels(): number;
-  play(countIn: number): void;
+  play(): void;
+  enter(target: number, countIn: number): void;
   stop(fade: number, rewind: number): void;
   jump(target: number, when: number): void;
   cancel_jump(): void;
@@ -160,7 +161,7 @@ export class EngineHost {
       if (!before) return;
       if (before.lowered) this.#engine.lower_band(1, 0);
       this.#engine.jump(before.position, WHEN.now);
-      if (before.phase !== "stopped") this.#engine.play(0);
+      if (before.phase !== "stopped") this.#engine.play();
     } catch {
       this.#crashes = MAX_CRASHES;
     }
@@ -170,7 +171,9 @@ export class EngineHost {
     const engine = this.#engine;
     switch (command.type) {
       case "play":
-        return engine.play(command.countIn);
+        return engine.play();
+      case "enter":
+        return engine.enter(command.target, command.countIn);
       case "stop":
         return engine.stop(command.fade, Number(command.rewind));
       case "jump":

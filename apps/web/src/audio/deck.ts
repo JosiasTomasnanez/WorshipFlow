@@ -37,8 +37,13 @@ export abstract class Deck {
   /** Suelta los archivos y los hilos. La salida de audio la cierra quien la abrió. */
   abstract close(): void;
 
-  play(countIn = 0) {
-    this.send({ type: "play", countIn });
+  play() {
+    this.send({ type: "play" });
+  }
+
+  /** Cuenta `countIn` golpes y entra por `target`. Si algo todavía suena, primero se calla. */
+  enter(target: number, countIn: number) {
+    this.send({ type: "enter", target: Math.round(target), countIn });
   }
 
   /** Baja el volumen en `fade` segundos y se detiene donde está, o vuelve al principio. */

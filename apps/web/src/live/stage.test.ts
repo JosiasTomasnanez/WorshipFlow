@@ -40,6 +40,7 @@ const waitingFor = (section: number) => ({
 
 const deck = {
   play: vi.fn(),
+  enter: vi.fn(),
   stop: vi.fn(),
   jump: vi.fn(),
   repeat: vi.fn(),
@@ -84,19 +85,31 @@ afterEach(() => {
 describe("empezar y frenar", () => {
   it("empezar cuenta un compás", () => {
     stage.start();
-    expect(deck.jump).toHaveBeenCalledWith(0, "now");
-    expect(deck.play).toHaveBeenCalledWith(4);
+    expect(deck.enter).toHaveBeenCalledWith(0, 4);
+  });
+
+  it("la pantalla responde al toque, sin esperar a que el motor empiece a contar", () => {
+    stage.start();
+    expect(stage.view()).toMatchObject({ mode: "countIn", countdown: 4, beat: -1, section: INTRO });
+    // Si se arrepiente enseguida, vale lo último.
+    stage.pause();
+    expect(stage.view().mode).toBe("waiting");
+    // Y si el audio está en pausa por una llamada, no queda contando para siempre.
+    stage.start();
+    vi.advanceTimersByTime(300);
+    expect(stage.view().mode).toBe("waiting");
   });
 
   it("después de una pausa sigue desde el principio de ese compás", () => {
     now({ position: start(VERSE) + BAR * 5 + BEAT * 2 });
     stage.playPause();
     expect(deck.stop).toHaveBeenCalledWith(0.12, false);
+    now({ position: start(VERSE) + BAR * 5 + BEAT * 2 + 500, ending: true });
+    expect(stage.view()).toMatchObject({ mode: "playing", ending: false });
     now({ phase: "stopped", position: start(VERSE) + BAR * 5 + BEAT * 2 + 900 });
     expect(stage.view().mode).toBe("paused");
     stage.playPause();
-    expect(deck.jump).toHaveBeenLastCalledWith(start(VERSE) + BAR * 5, "now");
-    expect(deck.play).toHaveBeenLastCalledWith(4);
+    expect(deck.enter).toHaveBeenLastCalledWith(start(VERSE) + BAR * 5, 4);
   });
 
   it("durante la cuenta se puede cambiar por dónde entrar", () => {
@@ -104,7 +117,7 @@ describe("empezar y frenar", () => {
     now({ phase: "countIn", position: -BEAT });
     stage.goTo(VERSE);
     expect(deck.jump).toHaveBeenLastCalledWith(start(VERSE), "now");
-    expect(deck.play).toHaveBeenCalledTimes(1);
+    expect(deck.enter).toHaveBeenCalledTimes(1);
   });
 
   it("para probar, suena desde ahí y sin cuenta", () => {
@@ -129,8 +142,9 @@ describe("empezar y frenar", () => {
     expect(deck.stop).toHaveBeenLastCalledWith(5, true);
     expect(pad.stop).toHaveBeenLastCalledWith(5);
     now({ position: start(CHORUS), ending: true });
+    expect(stage.view().ending).toBe(true);
     stage.keepPlaying();
-    expect(deck.play).toHaveBeenLastCalledWith(0);
+    expect(deck.play).toHaveBeenCalledTimes(1);
     stage.stopNow();
     expect(deck.stop).toHaveBeenLastCalledWith(0.12, true);
   });
@@ -165,7 +179,7 @@ describe("ir a otra parte", () => {
     stage.togglePad(7);
     stage.goTo(VERSE);
     expect(deck.jump).toHaveBeenLastCalledWith(start(VERSE), "now");
-    expect(deck.play).not.toHaveBeenCalled();
+    expect(deck.enter).not.toHaveBeenCalled();
   });
 
   it("«siguiente ya» sale de la repetición y en el final no hace nada", () => {
@@ -255,10 +269,19 @@ describe("el pad", () => {
     now({ phase: "stopped", position: start(VERSE) + 9000 });
     expect(stage.view().mode).toBe("padOnly");
     stage.goTo(CHORUS);
-    expect(deck.jump).toHaveBeenLastCalledWith(start(CHORUS), "now");
-    expect(deck.play).toHaveBeenLastCalledWith(4);
+    expect(deck.enter).toHaveBeenLastCalledWith(start(CHORUS), 4);
     // Acompaña la cuenta y se va cuando entró la banda.
     expect(pad.stop).toHaveBeenLastCalledWith(3, COUNT);
+  });
+
+  it("no hace falta esperar a que la banda termine de apagarse para volver a entrar", () => {
+    now({ position: start(VERSE) + 100 });
+    stage.padOnly();
+    now({ position: start(VERSE) + 9000, ending: true });
+    stage.goTo(CHORUS);
+    expect(deck.enter).toHaveBeenLastCalledWith(start(CHORUS), 4);
+    expect(deck.jump).not.toHaveBeenCalled();
+    expect(stage.view()).toMatchObject({ mode: "countIn", section: CHORUS, countdown: 4 });
   });
 
   it("prendido a mano se queda cuando entra la banda", () => {
@@ -272,7 +295,7 @@ describe("el pad", () => {
     expect(pad.play).toHaveBeenCalledTimes(1);
     now({ phase: "stopped", position: start(VERSE) + 9000 });
     stage.goTo(CHORUS);
-    expect(deck.play).toHaveBeenCalledTimes(2);
+    expect(deck.enter).toHaveBeenCalledTimes(2);
     expect(pad.note).toBe(7);
   });
 
@@ -291,22 +314,21 @@ describe("el pad", () => {
     now({ phase: "stopped", position: start(VERSE) + 9000 });
     stage.silencePad();
     stage.goTo(CHORUS);
-    expect(deck.play).not.toHaveBeenCalled();
+    expect(deck.enter).not.toHaveBeenCalled();
   });
 });
 
 describe("el pedal derecho", () => {
   it("empieza, sigue y vuelve a entrar", () => {
     stage.advance();
-    expect(deck.play).toHaveBeenCalledTimes(1);
+    expect(deck.enter).toHaveBeenLastCalledWith(0, 4);
     now({ position: start(VERSE) });
     stage.advance();
     expect(deck.jump).toHaveBeenLastCalledWith(start(CHORUS), "bar");
     stage.padOnly();
     now({ phase: "stopped", position: start(CHORUS) + 50 });
     stage.advance();
-    expect(deck.jump).toHaveBeenLastCalledWith(start(CHORUS), "now");
-    expect(deck.play).toHaveBeenCalledTimes(2);
+    expect(deck.enter).toHaveBeenLastCalledWith(start(CHORUS), 4);
   });
 });
 

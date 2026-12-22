@@ -1,5 +1,11 @@
 import type { ButtonHTMLAttributes, MouseEvent, PointerEvent } from "react";
 
+/**
+ * Hasta cuántos milisegundos después un segundo toque es parte del mismo gesto. En Playback una parte
+ * se elige con dos toques seguidos, y quien viene de ahí puede darlos en cualquier lado.
+ */
+export const DOUBLE_TAP = 600;
+
 /** Cómo responde un botón. */
 export type Reaction = (action: () => void) => ButtonHTMLAttributes<HTMLButtonElement>;
 

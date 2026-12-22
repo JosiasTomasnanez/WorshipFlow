@@ -1,6 +1,8 @@
 import type { Deck } from "../audio/deck";
 import { type Pad, tonic } from "../audio/pad";
+import type { Status } from "../audio/protocol";
 import type { Section, Song } from "../song/demo";
+import { DOUBLE_TAP } from "../ui/press";
 import { barFrames, type Intent, look, QUIET, type View } from "./look";
 import {
   type Channel,
@@ -20,11 +22,8 @@ const PAUSE_FADE = 0.12;
 const BAND_DOWN = 4;
 const BAND_UP = 2.5;
 const PAD_FADE = 3;
-/**
- * En Playback se elige una parte con dos toques seguidos. Acá el segundo toque es "ya": sin esta
- * espera, en milisegundos, quien viene de ahí cortaría la parte por la mitad.
- */
-const DOUBLE_TAP = 600;
+/** Milisegundos que puede tardar el motor en atender un pedido. */
+const ANSWER = 200;
 
 /** Lo que puede hacer quien toca. Cada función es un solo toque. */
 export class Stage {
@@ -35,6 +34,8 @@ export class Stage {
   /** Se pidió "Solo pad": lo próximo es volver a entrar, y tocar una parte alcanza. */
   #rescued = false;
   #asked = Number.NEGATIVE_INFINITY;
+  /** Por dónde se pidió entrar, y cuándo. */
+  #entrance = { entry: 0, asked: Number.NEGATIVE_INFINITY };
   #levels: Levels | null = null;
 
   constructor(song: Song, deck: Deck, pad: Pad, mix: Mix) {
@@ -49,7 +50,16 @@ export class Stage {
 
   view(): View {
     const intent = { ...this.#intent, pad: this.#pad.note };
-    return look(this.song, this.#deck.status(), this.#deck.heardPosition(), intent);
+    const status = this.#deck.status();
+    const { entry, asked } = this.#entrance;
+    const still = status.phase === "stopped" || status.ending;
+    if (still && performance.now() - asked < ANSWER) {
+      // El motor todavía no empezó a contar. La pantalla no lo espera: ya se sabe por dónde se entra.
+      const position = entry - barFrames(this.song);
+      const soon: Status = { ...status, phase: "countIn", position, entry, ending: false };
+      return look(this.song, { ...soon, looping: null }, position - 1, intent);
+    }
+    return look(this.song, status, this.#deck.heardPosition(), intent);
   }
 
   /** Cuadro que se está oyendo. */
@@ -82,7 +92,8 @@ export class Stage {
 
   /** Frena donde está. */
   pause() {
-    this.#deck.stop(PAUSE_FADE, false);
+    this.#stop(PAUSE_FADE, false);
+    this.#intent = { ...this.#intent, pausing: true };
   }
 
   playPause() {
@@ -110,6 +121,7 @@ export class Stage {
     if (mode !== "playing") return this.#deck.jump(start, "now");
 
     const again = queued?.section === section;
+    // El segundo toque es "ya": quien viene de Playback cortaría la parte por la mitad sin querer.
     if (again && (queued.soon || performance.now() - this.#asked < DOUBLE_TAP)) return;
     this.#jump(section, again);
   }
@@ -170,7 +182,7 @@ export class Stage {
       this.#pad.held = false;
     }
     this.#rescued = true;
-    if (!this.#stopped()) this.#deck.stop(RESCUE_FADE, false);
+    if (!this.#stopped()) this.#stop(RESCUE_FADE, false);
   }
 
   /** Prende el pad en una nota, o lo apaga si ya era esa. Queda así hasta que se lo toque de nuevo. */
@@ -187,18 +199,18 @@ export class Stage {
   }
 
   finish() {
-    this.#deck.stop(FINISH_FADE, true);
+    this.#stop(FINISH_FADE, true);
     this.silencePad(FINISH_FADE);
   }
 
   /** Se arrepintió de terminar. */
   keepPlaying() {
-    this.#deck.play(0);
+    this.#deck.play();
   }
 
   /** No espera a que se apague solo. */
   stopNow() {
-    this.#deck.stop(PAUSE_FADE, true);
+    this.#stop(PAUSE_FADE, true);
   }
 
   /** Le pasa al motor solo lo que cambió. */
@@ -238,11 +250,18 @@ export class Stage {
     return this.#deck.status().phase === "stopped";
   }
 
+  /** Se va apagando, y con eso queda sin efecto lo que se había pedido. */
+  #stop(fade: number, rewind: boolean) {
+    this.#intent = { ...this.#intent, pausing: false };
+    this.#entrance.asked = Number.NEGATIVE_INFINITY;
+    this.#deck.stop(fade, rewind);
+  }
+
   #enter(entry: number) {
     this.#intent = { ...this.#intent, soon: false };
     this.#rescued = false;
-    this.#deck.jump(entry, "now");
-    this.#deck.play(this.song.beatsPerBar);
+    this.#entrance = { entry, asked: performance.now() };
+    this.#deck.enter(entry, this.song.beatsPerBar);
     // El pad del rescate acompaña la cuenta y se va cuando ya entró la banda.
     if (!this.#pad.held) this.#pad.stop(PAD_FADE, (60 * this.song.beatsPerBar) / this.song.tempo);
   }

@@ -154,7 +154,8 @@ export interface Route {
 }
 
 export type Command =
-  | { type: "play"; countIn: number }
+  | { type: "play" }
+  | { type: "enter"; target: number; countIn: number }
   | { type: "stop"; fade: number; rewind: boolean }
   | { type: "jump"; target: number; when: When }
   | { type: "cancelJump" }
