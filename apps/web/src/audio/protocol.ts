@@ -38,21 +38,23 @@ export interface SharedBuffers {
   outputs: number;
 }
 
-/** Sin hilos aparte alcanza con memoria común: `Memory` permite elegirla. */
+/** Lo que ocupa el audio de tantas pistas. Con 16 son unos 33 MB. */
+export const audioBytes = (stems: number) => DECKS * stems * CAPACITY * 2 * 4;
+
+/**
+ * Sin hilos aparte alcanza con memoria común: `Memory` permite elegirla. `audio` puede venir de otra
+ * canción: el motor solo lee lo que el lector avisó que ya escribió.
+ */
 export function allocate(
   stems: number,
   outputs: number,
   Memory: new (bytes: number) => ArrayBufferLike = SharedArrayBuffer,
+  audio: ArrayBufferLike = new Memory(audioBytes(stems)),
 ): SharedBuffers {
   const levels = stems + 1 + outputs;
   const control = new Memory(LEVELS_BYTES + levels * 4);
   Atomics.store(new Int32Array(control), LOWEST_MARGIN, CAPACITY);
-  return {
-    control,
-    audio: new Memory(DECKS * stems * CAPACITY * 2 * 4),
-    stems,
-    outputs,
-  };
+  return { control, audio, stems, outputs };
 }
 
 export const words = (buffers: SharedBuffers) => new Int32Array(buffers.control, 0, 30);

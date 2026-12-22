@@ -3,6 +3,7 @@ import type { EngineSetup } from "./engine-host";
 import { Media } from "./media";
 import {
   allocate,
+  audioBytes,
   CAPACITY,
   type Command,
   CRASHES,
@@ -22,11 +23,41 @@ export interface PlayerOptions {
   files: readonly string[];
 }
 
+/** Cuánto se espera a que una canción termine de cerrarse, en milisegundos. */
+const PATIENCE = 1000;
+
+/**
+ * La memoria de audio de la última canción cerrada, para la próxima. El navegador puede tardar
+ * muchos minutos en liberarla: pidiendo otra cada vez, un celular chico se queda sin lugar a mitad
+ * del repertorio.
+ */
+let spare: ArrayBufferLike | null = null;
+let closing: Promise<unknown> = Promise.resolve();
+
+function takeSpare(stems: number): ArrayBufferLike | undefined {
+  if (!spare || spare.byteLength < audioBytes(stems)) return;
+  const taken = spare;
+  spare = null;
+  return taken;
+}
+
+/** Suelta los archivos. Si el lector no contesta podría seguir escribiendo: su memoria no se usa. */
+async function release(media: Media, buffers?: SharedBuffers) {
+  const closed = media.ask({ type: "close" }).then(
+    () => true,
+    () => false,
+  );
+  const late = new Promise<boolean>((resolve) => setTimeout(resolve, PATIENCE, false));
+  if ((await Promise.race([closed, late])) && buffers) spare = buffers.audio;
+  media.stop();
+}
+
 /** Reproduce pistas guardadas en el equipo, con un hilo para leer y otro para sonar. */
 export class Player extends Deck {
   /** Lo que sale hacia los parlantes, por si hay que medirlo. */
   readonly output: AudioWorkletNode;
   readonly #media: Media;
+  readonly #buffers: SharedBuffers;
   readonly #control: Int32Array;
 
   private constructor(
@@ -38,19 +69,22 @@ export class Player extends Deck {
     super(context, timeline, buffers);
     this.output = output;
     this.#media = media;
+    this.#buffers = buffers;
     this.#control = words(buffers);
   }
 
   static async open(options: PlayerOptions): Promise<Player> {
     const { context, timeline, files } = options;
-    const [wasm, media] = await Promise.all([
-      fetch(wasmUrl).then((response) => response.arrayBuffer()),
-      Media.start(),
-      context.audioWorklet.addModule(workletUrl),
-    ]);
+    const media = await Media.start();
+    let buffers: SharedBuffers | undefined;
     try {
+      const [wasm] = await Promise.all([
+        fetch(wasmUrl).then((response) => response.arrayBuffer()),
+        context.audioWorklet.addModule(workletUrl),
+        closing,
+      ]);
       const outputs = Math.max(2, context.destination.channelCount);
-      const buffers = allocate(files.length, outputs);
+      buffers = allocate(files.length, outputs, SharedArrayBuffer, takeSpare(files.length));
       await media.ask({ type: "play", files, buffers });
       const setup: EngineSetup = { wasm, buffers, timeline };
       const output = new AudioWorkletNode(context, "worshipflow", {
@@ -61,7 +95,7 @@ export class Player extends Deck {
       output.connect(context.destination);
       return new Player(options, output, media, buffers);
     } catch (error) {
-      media.stop();
+      closing = Promise.all([closing, release(media, buffers)]);
       throw error;
     }
   }
@@ -84,7 +118,7 @@ export class Player extends Deck {
   close() {
     this.output.port.postMessage("close");
     this.output.disconnect();
-    void this.#media.ask({ type: "close" }).finally(() => this.#media.stop());
+    closing = Promise.all([closing, release(this.#media, this.#buffers)]);
   }
 
   protected send(command: Command) {

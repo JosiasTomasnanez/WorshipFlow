@@ -11,6 +11,7 @@ import { EngineHost } from "./engine-host";
 import { MediaHost, type OpenFile, StemError } from "./media-host";
 import {
   allocate,
+  audioBytes,
   CAPACITY,
   type Command,
   CRASHES,
@@ -74,8 +75,8 @@ class Rig {
   readonly out = [new Float32Array(BLOCK), new Float32Array(BLOCK)];
   time = 0;
 
-  constructor(files: MemoryFile[]) {
-    this.buffers = allocate(files.length, 2);
+  constructor(files: MemoryFile[], audio?: ArrayBufferLike) {
+    this.buffers = allocate(files.length, 2, SharedArrayBuffer, audio);
     const { buffers } = this;
     this.engine = new EngineHost({ wasm: engineWasm, buffers, timeline: song.timeline });
     this.media = new MediaHost(mediaModule, files, buffers);
@@ -151,6 +152,38 @@ describe("la canción de ejemplo", () => {
     rig.run({ type: "jump", target: song.timeline.length - 5000, when: "now" });
     rig.blocks(200);
     expect(rig.status().phase).toBe("stopped");
+  });
+});
+
+describe("la memoria de otra canción", () => {
+  it("sirve para la próxima, y nunca se oye lo que tenía", () => {
+    // Más grande de lo que hace falta y llena de ruido.
+    const used = new SharedArrayBuffer(audioBytes(demo.length + 3));
+    new Float32Array(used).fill(1);
+    const clean = new Rig(demo);
+    const reused = new Rig(demo, used);
+    const same = (count: number, steps: number) => {
+      let equal = true;
+      for (let n = 0; n < count; n++) {
+        for (const rig of [clean, reused]) rig.blocks(1, steps);
+        for (const side of [0, 1] as const) {
+          const other = clean.out[side] as Float32Array;
+          equal &&= (reused.out[side] as Float32Array).every((sample, at) => sample === other[at]);
+        }
+      }
+      return equal;
+    };
+    for (let turn = 0; turn < 12; turn++) {
+      const target = (turn * 98_765) % song.timeline.length;
+      for (const rig of [clean, reused]) {
+        rig.run({ type: "jump", target, when: "now" }, { type: "play", countIn: 0 });
+      }
+      // Lee lo justo para saltar y se queda atrás: lo que falta tiene que ser silencio.
+      expect(same(3, 1)).toBe(true);
+      expect(same(300, 0)).toBe(true);
+      expect(same(100, 1)).toBe(true);
+    }
+    expect(reused.status().dropouts).toBeGreaterThan(5);
   });
 });
 
