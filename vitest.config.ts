@@ -1,9 +1,11 @@
 import { defineConfig } from "vitest/config";
+import { alias } from "./apps/web/vite.config.ts";
 
 export default defineConfig({
   test: {
     projects: [
       {
+        resolve: { alias },
         test: {
           name: "web",
           root: "apps/web",

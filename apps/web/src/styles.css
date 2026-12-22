@@ -1,0 +1,142 @@
+@import "tailwindcss";
+@import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
+
+/*
+ * El color dice dónde estamos. Cada parte de la canción tiñe toda la pantalla, así quien toca lo
+ * percibe sin leer. `data-tone` elige el tinte y todos los demás colores salen de ahí.
+ */
+@theme inline {
+  --font-sans: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+  --color-ground: oklch(0.25 calc(0.065 * var(--tint)) var(--hue));
+  --color-raised: oklch(0.34 calc(0.08 * var(--tint)) var(--hue));
+  --color-edge: oklch(0.52 calc(0.1 * var(--tint)) var(--hue));
+  --color-bright: oklch(0.86 calc(0.1 * var(--tint)) var(--hue));
+  --color-soft: oklch(0.83 calc(0.035 * var(--tint)) var(--hue));
+  --color-ink: oklch(0.985 0.004 var(--hue));
+}
+
+:root {
+  color-scheme: dark;
+}
+
+:root,
+[data-tone="base"] {
+  --hue: 205;
+  --tint: 0.85;
+}
+
+[data-tone="intro"],
+[data-tone="ending"] {
+  --hue: 265;
+  --tint: 0.4;
+}
+
+[data-tone="verse"] {
+  --hue: 240;
+  --tint: 1.1;
+}
+
+[data-tone="prechorus"] {
+  --hue: 180;
+  --tint: 0.9;
+}
+
+[data-tone="chorus"] {
+  --hue: 8;
+  --tint: 1.2;
+}
+
+[data-tone="bridge"] {
+  --hue: 50;
+  --tint: 1;
+}
+
+[data-tone="interlude"] {
+  --hue: 312;
+  --tint: 1;
+}
+
+[data-tone="ready"] {
+  --hue: 158;
+  --tint: 1;
+}
+
+[data-tone="careful"] {
+  --hue: 72;
+  --tint: 1;
+}
+
+[data-tone="no"] {
+  --hue: 28;
+  --tint: 1.5;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    background: var(--color-ground);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    /* En un escenario se toca apurado: un doble toque no tiene que agrandar la pantalla. */
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-bright);
+    outline-offset: 3px;
+  }
+
+  button,
+  a {
+    cursor: pointer;
+  }
+}
+
+@utility screen-pad {
+  --edge: 1.25rem;
+  padding-top: max(var(--edge), env(safe-area-inset-top));
+  padding-right: max(var(--edge), env(safe-area-inset-right));
+  padding-bottom: max(var(--edge), env(safe-area-inset-bottom));
+  padding-left: max(var(--edge), env(safe-area-inset-left));
+
+  @variant flat {
+    --edge: 0.75rem;
+  }
+
+  @variant tight {
+    --edge: 1rem;
+  }
+}
+
+/* Celu acostado: sobra ancho y falta alto. */
+@custom-variant flat (@media (orientation: landscape) and (max-height: 520px));
+/* Celu chico parado. */
+@custom-variant tight (@media (orientation: portrait) and (max-height: 700px));
+/* Pantalla grande: entra también la letra de lo que sigue. */
+@custom-variant desk (@media (min-width: 1200px) and (min-height: 600px));
+
+/* El modo en vivo entra entero en la pantalla, sin deslizar. */
+@utility live {
+  grid-template-areas: "header" "strip" "chart" "next" "controls";
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr);
+
+  @variant flat {
+    grid-template-areas: "strip header" "chart controls" "next controls";
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) 13rem;
+  }
+
+  @variant desk {
+    grid-template-areas: "header header" "strip strip" "chart next" "controls controls";
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  }
+}

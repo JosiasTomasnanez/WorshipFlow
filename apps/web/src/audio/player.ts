@@ -1,3 +1,4 @@
+import { type Deck, STEREO } from "./deck";
 import type { EngineSetup } from "./engine-host";
 import { Media } from "./media";
 import {
@@ -7,7 +8,6 @@ import {
   CRASHES,
   LOWEST_MARGIN,
   meters,
-  type Route,
   readStatus,
   type SharedBuffers,
   type Status,
@@ -17,10 +17,6 @@ import {
 } from "./protocol";
 import wasmUrl from "./wasm/engine.wasm?url";
 import workletUrl from "./worklet?worker&url";
-
-export const STEREO: Route = { left: 0, right: 1 };
-export const LEFT: Route = { left: 0, right: 0 };
-export const RIGHT: Route = { left: 1, right: 1 };
 
 export interface PlayerOptions {
   /** Se crea al tocar un botón: si no, el navegador no lo deja sonar. */
@@ -43,8 +39,15 @@ export function openAudio(sampleRate: number): AudioContext {
   return context;
 }
 
-/** Una canción lista para sonar. */
-export class Player {
+/** Descuenta lo que tarda el sonido en salir por el parlante: con Bluetooth puede ser mucho. */
+export function heardPosition({ phase, position, time }: Status, context: AudioContext): number {
+  if (phase === "stopped") return position;
+  const delay = (context.outputLatency || context.baseLatency || 0) + time - context.currentTime;
+  return position - Math.max(0, delay) * context.sampleRate;
+}
+
+/** Reproduce pistas guardadas en el equipo. */
+export class Player implements Deck {
   readonly context: AudioContext;
   /** Lo que sale hacia los parlantes, por si hay que medirlo. */
   readonly output: AudioWorkletNode;
@@ -102,7 +105,6 @@ export class Player {
     this.#send({ type: "play", countIn });
   }
 
-  /** Baja el volumen en `fade` segundos y se detiene donde está, o vuelve al principio. */
   stop(fade = 0.05, rewind = false) {
     const frames = Math.round(fade * this.timeline.sampleRate);
     this.#send({ type: "stop", fade: frames, rewind });
@@ -133,13 +135,8 @@ export class Player {
     return this.#status;
   }
 
-  /** Cuadro que se está oyendo ahora mismo, que es un poco anterior al que se está calculando. */
   heardPosition(): number {
-    const { phase, position, time } = this.status();
-    if (phase === "stopped") return position;
-    const { context, timeline } = this;
-    const delay = (context.outputLatency || context.baseLatency || 0) + time - context.currentTime;
-    return position - Math.max(0, delay) * timeline.sampleRate;
+    return heardPosition(this.status(), this.context);
   }
 
   stemLevel(stem: number): number {
