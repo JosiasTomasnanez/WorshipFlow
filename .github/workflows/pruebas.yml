@@ -100,13 +100,6 @@ jobs:
           path: apps/web/dist
       - run: npm ci
       - run: brew install --quiet xcodegen
-      # Sin una salida de audio, el reloj del sonido no avanza.
-      - name: Parlante virtual
-        run: |
-          brew install --quiet --cask blackhole-2ch
-          sudo killall coreaudiod || true
-          sleep 3
-          system_profiler SPAudioDataType
       - run: scripts/test-iphone.sh
       - uses: actions/upload-artifact@v7
         if: always()

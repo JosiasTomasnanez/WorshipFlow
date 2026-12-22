@@ -10,7 +10,8 @@ DEVICE=${1:-iPhone 17}
 OUT=test-results/iphone
 rm -rf "$OUT" && mkdir -p "$OUT"
 
-xcodegen generate --quiet --spec apps/web/e2e/iphone/project.yml --project "$OUT"
+cp apps/web/e2e/iphone/* "$OUT"
+xcodegen generate --quiet --spec "$OUT/project.yml"
 id=$(xcrun simctl list devices available -j |
   jq -r --arg name "$DEVICE" '[.devices | to_entries | sort_by(.key)[] | select(.key | contains("iOS")) | .value[] | select(.name == $name)] | last | .udid')
 echo "Usando $DEVICE ($id)"
@@ -23,6 +24,7 @@ server=$!
 finish() {
   kill "$server" 2>/dev/null || true
   for result in "$OUT"/*.xcresult; do
+    [ -e "$result" ] || continue
     xcrun xcresulttool export attachments --path "$result" --output-path "${result%.xcresult}" || true
   done
 }
