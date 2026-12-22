@@ -1,0 +1,36 @@
+[workspace]
+resolver = "2"
+members = [
+    "vendor/libretracks/crates/libretracks-core",
+    "vendor/libretracks/crates/libretracks-analysis",
+    "vendor/libretracks/crates/libretracks-audio",
+]
+
+# Las piezas de LibreTracks heredan estos campos: sus Cargo.toml no se tocan.
+[workspace.package]
+edition = "2021"
+license = "AGPL-3.0-or-later"
+version = "0.1.0"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+
+# Procesar audio sin optimizar tarda unas 30 veces más: las pruebas serían inusables.
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 3
+debug = false
+
+[profile.dev.package.libretracks-analysis]
+opt-level = 3

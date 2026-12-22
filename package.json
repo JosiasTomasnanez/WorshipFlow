@@ -1,0 +1,25 @@
+{
+  "name": "worshipflow",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "description": "Pistas, click, pad y letra en vivo para la iglesia. Anda en cualquier equipo y sin internet.",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "check:repo": "node scripts/check-repo.mjs",
+    "check:vendor": "scripts/vendor-libretracks.sh --check",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

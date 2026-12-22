@@ -1,1 +1,40 @@
 # WorshipFlow
+
+Pistas, click, pad y letra en vivo para la iglesia. Se abre en el navegador de cualquier equipo, se instala como una app y sigue funcionando sin internet.
+
+> Basado en [LibreTracks](https://github.com/otonielpv/LibreTracks), de Otoniel Pérez Velarde.
+> *Based on LibreTracks by Otoniel Pérez Velarde.*
+
+**Estado:** Etapa 0, cimientos. Todavía no sirve para tocar en vivo. Lo que viene está en la [hoja de ruta](./docs/hoja-de-ruta.md).
+
+## Qué va a hacer
+
+- Reproducir los multitracks de una canción, todos exactamente juntos.
+- Elegir qué instrumento sale por la izquierda y cuál por la derecha.
+- Click, voz guía y pad en los 12 tonos.
+- Repetir un coro o saltar al puente en vivo, justo en el compás.
+- Una pantalla para cada persona: pianista, director, operador y músicos.
+- Bajar el repertorio y tocarlo entero sin internet.
+
+## Las canciones no están acá
+
+Este repositorio tiene solo el programa. Los audios y las letras de las canciones son de sus autores y nunca se publican: un control automático rechaza cualquier archivo de audio o clave.
+
+## Para programar
+
+Hace falta Node 22.19 o más nuevo y Rust estable con el destino web:
+
+```sh
+rustup target add wasm32-unknown-unknown
+npm install
+```
+
+| Comando | Qué hace |
+|---|---|
+| `cargo test --workspace` | Pruebas del motor de audio y de las piezas de LibreTracks |
+| `npm test` | Pruebas de la parte web |
+| `npm run check:repo` | Revisa que no haya audio ni claves |
+
+## Licencia
+
+[AGPL-3.0-or-later](./LICENSE). Los créditos completos están en [NOTICE.md](./NOTICE.md).

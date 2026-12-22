@@ -1,0 +1,42 @@
+# Dependencias y compilados
+node_modules/
+target/
+dist/
+*.tsbuildinfo
+apps/web/public/wasm/
+.wrangler/
+
+# Resultados de pruebas
+test-results/
+playwright-report/
+coverage/
+
+# Claves: nunca van al repositorio
+.env
+.env.*
+!.env.example
+.dev.vars
+*.pem
+*.key
+
+# Canciones: nunca van al repositorio. Las pruebas generan su propio audio.
+*.wav
+*.mp3
+*.m4a
+*.mp4
+*.aac
+*.flac
+*.ogg
+*.opus
+*.aif
+*.aiff
+*.zip
+*.ltset
+*.ltpkg
+/canciones/
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
