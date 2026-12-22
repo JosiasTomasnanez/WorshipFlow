@@ -15,7 +15,8 @@
     "verbatimModuleSyntax": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["src", "e2e", "*.ts"]
+  "include": ["src", "maqueta", "e2e", "*.ts"]
 }

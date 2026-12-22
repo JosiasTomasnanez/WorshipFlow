@@ -32,19 +32,24 @@ const TIME_BYTES = 120;
 const LEVELS_BYTES = 128;
 
 export interface SharedBuffers {
-  control: SharedArrayBuffer;
-  audio: SharedArrayBuffer;
+  control: ArrayBufferLike;
+  audio: ArrayBufferLike;
   stems: number;
   outputs: number;
 }
 
-export function allocate(stems: number, outputs: number): SharedBuffers {
+/** Sin hilos aparte alcanza con memoria común: `Memory` permite elegirla. */
+export function allocate(
+  stems: number,
+  outputs: number,
+  Memory: new (bytes: number) => ArrayBufferLike = SharedArrayBuffer,
+): SharedBuffers {
   const levels = stems + 1 + outputs;
-  const control = new SharedArrayBuffer(LEVELS_BYTES + levels * 4);
+  const control = new Memory(LEVELS_BYTES + levels * 4);
   Atomics.store(new Int32Array(control), LOWEST_MARGIN, CAPACITY);
   return {
     control,
-    audio: new SharedArrayBuffer(DECKS * stems * CAPACITY * 2 * 4),
+    audio: new Memory(DECKS * stems * CAPACITY * 2 * 4),
     stems,
     outputs,
   };

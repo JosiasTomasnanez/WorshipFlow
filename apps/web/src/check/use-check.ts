@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { openAudio } from "../audio/context";
 import { MediaError } from "../audio/media";
-import { openAudio, Player } from "../audio/player";
+import { Player } from "../audio/player";
 import { demoSong } from "../song/demo";
 import { prepareDemo } from "../song/prepare-demo";
 import { type Environment, inspect } from "./environment";

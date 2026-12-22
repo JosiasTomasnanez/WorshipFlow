@@ -104,7 +104,7 @@ export class EngineHost {
     }
   }
 
-  /** Llena un bloque: un arreglo por canal de salida. */
+  /** Llena un bloque que empieza a sonar en `time`: un arreglo por canal de salida. */
   process(out: Float32Array[], time: number) {
     const frames = out[0]?.length ?? 0;
     if (frames === 0 || this.#crashes >= MAX_CRASHES) return;
@@ -115,7 +115,7 @@ export class EngineHost {
         const from = start + channel * frames;
         for (let n = 0; n < frames; n++) samples[n] = this.#floats[from + n] as number;
       }
-      this.#publish(time);
+      this.#publish(time + frames / this.#setup.timeline.sampleRate);
       this.#crashes = 0;
     } catch {
       this.#recover();

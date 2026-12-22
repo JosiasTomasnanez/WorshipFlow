@@ -2,6 +2,7 @@
 node_modules/
 target/
 dist/
+dist-maqueta/
 *.tsbuildinfo
 apps/web/src/audio/wasm/
 .wrangler/

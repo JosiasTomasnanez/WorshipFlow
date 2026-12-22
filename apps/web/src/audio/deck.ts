@@ -1,23 +1,98 @@
-import type { Route, Status, Timeline, When } from "./protocol";
+import {
+  type Command,
+  meters,
+  type Route,
+  readStatus,
+  type SharedBuffers,
+  type Status,
+  type Timeline,
+  type When,
+} from "./protocol";
 
 export const STEREO: Route = { left: 0, right: 1 };
 export const LEFT: Route = { left: 0, right: 0 };
 export const RIGHT: Route = { left: 1, right: 1 };
 
-/** Una canción lista para sonar, sin importar de dónde salen sus pistas. */
-export interface Deck {
+/** Una canción lista para sonar, vista desde la pantalla. */
+export abstract class Deck {
   readonly context: AudioContext;
   readonly timeline: Timeline;
   readonly stems: number;
-  play(countIn?: number): void;
+  readonly #buffers: SharedBuffers;
+  readonly #meters: Float32Array;
+  #status: Status;
+
+  constructor(context: AudioContext, timeline: Timeline, buffers: SharedBuffers) {
+    this.context = context;
+    this.timeline = timeline;
+    this.stems = buffers.stems;
+    this.#buffers = buffers;
+    this.#meters = meters(buffers);
+    this.#status = readStatus(buffers) as Status;
+  }
+
+  /** Le pasa una orden al motor. */
+  protected abstract send(command: Command): void;
+
+  /** Suelta los archivos y los hilos. La salida de audio la cierra quien la abrió. */
+  abstract close(): void;
+
+  play(countIn = 0) {
+    this.send({ type: "play", countIn });
+  }
+
   /** Baja el volumen en `fade` segundos y se detiene donde está, o vuelve al principio. */
-  stop(fade?: number, rewind?: boolean): void;
-  jump(target: number, when?: When): void;
-  cancelJump(): void;
-  repeat(section: number | null): void;
-  setStem(stem: number, gain: number, route?: Route): void;
-  setClick(gain: number, route?: Route): void;
-  status(): Status;
-  /** Cuadro que se está oyendo ahora, que es un poco anterior al que se está calculando. */
-  heardPosition(): number;
+  stop(fade = 0.05, rewind = false) {
+    const frames = Math.round(fade * this.timeline.sampleRate);
+    this.send({ type: "stop", fade: frames, rewind });
+  }
+
+  jump(target: number, when: When = "bar") {
+    this.send({ type: "jump", target: Math.round(target), when });
+  }
+
+  cancelJump() {
+    this.send({ type: "cancelJump" });
+  }
+
+  repeat(section: number | null) {
+    this.send({ type: "loop", section });
+  }
+
+  setStem(stem: number, gain: number, route = STEREO) {
+    this.send({ type: "stem", stem, gain, route });
+  }
+
+  setClick(gain: number, route = STEREO) {
+    this.send({ type: "click", gain, route });
+  }
+
+  status(): Status {
+    this.#status = readStatus(this.#buffers) ?? this.#status;
+    return this.#status;
+  }
+
+  /**
+   * Cuadro que se está oyendo ahora, un poco anterior al que se está calculando. La diferencia es lo
+   * que tarda el sonido en salir por el parlante: con Bluetooth puede ser mucho.
+   */
+  heardPosition(): number {
+    const { context } = this;
+    const { phase, position, time } = this.status();
+    if (phase === "stopped") return position;
+    const delay = (context.outputLatency || context.baseLatency || 0) + time - context.currentTime;
+    return position - Math.max(0, delay) * this.timeline.sampleRate;
+  }
+
+  stemLevel(stem: number): number {
+    return this.#meters[stem] ?? 0;
+  }
+
+  clickLevel(): number {
+    return this.#meters[this.stems] ?? 0;
+  }
+
+  outputLevel(channel: number): number {
+    return this.#meters[this.stems + 1 + channel] ?? 0;
+  }
 }

@@ -146,7 +146,8 @@ describe("la canción de ejemplo", () => {
     rig.blocks(1000);
     const { position, time } = rig.status();
     expect(position).toBe(1000 * BLOCK - RUN_UP);
-    expect(time).toBeCloseTo((1001 * BLOCK) / song.timeline.sampleRate, 6);
+    // Las dos son las del final del último bloque: si no, la vista se adelantaría un bloque entero.
+    expect(time).toBeCloseTo(rig.time, 6);
     rig.run({ type: "jump", target: song.timeline.length - 5000, when: "now" });
     rig.blocks(200);
     expect(rig.status().phase).toBe("stopped");

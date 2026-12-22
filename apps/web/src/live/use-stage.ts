@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { openAudio } from "../audio/context";
 import type { Deck } from "../audio/deck";
 import { Pad } from "../audio/pad";
-import { openAudio } from "../audio/player";
 import type { Song } from "../song/demo";
 import { type Channel, Stage } from "./stage";
 
-/** Consigue las pistas y deja la canción lista. `close` suelta todo al salir. */
+/** Consigue las pistas y deja la canción lista. */
 export type LoadDeck = (
   context: AudioContext,
   song: Song,
   onProgress: (text: string) => void,
-) => Promise<{ deck: Deck; close: () => void }>;
+) => Promise<Deck>;
 
 export function useStage(song: Song, load: LoadDeck) {
   const [stage, setStage] = useState<Stage | null>(null);
@@ -46,9 +46,9 @@ export function useStage(song: Song, load: LoadDeck) {
     setProblem(null);
     setLoading("Cargando");
     try {
-      const { deck, close } = await load(context, song, setLoading);
+      const deck = await load(context, song, setLoading);
       release.current = () => {
-        close();
+        deck.close();
         void context.close();
       };
       if (gone.current) return release.current();

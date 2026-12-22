@@ -1,4 +1,5 @@
-@import "tailwindcss";
+/* Las pantallas se buscan acá, sin importar desde qué carpeta se arme la página. */
+@import "tailwindcss" source(".");
 @import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 
 /*
