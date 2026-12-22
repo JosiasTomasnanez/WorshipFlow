@@ -14,6 +14,8 @@ final class SafariTests: XCTestCase {
 
     override func tearDown() {
         photo("al terminar")
+        guard let failures = testRun?.failureCount, failures > 0 else { return }
+        for line in safari.debugDescription.components(separatedBy: "\n") { print("| \(line)") }
     }
 
     func testDeviceCheck() {
@@ -64,12 +66,18 @@ final class SafariTests: XCTestCase {
     }
 
     private func open(_ screen: String) {
+        let address = URL(string: "http://localhost:4173/#\(screen)")!
         safari.launch()
-        safari.open(URL(string: "http://localhost:4173/#\(screen)")!)
-        // La primera vez, Safari puede mostrar una bienvenida encima.
-        for name in ["Continue", "Not Now", "Close"] {
-            let button = safari.buttons[name].firstMatch
-            if button.waitForExistence(timeout: 1), button.isHittable { button.tap() }
+        safari.open(address)
+        // La primera vez, Safari muestra carteles encima y al cerrarlos se pierde la página.
+        let notice = safari.buttons.matching(
+            NSPredicate(format: "label == 'Continue' OR label == 'Not Now' OR label == 'Close'")
+        ).firstMatch
+        var closed = 0
+        while closed < 4, notice.waitForExistence(timeout: 3) {
+            notice.tap()
+            safari.open(address)
+            closed += 1
         }
     }
 
