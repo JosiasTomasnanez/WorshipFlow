@@ -46,6 +46,8 @@ npm run check:repo && npm run check:vendor
   commits y descripciones de las pruebas web en español.
 - Los textos de la app van en español rioplatense, sin tecnicismos: la usa alguien mientras toca.
 - Los comentarios explican por qué, no qué.
+- Con `[iphone]` en el mensaje, GitHub también prueba el commit en el Safari de un iPhone simulado.
+  Con el repositorio privado gasta diez veces más minutos: usarlo solo cuando haga falta.
 
 ## Pantallas
 

@@ -3,13 +3,28 @@ import { useEffect, useRef } from "react";
 import { LEFT, RIGHT, STEREO } from "../audio/deck";
 import type { Route } from "../audio/protocol";
 import { type Notation, spell } from "../song/chords";
-import { Button } from "../ui/button";
 import type { Channel } from "./stage";
 
 const SIDES: readonly [label: string, detail: string, route: Route][] = [
   ["Izq.", "solo a la izquierda", LEFT],
   ["Los dos", "por los dos lados", STEREO],
   ["Der.", "solo a la derecha", RIGHT],
+];
+
+/** Lo que más se usa, de un toque. Dice qué sale por cada lado del cable. */
+const LAYOUTS: readonly {
+  name: string;
+  left: string;
+  right: string;
+  route: (id: string) => Route;
+}[] = [
+  { name: "Todo por los dos lados", left: "Todo", right: "Todo", route: () => STEREO },
+  {
+    name: "Click a la izquierda, banda a la derecha",
+    left: "Click",
+    right: "Banda",
+    route: (id) => (id === "click" ? LEFT : RIGHT),
+  },
 ];
 
 const same = (a: Route, b: Route) => a.left === b.left && a.right === b.right;
@@ -30,8 +45,6 @@ export function SoundPanel(props: SoundPanelProps) {
 
   const change = (id: string, changes: Partial<Channel>) =>
     onChange(channels.map((channel) => (channel.id === id ? { ...channel, ...changes } : channel)));
-  const route = (choose: (channel: Channel) => Route) =>
-    onChange(channels.map((channel) => ({ ...channel, route: choose(channel) })));
 
   return (
     <dialog
@@ -54,6 +67,31 @@ export function SoundPanel(props: SoundPanelProps) {
             <X aria-hidden className="size-7" />
           </button>
         </header>
+
+        <div className="grid grid-cols-2 gap-3">
+          {LAYOUTS.map(({ name, left, right, route }) => (
+            <button
+              key={name}
+              type="button"
+              aria-label={name}
+              aria-pressed={channels.every((channel) => same(channel.route, route(channel.id)))}
+              onClick={() =>
+                onChange(channels.map((channel) => ({ ...channel, route: route(channel.id) })))
+              }
+              className="grid min-h-18 grid-cols-2 items-center divide-x divide-current/25 rounded-2xl bg-raised font-semibold aria-pressed:bg-bright aria-pressed:text-ground"
+            >
+              {[
+                ["Izq.", left],
+                ["Der.", right],
+              ].map(([side, what]) => (
+                <span key={side}>
+                  <span className="block text-sm font-normal opacity-80">{side}</span>
+                  {what}
+                </span>
+              ))}
+            </button>
+          ))}
+        </div>
 
         <ul className="space-y-4">
           {channels.map(({ id, name, gain, route: chosen }) => (
@@ -88,13 +126,6 @@ export function SoundPanel(props: SoundPanelProps) {
             </li>
           ))}
         </ul>
-
-        <div className="grid gap-3">
-          <Button onClick={() => route(({ id }) => (id === "click" ? LEFT : RIGHT))}>
-            Click a la izquierda, banda a la derecha
-          </Button>
-          <Button onClick={() => route(() => STEREO)}>Todo por los dos lados</Button>
-        </div>
 
         <fieldset>
           <legend className="mb-2 font-semibold">Acordes</legend>

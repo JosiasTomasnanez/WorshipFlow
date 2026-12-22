@@ -4,19 +4,24 @@ La app se publica sola: cuando un cambio llega a `main` y pasa todas las pruebas
 Cloudflare. Hay que conectar las dos cuentas una sola vez. Se puede hacer desde el celular y es
 gratis; no pide tarjeta.
 
+Cloudflare cambia seguido sus pantallas. Si un nombre no coincide, buscá el más parecido.
+
 ## 1. Crear la cuenta
 
 1. Entrá a <https://dash.cloudflare.com/sign-up> y creá la cuenta. Confirmá el correo.
-2. En el menú, abrí **Workers & Pages**. La primera vez te pide elegir un nombre: va a ser parte de
-   la dirección de la app, por ejemplo `worshipflow.elnombre.workers.dev`. No pongas nada que no
-   quieras que se vea.
-3. En esa misma pantalla figura el **Account ID**. Copialo: hace falta en el paso 3.
+2. En el menú, abrí **Workers & Pages** y buscá **Your subdomain**. Es la parte de la dirección que
+   va a ver todo el mundo: `worshipflow.loquediga.workers.dev`. Si tiene algo personal, tocá
+   **Change** y elegí otro nombre. Conviene hacerlo ahora: si la dirección cambia después, cada
+   equipo tiene que descargar todo de nuevo.
+3. En esa misma pantalla, en **Account Details**, está el **Account ID**. Tocá el botón de copiar:
+   hace falta en el paso 3.
 
 ## 2. Crear la clave
 
-1. Entrá a <https://dash.cloudflare.com/profile/api-tokens> y tocá **Create Token**.
-2. Buscá la plantilla **Edit Cloudflare Workers** y tocá **Use template**.
-3. En **Account Resources** elegí tu cuenta. En **Zone Resources** elegí **All zones**.
+1. En el menú, abrí **Manage account**, **Account API tokens** y tocá **Create Token**.
+2. Elegí **Edit Cloudflare Workers**. Puede aparecer como plantilla, con un botón **Use template**, o
+   dentro de una lista que dice **Custom**.
+3. Si pregunta a qué se aplica, elegí tu cuenta y, en **Zone**, todas.
 4. Tocá **Continue to summary** y después **Create Token**.
 5. Copiá la clave. Se muestra una sola vez.
 
@@ -41,8 +46,9 @@ la página, **Change visibility**.
 
 ## 5. Publicar
 
-En la pestaña **Actions**, abrí la última corrida de `main` y tocá **Re-run all jobs**. A los diez
-minutos la app queda publicada. La dirección aparece al final del paso **Publicar**.
+Se publica solo cuando llega un cambio a `main`. Si `main` ya estaba al día, abrí la pestaña
+**Actions**, entrá a la última corrida y tocá **Re-run all jobs**. Tarda unos diez minutos. La
+dirección aparece al final del paso **Publicar**.
 
 ## Actualizaciones
 
