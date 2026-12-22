@@ -78,6 +78,46 @@ jobs:
           path: apps/web/dist
           retention-days: 7
 
+  iphone:
+    name: iPhone simulado
+    needs: interfaz
+    # Con el repositorio privado, una Mac gasta diez veces más minutos: corre solo si se pide. Con
+    # el repositorio público es gratis y prueba todo lo que llega a main.
+    if: >-
+      contains(github.event.head_commit.message, '[iphone]') ||
+      (github.ref == 'refs/heads/main' && !github.event.repository.private)
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/download-artifact@v8
+        with:
+          name: app
+          path: apps/web/dist
+      - run: npm ci
+      - run: brew install --quiet xcodegen
+      # Sin una salida de audio, el reloj del sonido no avanza.
+      - name: Parlante virtual
+        run: |
+          brew install --quiet --cask blackhole-2ch
+          sudo killall coreaudiod || true
+          sleep 3
+          system_profiler SPAudioDataType
+      - run: scripts/test-iphone.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: iphone
+          path: |
+            test-results/iphone/con-servidor
+            test-results/iphone/sin-servidor
+            test-results/iphone/servidor.txt
+          retention-days: 7
+
   publicar:
     name: Publicar
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
