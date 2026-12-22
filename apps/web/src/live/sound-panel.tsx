@@ -41,7 +41,11 @@ interface SoundPanelProps {
 export function SoundPanel(props: SoundPanelProps) {
   const { channels, onChange, notation, onNotation, onClose } = props;
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => dialog.current?.showModal(), []);
+  useEffect(() => {
+    dialog.current?.showModal();
+    // El foco va al panel entero: si no, Safari recuadra el botón de cerrar.
+    dialog.current?.focus();
+  }, []);
 
   const change = (id: string, changes: Partial<Channel>) =>
     onChange(channels.map((channel) => (channel.id === id ? { ...channel, ...changes } : channel)));
@@ -49,11 +53,12 @@ export function SoundPanel(props: SoundPanelProps) {
   return (
     <dialog
       ref={dialog}
+      tabIndex={-1}
       onClose={onClose}
       onClick={(event) => event.target === dialog.current && dialog.current.close()}
       onKeyDown={(event) => event.stopPropagation()}
       aria-label="Sonido"
-      className="m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl bg-ground text-ink backdrop:bg-black/60 sm:mt-0 sm:ml-auto sm:h-dvh sm:max-h-none sm:max-w-md sm:rounded-none"
+      className="m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl bg-ground text-ink outline-none backdrop:bg-black/60 sm:mt-0 sm:ml-auto sm:h-dvh sm:max-h-none sm:max-w-md sm:rounded-none"
     >
       <div className="screen-pad space-y-6">
         <header className="flex items-center justify-between">

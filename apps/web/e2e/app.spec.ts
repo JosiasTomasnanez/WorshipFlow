@@ -106,3 +106,18 @@ test("manda el click a la izquierda y la banda a la derecha", async ({ page }) =
   await page.getByLabel("Click", { exact: true }).fill("0.7");
   await expect.poll(async () => (await heard(page)).left).toBeGreaterThan(0.05);
 });
+
+test("si está abierta en otra pestaña avisa, y al cerrarla sigue", async ({ page, context }) => {
+  await page.goto("/#pianista");
+  await button(page, "Cargar la canción").click();
+  await expect(button(page, "Empezar")).toBeVisible({ timeout: 90_000 });
+
+  const second = await context.newPage();
+  await second.goto("/#pianista");
+  await button(second, "Cargar la canción").click();
+  await expect(second.getByText("La app está abierta en otra pestaña")).toBeVisible();
+  // La primera se cierra cuando la segunda ya está insistiendo.
+  await button(second, "Probar de nuevo").click();
+  await page.close();
+  await expect(button(second, "Empezar")).toBeVisible();
+});

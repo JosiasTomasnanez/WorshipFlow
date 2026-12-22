@@ -27,30 +27,55 @@ export class StorageError extends Error {
 
 const FOLDER = "pistas";
 
+/** Cuánto se espera a que otro suelte un archivo, en milisegundos. */
+const PATIENCE = 2000;
+
 const PROBLEMS: Record<string, StorageProblem> = {
   NotFoundError: "missing",
   NoModificationAllowedError: "busy",
   QuotaExceededError: "full",
 };
 
-function explain(error: unknown): StorageError {
-  const name = error instanceof DOMException ? error.name : "";
-  return new StorageError(PROBLEMS[name] ?? "blocked", null, String(error));
-}
+const nameOf = (error: unknown) => (error instanceof DOMException ? error.name : "");
+
+const explain = (error: unknown) =>
+  new StorageError(PROBLEMS[nameOf(error)] ?? "blocked", null, String(error));
 
 async function folder(): Promise<FileSystemDirectoryHandle> {
   const root = await navigator.storage.getDirectory();
   return root.getDirectoryHandle(FOLDER, { create: true });
 }
 
+interface Lockable {
+  createSyncAccessHandle(): Promise<OpenFile>;
+}
+
+/**
+ * Un archivo lo puede tener abierto uno solo. Al salir de una canción y volver a entrar enseguida,
+ * la vez anterior todavía lo está soltando: se espera un poco antes de darlo por ocupado.
+ */
+async function lock(handle: Lockable): Promise<OpenFile> {
+  const until = performance.now() + PATIENCE;
+  for (;;) {
+    try {
+      return await handle.createSyncAccessHandle();
+    } catch (error) {
+      // Safari avisa con el segundo nombre.
+      const busy = ["NoModificationAllowedError", "InvalidStateError"].includes(nameOf(error));
+      if (!busy) throw error;
+      if (performance.now() > until) throw new StorageError("busy", null, String(error));
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    }
+  }
+}
+
 /** Solo desde un hilo aparte: en la pantalla el navegador no lo permite. */
 export async function openFile(name: string, create: boolean): Promise<OpenFile> {
   try {
     const handle = await (await folder()).getFileHandle(name, { create });
-    const access = handle as unknown as { createSyncAccessHandle(): Promise<OpenFile> };
-    return await access.createSyncAccessHandle();
+    return await lock(handle as unknown as Lockable);
   } catch (error) {
-    throw explain(error);
+    throw error instanceof StorageError ? error : explain(error);
   }
 }
 

@@ -63,8 +63,12 @@ class PhoneTest: XCTestCase {
         photo("instalada y tocando")
     }
 
-    func tap(_ name: String, within seconds: TimeInterval = 20) {
-        let button = page.buttons[name].firstMatch
+    /// Un botón que queda apretado, como «Repetir», para el iPhone es un interruptor (`.switch`).
+    func tap(
+        _ name: String, within seconds: TimeInterval = 20,
+        as kind: XCUIElement.ElementType = .button
+    ) {
+        let button = page.descendants(matching: kind)[name].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: seconds), "no está el botón «\(name)»")
         button.tap()
     }
@@ -134,7 +138,7 @@ final class Online: PhoneTest {
         see("Compás 2 de 8")
         photo("coro")
         tap("Sonido")
-        tap("Click a la izquierda, banda a la derecha")
+        tap("Click a la izquierda, banda a la derecha", as: .switch)
         photo("sonido")
         tap("Cerrar")
         tap("Terminar")
@@ -159,9 +163,17 @@ final class Online: PhoneTest {
         let option = safari.descendants(matching: .any)
             .matching(NSPredicate(format: "label == %@", label)).firstMatch
         let more = safari.buttons["View More"].firstMatch
-        for _ in 1...4 {
-            if option.waitForExistence(timeout: 4), option.isHittable { return option.tap() }
-            if more.exists, more.isHittable { more.tap() } else { safari.swipeUp() }
+        for _ in 1...8 {
+            if option.waitForExistence(timeout: 3), !option.isEnabled {
+                // Mientras prepara el ícono, «Add» está pero todavía no responde.
+                Thread.sleep(forTimeInterval: 1)
+            } else if option.exists, option.isHittable {
+                return option.tap()
+            } else if more.exists, more.isHittable {
+                more.tap()
+            } else {
+                safari.swipeUp()
+            }
         }
         XCTFail("no está la opción «\(label)»")
     }

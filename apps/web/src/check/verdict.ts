@@ -181,7 +181,7 @@ function storage({ environment }: Measurements): Finding[] {
       level: "tip",
       title: "Agregala a la pantalla de inicio",
       advice:
-        "En Safari, tocá Compartir y después 'Agregar a inicio'. Si no, iPhone puede borrar lo descargado cuando pasan días sin usarla.",
+        "En Safari, tocá Compartir y después 'Agregar a inicio'. Si no ves Compartir, está adentro de los tres puntitos. Sin esto, iPhone puede borrar lo descargado cuando pasan días sin usarla.",
     });
   }
   return findings;
