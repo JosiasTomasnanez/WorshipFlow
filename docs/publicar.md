@@ -50,6 +50,23 @@ Se publica solo cuando llega un cambio a `main`. Si `main` ya estaba al día, ab
 **Actions**, entrá a la última corrida y tocá **Re-run all jobs**. Tarda unos diez minutos. La
 dirección aparece al final del paso **Publicar**.
 
+## 6. Instalarla en cada equipo
+
+Se abre la dirección una sola vez, con internet, y queda como una app más, con su ícono. No hace falta
+ninguna tienda.
+
+| Equipo | Cómo |
+| ------ | ---- |
+| Android | En Chrome, tocá **Instalar en este equipo**. Si no aparece: el menú de tres puntos, **Agregar a la pantalla principal** e **Instalar** |
+| iPhone y iPad | En Safari, tocá **Compartir** y **Agregar a inicio**. Si ofrece **Abrir como app web**, dejalo prendido |
+| Windows y Mac | En Chrome o Edge, tocá **Instalar en este equipo** |
+
+En iPhone y iPad conviene instalarla antes de armar nada: lo que se guarda en Safari no pasa a la app
+instalada.
+
+Después abrí **Probar este equipo**. En un minuto dice si sirve para tocar en vivo y qué conviene
+ajustar.
+
 ## Actualizaciones
 
 Cada equipo guarda la app entera, así anda sin internet. Cuando hay una versión nueva la descarga de
