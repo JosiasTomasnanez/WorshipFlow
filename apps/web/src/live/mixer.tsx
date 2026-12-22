@@ -198,7 +198,7 @@ function Strip(props: StripProps) {
       </span>
       <div className={`${LAMPS} low:row-start-2`}>{bottom}</div>
       <span className="-mx-1 grid h-[2.3em] place-items-center text-center text-[0.6875rem] leading-[1.15] font-semibold tracking-tight low:col-span-2 desk:text-xs">
-        <Name className="max-w-full">{name}</Name>
+        <Name>{name}</Name>
       </span>
     </div>
   );
