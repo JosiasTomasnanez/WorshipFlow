@@ -51,9 +51,10 @@ npm run check:repo && npm run check:vendor
 
 ## Pantallas
 
-- **El color dice en qué parte de la canción estamos.** `data-tone` tiñe todo; no se usan colores
-  sueltos.
-- El modo en vivo entra entero sin deslizar: probarlo en 360×640, 844×390, 1024×768 y 1366×768.
+- **El color dice en qué parte de la canción estamos.** `data-tone` tiñe todo, y `useTone` la página
+  entera; no se usan colores sueltos.
+- El modo en vivo entra entero sin deslizar: probarlo en 360×560 (celu chico con la barra del
+  navegador), 360×640, 844×390, 1024×768 y 1366×768.
 - Un botón que se usa tocando responde al apoyar el dedo (`ui/press.ts`), salvo el que enciende el
   audio: ese tiene que esperar al clic.
 - La app nunca se recarga ni se actualiza sola mientras está abierta.

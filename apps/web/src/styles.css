@@ -4,7 +4,8 @@
 
 /*
  * El color dice dónde estamos. Cada parte de la canción tiñe toda la pantalla, así quien toca lo
- * percibe sin leer. `data-tone` elige el tinte y todos los demás colores salen de ahí.
+ * percibe sin leer. `data-tone` elige el tinte y todos los demás colores salen de ahí. El de la
+ * página entera lo pone `ui/use-tone.ts`.
  */
 @theme inline {
   --font-sans: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
@@ -114,12 +115,18 @@
   @variant tight {
     --edge: 1rem;
   }
+
+  @variant tiny {
+    --edge: 0.75rem;
+  }
 }
 
 /* Celu acostado: sobra ancho y falta alto. */
 @custom-variant flat (@media (orientation: landscape) and (max-height: 520px));
 /* Celu chico parado. */
 @custom-variant tight (@media (orientation: portrait) and (max-height: 700px));
+/* El mismo, con las barras del navegador puestas. */
+@custom-variant tiny (@media (orientation: portrait) and (max-height: 600px));
 /* Pantalla grande: entra también la letra de lo que sigue. */
 @custom-variant desk (@media (min-width: 1200px) and (min-height: 600px));
 

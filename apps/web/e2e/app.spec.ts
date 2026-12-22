@@ -46,6 +46,8 @@ test("la prueba del equipo llega hasta el resultado sin cortes", async ({ page }
 test("el modo pianista funciona entero sin internet", async ({ page, context }) => {
   await listen(page);
   await page.goto("/");
+  const bars = page.locator('meta[name="theme-color"]');
+  const calm = (await bars.getAttribute("content")) as string;
   // Queda guardada apenas se abre por primera vez.
   await page.evaluate(() => navigator.serviceWorker.ready);
   await context.setOffline(true);
@@ -66,6 +68,8 @@ test("el modo pianista funciona entero sin internet", async ({ page, context }) 
   await button(page, "Verso 2").click();
   await expect(section).toHaveText("Verso 2", { timeout: 6000 });
   await expect(page.getByText("Sobre una cruz")).toBeVisible();
+  // Las barras del navegador también toman el color de la parte.
+  await expect(bars).not.toHaveAttribute("content", calm);
 
   // Rescate: queda solo el pad, y se vuelve a entrar por donde haga falta.
   await button(page, "Solo pad").click();

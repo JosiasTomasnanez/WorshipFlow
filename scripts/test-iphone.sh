@@ -44,7 +44,7 @@ xcode build-for-testing -quiet
 xcrun simctl bootstatus "$id" -b >/dev/null
 # Aunque falle una parte se prueba el resto: cada corrida cuesta.
 failed=0
-run con-servidor -skip-testing:SafariTests/SafariTests/testOffline || failed=1
+run con-servidor -only-testing:SafariTests/Online || failed=1
 
 kill "$server"
 wait "$server" 2>/dev/null || true
@@ -52,6 +52,6 @@ if curl --silent --output /dev/null http://localhost:4173/; then
   echo "El servidor sigue prendido: la prueba sin internet no serviría." >&2
   exit 1
 fi
-run sin-servidor -only-testing:SafariTests/SafariTests/testOffline || failed=1
+run sin-servidor -only-testing:SafariTests/Offline || failed=1
 [ "$failed" = 0 ] && echo "Pasó todo, también con el servidor apagado."
 exit "$failed"

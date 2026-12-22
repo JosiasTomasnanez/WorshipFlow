@@ -1,6 +1,6 @@
 import { type RefObject, useLayoutEffect, useRef } from "react";
 
-const SMALLEST = 17;
+const SMALLEST = 16;
 
 /**
  * Agranda la letra todo lo que entra en su lugar, para leerla de lejos. Si ni la más chica alcanza,

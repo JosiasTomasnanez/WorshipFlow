@@ -36,6 +36,7 @@ npm install
 | `npm test` | Pruebas de la parte web |
 | `npm run build` | Compila la app para publicarla |
 | `npm run test:e2e -- --trace off` | Prueba lo compilado en un navegador de verdad: sonido, saltos y modo sin internet |
+| `scripts/test-iphone.sh` | Prueba lo compilado en el Safari de un iPhone simulado. Necesita una Mac con Xcode |
 | `npm run check:repo` | Revisa que no haya audio ni claves |
 
 Cada cambio se prueba solo en GitHub. Cómo se publica está en [docs/publicar.md](./docs/publicar.md).

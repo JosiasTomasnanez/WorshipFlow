@@ -14,6 +14,7 @@ import { type ReactNode, useCallback, useState } from "react";
 import { BackLink } from "../ui/back-link";
 import { Button } from "../ui/button";
 import { StemMeters } from "../ui/stem-meters";
+import { useTone } from "../ui/use-tone";
 import { useWakeLock } from "../ui/use-wake-lock";
 import { EarTest } from "./ear-test";
 import { LockTest } from "./lock-test";
@@ -30,8 +31,9 @@ const ICONS: Record<Finding["level"], LucideIcon> = {
 };
 
 function Page({ tone = "base", children }: { tone?: string; children: ReactNode }) {
+  useTone(tone);
   return (
-    <main data-tone={tone} className="min-h-dvh bg-ground text-ink transition-colors duration-700">
+    <main className="min-h-dvh bg-ground text-ink transition-colors duration-700">
       <div className="screen-pad mx-auto flex min-h-dvh max-w-3xl flex-col gap-6">
         <BackLink />
         {children}

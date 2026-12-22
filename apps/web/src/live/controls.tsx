@@ -101,7 +101,7 @@ function Big({ icon: Icon, main, wide, children, ...rest }: BigProps) {
   return (
     <button
       type="button"
-      className={`flex min-h-18 flex-col items-center justify-center gap-1 rounded-2xl px-2 py-2 text-lg leading-tight font-bold transition active:scale-[0.97] disabled:opacity-55 flat:text-sm tight:min-h-14 tight:flex-row tight:gap-2 tight:text-base ${wide ? "col-span-2" : ""} ${colors}`}
+      className={`flex min-h-18 flex-col items-center justify-center gap-1 rounded-2xl px-2 py-2 text-lg leading-tight font-bold transition active:scale-[0.97] disabled:opacity-55 flat:text-sm tight:min-h-14 tiny:min-h-12 tight:flex-row tight:gap-2 tight:text-base ${wide ? "col-span-2" : ""} ${colors}`}
       {...rest}
     >
       <Icon aria-hidden className="size-7 shrink-0 tight:size-6" />

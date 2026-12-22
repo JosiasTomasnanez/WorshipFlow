@@ -5,6 +5,7 @@ import { type Notation, spell } from "../song/chords";
 import type { Section, Song } from "../song/demo";
 import { useFrame } from "../ui/use-frame";
 import { useStayPut } from "../ui/use-stay-put";
+import { useTone } from "../ui/use-tone";
 import { useWakeLock } from "../ui/use-wake-lock";
 import { Chart } from "./chart";
 import { Controls } from "./controls";
@@ -72,11 +73,9 @@ export function LiveScreen({ song, load, note, home = false }: LiveScreenProps) 
 
   const section = song.sections[view.section] as Section;
   const playing = view.mode === "playing";
+  useTone(section.kind);
   return (
-    <main
-      data-tone={section.kind}
-      className="h-full bg-ground text-ink transition-colors duration-500 select-none"
-    >
+    <main className="h-full bg-ground text-ink transition-colors duration-500 select-none">
       <div className="live screen-pad mx-auto grid h-full max-w-6xl gap-3 desk:max-w-[100rem] flat:gap-2 tight:gap-2">
         <header className="flex items-start gap-3 [grid-area:header]">
           {home && idle && (
