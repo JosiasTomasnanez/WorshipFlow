@@ -1,9 +1,10 @@
 import { useEffect } from "react";
 import { type Notation, type Syllable, spell, words } from "../song/chords";
 import type { Section } from "../song/demo";
-import { useFit } from "../ui/use-fit";
+import { type FitOptions, useFit } from "../ui/use-fit";
 import { useProgress } from "../ui/use-progress";
 import { Wave } from "../ui/wave";
+import { foreseeLyrics } from "./foresee";
 import { progress } from "./look";
 
 interface ChartProps {
@@ -27,8 +28,8 @@ export function Chart(props: ChartProps) {
 }
 
 /** Si no entra entero, se acompaña lo que va sonando. */
-function useFollow(content: string, largest: number, step: number, columns: 1 | 2) {
-  const box = useFit<HTMLElement>(content, largest, columns);
+function useFollow(content: string, step: number, options: FitOptions) {
+  const box = useFit<HTMLElement>(content, options);
   // No se usa `scrollIntoView` porque también movería la página que contiene a esta.
   // biome-ignore lint/correctness/useExhaustiveDependencies: otra parte empieza desde arriba.
   useEffect(() => {
@@ -52,7 +53,11 @@ interface LyricsProps {
 }
 
 export function Lyrics({ section, notation, line, largest, numbered }: LyricsProps) {
-  const box = useFollow(`${section.start} ${notation}`, largest, line ?? 0, 2);
+  const box = useFollow(`${section.start} ${notation}`, line ?? 0, {
+    largest,
+    columns: 2,
+    foresee: foreseeLyrics,
+  });
   const half = Math.ceil(section.lines.length / 2);
   return (
     <div
@@ -137,7 +142,7 @@ const columns = (bars: number) => {
 /** Una parte sin letra: su sonido y los acordes de cada compás. */
 function Bars({ section, notation, bar, position }: ChartProps) {
   const { chords, wave, start, end } = section;
-  const box = useFollow(`${start} ${notation}`, 60, bar ?? 0, 1);
+  const box = useFollow(`${start} ${notation}`, bar ?? 0, { largest: 60 });
   const whole = useProgress<HTMLDivElement>(() => progress(start, end, position()));
   const length = (end - start) / chords.length;
   return (
