@@ -31,7 +31,15 @@ export function Field(props: FieldProps) {
     const pause = setTimeout(finish.current, PAUSE);
     return () => clearTimeout(pause);
   }, [text]);
-  useEffect(() => () => finish.current(), []);
+  useEffect(() => {
+    // En un celu, cerrar la app o pasar a otra solo avisa así.
+    const leave = () => document.visibilityState === "hidden" && finish.current();
+    document.addEventListener("visibilitychange", leave);
+    return () => {
+      document.removeEventListener("visibilitychange", leave);
+      finish.current();
+    };
+  }, []);
   const shared = {
     "aria-label": label,
     value: text,

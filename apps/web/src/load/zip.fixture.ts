@@ -4,7 +4,7 @@ import { deflateRawSync } from "node:zlib";
 export interface Item {
   /** El nombre ya escrito como lo guarda el ZIP. */
   name: string | Uint8Array;
-  content: string;
+  content: string | Uint8Array;
   packed?: boolean;
   flags?: number;
   method?: number;

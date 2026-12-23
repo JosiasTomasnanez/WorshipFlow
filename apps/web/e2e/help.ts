@@ -1,0 +1,48 @@
+/** Lo que usan todas las pruebas de la app. */
+import { test as base, expect, type Locator, type Page } from "@playwright/test";
+
+export { expect };
+
+/** Cualquier error en la consola es una falla, aunque la pantalla se vea bien. */
+export const test = base.extend({
+  page: async ({ page }, use) => {
+    page.on("pageerror", (error) => {
+      throw error;
+    });
+    page.on("console", (message) => {
+      if (message.type() === "error") throw new Error(message.text());
+    });
+    await use(page);
+  },
+});
+
+export const button = (page: Page, name: string | RegExp) =>
+  page.getByRole("button", { name, exact: typeof name === "string" });
+
+/** Más rápido que esto, y si cambiaron los botones, dos toques son uno solo. */
+export const DOUBLE_TAP = 700;
+
+export const box = async (control: Locator) =>
+  (await control.boundingBox()) as { x: number; y: number; width: number; height: number };
+
+/** La parte que está sonando. */
+export const playing = (page: Page) => page.getByRole("heading", { level: 2 });
+
+/** Abre la canción de ejemplo. La primera vez la tiene que armar. */
+export async function load(page: Page) {
+  await button(page, "Cargar la canción").click();
+  await expect(button(page, "Empezar")).toBeVisible({ timeout: 90_000 });
+  await page.waitForTimeout(DOUBLE_TAP);
+}
+
+/** Las pistas guardadas en el equipo, y cuánto ocupa cada una. */
+export const saved = (page: Page) =>
+  page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const folder = await root.getDirectoryHandle("pistas");
+    const sizes: Record<string, number> = {};
+    for await (const name of folder.keys()) {
+      sizes[name] = (await (await folder.getFileHandle(name)).getFile()).size;
+    }
+    return sizes;
+  });

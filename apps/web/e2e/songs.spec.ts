@@ -1,0 +1,127 @@
+import type { Page } from "@playwright/test";
+import { button, DOUBLE_TAP, expect, load, playing, saved, test } from "./help";
+import { heard, listen } from "./listen";
+import { LYRICS, multitrack } from "./multitrack";
+
+/** Las pistas de canciones propias que hay en el equipo. */
+const tracks = async (page: Page) =>
+  Object.keys(await saved(page).catch(() => ({}))).filter((name) => name.startsWith("cancion-"));
+
+const card = (page: Page, title: string) =>
+  page.locator("section").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+
+test("se carga una canción, se le pone la letra y se toca sin internet", async ({
+  page,
+  context,
+}) => {
+  await listen(page);
+  await page.goto("/");
+  await expect(page.getByText("Ya funciona sin internet")).toBeVisible({ timeout: 30_000 });
+  // Cargarla tampoco necesita internet.
+  await context.setOffline(true);
+  await page.getByRole("link", { name: /^Cargar una canción/ }).click();
+  await page.getByLabel("Elegir archivos").setInputFiles(await multitrack());
+
+  // Se va sola a revisarla, con lo que encontró.
+  const title = page.getByRole("textbox", { name: "Nombre de la canción" });
+  await expect(title).toHaveValue("Firme", { timeout: 60_000 });
+  await expect(page.getByRole("textbox", { name: "De quién es" })).toHaveValue("Grupo de Prueba");
+  const click = card(page, "Click");
+  await expect(click).toContainText("120golpes por minuto");
+  await expect(card(page, "Tono")).toContainText("Dmayor");
+  const parts = card(page, "Partes").getByRole("listitem");
+  await expect(parts).toHaveText([
+    "Parte 14 compases",
+    "Parte 28 compases",
+    "Parte 38 compases",
+    "Parte 44 compases",
+  ]);
+  expect(await tracks(page)).toHaveLength(4);
+
+  // Se escucha con el click.
+  await button(page, "Escuchar con el click").click();
+  await expect
+    .poll(async () => (await heard(page)).left, { timeout: 20_000 })
+    .toBeGreaterThan(0.05);
+  await button(page, "Pausa").click();
+
+  // La letra se reparte sola, y con ella los nombres.
+  await button(page, "Pegar la letra").click();
+  await page.getByRole("textbox", { name: "Letra y acordes" }).fill(LYRICS);
+  await button(page, "Repartirla en las partes").click();
+  await button(page, "Usar así").click();
+  await expect(parts).toHaveText([
+    "Intro4 compases",
+    "Verso 18 compases",
+    "Coro8 compases",
+    "Final4 compases",
+  ]);
+  await expect(card(page, "Letra y acordes")).toContainText("Canta fuerte la primera");
+  // Un cambio en el click no la mueve de su lugar en la música.
+  await button(page, "Al doble").click();
+  await expect(click).toContainText("240");
+  await button(page, "A la mitad").click();
+  await expect(click).toContainText("120");
+  // Aunque se cierre apenas se terminó de escribir, al volver otro día está todo.
+  await title.fill("Firme hasta el final");
+  await page.goto("/");
+  await page.reload();
+  const row = page.getByRole("link", { name: /^Firme hasta el final/ });
+  await expect(row).toContainText("120 · 0:48");
+  await row.click();
+  await load(page);
+  await button(page, "Empezar").click();
+  await expect(page.getByText("Compás 1 de 4")).toBeVisible({ timeout: 10_000 });
+  await button(page, "Coro").click();
+  await button(page, /^Saltar ya Coro/).click();
+  await expect(playing(page)).toContainText("Coro", { timeout: 6000 });
+  await expect(page.getByText("Compás 2 de 8")).toBeVisible({ timeout: 6000 });
+  await expect(page.getByText("Canta")).toBeVisible();
+  expect((await heard(page)).left).toBeGreaterThan(0.05);
+});
+
+test("se corta y se ordena una canción propia, y al borrarla no queda nada", async ({ page }) => {
+  await page.goto("/#cargar");
+  await page.getByLabel("Elegir archivos").setInputFiles(await multitrack());
+  await page.getByRole("link", { name: "Cortar y ordenar" }).click({ timeout: 60_000 });
+  await button(page, "Compás 17").click();
+  await button(page, /^Cortar acá/).click();
+  await button(page, "Nombre").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Puente" }).click();
+  await button(page, "Orden").click();
+  await page
+    .getByRole("group", { name: "Partes grabadas" })
+    .getByRole("button", { name: "Puente" })
+    .click();
+  await page.waitForTimeout(DOUBLE_TAP);
+  await button(page, "Listo").click();
+
+  // Vuelve a la revisión, con lo que se cortó.
+  await expect(card(page, "Partes")).toContainText("Puente4 compases");
+  await page.getByRole("link", { name: "Tocar" }).click();
+  const map = page.getByRole("group", { name: "Partes de la canción" }).getByRole("button");
+  await expect(map).toHaveText(["Parte 1", "Puente", "Parte 2", "Parte 3", "Puente", "Parte 4"]);
+
+  await button(page, "Volver al inicio").click();
+  await page.getByRole("link", { name: "Ajustar Firme" }).click();
+  await button(page, "Borrar la canción").click();
+  await button(page, "Dejarla").click();
+  await button(page, "Borrar la canción").click();
+  await button(page, "Borrar").click();
+  await expect(page.getByRole("link", { name: /Modo pianista/ })).toBeVisible();
+  expect(await tracks(page)).toEqual([]);
+});
+
+test("lo que no sirve se dice, y no queda guardado a medias", async ({ page }) => {
+  await page.goto("/#cargar");
+  const files = page.getByLabel("Elegir archivos");
+  const text = { name: "Letra.txt", mimeType: "text/plain", buffer: Buffer.from("Santo, santo") };
+  await files.setInputFiles(text);
+  await expect(page.getByRole("heading", { name: "No se pudo cargar" })).toBeVisible();
+  await button(page, "Elegir otra vez").click();
+  // A una descarga que se cortó le falta el final, que es donde está la lista de lo que trae.
+  const whole = await multitrack();
+  await files.setInputFiles({ ...whole, buffer: whole.buffer.subarray(0, 5_000_000) });
+  await expect(page.getByRole("heading", { name: "No se pudo cargar" })).toBeVisible();
+  expect(await tracks(page)).toEqual([]);
+});

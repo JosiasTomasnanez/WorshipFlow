@@ -2,7 +2,7 @@ import { type ComponentType, useSyncExternalStore } from "react";
 import { About } from "./about";
 import { AdjustScreen } from "./adjust/adjust-screen";
 import { CheckScreen } from "./check/check-screen";
-import { Home } from "./home";
+import { Home } from "./home/home";
 import { DemoLive } from "./live/demo-live";
 import { OwnLive, OwnParts } from "./live/own-live";
 import { LoadScreen } from "./load/load-screen";

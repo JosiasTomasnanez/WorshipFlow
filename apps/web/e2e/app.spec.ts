@@ -1,4 +1,5 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+import { box, button, DOUBLE_TAP, expect, load, playing, saved, test } from "./help";
 import { heard, listen } from "./listen";
 import { publish } from "./publish";
 
@@ -15,25 +16,6 @@ const SIZES = [
   [1366, 620],
   [1366, 768],
 ] as const;
-
-const button = (page: Page, name: string | RegExp) =>
-  page.getByRole("button", { name, exact: typeof name === "string" });
-
-/** Más rápido que esto, y si cambiaron los botones, dos toques son uno solo. */
-const DOUBLE_TAP = 700;
-
-const box = async (control: Locator) =>
-  (await control.boundingBox()) as { x: number; y: number; width: number; height: number };
-
-/** La parte que está sonando. */
-const playing = (page: Page) => page.getByRole("heading", { level: 2 });
-
-/** Abre la canción de ejemplo. La primera vez la tiene que armar. */
-async function load(page: Page) {
-  await button(page, "Cargar la canción").click();
-  await expect(button(page, "Empezar")).toBeVisible({ timeout: 90_000 });
-  await page.waitForTimeout(DOUBLE_TAP);
-}
 
 /**
  * Frases que quedaron en varios pedazos de texto. A la vista no se nota, pero un iPhone las lee como
@@ -86,28 +68,6 @@ const lyrics = (page: Page) =>
     const larger = fits(2);
     return { whole: fits(0), larger };
   });
-
-/** Las pistas guardadas en el equipo, y cuánto ocupa cada una. */
-const saved = (page: Page) =>
-  page.evaluate(async () => {
-    const root = await navigator.storage.getDirectory();
-    const folder = await root.getDirectoryHandle("pistas");
-    const sizes: Record<string, number> = {};
-    for await (const name of folder.keys()) {
-      sizes[name] = (await (await folder.getFileHandle(name)).getFile()).size;
-    }
-    return sizes;
-  });
-
-/** Cualquier error en la consola es una falla, aunque la pantalla se vea bien. */
-test.beforeEach(({ page }) => {
-  page.on("pageerror", (error) => {
-    throw error;
-  });
-  page.on("console", (message) => {
-    if (message.type() === "error") throw new Error(message.text());
-  });
-});
 
 test("sin compartir memoria, como adentro de otra app, tampoco hay cortes", async ({ page }) => {
   await page.route("/", async (route) => {

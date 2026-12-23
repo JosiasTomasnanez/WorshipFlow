@@ -52,28 +52,46 @@ async function read<T>(store: string, ask: (store: IDBObjectStore) => IDBRequest
 let latest: readonly Recording[] | null = null;
 export const knownSongs = () => latest;
 
-/** Hasta que no está en el disco no se da por guardado: pueden cerrar la app enseguida. */
-async function write(change: (songs: IDBObjectStore, outlines: IDBObjectStore) => void) {
+/** Cuántas veces se escribió: con dos cambios a la vez, no se sabe cómo quedó la lista. */
+let writes = 0;
+
+/**
+ * Hasta que no está en el disco no se da por guardado: pueden cerrar la app enseguida. `after` es cómo queda
+ * la lista, para no volver a leerla.
+ */
+async function write(
+  change: (songs: IDBObjectStore, outlines: IDBObjectStore) => void,
+  after: (songs: readonly Recording[]) => readonly Recording[],
+) {
+  const before = latest;
+  const turn = ++writes;
   latest = null;
   const base = await open();
   const work = base.transaction([SONGS, OUTLINES], "readwrite", { durability: "strict" });
   change(work.objectStore(SONGS), work.objectStore(OUTLINES));
+  // Si la app se está cerrando, lo que no se pidió terminar se deshace.
+  work.commit();
   await new Promise<void>((resolve, reject) => {
     work.oncomplete = () => resolve();
     work.onabort = () => reject(work.error);
   });
-  latest = null;
+  latest = before && turn === writes ? sorted(after(before)) : null;
 }
 
 const byTitle = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
 
-/** Todas, por orden alfabético. */
-export async function allSongs(): Promise<readonly Recording[]> {
-  const found = await read<Recording[]>(SONGS, (songs) => songs.getAll());
-  latest = found.sort(
+const sorted = (songs: readonly Recording[]) =>
+  [...songs].sort(
     (one, other) => byTitle.compare(one.title, other.title) || one.added - other.added,
   );
-  return latest;
+
+/** Todas, por orden alfabético. */
+export async function allSongs(): Promise<readonly Recording[]> {
+  const turn = writes;
+  const found = sorted(await read<Recording[]>(SONGS, (songs) => songs.getAll()));
+  // Si mientras tanto se guardó algo, esto ya es viejo.
+  if (turn === writes) latest = found;
+  return found;
 }
 
 export const findSong = async (id: string): Promise<Recording | null> =>
@@ -83,19 +101,29 @@ export const outlinesOf = async (id: string): Promise<Outlines> =>
   (await read<Outlines | undefined>(OUTLINES, (outlines) => outlines.get(id))) ?? [];
 
 export const addSong = (recording: Recording, outlines: Outlines) =>
-  write((songs, all) => {
-    songs.put(recording);
-    all.put(outlines, recording.id);
-  });
+  write(
+    (songs, all) => {
+      songs.put(recording);
+      all.put(outlines, recording.id);
+    },
+    (songs) => [...songs, recording],
+  );
 
-export const saveSong = (recording: Recording) => write((songs) => songs.put(recording));
+export const saveSong = (recording: Recording) =>
+  write(
+    (songs) => songs.put(recording),
+    (songs) => songs.map((one) => (one.id === recording.id ? recording : one)),
+  );
 
 /** Primero de la lista y después los archivos: si se corta en el medio, quedan sueltos y se limpian. */
 export async function removeSong(id: string) {
-  await write((songs, outlines) => {
-    songs.delete(id);
-    outlines.delete(id);
-  });
+  await write(
+    (songs, outlines) => {
+      songs.delete(id);
+      outlines.delete(id);
+    },
+    (songs) => songs.filter((one) => one.id !== id),
+  );
   await removeOthers(`${FILES}${id}-`, () => false);
 }
 
