@@ -81,6 +81,8 @@ scripts/build-apk.sh        # necesita el SDK de Android; si no está, que lo ha
 - Lo que se enciende no cambia de ancho (ni negrita, ni otra letra): cortaría el nombre o correría al
   resto.
 - La app nunca se recarga ni se actualiza sola mientras está abierta.
+- Sin internet abre por dos caminos: lo que guarda `ui/offline.ts` y, si Safari se lo saltea, la copia
+  común del navegador, que se pide con el `Cache-Control` de `/` en `public/_headers`.
 - Lo que se guarda va por `ui/memory.ts`. `localStorage` tarda unos segundos en llegar al disco y se pierde
   si cierran la app antes; por eso en Android lo guarda `Main.java`.
 - Una falla se arregla sola si se puede: se baja de nuevo, se rehace el archivo o se levanta otro

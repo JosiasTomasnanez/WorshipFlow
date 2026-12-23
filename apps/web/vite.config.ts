@@ -13,21 +13,36 @@ export const alias = {
   ),
 };
 
-/** Las cabeceras de `/*` en `public/_headers`: una sola fuente para probar y para publicar. */
-function publishedHeaders(): Record<string, string> {
+/** Lo que manda `public/_headers` para una dirección: una sola fuente para probar y para publicar. */
+function publishedHeaders(address: string): Record<string, string> {
   const text = readFileSync(new URL("public/_headers", import.meta.url), "utf8");
-  const rules = /^\/\*\n((?: {2}.*\n)+)/m.exec(text)?.[1] ?? "";
-  return Object.fromEntries(
-    rules
-      .trim()
-      .split("\n")
-      .map((line) => line.trim().split(/: (.*)/, 2)),
-  );
+  const headers: Record<string, string> = {};
+  for (const [, route = "", lines = ""] of text.matchAll(/^(\/.*)\n((?: {2}.*\n)+)/gm)) {
+    const [start = "", rest] = route.split("*");
+    if (rest === undefined ? address !== route : !address.startsWith(start)) continue;
+    for (const [, name = "", value = ""] of lines.matchAll(/^ {2}(.*?): (.*)$/gm)) {
+      headers[name] = value;
+    }
+  }
+  return headers;
 }
 
-const headers = publishedHeaders();
 // Mientras se programa, Vite agrega código suelto en la página que la política no dejaría correr.
-const { "Content-Security-Policy": policy = "", ...development } = headers;
+const { "Content-Security-Policy": policy = "", ...development } = publishedHeaders("/*");
+
+/** `vite preview` solo sabe mandar lo mismo para todas las direcciones, y algunas llevan algo propio. */
+const asPublished: Plugin = {
+  name: "cabeceras-como-publicado",
+  configurePreviewServer({ middlewares }) {
+    middlewares.use(({ url = "/" }, response, next) => {
+      const own = publishedHeaders(url.replace(/\?.*/, ""));
+      const set = response.setHeader.bind(response);
+      for (const name in own) set(name, own[name] as string);
+      response.setHeader = (name, value) => (name in own ? response : set(name, value));
+      next();
+    });
+  },
+};
 
 /**
  * Adentro de la app de Android no hay un servidor que mande cabeceras: la política va en la página. Lo
@@ -100,6 +115,7 @@ export default defineConfig(({ mode }) => ({
     react(),
     tailwindcss(),
     withLicenses,
+    asPublished,
     mode === "android" && withPolicy,
     VitePWA({
       // La app de Android ya trae todo: no hay nada que guardar para cuando no haya internet.
@@ -133,7 +149,6 @@ export default defineConfig(({ mode }) => ({
   ],
   resolve: { alias },
   server: { headers: development },
-  preview: { headers },
   worker: { format: "es" },
   build: { target: ["chrome111", "safari16.4", "firefox128"] },
 }));
