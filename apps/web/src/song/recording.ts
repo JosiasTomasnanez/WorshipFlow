@@ -1,7 +1,7 @@
 import { type Arrangement, type Part, recut } from "./arrangement";
 import type { Line, Song } from "./demo";
-import { barAt, bars, mainTempo, pulse, type Span, type Tempo, trim } from "./grid";
-import { partsByVoice, type Spoken } from "./suggest";
+import { barAt, bars, EARLY, mainTempo, pulse, type Span, type Tempo, trim } from "./grid";
+import { partsByEar, partsByVoice, type Spoken } from "./suggest";
 
 /** Una pista guardada en el equipo. */
 export interface Track {
@@ -20,6 +20,8 @@ export interface Track {
 
 /** De dónde salió el tempo. */
 export type TempoSource = "click" | "music" | "guess" | "hand";
+/** De dónde salieron las partes: de la voz guía, de los instrumentos que entran y salen, o de ustedes. */
+export type PartsSource = "voice" | "ear" | "hand";
 
 /** Una canción cargada por ustedes, como queda guardada en este equipo. */
 export interface Recording extends Span {
@@ -38,6 +40,9 @@ export interface Recording extends Span {
   tempo: readonly Tempo[];
   tempoSource: TempoSource;
   parts: readonly Part[];
+  partsSource: PartsSource;
+  /** En qué orden se tocan, o `null` si va como se grabó. */
+  order: readonly number[] | null;
   /** La letra, con el compás donde empieza cada renglón, contando desde el primero que se toca. */
   lines: readonly Line[];
   /** Los acordes de cada compás, si se saben. */
@@ -117,8 +122,7 @@ export function toSong(recording: Recording): Song {
       fadeFrom: length,
     },
   };
-  const [opening, ...others] = recording.parts as [Part, ...Part[]];
-  return recut(whole, [{ ...opening, early: pickup }, ...others]);
+  return recut(whole, withPickup(recording));
 }
 
 /** Qué tan fuerte suena, de 0 a 1, guardado en un byte. Con la raíz, lo suave no se pierde. */
@@ -211,9 +215,23 @@ export function levelsByBar(
     });
 }
 
+/** Las partes que se proponen al cargarla. Con pocos anuncios, la voz guía no alcanza para separarla. */
+export function suggested(
+  { spoken, tracks }: Pick<Recording, "spoken" | "tracks">,
+  outlines: Outlines,
+  tempo: readonly Tempo[],
+  span: Span,
+): Pick<Recording, "parts" | "partsSource"> {
+  const announced = partsByVoice(spoken, tempo, span);
+  if (announced.length >= FEWEST_ANNOUNCED) return { parts: announced, partsSource: "voice" };
+  const levels = levelsByBar(tracks, outlines, tempo, span);
+  return { parts: partsByEar(levels, span.bars), partsSource: "ear" };
+}
+const FEWEST_ANNOUNCED = 3;
+
 /**
- * La misma canción contada de otra manera. Las partes y la letra quedan en el momento donde estaban,
- * aunque ahí ahora sea otro compás.
+ * La misma canción contada de otra manera. La letra y lo que cortaron ustedes quedan en el momento donde
+ * estaban, aunque ahí ahora sea otro compás. Las partes que se propusieron solas se buscan de nuevo.
  */
 export function retimed(
   recording: Recording,
@@ -226,21 +244,39 @@ export function retimed(
     const time = starts[bar] ?? 0;
     const near = barAt(tempo, time);
     const [here = [], next = []] = bars(tempo, near, 2);
-    const closer = time - (here[0] as number) < (next[0] as number) - time ? near : near + 1;
+    // Justo por la mitad, el de antes: es peor perder el comienzo que oír un poco de lo anterior.
+    const closer = time - (here[0] as number) <= (next[0] as number) - time ? near : near + 1;
     return Math.min(span.bars - 1, Math.max(0, closer - span.first));
   };
   const beatsPerBar = mainTempo(tempo)?.beatsPerBar ?? 4;
-  const parts = recording.parts
-    .map((part) => ({ ...part, bar: moved(part.bar), early: Math.min(part.early, beatsPerBar) }))
+  const cuts = recording.parts
+    .map((part, index) => ({
+      ...part,
+      bar: index === 0 ? 0 : moved(part.bar),
+      early: Math.min(part.early, beatsPerBar),
+    }))
     // Dos partes no pueden empezar en el mismo compás.
     .filter((part, index, all) => index === 0 || part.bar > (all[index - 1] as Part).bar);
+  const byHand = recording.partsSource === "hand";
+  const { parts, partsSource } = byHand
+    ? { parts: cuts, partsSource: "hand" as const }
+    : suggested(recording, outlines, tempo, span);
+  const chords: string[] = Array(span.bars).fill("");
+  for (const [bar, chord] of recording.chords.entries()) {
+    // Un acorde va en el compás donde suena, y no en el más cercano.
+    const at = barAt(tempo, (starts[bar] ?? 0) + EARLY) - span.first;
+    if (chord && at in chords) chords[at] = `${chords[at]} ${chord}`.trim();
+  }
   return {
     ...recording,
     ...span,
     tempo,
-    parts: [{ ...(parts[0] as Part), bar: 0 }, ...parts.slice(1)],
+    parts,
+    partsSource,
+    // Si alguna parte se perdió, el orden hablaría de otras.
+    order: parts.length === recording.parts.length ? recording.order : null,
     lines: recording.lines.map((line) => ({ ...line, bar: moved(line.bar) })),
-    chords: [],
+    chords,
     wave: drawing(recording.tracks, outlines, tempo, span),
   };
 }
@@ -250,13 +286,28 @@ export const named = (recording: Recording, spoken: readonly Spoken[]): Recordin
   ...recording,
   spoken,
   parts: partsByVoice(spoken, recording.tempo, recording),
+  partsSource: "voice",
+  order: null,
 });
 
-/** Cuando se cortan o se nombran las partes, eso queda en la canción. El orden es aparte. */
-export const withParts = (
-  recording: Recording,
-  { parts }: Pick<Arrangement, "parts">,
-): Recording => ({
-  ...recording,
-  parts,
+/** Cómo quedó armada: por dónde se corta y en qué orden va. */
+export const arrangementOf = (recording: Recording): Arrangement => ({
+  parts: withPickup(recording),
+  order: recording.order ?? recording.parts.map((_, part) => part),
 });
+
+/** La misma canción, armada de otra manera. */
+export function rearranged(recording: Recording, { parts, order }: Arrangement): Recording {
+  const cut = JSON.stringify(parts) !== JSON.stringify(withPickup(recording));
+  const inOrder = order.length === parts.length && order.every((part, at) => part === at);
+  return {
+    ...recording,
+    parts,
+    partsSource: cut ? "hand" : recording.partsSource,
+    order: inOrder ? null : order,
+  };
+}
+
+/** La primera parte se adelanta lo que se adelanta la banda. */
+const withPickup = ({ parts, pickup }: Pick<Recording, "parts" | "pickup">): readonly Part[] =>
+  parts.map((part, index) => (index === 0 ? { ...part, early: pickup } : part));

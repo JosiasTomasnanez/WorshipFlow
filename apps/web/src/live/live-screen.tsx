@@ -1,12 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Status } from "../audio/protocol";
-import {
-  type Arrangement,
-  arrange,
-  sameArrangement,
-  savedArrangement,
-  turn,
-} from "../song/arrangement";
+import { type Arrangement, arrange, sameArrangement, turn } from "../song/arrangement";
 import type { Notation } from "../song/chords";
 import type { Section, Song } from "../song/demo";
 import { Button } from "../ui/button";
@@ -17,7 +11,7 @@ import { useFrame } from "../ui/use-frame";
 import { useFreeKeys } from "../ui/use-free-keys";
 import { useStayPut } from "../ui/use-stay-put";
 import { useWakeLock } from "../ui/use-wake-lock";
-import { Arranger } from "./arranger";
+import { Arranger, type SaveArrangement } from "./arranger";
 import { Chart } from "./chart";
 import { Controls } from "./controls";
 import { Counter } from "./counter";
@@ -54,6 +48,9 @@ const NOTATION = "acordes";
 interface LiveScreenProps {
   /** La canción como se grabó. */
   song: Song;
+  /** Cómo la armaron la última vez. */
+  saved: Arrangement;
+  save: SaveArrangement;
   load: LoadDeck;
   note?: string;
   /** Es una pantalla más de la app, y se puede volver al inicio. */
@@ -61,8 +58,9 @@ interface LiveScreenProps {
 }
 
 /** El modo pianista: se lee de lejos y se maneja con un toque, sin dejar de tocar. */
-export function LiveScreen({ song: recorded, load, note, home = false }: LiveScreenProps) {
-  const [arrangement, setArrangement] = useState<Arrangement>(() => savedArrangement(recorded));
+export function LiveScreen(props: LiveScreenProps) {
+  const { song: recorded, saved, save, load, note, home = false } = props;
+  const [arrangement, setArrangement] = useState<Arrangement>(saved);
   const arranged = useMemo(() => arrange(recorded, arrangement), [recorded, arrangement]);
   const [arranging, setArranging] = useState(false);
   /** Mientras se la arma, la versión que se está escuchando. */
@@ -139,6 +137,7 @@ export function LiveScreen({ song: recorded, load, note, home = false }: LiveScr
             <Arranger
               song={recorded}
               saved={arrangement}
+              save={save}
               notation={notation}
               stage={stage}
               view={view}

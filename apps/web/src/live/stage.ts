@@ -3,7 +3,7 @@ import { type Pad, tonic } from "../audio/pad";
 import type { Status } from "../audio/protocol";
 import type { Section, Song } from "../song/demo";
 import { DOUBLE_TAP } from "../ui/press";
-import { barFrames, type Intent, look, QUIET, type View } from "./look";
+import { type Intent, look, QUIET, type View } from "./look";
 import {
   type Channel,
   isGuide,
@@ -13,6 +13,7 @@ import {
   type Output,
   sameRoute,
 } from "./mix";
+import { barStart, beatFrames } from "./pulse";
 
 /** Segundos que tarda la banda en apagarse para dejar solo el pad. */
 const RESCUE_FADE = 1.5;
@@ -88,7 +89,7 @@ export class Stage {
     const still = status.phase === "stopped" || status.ending;
     if (still && now - asked < ANSWER) {
       // El motor todavía no empezó a contar. La pantalla no lo espera: ya se sabe por dónde se entra.
-      const position = entry - barFrames(this.song);
+      const position = entry - this.song.beatsPerBar * beatFrames(this.song, entry);
       const soon: Status = { ...status, phase: "countIn", position, entry, ending: false };
       return look(this.song, soon, position - 1, intent);
     }
@@ -118,7 +119,7 @@ export class Stage {
   /** Sigue desde el principio del compás donde se había frenado, también con la cuenta. */
   resume() {
     const { section, bar } = this.view();
-    this.#enter(this.#section(section).start + bar * barFrames(this.song), true);
+    this.#enter(barStart(this.song, this.#section(section), bar), true);
   }
 
   /** Suena desde ahí sin cuenta, para oír cómo queda algo. */
@@ -334,13 +335,14 @@ export class Stage {
   #enter(entry: number, keep = false) {
     this.#intent = { ...this.#intent, soon: keep && this.#intent.soon, rescued: false };
     this.#entrance = { entry, asked: performance.now() };
-    const { beatsPerBar, tempo, sections } = this.song;
+    const { beatsPerBar, sections, timeline } = this.song;
     // Si la parte se adelanta un compás entero, con uno solo de cuenta no habría desde dónde seguirla.
     const early = sections.find((section) => section.start === entry)?.early ?? 0;
     const beats = early >= beatsPerBar ? beatsPerBar * 2 : beatsPerBar;
     this.#deck.enter(entry, beats, keep);
     // El pad del rescate acompaña la cuenta y se va cuando ya entró la banda.
-    if (!this.#pad.held) this.#pad.stop(PAD_FADE, (60 * beats) / tempo);
+    const counted = (beats * beatFrames(this.song, entry)) / timeline.sampleRate;
+    if (!this.#pad.held) this.#pad.stop(PAD_FADE, counted);
   }
 
   #jump(section: number, soon: boolean) {

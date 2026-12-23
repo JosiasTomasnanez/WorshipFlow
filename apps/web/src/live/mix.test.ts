@@ -7,6 +7,7 @@ import {
   heard as audible,
   type Channel,
   change,
+  forgetMix,
   freshMix,
   isArranged,
   isClickApart,
@@ -209,13 +210,47 @@ describe("la mezcla guardada", () => {
     vi.stubGlobal("localStorage", {
       getItem: (key: string) => store.get(key) ?? null,
       setItem: (key: string, value: string) => store.set(key, value),
+      removeItem: (key: string) => store.delete(key),
     });
   });
 
   it("vuelve igual, menos lo que estaba solo", () => {
     const quiet = change(fresh, "drums", { level: 0.4, muted: true, route: LEFT });
-    saveMix({ ...change(quiet, "bass", { solo: true }), master: 0.9 });
+    saveMix(song, { ...change(quiet, "bass", { solo: true }), master: 0.9 });
     expect(savedMix(song)).toEqual({ ...quiet, master: 0.9 });
+  });
+
+  it("el volumen de cada instrumento es de su canción, y lo demás vale para todas", () => {
+    const other = { ...song, id: "Otra" };
+    const mine = setClickApart(
+      change(change(fresh, "drums", { level: 0.4 }), "click", { level: 0.6 }),
+      true,
+    );
+    saveMix(song, change({ ...mine, master: 0.7 }, "stem:bass", { level: 0.2 }));
+
+    const theirs = savedMix(other);
+    const level = (id: string) =>
+      [...theirs.groups, ...theirs.tracks].find((one) => one.id === id)?.level;
+    expect([theirs.master, level("click"), level("drums"), level("stem:bass")]).toEqual([
+      0.7, 0.6, 1, 1,
+    ]);
+    // Los lados dependen de los cables, no de la canción.
+    expect(isClickApart(theirs)).toBe(true);
+
+    saveMix(other, change(theirs, "drums", { level: 0.9 }));
+    expect(savedMix(song).groups.find(({ id }) => id === "drums")?.level).toBe(0.4);
+    forgetMix(song.id);
+    expect(savedMix(song).groups.find(({ id }) => id === "drums")?.level).toBe(1);
+  });
+
+  it("una pista que sale por otro lado que su familia es cosa de esa canción", () => {
+    const right = change(fresh, "drums", { route: RIGHT });
+    saveMix(song, right);
+    const split = change(right, "stem:kick", { route: LEFT });
+    saveMix(song, split);
+    expect(savedMix(song)).toEqual(split);
+    const { groups, tracks } = savedMix({ ...song, id: "Otra" });
+    expect([groups, tracks]).toEqual([right.groups, right.tracks]);
   });
 
   it("si no hay nada o no se entiende, es la de fábrica", () => {
@@ -234,7 +269,7 @@ describe("la mezcla guardada", () => {
       throw new Error("bloqueado");
     };
     vi.stubGlobal("localStorage", { getItem: blocked, setItem: blocked });
-    saveMix(fresh);
+    saveMix(song, fresh);
     expect(savedMix(song)).toEqual(fresh);
   });
 });

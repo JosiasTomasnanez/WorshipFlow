@@ -26,7 +26,6 @@ import {
   recorded,
   recut,
   sameArrangement,
-  saveArrangement,
   unfinished,
 } from "../song/arrangement";
 import type { Notation } from "../song/chords";
@@ -66,10 +65,14 @@ const LEAD_IN = 2;
 /** Milisegundos que tarda en apagarse lo que se estaba escuchando. */
 const HUSH = 150;
 
+/** Guarda cómo quedó armada, y dice si pudo. */
+export type SaveArrangement = (arrangement: Arrangement) => boolean | Promise<boolean>;
+
 interface ArrangerProps {
   /** La canción como se grabó. */
   song: Song;
   saved: Arrangement;
+  save: SaveArrangement;
   notation: Notation;
   /** Lo que está sonando para probar, o listo para sonar. */
   stage: Stage | null;
@@ -91,7 +94,8 @@ type Question = "leave" | "unsaved";
  * el mismo mapa con el que después se toca, así se ve como va a ir.
  */
 export function Arranger(props: ArrangerProps) {
-  const { song, saved, notation, stage, view, loading, problem, onTry, onCancel, onDone } = props;
+  const { song, saved, save, notation, stage, view, loading, problem } = props;
+  const { onTry, onCancel, onDone } = props;
   const [tab, setTab] = useState<Tab>("order");
   const [left] = useState(() => {
     const before = unfinished(song);
@@ -178,9 +182,9 @@ export function Arranger(props: ArrangerProps) {
     stop();
     setQuestion("leave");
   };
-  const finish = () => {
+  const finish = async () => {
     const done = { parts, order };
-    if (!saveArrangement(song, done) && question !== "unsaved") {
+    if (!(await save(done)) && question !== "unsaved") {
       stop();
       return setQuestion("unsaved");
     }

@@ -83,7 +83,7 @@ export interface Span {
 }
 
 /** Lo que empieza a sonar apenas antes del uno ya es de ese compás. */
-const EARLY = 0.08;
+export const EARLY = 0.08;
 /** Y lo que queda sonando apenas después, del anterior. */
 const LATE = 0.2;
 

@@ -110,7 +110,10 @@ export function partsByEar(levels: readonly (readonly number[])[], total: number
     .sort((a, b) => b.change - a.change);
   for (const { change, bar } of byChange) {
     const apart = [...cuts, total].every((cut) => Math.abs(cut - bar) >= SHORTEST);
-    if (change >= enough && apart && cuts.length < LONGEST) cuts.push(bar);
+    // Al lado de un cambio grande también se nota: el corte va donde más se nota, o no va.
+    const around = changes.slice(Math.max(0, bar - SHORTEST + 1), bar + SHORTEST);
+    const top = change === Math.max(...around);
+    if (change >= enough && top && apart && cuts.length < LONGEST) cuts.push(bar);
   }
   return cuts.sort((a, b) => a - b).map((bar, index) => partOf(bar, `Parte ${index + 1}`));
 }

@@ -30,15 +30,20 @@ export const LOUDEST = 1.25;
 /** El click y el pad los genera la app, bastante fuertes. */
 const OWN_LEVEL = 0.85;
 
-const GROUPS: Record<string, string> = {
+/** Las familias de instrumentos, en el orden de la mezcla. Son las que reconoce `wf-intake`. */
+export const GROUPS: Record<string, string> = {
   guide: "Guía",
   drums: "Batería",
   bass: "Bajo",
   guitar: "Guitarras",
   keys: "Teclas",
+  synth: "Sintes",
   strings: "Cuerdas",
+  winds: "Vientos",
   voices: "Coros",
   other: "Otros",
+  /** La canción entera en un solo archivo. */
+  reference: "Canción",
 };
 
 /** Las que orientan a los músicos. No las calla el "solo" de otra ni bajar la banda. */
@@ -231,41 +236,80 @@ export function withoutSolo(mix: Mix): Mix {
 
 const KEY = "mezcla";
 
-/** Guarda la mezcla en este equipo. Lo que está solo no: al volver parecería que falta la banda. */
-export function saveMix({ master, groups, tracks }: Mix) {
-  const channels = [...groups, ...tracks].map(({ id, level, route, muted }) => [
-    id,
-    { level, muted, route: [route.left, route.right] },
-  ]);
-  remember(KEY, { master, channels: Object.fromEntries(channels) });
+/** Lo que depende de quién toca, y no de cómo se grabó cada canción. */
+const COMMON = new Set(["click", "pad", "guide"]);
+
+type Saved = Record<string, unknown>;
+const channelsOf = (key: string): Saved => {
+  const saved = recall(key);
+  return isRecord(saved) && isRecord(saved.channels) ? saved.channels : {};
+};
+const pack = ({ left, right }: Route) => [left, right];
+
+/**
+ * Guarda la mezcla en este equipo. El volumen de cada instrumento es de esta canción. Los lados, la
+ * perilla general, el click, el pad y la guía valen para todas: dependen de cómo está conectado el equipo
+ * y de quién toca.
+ *
+ * Lo que está solo no se guarda: al volver parecería que falta la banda.
+ */
+export function saveMix(song: Song, { master, groups, tracks }: Mix) {
+  const all = channelsOf(KEY);
+  const own: Saved = {};
+  for (const { id, level, muted, route, stems } of groups) {
+    const members = tracks.filter((track) => stems.includes(track.stems[0] as number));
+    const together = members.every((track) => sameRoute(track.route, route));
+    const before = all[id];
+    // Si en esta canción van repartidas, para las demás la familia sigue como estaba.
+    const side = together ? pack(route) : isRecord(before) ? before.route : undefined;
+    all[id] = COMMON.has(id) ? { level, muted, route: side } : { route: side };
+    if (!COMMON.has(id)) own[id] = { level, muted };
+    for (const track of members) {
+      const { level, muted, route } = track;
+      own[track.id] = { level, muted, ...(!together && { route: pack(route) }) };
+    }
+  }
+  remember(KEY, { master, channels: all });
+  remember(`${KEY} ${song.id}`, { channels: own });
 }
 
 /** La mezcla de la última vez, o la de fábrica para lo que no esté. */
 export function savedMix(song: Song): Mix {
   const mix = freshMix(song);
-  const saved = recall(KEY);
-  if (!isRecord(saved) || !isRecord(saved.channels)) return mix;
-  const { channels } = saved;
-  const restore = (one: Channel): Channel => {
-    const found = channels[one.id];
-    if (!isRecord(found)) return one;
-    const [left, right] = Array.isArray(found.route) ? found.route : [];
-    const route = [STEREO, LEFT, RIGHT].find((known) => sameRoute(known, { left, right }));
-    return {
-      ...one,
-      level: isLevel(found.level) ? found.level : one.level,
-      muted: found.muted === true,
-      route: route ?? one.route,
-    };
-  };
+  const all = channelsOf(KEY);
+  const own = channelsOf(`${KEY} ${song.id}`);
+  const restore = (one: Channel, volume: unknown, side: Route | undefined): Channel => ({
+    ...one,
+    ...(isRecord(volume) && {
+      level: isLevel(volume.level) ? volume.level : one.level,
+      muted: volume.muted === true,
+    }),
+    route: side ?? one.route,
+  });
+  const groups = mix.groups.map((group) =>
+    restore(group, (COMMON.has(group.id) ? all : own)[group.id], sideOf(all[group.id])),
+  );
+  const tracks = mix.tracks.map((track) => {
+    const family = groups.find((group) => group.stems.includes(track.stems[0] as number));
+    return restore(track, own[track.id], sideOf(own[track.id]) ?? family?.route);
+  });
+  const general = recall(KEY);
   return {
-    master: isLevel(saved.master) ? saved.master : mix.master,
-    groups: mix.groups.map(restore),
-    tracks: mix.tracks.map(restore),
+    master: isRecord(general) && isLevel(general.master) ? general.master : mix.master,
+    groups: groups.map((group) => follow(group, tracks)),
+    tracks,
   };
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
+/** Lo que se guardó de una canción que ya no está. */
+export const forgetMix = (id: string) => remember(`${KEY} ${id}`, null);
+
+const isRecord = (value: unknown): value is Saved => typeof value === "object" && value !== null;
 const isLevel = (value: unknown): value is number =>
   typeof value === "number" && value >= 0 && value <= LOUDEST;
+
+function sideOf(saved: unknown): Route | undefined {
+  if (!isRecord(saved) || !Array.isArray(saved.route)) return undefined;
+  const [left, right] = saved.route;
+  return [STEREO, LEFT, RIGHT].find((known) => sameRoute(known, { left, right }));
+}

@@ -99,9 +99,9 @@ export function useStage(song: Song, load: LoadDeck) {
     (next: Mix) => {
       stage?.setMix(next);
       setMix(next);
-      saveMix(next);
+      saveMix(song, next);
     },
-    [stage],
+    [stage, song],
   );
 
   // Al cambiar de canción, la anterior todavía está un instante.

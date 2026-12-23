@@ -1,5 +1,6 @@
 import type { Status } from "../audio/protocol";
 import type { Section, Song } from "../song/demo";
+import { barAt, beatAt, beatFrames, MARGIN } from "./pulse";
 
 /** Lo que muestra la pantalla en un momento dado. */
 export interface View {
@@ -58,12 +59,6 @@ export const QUIET: Intent = {
   unreadable: [],
 };
 
-/**
- * El motor cuenta cuadros enteros, y los golpes de muchos tempos caen entre dos. Sin este margen, justo
- * al empezar una parte parecería que todavía es la anterior.
- */
-const MARGIN = 0.5;
-
 export function sectionAt(song: Song, position: number): number {
   const index = song.sections.findIndex((section) => position + MARGIN < section.end);
   return index < 0 ? song.sections.length - 1 : index;
@@ -73,12 +68,8 @@ export function sectionAt(song: Song, position: number): number {
 export const progress = (from: number, to: number, position: number) =>
   position < from || position >= to ? 0 : (position - from) / (to - from);
 
-export const barFrames = (song: Song) =>
-  (song.timeline.sampleRate * 60 * song.beatsPerBar) / song.tempo;
-
 /** `heard` es el cuadro que se está oyendo: la luz y el golpe tienen que coincidir. */
 export function look(song: Song, status: Status, heard: number, intent: Intent): View {
-  const beatFrames = barFrames(song) / song.beatsPerBar;
   const counting = status.phase === "countIn";
   const moving = status.phase === "playing";
   const stopped = status.phase === "stopped";
@@ -91,12 +82,12 @@ export function look(song: Song, status: Status, heard: number, intent: Intent):
 
   const inside = at - section.start + MARGIN;
   // Si la primera parte se adelanta, la canción empieza un poco antes que su primer compás.
-  const bar = Math.min(section.bars - 1, Math.max(0, Math.floor(inside / barFrames(song))));
+  const bar = barAt(song, section, at);
   const line = section.lines.findLastIndex((line) => line.bar <= bar);
-  // Antes de llegar los golpes son negativos: el módulo los devuelve a 0, 1, 2, 3.
-  const beats = Math.floor((heard + MARGIN - section.start) / beatFrames);
-  const inBar = ((beats % song.beatsPerBar) + song.beatsPerBar) % song.beatsPerBar;
-  const toEntry = Math.max(1, Math.ceil((at - heard - MARGIN) / beatFrames));
+  const toEntry = Math.max(1, Math.ceil((at - heard - MARGIN) / beatFrames(song, at)));
+  // Antes de llegar se cuenta para atrás desde la entrada: es un compás que no está en la canción.
+  const before = song.beatsPerBar - 1 - ((toEntry - 1) % song.beatsPerBar);
+  const inBar = heard + MARGIN < at ? before : beatAt(song, heard);
   // Lo que tarda en oírse el primer golpe de la cuenta no es un golpe más, y todavía no hay ninguno.
   const unheard = counting && toEntry > song.beatsPerBar;
 
@@ -113,7 +104,7 @@ export function look(song: Song, status: Status, heard: number, intent: Intent):
           beats:
             lead === null
               ? null
-              : Math.max(1, Math.ceil((lead + status.position - heard) / beatFrames)),
+              : Math.max(1, Math.ceil((lead + status.position - heard) / beatFrames(song, heard))),
         };
   const following = index + 1 < song.sections.length ? index + 1 : null;
   const resting = inside > 1 && at < section.end ? "paused" : "waiting";

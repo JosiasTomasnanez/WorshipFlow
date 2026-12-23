@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { LiveScreen } from "../src/live/live-screen";
 import type { LoadDeck, Loading } from "../src/live/use-stage";
+import { saveArrangement, savedArrangement } from "../src/song/arrangement";
 import { demoSong, type Song } from "../src/song/demo";
 import { InlinePlayer } from "./inline-player";
 import "../src/styles.css";
@@ -54,5 +55,11 @@ const load: LoadDeck = async (context, song, onProgress) => {
 };
 
 createRoot(document.getElementById("root") as HTMLElement).render(
-  <LiveScreen song={song} load={load} note="Muestra" />,
+  <LiveScreen
+    song={song}
+    saved={savedArrangement(song)}
+    save={(arrangement) => saveArrangement(song, arrangement)}
+    load={load}
+    note="Muestra"
+  />,
 );

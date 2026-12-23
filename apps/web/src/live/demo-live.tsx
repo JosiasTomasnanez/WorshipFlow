@@ -2,6 +2,7 @@ import { MediaError } from "../audio/media";
 import type { Problem } from "../audio/media.worker";
 import { Player, settled } from "../audio/player";
 import { keepFiles, removeFile } from "../audio/storage";
+import { saveArrangement, savedArrangement } from "../song/arrangement";
 import { demoSong } from "../song/demo";
 import { prepareDemo } from "../song/prepare-demo";
 import { LiveScreen } from "./live-screen";
@@ -47,5 +48,13 @@ const load: LoadDeck = async (context, { timeline }, onProgress, signal) => {
 
 /** El modo pianista con el himno de ejemplo, tocado por el motor de verdad. */
 export function DemoLive() {
-  return <LiveScreen song={song} load={load} home />;
+  return (
+    <LiveScreen
+      song={song}
+      saved={savedArrangement(song)}
+      save={(arrangement) => saveArrangement(song, arrangement)}
+      load={load}
+      home
+    />
+  );
 }

@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import { arrange, recorded, savedArrangement } from "./arrangement";
 import { bars, scaled, type Tempo, trim, turned } from "./grid";
 import {
+  arrangementOf,
   drawing,
   levelsByBar,
   POINTS,
   pack,
   playing,
   type Recording,
+  rearranged,
   retimed,
   soundOf,
   type Track,
@@ -65,6 +67,8 @@ const recording = (news: Partial<Recording> = {}): Recording => {
       { bar: 0, name: "Verso", kind: "verse", early: 0 },
       { bar: 4, name: "Coro", kind: "chorus", early: 1 },
     ],
+    partsSource: "hand",
+    order: null,
     lines: [
       { text: "uno", bar: 1 },
       { text: "dos", bar: 4 },
@@ -177,11 +181,38 @@ describe("corregir el tempo de una canción", () => {
     expect([half.first, half.bars]).toEqual([1, 4]);
     expect(half.parts.map(({ bar }) => bar)).toEqual([0, 2]);
     expect(starts(half)).toEqual(starts(own));
-    expect(half.lines.map(({ bar }) => bar)).toEqual([1, 2]);
+    // El primer renglón empezaba justo por la mitad de un compás de ahora.
+    expect(half.lines.map(({ bar }) => bar)).toEqual([0, 2]);
     expect(half.wave).toHaveLength(4 * WAVE);
 
     const back = retimed(half, scaled(half.tempo, 2), outlines);
     expect(back.parts).toEqual(own.parts);
+  });
+
+  it("los acordes van con su compás", () => {
+    const own = recording({ chords: ["D", "", "G", "A"] });
+    const half = retimed(own, scaled(own.tempo, 0.5), outlines);
+    expect(half.chords).toEqual(["D", "G A", "", ""]);
+  });
+
+  it("las partes que se propusieron solas se buscan de nuevo, y las de ustedes no", () => {
+    const own = recording({ partsSource: "ear" });
+    const again = retimed(own, own.tempo, outlines);
+    // El bombo entra en el tercer compás, pero una parte dura por lo menos cuatro.
+    expect(again.parts.map(({ bar, name }) => [bar, name])).toEqual([[0, "Parte 1"]]);
+    expect(again.partsSource).toBe("ear");
+    expect(retimed(recording(), own.tempo, outlines).parts).toEqual(own.parts);
+  });
+
+  it("si se pierde una parte, el orden vuelve a ser el de la grabación", () => {
+    const parts = [0, 4, 5].map(
+      (bar) => ({ bar, name: `${bar}`, kind: "verse", early: 0 }) as const,
+    );
+    const own = recording({ parts, order: [2, 1, 0] });
+    expect(retimed(own, turned(own.tempo, 1), outlines).order).toEqual([2, 1, 0]);
+    // Al doble de lento, las dos últimas caen en el mismo compás.
+    const half = retimed(own, scaled(own.tempo, 0.5), outlines);
+    expect([half.parts.length, half.order]).toEqual([2, null]);
   });
 
   it("al correr el uno, cada parte va al compás más cercano", () => {
@@ -190,5 +221,28 @@ describe("corregir el tempo de una canción", () => {
     expect(starts(moved)).toEqual([5, 13]);
     expect(moved.parts[0]?.bar).toBe(0);
     expect(() => toSong(moved)).not.toThrow();
+  });
+});
+
+describe("el orden de una canción cargada", () => {
+  it("se guarda con ella, y si va como se grabó no hace falta", () => {
+    const own = recording();
+    const { parts, order } = arrangementOf(own);
+    // Es lo mismo que ve la pantalla para armarla.
+    expect({ parts, order }).toEqual(recorded(toSong(own)));
+    expect(order).toEqual([0, 1]);
+
+    const turned = rearranged(own, { parts, order: [1, 0, 1] });
+    expect(turned).toMatchObject({ order: [1, 0, 1], partsSource: "hand" });
+    expect(arrangementOf(turned).order).toEqual([1, 0, 1]);
+    expect(rearranged(turned, { parts, order: [0, 1] }).order).toBeNull();
+  });
+
+  it("sabe si las partes las cortaron ustedes", () => {
+    const own = recording({ partsSource: "voice" });
+    const { parts } = arrangementOf(own);
+    expect(rearranged(own, { parts, order: [1] }).partsSource).toBe("voice");
+    const [first] = parts as [(typeof parts)[0]];
+    expect(rearranged(own, { parts: [first], order: [0] }).partsSource).toBe("hand");
   });
 });

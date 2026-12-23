@@ -46,7 +46,7 @@ export function Counter({ view, section, turn, beatsPerBar }: CounterProps) {
           <Place view={view} bars={section.bars} />
         </div>
         <span className={`col-start-2 max-[340px]:hidden ${pulse ? "" : "invisible"}`}>
-          <Lights beats={beatsPerBar} current={view.beat} />
+          <Lights beatsPerBar={beatsPerBar} beat={view.beat} />
         </span>
       </div>
     </header>
@@ -94,8 +94,14 @@ const Note = ({ children }: { children: string }) => (
   </p>
 );
 
-/** El pulso, para verlo de reojo. El primer golpe del compás es blanco. */
-function Lights({ beats, current }: { beats: number; current: number }) {
+/**
+ * El pulso, para verlo de reojo. El primer golpe del compás es blanco. Un 9/8 y un 12/8 van de a tres:
+ * así se sienten, y doce luces no entran en un celu.
+ */
+function Lights({ beatsPerBar, beat: now }: { beatsPerBar: number; beat: number }) {
+  const each = beatsPerBar > 6 && beatsPerBar % 3 === 0 ? 3 : 1;
+  const beats = beatsPerBar / each;
+  const current = Math.floor(now / each);
   return (
     <span aria-hidden className="flex gap-1.5 desk:gap-2">
       {Array.from({ length: beats }, (_, beat) => {
