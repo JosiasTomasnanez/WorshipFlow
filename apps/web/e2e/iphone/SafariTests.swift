@@ -237,15 +237,37 @@ final class Online: PhoneTest {
 
 /// Con el servidor apagado: si algo no quedó guardado, no abre.
 final class Offline: PhoneTest {
-    /// Tiene que abrir siempre, no casi siempre.
+    /// Tiene que abrir siempre, no casi siempre, y no es lo mismo volver a abrirla enseguida que al rato,
+    /// cuando el iPhone ya durmió lo que había quedado, o que con el iPhone recién prendido.
     func testInstalled() {
-        var opened: [String] = []
-        for time in 1...6 {
-            opened.append(openInstalled() ? "sí" : "no")
-            if opened.last == "no" { photo("no abrió, vez \(time)") }
+        // Quien de verdad corre las apps que vienen de Safari. Sigue ahí aunque se cierre la app.
+        let runner = XCUIApplication(bundleIdentifier: "com.apple.SafariViewService")
+        let ways: [(name: String, pause: TimeInterval, cold: Bool)] = [
+            ("la primera", 0, false), ("enseguida", 0, false), ("al rato", 40, false),
+            ("enseguida", 0, false), ("al rato", 40, false), ("de cero", 0, true),
+            ("de cero", 0, true),
+        ]
+        var missed: [String] = []
+        for way in ways {
+            if way.cold {
+                webApp.terminate()
+                if runner.state != .notRunning { runner.terminate() }
+            }
+            Thread.sleep(forTimeInterval: way.pause)
+            let start = Date()
+            var result = openInstalled() ? "sí" : ""
+            if result.isEmpty {
+                photo("no abrió, \(way.name)")
+                // El script busca este renglón para guardar lo que anotó el iPhone en ese momento.
+                tell("No abrió: \(Int(start.timeIntervalSince1970))")
+                let late = text("Modo pianista").waitForExistence(timeout: 70)
+                let seconds = Int(Date().timeIntervalSince(start))
+                result = late ? "recién a los \(seconds) s" : "no, ni en \(seconds) s"
+                missed.append(way.name)
+            }
+            tell("Instalada, sin internet. ¿Abrió \(way.name)? \(result)")
         }
-        tell("Instalada, sin internet. ¿Abrió? \(opened.joined(separator: ", "))")
-        XCTAssertFalse(opened.contains("no"), "no siempre abre sin internet")
+        XCTAssertEqual(missed, [], "no siempre abre sin internet")
         playInstalled()
     }
 

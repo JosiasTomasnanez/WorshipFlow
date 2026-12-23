@@ -111,6 +111,12 @@ jobs:
             base64 -b 200 -i captura.jpg
             echo "::endgroup::"
           done
+          log=test-results/iphone/registro-iphone.gz
+          if [ -f "$log" ]; then
+            echo "::group::registro-iphone.gz"
+            base64 -b 200 -i "$log"
+            echo "::endgroup::"
+          fi
       - uses: actions/upload-artifact@v7
         if: always()
         with:

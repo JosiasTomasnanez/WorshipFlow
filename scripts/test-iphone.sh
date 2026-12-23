@@ -14,6 +14,7 @@ cp apps/web/e2e/iphone/* "$OUT"
 xcodegen generate --quiet --spec "$OUT/project.yml"
 id=$(xcrun simctl list devices available -j |
   jq -r --arg name "$DEVICE" '[.devices | to_entries | sort_by(.key)[] | select(.key | contains("iOS")) | .value[] | select(.name == $name)] | last | .udid')
+echo "Hay: $(ls /Applications | grep Xcode | tr '\n' ' ') $(xcrun simctl list runtimes | grep -o '^iOS [0-9.]*' | tr '\n' ' ')"
 echo "Usando $DEVICE ($id)"
 xcrun simctl boot "$id" 2>/dev/null || true
 
@@ -52,12 +53,13 @@ if curl --silent --output /dev/null http://localhost:4173/; then
   echo "El servidor sigue prendido: la prueba sin internet no serviría." >&2
   exit 1
 fi
-run sin-servidor -only-testing:SafariTests/Offline || {
-  failed=1
-  echo "--- Lo que anotó Safari sobre la app guardada"
-  xcrun simctl spawn "$id" log show --last 8m --info --style compact --predicate \
-    'subsystem == "com.apple.WebKit" AND (category == "ServiceWorker" OR eventMessage CONTAINS "SWServer" OR eventMessage CONTAINS "ServiceWorker" OR eventMessage CONTAINS "SWRegistration" OR eventMessage CONTAINS "SWScript")' |
-    cut -c1-330 | tail -500 || true
-}
+run sin-servidor -only-testing:SafariTests/Offline | tee "$OUT/sin-servidor.txt" || failed=1
+# Si alguna vez no abrió, lo que anotó el iPhone desde un rato antes: es la única pista de la causa.
+missed=$(sed -n 's/^| No abrió: //p' "$OUT/sin-servidor.txt" | head -1)
+if [ -n "$missed" ]; then
+  xcrun simctl spawn "$id" log show --last $((($(date +%s) - missed) / 60 + 2))m --info --style compact \
+    --predicate 'subsystem == "com.apple.WebKit" OR ((process == "runningboardd" OR process == "SpringBoard") AND (eventMessage CONTAINS "WebKit" OR eventMessage CONTAINS "SafariViewService" OR eventMessage CONTAINS "webapp"))' |
+    cut -c1-400 | gzip >"$OUT/registro-iphone.gz" || true
+fi
 [ "$failed" = 0 ] && echo "Pasó todo, también con el servidor apagado."
 exit "$failed"
