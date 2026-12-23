@@ -563,4 +563,18 @@ test.describe("si falta bajar una parte de la app", () => {
     await button(page, "Probar de nuevo").click();
     await expect(button(page, "Empezar")).toBeVisible({ timeout: 60_000 });
   });
+
+  test("si es para arrancar, avisa en vez de quedar en blanco", async ({ page }) => {
+    page.removeAllListeners("console");
+    const notice = page.getByText("Falta bajar una parte de la app");
+    for (const file of ["**/assets/index-*.js", "**/assets/index-*.css"]) {
+      await page.route(file, (route) => route.abort());
+      await page.goto("/");
+      await expect(notice).toBeVisible();
+      await page.unroute(file);
+      await button(page, "Probar de nuevo").click();
+      await expect(page.getByText("Modo pianista")).toBeVisible();
+      await expect(notice).toBeHidden();
+    }
+  });
 });

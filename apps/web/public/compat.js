@@ -1,5 +1,5 @@
-// Avisa si el navegador es viejo. Está escrito a la antigua y aparte del resto porque en esos
-// navegadores la app ni siquiera arranca.
+// Avisa si la app no puede arrancar: porque el navegador es viejo o porque faltó bajar algo. Está escrito
+// a la antigua, y va antes que todo lo demás, porque en esos casos la app ni siquiera corre.
 (function () {
   // El programa más chico que usa las instrucciones que necesita el motor de audio.
   var engine = [
@@ -13,15 +13,55 @@
     CSS.supports("color", "oklch(0.5 0.1 200)") &&
     window.WebAssembly &&
     WebAssembly.validate(new Uint8Array(engine));
-  if (modern) return;
-  var notice = document.createElement("p");
-  // Tapa todo: lo que haya llegado a aparecer abajo no va a funcionar.
-  notice.style.cssText =
-    "position:fixed;top:0;right:0;bottom:0;left:0;z-index:9;margin:0;padding:24px;" +
-    "font:20px/1.4 sans-serif;background:#101215;color:#fff";
-  notice.textContent = window.shell
-    ? "Para abrir la app, actualizá Chrome y Android System WebView desde Play Store."
-    : "Este navegador es viejo y no puede abrir la app. Actualizá Chrome, Edge o Safari, o probá " +
-      "desde otro equipo. En iPhone y iPad hace falta iOS 16.4 o más nuevo.";
-  document.body.appendChild(notice);
+
+  if (modern) {
+    // Un archivo que no bajó avisa con un error que solo se escucha de ida.
+    window.addEventListener("error", missing, true);
+    // Ya abierta, este cartel no puede aparecer nunca: taparía la pantalla en medio de una canción.
+    window.addEventListener("load", enough);
+  } else {
+    say(
+      window.shell
+        ? "Para abrir la app, actualizá Chrome y Android System WebView desde Play Store."
+        : "Este navegador es viejo y no puede abrir la app. Actualizá Chrome, Edge o Safari, o probá " +
+            "desde otro equipo. En iPhone y iPad hace falta iOS 16.4 o más nuevo."
+    );
+  }
+
+  function enough() {
+    window.removeEventListener("error", missing, true);
+  }
+
+  function missing(event) {
+    if (event.target.tagName !== "SCRIPT" && event.target.rel !== "stylesheet") return;
+    enough();
+    var again = document.createElement("button");
+    again.style.cssText =
+      "display:block;margin-top:24px;padding:16px 24px;border:0;border-radius:12px;font:inherit;" +
+      "background:#fff;color:#101215";
+    again.textContent = "Probar de nuevo";
+    again.onclick = function () {
+      location.reload();
+    };
+    say("Falta bajar una parte de la app. Conectate a internet y probá de nuevo.").appendChild(again);
+  }
+
+  function say(text) {
+    var notice = document.createElement("div");
+    // Tapa todo: lo que haya llegado a aparecer abajo no va a funcionar. El segundo margen esquiva la
+    // cámara de un iPhone, y un navegador que no lo entiende se queda con el primero.
+    notice.style.cssText =
+      "position:fixed;top:0;right:0;bottom:0;left:0;z-index:9;padding:24px;" +
+      "padding:calc(24px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) 24px " +
+      "calc(24px + env(safe-area-inset-left));" +
+      "font:20px/1.4 sans-serif;background:#101215;color:#fff";
+    notice.textContent = text;
+    if (document.body) document.body.appendChild(notice);
+    else {
+      document.addEventListener("DOMContentLoaded", function () {
+        document.body.appendChild(notice);
+      });
+    }
+    return notice;
+  }
 })();
