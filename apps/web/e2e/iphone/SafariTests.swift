@@ -38,7 +38,7 @@ class PhoneTest: XCTestCase {
         ).firstMatch
         var closed = 0
         while closed < 4, notice.waitForExistence(timeout: 3) {
-            notice.tap()
+            dismiss(notice)
             safari.open(address)
             closed += 1
         }
@@ -96,9 +96,16 @@ class PhoneTest: XCTestCase {
         for _ in 1...10 where start.exists { Thread.sleep(forTimeInterval: 0.5) }
         guard start.exists else { return }
         photo("un cartel se llevó el toque")
-        let close = app.popovers.buttons.matching(NSPredicate(format: "label == 'Close'")).firstMatch
-        if close.exists { close.tap() }
+        dismiss(app.popovers.buttons.matching(NSPredicate(format: "label == 'Close'")).firstMatch)
         tap(name)
+    }
+
+    /// Cierra un cartel de Safari, si sigue ahí: algunos se van solos, y un `tap()` a uno que ya no está hace
+    /// fallar la prueba.
+    func dismiss(_ notice: XCUIElement) {
+        guard let frame = try? notice.snapshot().frame else { return }
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
     }
 
     /// Uno que además dice cuánto falta o desde dónde, como «Saltar ya».

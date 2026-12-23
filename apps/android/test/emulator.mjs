@@ -52,13 +52,15 @@ const lostAnyway = () =>
   });
 
 /**
- * Lo que anota el mezclador de Android. «Underruns» es cuánto sonido fue a buscar y la app no lo tenía listo:
- * si es cero, lo que le falte al reloj es de la placa simulada.
+ * Por qué puede faltar sonido: cuánto fue a buscar Android y la app no tenía listo («Underruns», en muestras), y
+ * qué ocupa al celular mientras tanto. Los dos núcleos del simulado también dibujan la pantalla.
  */
-const mixer = async () => {
-  const lines = (await shell("dumpsys media.audio_flinger")).split("\n");
-  const useful = /underrun|(Total|Delayed) writes| (yes|no) +\d+ +\d+ /i;
-  return lines.filter((line) => useful.test(line)).slice(0, 30);
+const busy = async () => {
+  const top = (await shell("top -H -b -n 2 -d 8 -m 14")).split("\n");
+  const sound = (await shell("dumpsys media.audio_flinger")).split("\n");
+  const last = top.findLastIndex((line) => line.startsWith("Threads:"));
+  const track = sound.filter((line) => / Underruns | yes +\d+ +\d+ /.test(line));
+  return [...top.slice(Math.max(0, last)), ...track].join("\n");
 };
 
 function check(what, right, seen = "") {
@@ -139,10 +141,7 @@ await step("Probar este equipo", async () => {
   await page.goto("https://appassets.androidplatform.net/#prueba");
   await button("Empezar la prueba").click();
   await page.getByText("Tocando 16 pistas a la vez").waitFor({ timeout: 240_000 });
-  await wait(1000);
-  console.log(`${(await mixer()).join("\n")}\n    nueve segundos después`);
-  await wait(9000);
-  console.log((await mixer()).join("\n"));
+  console.log(await busy());
   await page.getByText("Ver todas las mediciones").click({ timeout: 300_000 });
   const report = await page.locator("pre").innerText();
   console.log(report.replace(/^/gm, "    "));
