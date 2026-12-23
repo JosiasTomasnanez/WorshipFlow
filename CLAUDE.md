@@ -68,8 +68,8 @@ scripts/build-apk.sh        # necesita el SDK de Android; si no está, que lo ha
   enteros. Los escribe cada equipo y pueden ser largos.
 - Un botón que se usa tocando es un `ui/touch-button.tsx`, que responde al apoyar el dedo. Salvo el
   que enciende el audio: ese tiene que esperar al clic.
-- El segundo toque de un doble toque no hace otra cosa. Si un botón cambió o recién aparece, por medio
-  segundo no acepta un toque en el mismo lugar; uno en otro lado, sí (`ui/press.ts`).
+- El segundo toque de un doble toque no hace otra cosa. Un botón que cambió por un toque no acepta, por
+  medio segundo, otro en el mismo lugar; uno en otro lado, sí. Si cambió solo, ninguno (`ui/press.ts`).
 - Una frase es un solo texto (`` {`Compás ${n}`} ``). En pedazos, un iPhone la lee como cosas sueltas.
 - Medir un texto traba la pantalla de un celu lento. `ui/use-fit.ts` y `ui/name.tsx` lo hacen una vez y
   todos juntos: lo que se agregue, igual.

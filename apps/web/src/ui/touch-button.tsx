@@ -6,8 +6,8 @@ const touches = {
   settled: false,
   /** Hay un dedo apoyado, o se levantó recién y falta su clic. */
   down: false,
-  /** Este toque vino enseguida de otro, y en otro lado: quien toca ya cuenta con lo que cambió. */
-  aimed: false,
+  /** Este toque fue en otro lado que el anterior. */
+  far: false,
   last: { x: 0, y: 0, time: Number.NEGATIVE_INFINITY },
 };
 
@@ -15,11 +15,8 @@ const touches = {
 export function useSteadyButtons() {
   useEffect(() => {
     const down = ({ clientX: x, clientY: y }: PointerEvent) => {
-      const { last } = touches;
-      const time = performance.now();
-      const far = Math.hypot(x - last.x, y - last.y) > SAME_SPOT;
-      touches.aimed = far && time - last.time < DOUBLE_TAP;
-      touches.last = { x, y, time };
+      touches.far = Math.hypot(x - touches.last.x, y - touches.last.y) > SAME_SPOT;
+      touches.last = { x, y, time: performance.now() };
       touches.down = true;
     };
     const up = () => {
@@ -56,12 +53,15 @@ export interface TouchButtonProps extends Omit<ComponentProps<"button">, "onClic
  * el segundo de un doble toque, no puede hacer algo que nadie leyó.
  */
 export function TouchButton({ means, onPress, onTap, disabled, ...rest }: TouchButtonProps) {
-  const since = useRef(Number.NEGATIVE_INFINITY);
+  /** Cuándo cambió lo que hace, y si cambió solo. Si fue por un toque, quien tocó ya cuenta con eso. */
+  const change = useRef({ at: Number.NEGATIVE_INFINITY, alone: true });
   /** Lo que decía el botón cuando se apoyó el dedo. */
   const meant = useRef<string | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: se cuenta desde que cambió lo que hace.
   useLayoutEffect(() => {
-    if (touches.settled) since.current = performance.now();
+    if (!touches.settled) return;
+    const at = performance.now();
+    change.current = { at, alone: at - touches.last.time > DOUBLE_TAP };
   }, [means]);
   return (
     <button
@@ -69,7 +69,8 @@ export function TouchButton({ means, onPress, onTap, disabled, ...rest }: TouchB
       disabled={disabled}
       onPointerDown={(event) => {
         // El navegador avisa del dedo también en un botón apagado.
-        const late = performance.now() - since.current < DOUBLE_TAP && !touches.aimed;
+        const { at, alone } = change.current;
+        const late = performance.now() - at < DOUBLE_TAP && (alone || !touches.far);
         meant.current = event.button !== 0 || disabled || late ? null : means;
         if (meant.current) onPress?.();
       }}
