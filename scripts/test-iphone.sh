@@ -53,6 +53,7 @@ xcode build-for-testing -quiet
 xcrun simctl bootstatus "$id" -b >/dev/null
 # Aunque falle una parte se prueba el resto: cada corrida cuesta.
 failed=0
+start=$(date +%s)
 run con-servidor -only-testing:SafariTests/Online || failed=1
 
 kill "$server"
@@ -61,10 +62,10 @@ if curl --silent --output /dev/null http://localhost:4173/; then
   echo "El servidor sigue prendido: la prueba sin internet no serviría." >&2
   exit 1
 fi
-off=$(date +%s)
 run sin-servidor -only-testing:SafariTests/Offline || failed=1
-# Lo que anotó el iPhone mientras tanto: si alguna vez no abre, es la única pista de la causa.
-xcrun simctl spawn "$id" log show --last $((($(date +%s) - off) / 60 + 1))m --info --style compact \
+# Lo que anotó el iPhone mientras tanto. Safari, muy de vez en cuando, abre la app en blanco: ya pasó con
+# servidor y sin él, y esto es la única pista de la causa.
+xcrun simctl spawn "$id" log show --last $((($(date +%s) - start) / 60 + 1))m --info --style compact \
   --predicate 'subsystem == "com.apple.WebKit" AND category IN {"ServiceWorker", "Network", "Process", "ProcessSuspension"}' |
   cut -c1-400 | gzip >"$OUT/registro-iphone.gz" || true
 [ "$failed" = 0 ] && echo "Pasó todo, también con el servidor apagado."

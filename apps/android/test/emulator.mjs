@@ -53,7 +53,8 @@ const lostAnyway = () =>
 
 /**
  * Por qué puede faltar sonido: cuánto fue a buscar Android y la app no tenía listo («Underruns», en muestras), y
- * qué ocupa al celular mientras tanto. Los dos núcleos del simulado también dibujan la pantalla.
+ * qué ocupa al celular mientras tanto. El simulado de GitHub anda al 97 % solo con lo suyo, y ahí el sonido de la
+ * app usa un 7 % de un núcleo: por eso lo que se pierde se anota y no se exige.
  */
 const busy = async () => {
   const top = (await shell("top -H -b -n 2 -d 8 -m 14")).split("\n");
