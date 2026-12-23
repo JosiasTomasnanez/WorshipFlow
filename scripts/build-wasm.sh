@@ -3,7 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-export RUSTFLAGS="-C target-feature=+simd128,+bulk-memory"
+# Sin las dos últimas, quedan escritas adentro las carpetas de quien lo compiló.
+export RUSTFLAGS="-C target-feature=+simd128,+bulk-memory --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}/registry/src=crates --remap-path-prefix=$PWD=."
 cargo build --quiet --profile wasm --target wasm32-unknown-unknown -p wf-wasm-engine -p wf-wasm-media
 
 destination=apps/web/src/audio/wasm
@@ -11,4 +12,5 @@ mkdir -p "$destination"
 for name in engine media; do
   cp "target/wasm32-unknown-unknown/wasm/wf_wasm_$name.wasm" "$destination/$name.wasm"
 done
+node scripts/licenses.mjs "$destination/licenses.json"
 du -h "$destination"/*.wasm

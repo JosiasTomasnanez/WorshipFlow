@@ -187,15 +187,13 @@ jobs:
     needs: [motor, interfaz]
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      WRANGLER_SEND_METRICS: "false"
     steps:
       - name: ¿Está la cuenta de Cloudflare?
         id: account
+        env:
+          READY: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
         run: |
-          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then
+          if [ "$READY" = true ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::No se publicó: falta conectar la cuenta de Cloudflare. Ver docs/publicar.md"
@@ -207,5 +205,12 @@ jobs:
         with:
           name: app
           path: apps/web/dist
-      - run: npx --yes wrangler@4.176.2 deploy
+      - run: npm install --global --no-fund --no-audit wrangler@4.176.2
         if: steps.account.outputs.ready
+      # La clave la ve solamente este paso.
+      - run: wrangler deploy
+        if: steps.account.outputs.ready
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"

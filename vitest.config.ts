@@ -14,6 +14,9 @@ export default defineConfig({
         },
       },
       {
+        test: { name: "scripts", root: "scripts", environment: "node", include: ["*.test.mjs"] },
+      },
+      {
         // Las pruebas propias de LibreTracks, tal como vienen.
         test: {
           name: "libretracks",
