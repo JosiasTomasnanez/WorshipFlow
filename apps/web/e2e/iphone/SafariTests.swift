@@ -91,7 +91,10 @@ class PhoneTest: XCTestCase {
     func load() {
         let name = "Cargar la canción"
         tap(name)
-        guard !page.buttons[name].firstMatch.waitForNonExistence(withTimeout: 5) else { return }
+        // El XCTest que espera a que algo se vaya cambia de nombre entre Xcode 26 y 27.
+        let start = page.buttons[name].firstMatch
+        for _ in 1...10 where start.exists { Thread.sleep(forTimeInterval: 0.5) }
+        guard start.exists else { return }
         photo("un cartel se llevó el toque")
         let close = app.popovers.buttons.matching(NSPredicate(format: "label == 'Close'")).firstMatch
         if close.exists { close.tap() }

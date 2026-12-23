@@ -56,10 +56,9 @@ const lostAnyway = () =>
  * si es cero, lo que le falte al reloj es de la placa simulada.
  */
 const mixer = async () => {
-  const uid = /uid:(\d+)/.exec(await shell(`cmd package list packages -U ${APP}`))?.[1];
-  const ours = new RegExp(`Underruns|underruns=|/ *${uid} `);
   const lines = (await shell("dumpsys media.audio_flinger")).split("\n");
-  return lines.filter((line) => ours.test(line)).slice(0, 20);
+  const useful = /underrun|(Total|Delayed) writes| (yes|no) +\d+ +\d+ /i;
+  return lines.filter((line) => useful.test(line)).slice(0, 30);
 };
 
 function check(what, right, seen = "") {
@@ -140,7 +139,9 @@ await step("Probar este equipo", async () => {
   await page.goto("https://appassets.androidplatform.net/#prueba");
   await button("Empezar la prueba").click();
   await page.getByText("Tocando 16 pistas a la vez").waitFor({ timeout: 240_000 });
-  await wait(10_000);
+  await wait(1000);
+  console.log(`${(await mixer()).join("\n")}\n    nueve segundos después`);
+  await wait(9000);
   console.log((await mixer()).join("\n"));
   await page.getByText("Ver todas las mediciones").click({ timeout: 300_000 });
   const report = await page.locator("pre").innerText();
