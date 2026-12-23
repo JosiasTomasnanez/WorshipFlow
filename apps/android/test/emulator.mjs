@@ -144,6 +144,32 @@ await step("Probar este equipo", async () => {
   await wait(1500);
 });
 
+// PROVISORIO: para elegir cuánto sonido se le deja preparado a la salida.
+await step("Cuánto se pierde con cada salida", async () => {
+  for (let round = 1; round <= 3; round++) {
+    for (const hint of ["interactive", "playback", 0.05, 0.1]) {
+      await page.goto("https://appassets.androidplatform.net/#inicio");
+      await page.evaluate((hint) => {
+        globalThis.Original ??= AudioContext;
+        globalThis.AudioContext = class extends globalThis.Original {
+          constructor(options) {
+            super({ ...options, latencyHint: hint });
+          }
+        };
+      }, hint);
+      await page.goto("https://appassets.androidplatform.net/#prueba");
+      await button("Empezar la prueba").click();
+      await page.getByText("Ver todas las mediciones").click({ timeout: 300_000 });
+      const report = await page.locator("pre").innerText();
+      const [plain, jumps, delay] = [/^16 pistas.*$/m, /^Con 10 saltos.*$/m, /^Demora.*?ms/m].map(
+        (line) => line.exec(report)?.[0],
+      );
+      console.log(`  ${round}. ${hint}: ${plain} | ${jumps} | ${delay}`);
+    }
+  }
+  await page.reload();
+});
+
 await step("Tocar", async () => {
   await page.goto("https://appassets.androidplatform.net/#pianista");
   console.log(`  la canción se abrió en ${(await load()).toFixed(1)} s`);
