@@ -17,30 +17,36 @@ La medida es que no falte nada de lo que ya da Playback, la app de Secuencias. F
 - Fallas que se arreglan solas: una descarga cortada, un archivo dañado, el celu sin lugar o un hilo de audio que se cae.
 
 **Lista cuando:** la prueba pasa en un equipo de cada tipo y la pantalla está aprobada. Es lo único que falta.
+Mientras tanto se avanza con la etapa que sigue.
 
 ## Etapa 1: reproductor completo, sin nube
 
-- Importar una carpeta o ZIP: reconoce solo los instrumentos, el tempo, el compás y el tono.
-- Revisar las partes al importar, con el mismo editor que ya existe.
-- Recortar el principio y el final, y que se apague sola al terminar.
-- Click a gusto: sonido, subdivisiones, acentos, tap tempo y cuántos compases de cuenta previa.
+Ya está:
+
+- **Cargar canciones propias** desde un ZIP, una carpeta o los archivos sueltos. Reconoce sola los
+  instrumentos, el tempo, el compás, el tono y las partes.
+- Una pantalla para revisar lo que encontró y corregirlo: marcar el tempo con el dedo, en qué golpe empieza
+  cada compás, el tono, las partes, y qué es cada pista o cuáles no van.
+- La letra y los acordes se pegan de cualquier lado. Se reparten solos en las partes, y se puede marcar
+  tocando cuándo entra cada renglón.
+- Cada archivo se lee entero al cargarlo y se avisa ahí si algo está dañado o no se puede leer, no el
+  domingo. Todos se guardan en el mismo formato y a la misma frecuencia: así los saltos caen justo.
+- Las canciones y lo que se arma con ellas se guardan en el momento, en el equipo. Cada una con su mezcla,
+  su orden y sus partes.
+- En el APK de Android se eligen archivos del celu, y una versión nueva se instala encima sin perder nada.
+
+Falta:
+
+- Recortar a mano el principio y el final. Hoy los busca sola.
+- Click a gusto: sonido, subdivisiones, acentos y cuántos compases de cuenta previa.
 - Partes de click o de pad sin final, que duran hasta que se las suelta.
 - Qué hace el pad en cada canción: si arranca solo y dónde se calla.
-- Mezcla propia de cada canción o una general para todas, y una pista de referencia que no sale por los parlantes.
+- Una pista de referencia que no sale por los parlantes.
 - Más a mano mientras se toca:
   - click más fuerte o más bajo con dos botones, sin entrar a la mezcla, y que no lo baje el volumen general;
   - **Espontáneo:** un solo toque repite la parte, baja la banda y prende el pad;
   - en el celu, la primera línea de la letra que sigue.
 - Medidores de volumen más grandes, que marquen el pico y muestren los dos lados.
-
-Lo que hay que resolver para que cargar canciones sea confiable:
-
-- Leer cada archivo entero al cargarlo, y avisar ahí si algo está dañado, no el domingo.
-- Archivos que hoy no caen justo al saltar: M4A en fragmentos, MP3 de calidad variable con un pedazo roto y los que no dicen cuánto silencio traen al principio. Se convierten al cargarlos.
-- Pistas de una misma canción grabadas a distinta frecuencia, y formatos que no se pueden leer: decirlo con el nombre del archivo.
-- Guardar las canciones y lo que se arma con ellas en un lugar que escriba en el momento (IndexedDB u
-  OPFS). Lo que usa hoy la app para las cosas chicas tarda unos segundos, y se pierde si se cierra antes.
-- En el APK de Android, poder elegir archivos del celu y firmarlo con una clave fija, para actualizar sin desinstalar.
 
 **Lista cuando:** suena una hora seguida con saltos y sin cortes en el equipo más flojo, y cargar una canción lleva menos de 5 minutos.
 

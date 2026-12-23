@@ -17,7 +17,8 @@ test("se carga una canción, se le pone la letra y se toca sin internet", async 
   await listen(page);
   await page.goto("/");
   await expect(page.getByText("Ya funciona sin internet")).toBeVisible({ timeout: 30_000 });
-  // Cargarla tampoco necesita internet.
+  // Ni bien lo dice tiene que ser cierto, sin volver a abrirla y sin contar con la copia común del navegador.
+  await (await context.newCDPSession(page)).send("Network.clearBrowserCache");
   await context.setOffline(true);
   await page.getByRole("link", { name: /^Cargar una canción/ }).click();
   await page.getByLabel("Elegir archivos").setInputFiles(await multitrack());

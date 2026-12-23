@@ -83,9 +83,28 @@ pierde: no se actualiza sola, cada versión nueva se instala a mano.
 3. Si aparece un aviso de **Play Protect**, es porque no viene de la tienda: **Más detalles** e
    **Instalar de todos modos**.
 
-El instalador que arma GitHub en cada prueba va firmado con una clave de descarte: para poner otro hay
-que desinstalar el anterior, y se pierde lo que se armó en la app. Antes de cargar canciones propias
-hace falta una clave fija (es parte de la Etapa 1).
+Las versiones nuevas se instalan igual, encima de la que está, y las canciones quedan. Para eso hace
+falta la clave del punto que sigue.
+
+### La clave del instalador
+
+Android deja poner una versión encima de otra, sin borrar nada, solo si las dos se firmaron con la misma
+clave. Se guarda como las del paso 3, en un secreto que se llama `ANDROID_KEY`, y también en algún lugar
+propio y seguro: GitHub no la vuelve a mostrar. Si se pierde, para poner la próxima versión hay que
+desinstalar, y se borran las canciones de ese equipo. No la compartas: quien la tenga puede hacer un
+instalador que Android tome por este.
+
+Se hace una sola vez, en una computadora con Java. Lo que va en el secreto es todo lo que muestra la última
+línea:
+
+```sh
+keytool -genkeypair -keystore worshipflow.p12 -storetype PKCS12 -storepass worshipflow \
+  -alias worshipflow -keyalg RSA -keysize 3072 -validity 20000 -dname CN=WorshipFlow
+base64 -i worshipflow.p12
+```
+
+Mientras no esté, GitHub firma cada instalador con una clave de descarte. Alcanza para probar, pero para
+poner otro hay que desinstalar el anterior.
 
 ## Actualizaciones
 

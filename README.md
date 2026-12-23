@@ -5,21 +5,21 @@ Pistas, click, pad y letra en vivo para la iglesia. Se abre en el navegador de c
 > Basado en [LibreTracks](https://github.com/otonielpv/LibreTracks), de Otoniel Pérez Velarde.
 > *Based on LibreTracks by Otoniel Pérez Velarde.*
 
-**Estado:** Etapa 0, cimientos. La pantalla en vivo ya funciona entera y sin internet, pero solo con un himno de ejemplo: falta cargar canciones propias.
+**Estado:** Etapa 1. Ya se cargan canciones propias y se tocan sin internet. Falta probarla en más equipos y con más canciones reales antes de confiarle una reunión.
 
 ## Qué hace
 
+- Carga una canción desde un ZIP, una carpeta o sus archivos sueltos, y reconoce sola los instrumentos, el tempo, el compás, el tono y las partes. Todo se puede corregir.
 - Reproduce los multitracks de una canción, todos exactamente juntos.
 - Salta a cualquier parte, repite un coro o baja la banda en vivo, justo en el compás.
 - Antes de empezar se elige qué partes van, en qué orden y cuántas veces, y los cortes se pueden hacer a mano.
-- Letra y acordes que acompañan, en la misma pantalla desde la que se maneja todo.
+- Letra y acordes que acompañan, en la misma pantalla desde la que se maneja todo. Se pegan de cualquier lado.
 - Consola con volumen, silencio y solo; cada canal sale por la izquierda, por la derecha o por los dos lados.
 - Click propio y pad en los 12 tonos.
 - En Android también se puede instalar como APK, y ahí sigue sonando con otra app adelante.
 
 ## Qué va a hacer
 
-- Cargar canciones propias y reconocer solo sus instrumentos, su tempo y su tono.
 - Biblioteca en la nube y repertorios que se bajan para tocar sin internet.
 - Toda la banda en la misma parte, cada uno en su pantalla: pianista, director, operador y músicos.
 - Voz guía que anuncia lo que viene.
@@ -47,7 +47,7 @@ npm install
 | `npm run build` | Compila la app para publicarla |
 | `npm run test:e2e -- --trace off` | Prueba lo compilado en un navegador de verdad: sonido, saltos y modo sin internet |
 | `scripts/test-iphone.sh` | Prueba lo compilado en el Safari de un iPhone simulado. Necesita una Mac con Xcode |
-| `scripts/build-apk.sh` | Arma el APK de Android. Necesita el SDK de Android; `scripts/test-android.sh` lo prueba en un emulador |
+| `scripts/build-apk.sh` | Arma el APK de Android, y `scripts/sign-apk.sh` lo firma. Necesitan el SDK de Android; `scripts/test-android.sh` lo prueba en un emulador |
 | `npm run check:repo` | Revisa que no haya audio ni claves |
 
 Cada cambio se prueba solo en GitHub. Cómo se publica está en [docs/publicar.md](./docs/publicar.md).

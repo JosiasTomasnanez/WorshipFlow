@@ -1,5 +1,5 @@
 import { ArrowRight, Repeat, Repeat1 } from "lucide-react";
-import type { CSSProperties } from "react";
+import { type CSSProperties, useLayoutEffect } from "react";
 import type { Section, Song } from "../song/demo";
 import { Name } from "../ui/name";
 import { TouchButton } from "../ui/touch-button";
@@ -48,9 +48,12 @@ interface SongMapProps {
  * cada una se encuentra de memoria en el mismo lugar.
  */
 export function SongMap({ label, song, ...map }: SongMapProps) {
-  const [box, size] = useSize<HTMLFieldSetElement>(song);
+  const [box, size, measure] = useSize<HTMLFieldSetElement>(song);
   const names = song.sections.map((section) => section.name);
   const { rows, columns } = layout(names, size);
+  // Al girar el equipo puede ir en más filas, y el alto de cada una decide si entra la onda.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: el alto cambia con la cantidad de filas.
+  useLayoutEffect(measure, [rows.length, measure]);
   const style = { "--rows": rows.length, "--columns": columns } as CSSProperties;
   return (
     <fieldset

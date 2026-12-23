@@ -33,9 +33,10 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | Arreglos: qué partes van, en qué orden y cuántas veces | Ya está: **Orden** |
 | Varios arreglos con nombre por canción | Etapa 2, y también uno propio por repertorio |
 | Crear, mover y renombrar las secciones | Ya está: **Partes**. Se corta compás por compás y se escucha cómo queda la unión |
-| Recortar el principio o el final, y apagar solo al terminar | Etapa 1 |
+| Recortar el principio o el final, y apagar solo al terminar | Hoy busca sola dónde empieza y dónde termina la música. Etapa 1: elegirlo a mano |
 | Cambiar el tono y el tempo | Etapa 2, por repertorio |
-| Sonido del click, subdivisiones, acentos y tap tempo | Etapa 1 |
+| Tap tempo | Ya está, al revisar la canción |
+| Sonido del click, subdivisiones y acentos | Etapa 1 |
 | Partes de click o pad sin final, hasta que se las suelte | Etapa 1 |
 | Cómo se comporta el pad en cada canción | Etapa 1 |
 | Voz guía que anuncia lo que viene, también si cambia el orden | Etapa 3 |
@@ -46,7 +47,7 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | --- | --- |
 | Volumen, silencio y solo por pista, y volumen general | Ya está, en la vista **Mezcla**, por grupos o por pista |
 | AutoPan: click de un lado y banda del otro | Ya está: **Auto Pan**. Además, cada canal elige su lado |
-| Mezcla guardada por canción | Hoy se guarda una sola, para todo. Etapa 1: una por canción, a partir de esa |
+| Mezcla guardada por canción | Ya está. De qué lado sale cada cosa, el click y el pad valen para todas |
 | Pista de referencia, que no sale por los parlantes | Etapa 1 |
 | Hasta 16 salidas separadas | Etapa 5: con la versión instalable |
 
@@ -54,7 +55,7 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 
 | En Playback | Acá |
 | --- | --- |
-| Cargar canciones propias | Etapa 1 |
+| Cargar canciones propias | Ya está, desde un ZIP, una carpeta o los archivos sueltos. Reconoce sola las pistas, el tempo, el tono y las partes. Quedan en ese equipo hasta que esté la biblioteca |
 | Biblioteca en la nube, con permisos y filtros | Etapa 2 |
 | Repertorios: orden, notas, duplicar, descargar todo | Etapa 2 |
 | Transiciones: seguir sola, encimar, esperar con el pad | Etapa 2 |

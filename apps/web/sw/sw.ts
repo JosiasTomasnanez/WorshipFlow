@@ -16,7 +16,11 @@ const OURS = "app-";
 const CACHE = OURS + VERSION;
 
 worker.addEventListener("install", (event) => event.waitUntil(save()));
-worker.addEventListener("activate", (event) => event.waitUntil(forgetOthers()));
+// La primera vez la página se abrió sin esto. Si no se la toma, lo que pida después iría a internet, y si se
+// cortó no lo encontraría: la app ya estaría diciendo que funciona sin conexión.
+worker.addEventListener("activate", (event) =>
+  event.waitUntil(Promise.all([forgetOthers(), worker.clients.claim()])),
+);
 
 // No se usa el camino corto, `addRoutes`. Según el código de Safari 27, al abrir la app desde su ícono no
 // encontraría lo guardado e iría derecho a internet, y además nunca buscaría versiones nuevas.

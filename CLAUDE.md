@@ -20,11 +20,12 @@ y no tiene que faltar, en `docs/comparacion.md`.
 | -------------------- | ---------------------------------------------------------- |
 | `crates/wf-decode`   | Lee pistas por partes y salta a la muestra exacta          |
 | `crates/wf-encode`   | Guarda pistas en FLAC con índice completo                  |
+| `crates/wf-intake`   | Recibe una canción nueva: la convierte si hace falta y reconoce pistas, tempo, tono y partes |
 | `crates/wf-engine`   | Reloj, saltos, mezcla y click. Corre en el hilo de audio   |
 | `crates/wf-feeder`   | Llena los buffers del motor desde otro hilo, en el orden armado |
 | `crates/wf-demo`     | Himno de ejemplo: genera sus 16 pistas                     |
 | `crates/wf-wasm`     | El motor y el lector, compilados para el navegador         |
-| `apps/web/src`       | `audio/` puente con el motor, `song/` la canción y su orden, `live/` modo pianista, `check/` prueba del equipo |
+| `apps/web/src`       | `audio/` puente con el motor, `song/` la canción, su orden y dónde se guarda, `home/` inicio y lista, `load/` cargar, `adjust/` revisar, `live/` modo pianista, `check/` prueba del equipo |
 | `apps/web/sw`        | Guarda la app para abrirla sin internet. Corre aparte de la página |
 | `apps/web/maqueta`   | El modo pianista como página suelta, para mostrar          |
 | `apps/android`       | La app web como APK. Suma lo que un navegador no da: seguir sonando con otra app adelante |
@@ -42,6 +43,7 @@ npm run build && npm run test:e2e -- --trace off   # en un navegador, con sonido
 npm run lint                # `npm run format` corrige lo que se puede
 npm run check:repo && npm run check:vendor
 scripts/build-apk.sh        # necesita el SDK de Android; si no está, que lo haga GitHub con `[android]`
+scripts/sign-apk.sh         # lo firma. Sin la clave en `ANDROID_KEY`, con una de descarte
 ```
 
 ## Convenciones

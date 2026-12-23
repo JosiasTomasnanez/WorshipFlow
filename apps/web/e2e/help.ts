@@ -10,7 +10,8 @@ export const test = base.extend({
       throw error;
     });
     page.on("console", (message) => {
-      if (message.type() === "error") throw new Error(message.text());
+      if (message.type() === "error")
+        throw new Error(`${message.text()} ${message.location().url}`);
     });
     await use(page);
   },

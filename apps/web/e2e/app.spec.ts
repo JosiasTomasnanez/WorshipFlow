@@ -513,18 +513,27 @@ test("todo lo que se usa tocando entra en la pantalla, sin deslizar", async ({ p
       }
     }
   }
-  // Agregar una parte puede sumar una fila: las ondas siguen ahí, sin parpadear.
-  await page.setViewportSize({ width: 402, height: 714 });
+  // Girar el equipo o agregar una parte puede sumar una fila: las ondas siguen ahí, sin parpadear. Se hacen
+  // las dos cosas juntas, antes de que el navegador pinte nada, y se mira cuadro por cuadro.
+  await page.setViewportSize({ width: 1366, height: 768 });
   const again = await button(page, "Una vez más").elementHandle();
-  const drawn = await page
-    .getByRole("group", { name: "Así va a ir" })
-    .evaluate(async (map, again) => {
-      again?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
-      // Acá el navegador todavía no pintó nada.
+  const drawn = page.getByRole("group", { name: "Así va a ir" }).evaluate(async (map, again) => {
+    const { port1, port2 } = new MessageChannel();
+    await new Promise<void>((turned) => {
+      port1.onmessage = () => (innerWidth === 402 ? turned() : port2.postMessage(null));
+      port2.postMessage(null);
+    });
+    again?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    const frames: number[] = [];
+    while (frames.length < 4) {
       await new Promise(requestAnimationFrame);
-      return [...map.querySelectorAll("button")].map((part) => !!part.querySelector("path[d^=M]"));
-    }, again);
-  expect(drawn).toEqual(Array(9).fill(true));
+      const parts = [...map.querySelectorAll("button")];
+      frames.push(parts.filter((part) => part.querySelector("path[d^=M]")).length);
+    }
+    return frames;
+  }, again);
+  await page.setViewportSize({ width: 402, height: 714 });
+  expect(await drawn).toEqual([9, 9, 9, 9]);
 });
 
 test("un nombre largo se lee entero, también cuando su parte se enciende", async ({ page }) => {
