@@ -57,6 +57,14 @@ const cut = (page: Page) =>
         .map((name) => name.textContent),
     );
 
+/** Los hilos que leen las pistas. Un Chrome viejo pone en la misma lista al que las hace sonar. */
+const readers = async (page: Page) => {
+  const found = [];
+  for (const worker of page.workers())
+    if (await worker.evaluate(() => "importScripts" in globalThis)) found.push(worker);
+  return found;
+};
+
 /** Cuántas partes del mapa tienen lugar para su onda, pero no la muestran. */
 const bare = (map: Locator) =>
   map
@@ -363,7 +371,7 @@ test("si se cae el que lee las pistas, viene otro y la música sigue", async ({ 
   await load(page);
   await button(page, "Empezar").click();
   await expect(page.getByText("Compás 1 de 4")).toBeVisible({ timeout: 10_000 });
-  const [reader] = page.workers();
+  const [reader] = await readers(page);
   await reader?.evaluate(() => {
     Atomics.wait = () => {
       throw new Error("de prueba");
@@ -374,8 +382,9 @@ test("si se cae el que lee las pistas, viene otro y la música sigue", async ({ 
     await page.waitForTimeout(1000);
     expect((await heard(page)).left).toBeGreaterThan(0.05);
   }
-  expect(page.workers()).toHaveLength(1);
-  expect(page.workers()[0]).not.toBe(reader);
+  const left = await readers(page);
+  expect(left).toHaveLength(1);
+  expect(left[0]).not.toBe(reader);
 });
 
 test("un doble toque no hace dos cosas", async ({ page }) => {

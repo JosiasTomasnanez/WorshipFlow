@@ -38,6 +38,8 @@ Lo que hay que resolver para que cargar canciones sea confiable:
 - Leer cada archivo entero al cargarlo, y avisar ahí si algo está dañado, no el domingo.
 - Archivos que hoy no caen justo al saltar: M4A en fragmentos, MP3 de calidad variable con un pedazo roto y los que no dicen cuánto silencio traen al principio. Se convierten al cargarlos.
 - Pistas de una misma canción grabadas a distinta frecuencia, y formatos que no se pueden leer: decirlo con el nombre del archivo.
+- Guardar las canciones y lo que se arma con ellas en un lugar que escriba en el momento (IndexedDB u
+  OPFS). Lo que usa hoy la app para las cosas chicas tarda unos segundos, y se pierde si se cierra antes.
 - En el APK de Android, poder elegir archivos del celu y firmarlo con una clave fija, para actualizar sin desinstalar.
 
 **Lista cuando:** suena una hora seguida con saltos y sin cortes en el equipo más flojo, y cargar una canción lleva menos de 5 minutos.

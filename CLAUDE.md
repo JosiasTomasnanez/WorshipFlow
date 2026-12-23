@@ -81,6 +81,8 @@ scripts/build-apk.sh        # necesita el SDK de Android; si no está, que lo ha
 - Lo que se enciende no cambia de ancho (ni negrita, ni otra letra): cortaría el nombre o correría al
   resto.
 - La app nunca se recarga ni se actualiza sola mientras está abierta.
+- Lo que se guarda va por `ui/memory.ts`. `localStorage` tarda unos segundos en llegar al disco y se pierde
+  si cierran la app antes; por eso en Android lo guarda `Main.java`.
 - Una falla se arregla sola si se puede: se baja de nuevo, se rehace el archivo o se levanta otro
   lector, sin cortar la música. Si no se puede, un cartel dice qué hacer, nunca un código de error.
 - Las funciones que también tiene Playback, la app de Secuencias, van con las mismas ideas y teclas.
