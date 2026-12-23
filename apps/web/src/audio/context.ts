@@ -11,7 +11,9 @@ export function openAudio(sampleRate: number): AudioContext {
   // En iPhone, sin esto la llave de silencio del costado también calla las pistas.
   const session = (navigator as { audioSession?: { type: string } }).audioSession;
   if (session) session.type = "playback";
-  const context = new AudioContext({ sampleRate, latencyHint: "interactive" });
+  // Que el equipo prepare más sonido por adelantado: tarda un poco más en responder a un toque, que acá no
+  // importa, y aguanta mejor cuando está exigido.
+  const context = new AudioContext({ sampleRate, latencyHint: "playback" });
   shell?.sounding(++open > 0);
   context.addEventListener("statechange", () => {
     if (context.state === "closed") shell?.sounding(--open > 0);

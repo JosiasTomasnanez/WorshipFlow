@@ -51,6 +51,17 @@ const lostAnyway = () =>
     return Math.round(lost);
   });
 
+/**
+ * Lo que anota el mezclador de Android. «Underruns» es cuánto sonido fue a buscar y la app no lo tenía listo:
+ * si es cero, lo que le falte al reloj es de la placa simulada.
+ */
+const mixer = async () => {
+  const uid = /uid:(\d+)/.exec(await shell(`cmd package list packages -U ${APP}`))?.[1];
+  const ours = new RegExp(`Underruns|underruns=|/ *${uid} `);
+  const lines = (await shell("dumpsys media.audio_flinger")).split("\n");
+  return lines.filter((line) => ours.test(line)).slice(0, 20);
+};
+
 function check(what, right, seen = "") {
   if (!right) failures.push(what);
   console.log(`${right ? "  bien" : "  MAL "}  ${what}${seen === "" ? "" : ` (${seen})`}`);
@@ -128,6 +139,9 @@ await step("Se instala y abre sola, sin internet", async () => {
 await step("Probar este equipo", async () => {
   await page.goto("https://appassets.androidplatform.net/#prueba");
   await button("Empezar la prueba").click();
+  await page.getByText("Tocando 16 pistas a la vez").waitFor({ timeout: 240_000 });
+  await wait(10_000);
+  console.log((await mixer()).join("\n"));
   await page.getByText("Ver todas las mediciones").click({ timeout: 300_000 });
   const report = await page.locator("pre").innerText();
   console.log(report.replace(/^/gm, "    "));
@@ -142,32 +156,6 @@ await step("Probar este equipo", async () => {
   check("compartir abre el menú del celular", /Chooser|Resolver|intentresolver/i.test(top), top);
   await shell("input keyevent BACK");
   await wait(1500);
-});
-
-// PROVISORIO: para elegir cuánto sonido se le deja preparado a la salida.
-await step("Cuánto se pierde con cada salida", async () => {
-  for (let round = 1; round <= 3; round++) {
-    for (const hint of ["interactive", "playback", 0.05, 0.1]) {
-      await page.goto("https://appassets.androidplatform.net/#inicio");
-      await page.evaluate((hint) => {
-        globalThis.Original ??= AudioContext;
-        globalThis.AudioContext = class extends globalThis.Original {
-          constructor(options) {
-            super({ ...options, latencyHint: hint });
-          }
-        };
-      }, hint);
-      await page.goto("https://appassets.androidplatform.net/#prueba");
-      await button("Empezar la prueba").click();
-      await page.getByText("Ver todas las mediciones").click({ timeout: 300_000 });
-      const report = await page.locator("pre").innerText();
-      const [plain, jumps, delay] = [/^16 pistas.*$/m, /^Con 10 saltos.*$/m, /^Demora.*?ms/m].map(
-        (line) => line.exec(report)?.[0],
-      );
-      console.log(`  ${round}. ${hint}: ${plain} | ${jumps} | ${delay}`);
-    }
-  }
-  await page.reload();
 });
 
 await step("Tocar", async () => {
