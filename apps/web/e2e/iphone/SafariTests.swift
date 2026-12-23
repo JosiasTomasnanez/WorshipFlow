@@ -55,6 +55,7 @@ class PhoneTest: XCTestCase {
         app = webApp
         let entry = text("Modo pianista")
         XCTAssertTrue(entry.waitForExistence(timeout: 30), "no abrió la app instalada")
+        see("Ya funciona sin internet", within: 60)
         photo("instalada")
         entry.tap()
         tap("Cargar la canción")
@@ -63,14 +64,23 @@ class PhoneTest: XCTestCase {
         photo("instalada y tocando")
     }
 
+    /// El último toque, o cuándo apareció el último botón que se estaba esperando.
+    var changed = Date.distantPast
+
     /// Un botón que queda apretado, como «Repetir», para el iPhone es un interruptor (`.switch`).
     func tap(
         _ name: String, within seconds: TimeInterval = 20,
         as kind: XCUIElement.ElementType = .button
     ) {
         let button = page.descendants(matching: kind)[name].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: seconds), "no está el botón «\(name)»")
+        if !button.exists {
+            XCTAssertTrue(button.waitForExistence(timeout: seconds), "no está el botón «\(name)»")
+            changed = Date()
+        }
+        // Uno que recién cambió no responde por medio segundo: podría ser el final de un doble toque.
+        Thread.sleep(forTimeInterval: max(0, 0.8 + changed.timeIntervalSinceNow))
         button.tap()
+        changed = Date()
     }
 
     /// Uno que además dice cuánto falta o desde dónde, como «Saltar ya».
@@ -172,6 +182,7 @@ final class Online: PhoneTest {
         photo("partes")
         tap("Escuchar")
         see("Parar", within: 60)
+        Thread.sleep(forTimeInterval: 1)
         tap("Parar")
         tap("Listo")
         tap("Empezar", within: 60)

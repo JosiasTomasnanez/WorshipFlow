@@ -3,6 +3,7 @@ package app.worshipflow;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.media.AudioManager;
 import android.net.Uri;
@@ -30,6 +31,9 @@ public final class Main extends Activity {
 
   private WebView web;
 
+  /** Lo armado, la mezcla y cómo se ven los acordes. */
+  private SharedPreferences memory;
+
   /** Está sonando: «atrás» no hace nada. La página lo avisa desde otro hilo. */
   private volatile boolean held;
 
@@ -41,6 +45,7 @@ public final class Main extends Activity {
     // Así se puede probar en un emulador la misma app que se instala, y no una parecida.
     WebView.setWebContentsDebuggingEnabled(true);
 
+    memory = getSharedPreferences("memoria", MODE_PRIVATE);
     web = new WebView(this);
     web.setBackgroundColor(getColor(R.color.background));
     web.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -171,6 +176,21 @@ public final class Main extends Activity {
     @JavascriptInterface
     public void hold(boolean on) {
       held = on;
+    }
+
+    @JavascriptInterface
+    public String getItem(String key) {
+      return memory.getString(key, null);
+    }
+
+    @JavascriptInterface
+    public void setItem(String key, String value) {
+      memory.edit().putString(key, value).apply();
+    }
+
+    @JavascriptInterface
+    public void removeItem(String key) {
+      memory.edit().remove(key).apply();
     }
   }
 }

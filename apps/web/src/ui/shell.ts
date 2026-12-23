@@ -1,5 +1,8 @@
-/** Lo que el navegador que lleva adentro la app de Android no puede hacer. Está en `Main.java`. */
-interface Shell {
+/**
+ * Lo que el navegador que lleva adentro la app de Android no puede hacer. Está en `Main.java`. También
+ * guarda ella: el navegador tarda unos segundos en escribir, y quien cierra la app enseguida lo perdería.
+ */
+interface Shell extends Pick<Storage, "getItem" | "setItem" | "removeItem"> {
   /** Marca y modelo. */
   device(): string;
   /** Abre el menú para mandarlo por otra app. */

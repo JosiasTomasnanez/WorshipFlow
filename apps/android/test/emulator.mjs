@@ -128,6 +128,12 @@ await step("Tocar", async () => {
   );
   const locks = await shell("dumpsys power | grep -E 'SCREEN_BRIGHT|WINDOW_MANAGER'");
   check("la pantalla queda prendida", /worshipflow|KEEP_SCREEN_ON/i.test(windows + locks));
+  // El emulador trae un navegador de hace tiempo, como el de un celular que no se actualiza.
+  const bare = await page
+    .getByRole("group", { name: "Partes de la canción" })
+    .getByRole("button")
+    .evaluateAll((parts) => parts.filter((part) => !part.querySelector("path[d^=M]")).length);
+  check("cada parte del mapa tiene su onda", bare === 0, `faltan ${bare}`);
   await photo("tocando");
 });
 
@@ -220,13 +226,21 @@ await step("Lo armado queda guardado", async () => {
   await button("Nombre").click();
   const field = page.getByRole("textbox");
   await field.click();
-  await wait(2000);
+  await wait(4000);
   await photo("teclado");
+  const seen = await field.evaluate((one) => {
+    const { top, bottom } = one.getBoundingClientRect();
+    return top >= 0 && bottom <= innerHeight;
+  });
+  check("con el teclado abierto se ve lo que se escribe", seen);
   await field.fill("Entrada");
   await shell("input keyevent ENTER");
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
   await wait(DOUBLE_TAP);
   await button("Listo").click();
+  await button("Empezar").waitFor({ timeout: 240_000 });
   await page.getByText("Entrada").first().waitFor();
+  // Enseguida, como quien termina y la cierra deslizándola.
   await device.close();
   [device] = await _android.devices();
   await shell(`am force-stop ${APP}`);
@@ -240,11 +254,12 @@ await step("Lo armado queda guardado", async () => {
 
 await step("Un enlace de afuera se abre afuera", async () => {
   await page.goto("https://appassets.androidplatform.net/#acerca");
-  await page
+  const link = page
     .getByRole("link")
     .filter({ hasText: /LibreTracks/ })
-    .first()
-    .click();
+    .first();
+  // La app queda atrás con el toque, y ya no contesta que lo recibió. Lo que vale es qué hay adelante.
+  await link.click({ timeout: 10_000 }).catch(() => {});
   await wait(4000);
   const top = await shell("dumpsys activity activities | grep -m1 topResumedActivity");
   check("lo abre el navegador del celular", !top.includes(APP), top);
