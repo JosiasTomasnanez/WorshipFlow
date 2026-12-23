@@ -47,9 +47,10 @@ impl Default for Order {
 
 impl Order {
     /// En `ending` la canción se va apagando, y después queda en silencio. Los cortes imposibles se
-    /// descartan: una canción mal armada puede sonar rara, pero no puede dejar de sonar.
+    /// descartan: una canción mal armada puede sonar rara, pero no puede dejar de sonar. Un `from` antes
+    /// de cero no es un error: el primer compás empieza antes que los archivos, y ahí hay silencio.
     pub fn new(mut cuts: Vec<Cut>, ending: Range<i64>) -> Self {
-        cuts.retain(|cut| cut.at >= 0 && cut.from >= 0);
+        cuts.retain(|cut| cut.at >= 0);
         cuts.sort_by_key(|cut| cut.at);
         cuts.dedup_by_key(|cut| cut.at);
         if cuts.first().is_none_or(|first| first.at > 0) {

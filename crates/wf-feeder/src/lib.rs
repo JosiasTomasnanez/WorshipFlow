@@ -44,7 +44,8 @@ pub struct Feeder {
 
 #[derive(Default)]
 struct Deck {
-    stems: Vec<Stem>,
+    /// `None` si la pista no se pudo abrir: en su lugar hay silencio.
+    stems: Vec<Option<Stem>>,
     generation: u32,
     origin: i64,
     filled: u64,
@@ -65,17 +66,37 @@ struct Stem {
 impl Feeder {
     /// Abre todas las pistas, para tocarlas en ese orden. El error indica cuál falló.
     pub fn open(sources: Vec<Arc<dyn Source>>, order: Order) -> Result<Self, (usize, DecodeError)> {
-        let mut decks: [Deck; DECKS] = Default::default();
-        let mut failed = Vec::new();
+        let mut feeder = Self::empty(order);
         for (index, source) in sources.into_iter().enumerate() {
-            let first = StemReader::open(source).map_err(|error| (index, error))?;
-            for deck in &mut decks {
-                let reader = first.reopen().map_err(|error| (index, error))?;
-                deck.stems.push(Stem::new(reader));
-            }
-            failed.push(false);
+            feeder.add(source).map_err(|error| (index, error))?;
         }
-        Ok(Self { decks, order, chunk: vec![0.0; CHUNK * 2], failed })
+        Ok(feeder)
+    }
+
+    /// Lo mismo, pero sin las que no se puedan abrir: van en silencio, y con las demás se toca igual.
+    pub fn open_what_works(sources: Vec<Arc<dyn Source>>, order: Order) -> Self {
+        let mut feeder = Self::empty(order);
+        for source in sources {
+            if feeder.add(source).is_err() {
+                feeder.decks.iter_mut().for_each(|deck| deck.stems.push(None));
+                feeder.failed.push(true);
+            }
+        }
+        feeder
+    }
+
+    fn empty(order: Order) -> Self {
+        Self { decks: Default::default(), order, chunk: vec![0.0; CHUNK * 2], failed: Vec::new() }
+    }
+
+    fn add(&mut self, source: Arc<dyn Source>) -> Result<(), DecodeError> {
+        let first = StemReader::open(source)?;
+        let readers = [first.reopen()?, first];
+        for (deck, reader) in self.decks.iter_mut().zip(readers) {
+            deck.stems.push(Some(Stem::new(reader)));
+        }
+        self.failed.push(false);
+        Ok(())
     }
 
     pub fn stem_failed(&self, stem: usize) -> bool {
@@ -84,7 +105,9 @@ impl Feeder {
 
     /// La primera pista que no está entera, como la dejó la app al guardarla.
     pub fn first_broken(&self) -> Option<usize> {
-        self.decks[0].stems.iter().position(|stem| !stem.reader.is_whole())
+        let broken =
+            |stem: &Option<Stem>| !stem.as_ref().is_some_and(|stem| stem.reader.is_whole());
+        self.decks[0].stems.iter().position(broken)
     }
 
     /// Hace una porción chica de trabajo, para poder enterarse enseguida de un pedido nuevo.
@@ -121,8 +144,13 @@ impl Feeder {
         deck.filled = deck.filled.max(rings.consumed(index));
         let from = deck.origin + deck.filled as i64;
         for (number, stem) in deck.stems.iter_mut().enumerate() {
-            let read = stem.read_at(&self.order, from, &mut self.chunk);
-            self.failed[number] |= read.is_err() || stem.reader.damaged();
+            match stem {
+                Some(stem) => {
+                    let read = stem.read_at(&self.order, from, &mut self.chunk);
+                    self.failed[number] |= read.is_err() || stem.reader.damaged();
+                }
+                None => self.chunk.fill(0.0),
+            }
             rings.write(index, number, deck.filled, &self.chunk);
         }
         deck.filled += CHUNK as u64;

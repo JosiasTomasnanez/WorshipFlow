@@ -1,4 +1,5 @@
-import { MediaHost, type MediaProblem, type OpenFile, StemError } from "./media-host";
+import { type Incoming, openIncoming } from "./incoming";
+import { IntakeError, MediaHost, type MediaProblem, type OpenFile, StemError } from "./media-host";
 import { type SharedBuffers, WAKE, words } from "./protocol";
 import { Sender } from "./relay";
 import { openFile, StorageError, type StorageProblem, storageError } from "./storage";
@@ -12,15 +13,26 @@ export type MediaRequest =
       type: "play";
       files: readonly string[];
       order: Int32Array;
+      /** Tocar igual con las pistas que sirvan, porque no hay de dónde conseguir las otras. */
+      anyway: boolean;
       buffers: SharedBuffers;
       /** Por dónde hablar con el motor, si no se puede compartir memoria. */
       relay?: MessagePort | undefined;
     }
   | { type: "renderDemo"; stem: number; short: boolean; file: string }
-  | { type: "close" };
+  | { type: "close" }
+  // Para cargar una canción.
+  | { type: "families"; files: readonly string[]; song: string | null }
+  | { type: "probe"; source: Incoming; whole: boolean }
+  | { type: "keep"; source: Incoming; file: string; rate: number; guides: boolean }
+  | { type: "small"; file: string; guides: boolean }
+  | { type: "piece"; file: string; from: number; frames: number }
+  | { type: "listen"; rate: number; together: boolean; lists: readonly Float32Array[] };
 
 export type MediaReply =
   | { id: number; result: unknown }
+  /** Cuánto va de un pedido largo, de 0 a 1. */
+  | { id: number; part: number }
   | { id: number; problem: Problem; stem: number | null; detail: string };
 
 /** Lo que cuenta sin que se le pregunte, mientras se toca. */
@@ -93,7 +105,19 @@ function close() {
   playing = null;
 }
 
-async function handle(request: MediaRequest): Promise<unknown> {
+/** Trabaja con archivos que se cierran al terminar, salga como salga. */
+async function using<T>(files: readonly OpenFile[], work: (host: MediaHost) => T): Promise<T> {
+  const host = new MediaHost(wasm, files);
+  try {
+    return work(host);
+  } catch (error) {
+    throw host.refusal ? storageError(host.refusal) : error;
+  } finally {
+    for (const file of files) file.close();
+  }
+}
+
+async function handle(request: MediaRequest, id: number): Promise<unknown> {
   switch (request.type) {
     case "load":
       wasm = request.module;
@@ -105,7 +129,7 @@ async function handle(request: MediaRequest): Promise<unknown> {
       try {
         const sender = relay && new Sender(relay, buffers);
         const host = new MediaHost(wasm, files, buffers, sender);
-        host.open(request.order);
+        host.open(request.order, request.anyway);
         playing = { host, files, sender };
       } catch (error) {
         for (const file of files) file.close();
@@ -134,22 +158,68 @@ async function handle(request: MediaRequest): Promise<unknown> {
     }
     case "close":
       return close();
+    case "families": {
+      const { files, song } = request;
+      return new MediaHost(wasm, []).intake("families", { files, song });
+    }
+    case "probe": {
+      const file = await openIncoming(request.source, { whole: request.whole });
+      return using([file], (host) => host.intake("probe", {}));
+    }
+    case "keep": {
+      const { source, file, rate, guides } = request;
+      const from = await openIncoming(source, { whole: true, near: file });
+      const [to] = await openAll([file], true).catch((error) => {
+        from.close();
+        throw error;
+      });
+      return using([from, to as OpenFile], (host) => {
+        host.onProgress = (part) => self.postMessage({ id, part } satisfies MediaReply);
+        const kept = host.intake("keep", { rate, guides });
+        to?.flush();
+        return { ...kept, outline: host.list(0), small: host.list(1) };
+      });
+    }
+    case "small":
+      return using(await openAll([request.file], false), (host) => {
+        host.intake("small", { guides: request.guides });
+        return host.list(1);
+      });
+    case "piece":
+      return using(await openAll([request.file], false), (host) => {
+        host.intake("piece", { from: request.from, frames: request.frames });
+        return host.list(1);
+      });
+    case "listen": {
+      const { rate, together, lists } = request;
+      return new MediaHost(wasm, []).intake("listen", { rate, together }, lists);
+    }
   }
+}
+
+/** Las listas largas se entregan en vez de copiarse. */
+const lists = (result: unknown): Transferable[] =>
+  [result, ...Object.values(result ?? {})]
+    .filter((value) => value instanceof Float32Array)
+    .map(({ buffer }) => buffer as ArrayBuffer);
+
+function failure(id: number, error: unknown): MediaReply {
+  const detail = String(error);
+  if (error instanceof StemError || error instanceof StorageError) {
+    return { id, problem: error.problem, stem: error.stem, detail };
+  }
+  if (error instanceof IntakeError && error.problem !== "unwritable") {
+    return { id, problem: error.problem, stem: null, detail };
+  }
+  return { id, problem: "unknown", stem: null, detail };
 }
 
 self.onmessage = async ({ data }: MessageEvent<MediaRequest & { id: number }>) => {
   const { id } = data;
-  let reply: MediaReply;
   try {
-    reply = { id, result: await handle(data) };
+    const result = await handle(data, id);
+    self.postMessage({ id, result } satisfies MediaReply, { transfer: lists(result) });
   } catch (error) {
-    const known = error instanceof StemError || error instanceof StorageError;
-    reply = {
-      id,
-      problem: known ? error.problem : "unknown",
-      stem: known ? error.stem : null,
-      detail: String(error),
-    };
+    self.postMessage(failure(id, error));
   }
-  self.postMessage(reply);
 };

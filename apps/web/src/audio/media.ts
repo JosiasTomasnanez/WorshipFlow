@@ -33,7 +33,11 @@ export class Media {
   readonly #worker = new MediaWorker();
   readonly #waiting = new Map<
     number,
-    { resolve(result: unknown): void; reject(error: Error): void }
+    {
+      resolve(result: unknown): void;
+      reject(error: Error): void;
+      onProgress?: ((part: number) => void) | undefined;
+    }
   >();
   #next = 0;
 
@@ -44,6 +48,10 @@ export class Media {
         return;
       }
       const call = this.#waiting.get(data.id);
+      if ("part" in data) {
+        call?.onProgress?.(data.part);
+        return;
+      }
       this.#waiting.delete(data.id);
       if ("problem" in data) {
         call?.reject(new MediaError(data.problem, data.stem, data.detail));
@@ -70,10 +78,14 @@ export class Media {
     return media;
   }
 
-  ask<T = void>(request: MediaRequest, handOver: Transferable[] = []): Promise<T> {
+  ask<T = void>(
+    request: MediaRequest,
+    handOver: Transferable[] = [],
+    onProgress?: (part: number) => void,
+  ): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       const id = this.#next++;
-      this.#waiting.set(id, { resolve: (result) => resolve(result as T), reject });
+      this.#waiting.set(id, { resolve: (result) => resolve(result as T), reject, onProgress });
       this.#worker.postMessage({ ...request, id }, handOver);
     });
   }

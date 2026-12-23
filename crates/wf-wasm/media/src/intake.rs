@@ -8,8 +8,8 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use wf_decode::{DecodeError, StemReader};
-use wf_intake::listen::{self, ClickAnalysis, GuideAnalysis, KeyAnalysis, Role};
-use wf_intake::{keep, names, Refused};
+use wf_intake::listen::{self, ClickAnalysis, GuideAnalysis, KeyAnalysis};
+use wf_intake::{keep, names, piece, small, Refused, FOR_GUIDES, FOR_MUSIC};
 
 use crate::File;
 
@@ -19,10 +19,12 @@ extern "C" {
     fn progress(part: f32);
 }
 
+const LISTS: usize = 4;
+
 thread_local! {
     static MAIL: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
-    /// El dibujo de una pista y su versión chica al salir; la banda y la armonía al entrar.
-    static SOUNDS: RefCell<[Vec<f32>; 2]> = const { RefCell::new([Vec::new(), Vec::new()]) };
+    /// Audio y dibujos que van y vienen. Cada pedido dice qué hay en cada una.
+    static LISTS_OF_NUMBERS: RefCell<[Vec<f32>; LISTS]> = const { RefCell::new([const { Vec::new() }; LISTS]) };
 }
 
 #[derive(Deserialize)]
@@ -32,18 +34,17 @@ enum Request {
     Families { files: Vec<String>, song: Option<String> },
     /// Mira qué es el archivo 0, sin leerlo entero.
     Probe,
-    /// Lee entero el archivo 0 y lo guarda en el 1.
-    Keep { rate: u32, role: Option<OwnRole> },
-    /// Busca el tempo en la primera lista de números y el tono en la segunda.
-    Listen { rate: u32 },
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-enum OwnRole {
-    Click,
-    Guide,
-    Both,
+    /// Lee entero el archivo 0 y lo guarda en el 1. Deja su dibujo en la lista 0 y su versión chica en
+    /// la 1.
+    Keep { rate: u32, guides: bool },
+    /// Vuelve a leer un archivo ya guardado, el 0. Deja su versión chica en la lista 1.
+    Small { guides: bool },
+    /// Un pedacito del archivo 0, en la lista 1.
+    Piece { from: u64, frames: usize },
+    /// Escucha las versiones chicas: el click en la lista 0, la voz guía en la 1, la banda en la 2 y lo
+    /// que da notas en la 3. Las que no estén van vacías. `rate` es la frecuencia de la canción. Con
+    /// `together` el click y la voz vienen juntos, en la 0.
+    Listen { rate: u32, together: bool },
 }
 
 #[derive(Serialize)]
@@ -54,23 +55,24 @@ enum Reply {
         rate: u32,
         frames: Option<u64>,
     },
-    Keep(Learned),
-    Listen {
-        tempo: Option<ClickAnalysis>,
-        key: Option<KeyAnalysis>,
+    Keep {
+        frames: u64,
+        damaged: bool,
+        peak: f32,
     },
+    /// Lo que se pidió quedó en su lista.
+    Ready {},
+    Listen(Box<Heard>),
     /// El archivo no sirve, o no se pudo leer o guardar.
     Problem(&'static str),
 }
 
 #[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct Learned {
-    frames: u64,
-    damaged: bool,
-    peak: f32,
+struct Heard {
     click: Option<ClickAnalysis>,
     guide: Option<GuideAnalysis>,
+    tempo: Option<ClickAnalysis>,
+    key: Option<KeyAnalysis>,
 }
 
 /// Reserva lugar para escribir un pedido, y devuelve dónde. Con 0, dónde quedó la respuesta.
@@ -84,11 +86,11 @@ pub extern "C" fn mail(bytes: u32) -> *mut u8 {
     })
 }
 
-/// Reserva lugar para una de las dos listas de números. Con 0, dónde quedó la que se calculó.
+/// Reserva lugar para una lista de números. Con 0, dónde quedó la que se calculó.
 #[no_mangle]
-pub extern "C" fn sound(list: u32, numbers: u32) -> *mut f32 {
-    SOUNDS.with_borrow_mut(|sounds| {
-        let list = &mut sounds[list as usize % 2];
+pub extern "C" fn list(which: u32, numbers: u32) -> *mut f32 {
+    LISTS_OF_NUMBERS.with_borrow_mut(|lists| {
+        let list = &mut lists[which as usize % LISTS];
         if numbers > 0 {
             *list = vec![0.0; numbers as usize];
         }
@@ -96,17 +98,18 @@ pub extern "C" fn sound(list: u32, numbers: u32) -> *mut f32 {
     })
 }
 
-/// Cuántos números hay en una de las dos listas.
+/// Cuántos números hay en una lista.
 #[no_mangle]
-pub extern "C" fn sound_length(list: u32) -> u32 {
-    SOUNDS.with_borrow(|sounds| sounds[list as usize % 2].len() as u32)
+pub extern "C" fn list_length(which: u32) -> u32 {
+    LISTS_OF_NUMBERS.with_borrow(|lists| lists[which as usize % LISTS].len() as u32)
 }
 
 /// Hace lo que dice el pedido y deja la respuesta en su lugar. Devuelve cuánto ocupa.
 #[no_mangle]
 pub extern "C" fn intake() -> u32 {
+    let lists = LISTS_OF_NUMBERS.take();
     let reply = match serde_json::from_slice(&MAIL.take()) {
-        Ok(request) => answer(request),
+        Ok(request) => answer(request, lists).unwrap_or_else(Reply::Problem),
         Err(_) => Reply::Problem("unknown"),
     };
     let text = serde_json::to_vec(&reply).unwrap_or_default();
@@ -115,57 +118,57 @@ pub extern "C" fn intake() -> u32 {
     length
 }
 
-fn answer(request: Request) -> Reply {
-    match request {
+fn answer(request: Request, lists: [Vec<f32>; LISTS]) -> Result<Reply, &'static str> {
+    let smaller = |guides| if guides { FOR_GUIDES } else { FOR_MUSIC };
+    let file = || Arc::new(File(0));
+    let calculated = |second| LISTS_OF_NUMBERS.with_borrow_mut(|lists| lists[1] = second);
+    Ok(match request {
         Request::Families { files, song } => {
             let files: Vec<&str> = files.iter().map(String::as_str).collect();
             Reply::Families(names::families(&files, song.as_deref()))
         }
-        Request::Probe => match StemReader::open(Arc::new(File(0))) {
-            Ok(reader) => {
-                let info = reader.info();
-                Reply::Probe { rate: info.sample_rate, frames: info.frames }
-            }
-            Err(error) => Reply::Problem(reading(&error)),
-        },
-        Request::Keep { rate, role } => save(rate, role),
-        Request::Listen { rate } => {
-            let [band, harmony] = SOUNDS.take();
-            Reply::Listen {
-                tempo: (!band.is_empty()).then(|| listen::tempo(&band, rate)),
-                key: (!harmony.is_empty()).then(|| listen::key(&harmony, rate)),
-            }
+        Request::Probe => {
+            let info = StemReader::open(file()).map_err(reading)?.info();
+            Reply::Probe { rate: info.sample_rate, frames: info.frames }
         }
-    }
-}
-
-fn save(rate: u32, role: Option<OwnRole>) -> Reply {
-    let role = role.map(|role| match role {
-        OwnRole::Click => Role::Click,
-        OwnRole::Guide => Role::Guide,
-        OwnRole::Both => Role::Both,
-    });
-    let mut told = |part| unsafe { progress(part) };
-    match keep(Arc::new(File(0)), &mut File(1), rate, role.is_some(), &mut told) {
-        Ok(mut kept) => {
-            let whole = std::mem::take(&mut kept.whole);
-            let heard = role.map(|role| listen::closely(&whole, rate, role)).unwrap_or_default();
-            SOUNDS.set([kept.outline, kept.small]);
-            Reply::Keep(Learned {
-                frames: kept.frames,
-                damaged: kept.damaged,
-                peak: kept.peak,
+        Request::Keep { rate, guides } => {
+            let mut told = |part| unsafe { progress(part) };
+            let kept = keep(file(), &mut File(1), rate, smaller(guides), &mut told);
+            let kept = kept.map_err(|refused| match refused {
+                Refused::Read(error) => reading(error),
+                Refused::Write(_) => "unwritable",
+            })?;
+            LISTS_OF_NUMBERS.set([kept.outline, kept.small, Vec::new(), Vec::new()]);
+            Reply::Keep { frames: kept.frames, damaged: kept.damaged, peak: kept.peak }
+        }
+        Request::Small { guides } => {
+            calculated(small(file(), smaller(guides)).map_err(reading)?);
+            Reply::Ready {}
+        }
+        Request::Piece { from, frames } => {
+            calculated(piece(file(), from, frames).map_err(reading)?);
+            Reply::Ready {}
+        }
+        Request::Listen { rate, together } => {
+            let [click, guide, band, harmony] = lists;
+            let (slow, fast) = (rate / FOR_MUSIC, rate / FOR_GUIDES);
+            let heard = if together {
+                listen::guides_together(&click, fast)
+            } else {
+                listen::guides(&click, &guide, fast)
+            };
+            Reply::Listen(Box::new(Heard {
                 click: heard.click,
                 guide: heard.guide,
-            })
+                tempo: (!band.is_empty()).then(|| listen::tempo(&band, slow)),
+                key: (!harmony.is_empty()).then(|| listen::key(&harmony, slow)),
+            }))
         }
-        Err(Refused::Read(error)) => Reply::Problem(reading(&error)),
-        Err(Refused::Write(_)) => Reply::Problem("unwritable"),
-    }
+    })
 }
 
 /// Con los mismos nombres que usa la app.
-fn reading(error: &DecodeError) -> &'static str {
+fn reading(error: DecodeError) -> &'static str {
     match error {
         DecodeError::Unsupported => "unsupported",
         DecodeError::Damaged(_) => "damaged",

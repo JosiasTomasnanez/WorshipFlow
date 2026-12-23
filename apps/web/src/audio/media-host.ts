@@ -1,3 +1,4 @@
+import type { Heard } from "../song/heard";
 import {
   allocate,
   CAPACITY,
@@ -23,10 +24,14 @@ export interface OpenFile {
 interface MediaExports extends WebAssembly.Exports {
   memory: WebAssembly.Memory;
   order(count: number): number;
-  open(count: number): number;
+  open(count: number, anyway: number): number;
   step(): number;
   stem_failed(stem: number): number;
   render_demo(stem: number, short: number): number;
+  mail(bytes: number): number;
+  list(which: number, numbers: number): number;
+  list_length(which: number): number;
+  intake(): number;
 }
 
 export type MediaProblem = "unsupported" | "damaged" | "unreadable";
@@ -39,6 +44,28 @@ export class StemError extends Error {
   constructor(stem: number, problem: MediaProblem) {
     super(`pista ${stem}: ${problem}`);
     this.stem = stem;
+    this.problem = problem;
+  }
+}
+
+/** Lo que se le puede pedir al cargar una canción, y lo que contesta. */
+interface Intake {
+  families: { ask: { files: readonly string[]; song: string | null }; reply: (string | null)[] };
+  probe: { ask: object; reply: { rate: number; frames: number | null } };
+  keep: {
+    ask: { rate: number; guides: boolean };
+    reply: { frames: number; damaged: boolean; peak: number };
+  };
+  small: { ask: { guides: boolean }; reply: null };
+  piece: { ask: { from: number; frames: number }; reply: null };
+  listen: { ask: { rate: number; together: boolean }; reply: Heard };
+}
+
+export class IntakeError extends Error {
+  readonly problem: MediaProblem | "unwritable" | "unknown";
+
+  constructor(problem: IntakeError["problem"]) {
+    super(`carga: ${problem}`);
     this.problem = problem;
   }
 }
@@ -74,6 +101,8 @@ function inPlace({ control, audio, stems }: SharedBuffers): Delivery {
 export class MediaHost {
   /** Por qué no se pudo escribir la última vez, como lo dijo el navegador. */
   refusal: unknown = null;
+  /** Cuánto va del pedido que se está haciendo, de 0 a 1. */
+  onProgress: ((part: number) => void) | null = null;
   readonly #files: readonly OpenFile[];
   readonly #media: MediaExports;
 
@@ -84,15 +113,22 @@ export class MediaHost {
     delivery = inPlace(buffers),
   ) {
     this.#files = files;
-    const imports = { files: this.#storage(), rings: this.#rings(buffers, delivery) };
+    const imports = {
+      files: this.#storage(),
+      rings: this.#rings(buffers, delivery),
+      intake: { progress: (part: number) => this.onProgress?.(part) },
+    };
     this.#media = new WebAssembly.Instance(module, imports).exports as MediaExports;
   }
 
-  /** Abre todas las pistas para reproducirlas en ese orden, o como se grabaron. */
-  open(order: Int32Array = new Int32Array()) {
+  /**
+   * Abre todas las pistas para reproducirlas en ese orden, o como se grabaron. Con `anyway`, las que no
+   * sirvan van en silencio y se cuentan en `failedStems`.
+   */
+  open(order: Int32Array = new Int32Array(), anyway = false) {
     const at = this.#media.order(order.length);
     new Int32Array(this.#media.memory.buffer, at, order.length).set(order);
-    const result = this.#media.open(this.#files.length);
+    const result = this.#media.open(this.#files.length, Number(anyway));
     if (result > 0) {
       const problem = PROBLEMS[(result % 10) - 1] ?? "unreadable";
       throw new StemError(Math.floor(result / 10) - 1, problem);
@@ -113,6 +149,35 @@ export class MediaHost {
     const frames = this.#media.render_demo(stem, Number(short));
     if (frames === 0) throw new StemError(stem, "unreadable");
     return frames;
+  }
+
+  /** Lo que hace falta para cargar una canción. Los pedidos están en `crates/wf-wasm/media/src/intake.rs`. */
+  intake<Kind extends keyof Intake>(
+    type: Kind,
+    request: Intake[Kind]["ask"],
+    lists: readonly Float32Array[] = [],
+  ): Intake[Kind]["reply"] {
+    const { mail, list, intake, memory } = this.#media;
+    for (const [which, numbers] of lists.entries()) {
+      if (numbers.length === 0) continue;
+      const at = list(which, numbers.length);
+      new Float32Array(memory.buffer, at, numbers.length).set(numbers);
+    }
+    const text = new TextEncoder().encode(JSON.stringify({ type, ...request }));
+    const at = mail(text.length);
+    new Uint8Array(memory.buffer, at, text.length).set(text);
+    const length = intake();
+    // La memoria pudo haber crecido: la vista de antes ya no sirve.
+    const answer = new Uint8Array(memory.buffer, mail(0), length);
+    const reply = JSON.parse(new TextDecoder().decode(answer));
+    if (reply.problem) throw new IntakeError(reply.problem);
+    return reply[type] ?? null;
+  }
+
+  /** Lo que quedó calculado en una de las listas del último pedido. */
+  list(which: number): Float32Array<ArrayBuffer> {
+    const { list, list_length, memory } = this.#media;
+    return new Float32Array(memory.buffer, list(which, 0), list_length(which)).slice();
   }
 
   /** El archivo puede fallar en cualquier momento, y eso nunca puede cortar el resto. */

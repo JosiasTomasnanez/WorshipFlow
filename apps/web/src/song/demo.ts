@@ -40,11 +40,15 @@ export interface Stem {
 }
 
 export interface Song {
+  /** Con qué nombre se guarda lo que se arma con ella. */
+  id: string;
   title: string;
   credits: string;
   key: string;
   tempo: number;
   beatsPerBar: number;
+  /** El 4 de 3/4, o el 8 de 6/8. */
+  beatUnit: number;
   stems: readonly Stem[];
   sections: readonly Section[];
   timeline: Timeline;
@@ -97,11 +101,13 @@ export function demoSong(form: "full" | "short"): Song {
     (_, n): Beat => ({ frame: n * beat, downbeat: n % sheet.beatsPerBar === 0 }),
   );
   return {
+    id: sheet.title,
     title: sheet.title,
     credits: sheet.credits,
     key: sheet.key,
     tempo: sheet.tempo,
     beatsPerBar: sheet.beatsPerBar,
+    beatUnit: 4,
     stems: sheet.stems,
     sections,
     timeline: {

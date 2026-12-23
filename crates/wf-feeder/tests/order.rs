@@ -196,7 +196,6 @@ fn a_badly_built_order_never_stops_the_music() {
         Cut { at: 60_100, from: 5000 },
         Cut { at: 60_100, from: 70_000 },
         Cut { at: -40, from: 9 },
-        Cut { at: 30_000, from: -7 },
     ];
     let backwards = Range { start: 95_000, end: 70_000 };
     for ending in [0..0, 80_000..80_000, backwards, i64::MIN..i64::MAX] {
@@ -207,4 +206,15 @@ fn a_badly_built_order_never_stops_the_music() {
     // Hasta el primer corte va como se grabó, y pasado el final del archivo no hay nada.
     assert_eq!(sounds[..100_000], original[..100_000]);
     assert!(sounds[91_000 * 2..].iter().all(|sample| *sample == 0.0));
+}
+
+/// El primer compás puede empezar antes que los archivos, si se grabó a partir del tercer golpe.
+#[test]
+fn before_the_files_start_there_is_silence() {
+    let original = stem_audio(1, 1.0);
+    let late = Order::new(vec![Cut { at: 0, from: -7000 }], i64::MAX..i64::MAX);
+    let sounds = record(flac(&original), late, -500..60_000);
+    let (silence, music) = sounds.split_at(7500 * 2);
+    assert!(silence.iter().all(|sample| *sample == 0.0));
+    assert_eq!(music, &original[..music.len()]);
 }

@@ -69,11 +69,11 @@ export function TopBar(props: TopBarProps) {
             {spell(song.key, notation)}
           </span>
           <span className="flat:hidden desk:rounded-md desk:px-2 desk:py-1.5 desk:inset-ring desk:inset-ring-line">
-            {song.tempo}
+            {song.tempo.toLocaleString("es")}
             <span className="hidden @min-[10.5rem]:inline"> bpm</span>
           </span>
           <span className="hidden desk:inline desk:rounded-md desk:px-2 desk:py-1.5 desk:inset-ring desk:inset-ring-line">
-            {`${song.beatsPerBar}/4`}
+            {`${song.beatsPerBar}/${song.beatUnit}`}
           </span>
           <span className="desk:ml-2 desk:text-xl desk:text-ink">
             {minutes(seconds)}

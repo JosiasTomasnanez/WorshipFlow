@@ -120,6 +120,8 @@ export function arrange(song: Song, { parts, order }: Arrangement): Song {
   const source = recut(song, parts);
   if (order.length === 0 || same(order, recorded(source).order)) return source;
   const { timeline } = source;
+  // Dónde empieza la canción dentro de los archivos.
+  const base = timeline.cuts[0]?.from ?? 0;
   const sections: Section[] = [];
   const entries: Entry[] = [];
   const beats: Beat[] = [];
@@ -132,7 +134,7 @@ export function arrange(song: Song, { parts, order }: Arrangement): Song {
     // En cuadros enteros: con muchos tempos las marcas caen entre dos, y el error se iría sumando.
     const [start, end] = [Math.round(section.start), Math.round(section.end)];
     const early = sections.length > 0 ? pickup(source, section, sections.at(-1)) : at;
-    if (start !== next) cuts.push({ at: at - early, from: start - early });
+    if (start !== next) cuts.push({ at: at - early, from: base + start - early });
     for (const { frame, downbeat } of timeline.beats) {
       if (frame >= section.start && frame < section.end) {
         beats.push({ frame: at + Math.round(frame) - start, downbeat });
@@ -189,7 +191,7 @@ const DRAFT = "borrador";
 
 /** Se guarda por canción. Lo que no se entienda, o no sea de esta canción, es como no tener nada. */
 function read(key: string, song: Song): Arrangement | null {
-  const saved = recall(`${key} ${song.title}`) as Partial<Arrangement> | null;
+  const saved = recall(`${key} ${song.id}`) as Partial<Arrangement> | null;
   return saved && valid(song, saved) ? { parts: saved.parts, order: saved.order } : null;
 }
 
@@ -198,14 +200,14 @@ export const savedArrangement = (song: Song): Arrangement => read(KEY, song) ?? 
 /** Dice si se pudo guardar. */
 export function saveArrangement(song: Song, { parts, order }: Arrangement): boolean {
   const own = { parts, order };
-  return remember(`${KEY} ${song.title}`, sameArrangement(own, recorded(song)) ? null : own);
+  return remember(`${KEY} ${song.id}`, sameArrangement(own, recorded(song)) ? null : own);
 }
 
 /** Lo que se estaba armando si la app se cerró en el medio: un celu la cierra sin preguntar. */
 export const unfinished = (song: Song): Arrangement | null => read(DRAFT, song);
 
 export function keepUnfinished(song: Song, draft: Arrangement | null) {
-  remember(`${DRAFT} ${song.title}`, draft && { parts: draft.parts, order: draft.order });
+  remember(`${DRAFT} ${song.id}`, draft && { parts: draft.parts, order: draft.order });
 }
 
 function valid(song: Song, saved: Partial<Arrangement>): saved is Arrangement {

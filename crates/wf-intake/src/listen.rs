@@ -1,5 +1,5 @@
 //! Reconoce el tempo, el tono y lo que anuncia la voz guía. Lo sabe hacer LibreTracks: acá se elige qué
-//! darle a escuchar.
+//! darle a escuchar. Todo llega en un canal y ya achicado.
 
 use libretracks_analysis::{
     analyze_click, analyze_click_with_guide, analyze_guide, analyze_key, analyze_music_tempo,
@@ -10,37 +10,30 @@ pub use libretracks_analysis::{ClickAnalysis, GuideAnalysis, KeyAnalysis};
 /// Compás que se supone cuando nada lo dice.
 const BEATS_PER_BAR: u32 = 4;
 
-/// Lo que se saca de la pista del click, o de la voz guía.
+/// Lo que se saca de las pistas que orientan a los músicos.
 #[derive(Debug, Clone, Default)]
 pub struct Heard {
     pub click: Option<ClickAnalysis>,
     pub guide: Option<GuideAnalysis>,
 }
 
-/// Qué trae una pista de las que orientan a los músicos.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Role {
-    Click,
-    Guide,
-    /// El click y la voz en un mismo archivo.
-    Both,
+/// Escucha el click y la voz guía, si están. Un click sin acento no dice cuál es el uno: lo dice la voz,
+/// que anuncia cada parte justo antes.
+pub fn guides(click: &[f32], guide: &[f32], rate: u32) -> Heard {
+    let guide = (!guide.is_empty()).then(|| analyze_guide(guide, rate, &[], None));
+    let click = (!click.is_empty()).then(|| {
+        guide
+            .as_ref()
+            .and_then(|guide| analyze_click_with_guide(click, rate, BEATS_PER_BAR, false, guide))
+            .unwrap_or_else(|| analyze_click(click, rate, BEATS_PER_BAR))
+    });
+    Heard { click, guide }
 }
 
-/// Escucha una pista de click o de guía, en un canal y con todos sus cuadros.
-pub fn closely(whole: &[f32], rate: u32, role: Role) -> Heard {
-    match role {
-        Role::Click => {
-            Heard { click: Some(analyze_click(whole, rate, BEATS_PER_BAR)), guide: None }
-        }
-        Role::Guide => Heard { click: None, guide: Some(analyze_guide(whole, rate, &[], None)) },
-        Role::Both => {
-            let split = split_click_and_speech(whole, rate);
-            let guide = analyze_guide(&split.speech, rate, &[], None);
-            let click = analyze_click_with_guide(&split.click, rate, BEATS_PER_BAR, false, &guide)
-                .unwrap_or_else(|| analyze_click(&split.click, rate, BEATS_PER_BAR));
-            Heard { click: Some(click), guide: Some(guide) }
-        }
-    }
+/// Lo mismo, cuando el click y la voz vienen en un solo archivo.
+pub fn guides_together(both: &[f32], rate: u32) -> Heard {
+    let split = split_click_and_speech(both, rate);
+    guides(&split.click, &split.speech, rate)
 }
 
 /// El tempo de una canción sin click, por lo que toca la banda.

@@ -27,6 +27,8 @@ export interface PlayerOptions {
   timeline: Timeline;
   /** Nombre de cada pista en el almacenamiento del equipo. */
   files: readonly string[];
+  /** Tocar igual si alguna pista no se puede leer. Va en silencio, y queda en `unreadable`. */
+  anyway?: boolean | undefined;
 }
 
 /** Cuánto se espera a que una canción termine de cerrarse, en milisegundos. */
@@ -85,10 +87,12 @@ async function release(media: Media, buffers?: SharedBuffers) {
 }
 
 /** Pone al lector a llenar la memoria. Devuelve por dónde le va a hablar el motor, si hace falta. */
-async function read(media: Media, { files, timeline }: PlayerOptions, buffers: SharedBuffers) {
+async function read(media: Media, options: PlayerOptions, buffers: SharedBuffers) {
+  const { files, timeline, anyway = false } = options;
   const relay = apart(buffers) ? new MessageChannel() : null;
+  const order = encodeOrder(timeline);
   await media.ask(
-    { type: "play", files, order: encodeOrder(timeline), buffers, relay: relay?.port1 },
+    { type: "play", files, order, anyway, buffers, relay: relay?.port1 },
     relay ? [relay.port1] : [],
   );
   return relay?.port2;

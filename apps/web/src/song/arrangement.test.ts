@@ -272,7 +272,7 @@ describe("lo guardado", () => {
     const own = { parts: changed(VERSE, { name: "Estrofa", early: 1 }), order: [1, 2, 2] };
     expect(saveArrangement(song, own)).toBe(true);
     expect(savedArrangement(song)).toEqual(own);
-    const other = { ...song, title: "Otra" };
+    const other = { ...song, id: "Otra" };
     expect(savedArrangement(other)).toEqual(recorded(other));
     saveArrangement(song, recorded(song));
     expect(store.has(key)).toBe(false);
@@ -300,7 +300,7 @@ describe("lo guardado", () => {
     keepUnfinished(song, { ...half, chosen: 1, bar: 20 } as Arrangement);
     expect(unfinished(song)).toEqual(half);
     expect(savedArrangement(song)).toEqual(done);
-    expect(unfinished({ ...song, title: "Otra" })).toBeNull();
+    expect(unfinished({ ...song, id: "Otra" })).toBeNull();
     keepUnfinished(song, null);
     expect(unfinished(song)).toBeNull();
   });

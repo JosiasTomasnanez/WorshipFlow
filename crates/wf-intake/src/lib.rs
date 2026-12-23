@@ -19,8 +19,10 @@ use crate::resample::{Resampler, FINE, ROUGH};
 
 /// Puntos por segundo del dibujo de una pista.
 pub const OUTLINE_PER_SECOND: u32 = 20;
-/// Cuántas veces menos cuadros tiene la versión chica, para reconocer el tempo y el tono.
-pub const SMALLER: u32 = 4;
+/// Cuántas veces menos cuadros alcanzan para reconocer el tempo y el tono de lo que toca la banda.
+pub const FOR_MUSIC: u32 = 4;
+/// Y para el click y la voz guía, que tienen golpes y consonantes.
+pub const FOR_GUIDES: u32 = 3;
 
 /// Con 16 bits el ruido queda 96 dB abajo. Los otros 8 de un archivo de estudio ocupan el doble.
 const BITS: u32 = 16;
@@ -49,29 +51,27 @@ pub struct Kept {
     pub peak: f32,
     /// Qué tan fuerte suena cada pedacito.
     pub outline: Vec<f32>,
-    /// La pista en un canal y con menos cuadros.
+    /// La pista en un canal y con menos cuadros, para escucharla después.
     pub small: Vec<f32>,
-    /// La pista en un canal, con todos sus cuadros. Solo si se pidió.
-    pub whole: Vec<f32>,
 }
 
-/// Lee una pista entera y la guarda en `sink`. Con `closely` devuelve también todo su audio: hace falta
-/// para encontrar los golpes de un click. `progress` se entera de cuánto va, de 0 a 1.
+/// Lee una pista entera y la guarda en `sink`, a la frecuencia `rate`. La versión chica tiene `smaller`
+/// veces menos cuadros. `progress` se entera de cuánto va, de 0 a 1.
 pub fn keep(
     source: Arc<dyn Source>,
     sink: &mut dyn Sink,
     rate: u32,
-    closely: bool,
+    smaller: u32,
     progress: &mut dyn FnMut(f32),
 ) -> Result<Kept, Refused> {
     let mut reader = StemReader::open(source)?;
     // Casi todas las pistas de un solo micrófono vienen con dos canales iguales, y se nota recién al
     // leerlas. Se empieza como si fueran una, y si no lo son se empieza de nuevo.
-    if let Some(kept) = attempt(&mut reader, sink, rate, true, closely, progress)? {
+    if let Some(kept) = attempt(&mut reader, sink, rate, true, smaller, progress)? {
         return Ok(kept);
     }
     let mut reader = reader.reopen()?;
-    let kept = attempt(&mut reader, sink, rate, false, closely, progress)?;
+    let kept = attempt(&mut reader, sink, rate, false, smaller, progress)?;
     Ok(kept.unwrap_or_default())
 }
 
@@ -81,7 +81,7 @@ fn attempt(
     sink: &mut dyn Sink,
     rate: u32,
     mono: bool,
-    closely: bool,
+    smaller: u32,
     progress: &mut dyn FnMut(f32),
 ) -> Result<Option<Kept>, Refused> {
     let info = reader.info();
@@ -92,7 +92,7 @@ fn attempt(
         .map_err(Refused::Write)?;
     let mut change =
         (info.sample_rate != rate).then(|| Resampler::new(info.sample_rate, rate, 2, FINE));
-    let mut ears = Ears::new(rate, closely);
+    let mut ears = Ears::new(rate, smaller);
 
     let mut chunk = vec![0.0; info.sample_rate as usize * 2];
     let mut ready = Vec::new();
@@ -131,6 +131,28 @@ fn attempt(
     Ok(Some(Kept { mono, damaged: reader.damaged() || cut, ..ears.learned() }))
 }
 
+/// La versión chica de una pista ya guardada.
+pub fn small(source: Arc<dyn Source>, smaller: u32) -> Result<Vec<f32>, DecodeError> {
+    let mut reader = StemReader::open(source)?;
+    let mut ears = Ears::new(reader.info().sample_rate, smaller);
+    let mut chunk = vec![0.0; reader.info().sample_rate as usize * 2];
+    loop {
+        match reader.read(&mut chunk)? {
+            0 => return Ok(ears.learned().small),
+            got => ears.hear(&chunk[..got * 2]),
+        }
+    }
+}
+
+/// Un pedacito de una pista, en un canal: lo que dura una frase de la voz guía.
+pub fn piece(source: Arc<dyn Source>, from: u64, frames: usize) -> Result<Vec<f32>, DecodeError> {
+    let mut reader = StemReader::open(source)?;
+    reader.seek(from)?;
+    let mut both = vec![0.0; frames * 2];
+    let got = reader.read(&mut both)?;
+    Ok(both[..got * 2].chunks_exact(2).map(|frame| (frame[0] + frame[1]) / 2.0).collect())
+}
+
 /// Escucha mientras se guarda, sin quedarse con la canción entera en la memoria.
 struct Ears {
     window: usize,
@@ -138,19 +160,17 @@ struct Ears {
     power: f64,
     filled: usize,
     shrink: Resampler,
-    closely: bool,
     mono: Vec<f32>,
     kept: Kept,
 }
 
 impl Ears {
-    fn new(rate: u32, closely: bool) -> Self {
+    fn new(rate: u32, smaller: u32) -> Self {
         Self {
             window: (rate / OUTLINE_PER_SECOND) as usize,
             power: 0.0,
             filled: 0,
-            shrink: Resampler::new(rate, rate / SMALLER, 1, ROUGH),
-            closely,
+            shrink: Resampler::new(rate, rate / smaller.max(1), 1, ROUGH),
             mono: Vec::new(),
             kept: Kept::default(),
         }
@@ -171,9 +191,6 @@ impl Ears {
         }
         self.kept.frames += (samples.len() / 2) as u64;
         self.shrink.push(&self.mono, &mut self.kept.small);
-        if self.closely {
-            self.kept.whole.extend_from_slice(&self.mono);
-        }
     }
 
     fn point(&mut self) {

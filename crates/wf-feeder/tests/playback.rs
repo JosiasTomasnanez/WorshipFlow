@@ -196,6 +196,22 @@ fn a_file_that_cannot_be_opened_is_named() {
     assert_eq!(error, Some(2));
 }
 
+/// Un multitrack propio no se puede volver a generar: si un archivo se perdió, se toca con los demás.
+#[test]
+fn what_cannot_be_opened_is_left_in_silence() {
+    let original = stem_audio(1, 1.0);
+    let lost: Arc<dyn Source> = Arc::new(Vec::new());
+    let mut stage = Stage::new(vec![flac(&original)]);
+    stage.feeder = Feeder::open_what_works(vec![lost], Order::default());
+    stage.blocks(20, 2);
+    stage.engine.play(0);
+    stage.blocks(100, 1);
+    assert!(stage.feeder.stem_failed(0));
+    assert_eq!(stage.engine.status().phase, Phase::Playing);
+    assert_eq!(stage.engine.status().dropouts, 0);
+    assert_eq!(peak(&stage.block(1)), 0.0);
+}
+
 /// Los dos hilos a la vez y a velocidad real, como en vivo.
 #[test]
 fn two_real_threads_do_not_step_on_each_other() {

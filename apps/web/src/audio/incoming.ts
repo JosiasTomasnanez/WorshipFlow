@@ -1,0 +1,121 @@
+import type { OpenFile } from "./media-host";
+import { openFile, removeFile, storageError } from "./storage";
+
+/** Una pista para cargar: un archivo elegido, o el pedazo de un ZIP donde está. */
+export interface Incoming {
+  blob: Blob;
+  /** Si el ZIP la trae comprimida, cuánto ocupa abierta. */
+  unpacked: number | null;
+}
+
+/** Solo existe en un hilo aparte: lee sin tener que esperar una promesa. */
+declare const FileReaderSync: new () => { readAsArrayBuffer(blob: Blob): ArrayBuffer };
+
+/** Cada lectura le cuesta al navegador un viaje a otro proceso: conviene traer de a bastante. */
+const BLOCK = 1 << 20;
+
+/** Un archivo de la persona. No se copia entero a la memoria, porque puede ser enorme. */
+class Chosen implements OpenFile {
+  readonly #blob: Blob;
+  readonly #reader = new FileReaderSync();
+  #block = new Uint8Array(0);
+  #from = 0;
+
+  constructor(blob: Blob) {
+    this.#blob = blob;
+  }
+
+  getSize() {
+    return this.#blob.size;
+  }
+
+  read(to: Uint8Array, { at }: { at: number }): number {
+    let done = 0;
+    while (done < to.length && at + done < this.#blob.size) {
+      const wanted = at + done;
+      if (wanted < this.#from || wanted >= this.#from + this.#block.length) {
+        this.#from = wanted;
+        const piece = this.#blob.slice(wanted, wanted + BLOCK);
+        this.#block = new Uint8Array(this.#reader.readAsArrayBuffer(piece));
+        if (this.#block.length === 0) break;
+      }
+      const part = this.#block.subarray(wanted - this.#from).subarray(0, to.length - done);
+      to.set(part, done);
+      done += part.length;
+    }
+    return done;
+  }
+
+  write(): number {
+    throw new Error("los archivos de la persona no se tocan");
+  }
+
+  flush() {}
+  close() {}
+}
+
+/** El comienzo de un archivo comprimido: alcanza para saber qué es. */
+const HEAD = 1 << 18;
+
+export const TEMPORARY = "temporal-";
+
+/** Abre una pista nueva. Con `whole` en falso puede venir solo el principio. */
+export async function openIncoming(
+  { blob, unpacked }: Incoming,
+  { whole, near = "nueva" }: { whole: boolean; near?: string },
+): Promise<OpenFile> {
+  if (unpacked === null) return new Chosen(blob);
+  const plain = blob.stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  const reader = (plain as ReadableStream<Uint8Array<ArrayBuffer>>).getReader();
+  if (!whole) {
+    const parts: Uint8Array<ArrayBuffer>[] = [];
+    for (let size = 0; size < HEAD; ) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+      size += value.length;
+    }
+    reader.cancel().catch(() => {});
+    return new Chosen(new Blob(parts));
+  }
+
+  // Para leer una pista hay que poder ir y venir por el archivo, así que primero se la descomprime.
+  const name = `${TEMPORARY}${near}`;
+  const file = await openFile(name, true);
+  const close = () => {
+    file.close();
+    void removeFile(name);
+  };
+  let at = 0;
+  try {
+    for (;;) {
+      // Un ZIP cortado o dañado falla acá: lo que se llegó a sacar sirve igual, y va a figurar como roto.
+      const { done, value } = await reader.read().catch(() => ({ done: true, value: undefined }));
+      if (done || !value) break;
+      write(file, value, at);
+      at += value.length;
+    }
+  } catch (error) {
+    close();
+    throw storageError(error);
+  }
+  return { ...bound(file), close };
+}
+
+function write(file: OpenFile, bytes: Uint8Array, at: number) {
+  for (let done = 0; done < bytes.length; ) {
+    const written = file.write(bytes.subarray(done), { at: at + done });
+    // Con el equipo lleno, algunos navegadores no fallan: escriben de menos.
+    if (written <= 0) throw new DOMException("no entra", "QuotaExceededError");
+    done += written;
+  }
+}
+
+/** Los archivos del navegador solo aceptan sus funciones llamadas desde ellos mismos. */
+const bound = (file: OpenFile): OpenFile => ({
+  getSize: () => file.getSize(),
+  read: (to, options) => file.read(to, options),
+  write: (from, options) => file.write(from, options),
+  flush: () => file.flush(),
+  close: () => file.close(),
+});

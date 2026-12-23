@@ -9,7 +9,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { arrange, recorded } from "../song/arrangement";
 import { demoSong } from "../song/demo";
 import { EngineHost } from "./engine-host";
-import { MediaHost, type OpenFile, StemError } from "./media-host";
+import { IntakeError, MediaHost, type OpenFile, StemError } from "./media-host";
 import {
   allocate,
   audioBytes,
@@ -639,5 +639,95 @@ describe("cuando algo falla", () => {
     rig.blocks(50, 2);
     expect(rig.status()).toMatchObject({ dropouts: 1, position: (blocks + 50) * BLOCK - RUN_UP });
     expect(Math.min(...rig.blocks(400, 2))).toBeGreaterThan(0.1);
+  });
+});
+
+describe("cargar una canción nueva", () => {
+  /** Las pistas del himno, como si fueran archivos que alguien acaba de elegir. */
+  const chosen = new Map<number, MemoryFile>();
+  beforeAll(() => {
+    for (const stem of [click, bass, piano] as number[]) {
+      const file = new MemoryFile();
+      new MediaHost(mediaModule, [file]).renderDemo(stem, true);
+      chosen.set(stem, file);
+    }
+  });
+
+  const keep = (stem: number, guides = false, to = new MemoryFile()) => {
+    const host = new MediaHost(mediaModule, [chosen.get(stem) as MemoryFile, to]);
+    const told: number[] = [];
+    host.onProgress = (part) => told.push(part);
+    const reply = host.intake("keep", { rate: 48_000, guides });
+    return { ...reply, to, told, outline: host.list(0), small: host.list(1) };
+  };
+
+  it("lee cada pista entera y la guarda a la frecuencia de la canción", () => {
+    const { frames, damaged, peak, told, outline, small, to } = keep(piano as number);
+    const seconds = song.timeline.length / song.timeline.sampleRate;
+    expect(frames / 48_000).toBeCloseTo(seconds, 3);
+    expect([damaged, peak > 0.05]).toEqual([false, true]);
+    expect(outline.length).toBeCloseTo(seconds * 20, -1);
+    expect(small.length).toBeCloseTo((seconds * 48_000) / 4, -2);
+    // Avisa cuánto va, siempre para adelante.
+    expect(told.length).toBeGreaterThan(20);
+    expect(told).toEqual([...told].sort((a, b) => a - b));
+    expect(told.at(-1)).toBeCloseTo(1);
+
+    const again = new MediaHost(mediaModule, [to]);
+    expect(again.intake("probe", {})).toEqual({ rate: 48_000, frames });
+    again.intake("piece", { from: 24_000, frames: 4800 });
+    expect(again.list(1)).toHaveLength(4800);
+    again.intake("small", { guides: false });
+    expect(again.list(1).length).toBe(small.length);
+  });
+
+  it("reconoce qué es cada una, y el tempo y el tono al escucharlas", () => {
+    const host = new MediaHost(mediaModule, []);
+    const files = ["01 Click.wav", "02 Bajo.wav", "Órgano.m4a", "Pista 9.wav"];
+    expect(host.intake("families", { files, song: null })).toEqual(["click", "bass", "keys", null]);
+
+    const [ticks, low, high] = [click, bass, piano].map(
+      (stem, at) => keep(stem as number, at === 0).small,
+    );
+    const empty = new Float32Array();
+    const request = { rate: 48_000, together: false };
+    const heard = host.intake("listen", request, [ticks, empty, low, high] as Float32Array[]);
+    expect(heard.click?.segments).toHaveLength(1);
+    expect(heard.click?.segments[0]).toMatchObject({
+      bpm: song.tempo,
+      beatsPerBar: 4,
+      beatUnit: 4,
+    });
+    expect(heard.click?.segments[0]?.startSeconds).toBeCloseTo(0, 2);
+    expect(heard.guide).toBeNull();
+    expect(heard.key?.key).toBe("D");
+  });
+
+  it("dice por qué un archivo no sirve", () => {
+    const text = new MemoryFile();
+    text.bytes = new TextEncoder().encode("esto no es música ".repeat(500));
+    const host = new MediaHost(mediaModule, [text, new MemoryFile()]);
+    expect(() => host.intake("keep", { rate: 48_000, guides: false })).toThrow(IntakeError);
+    expect(() => host.intake("probe", {})).toThrow("unsupported");
+  });
+
+  it("si no entra en el equipo, deja dicho qué contestó el navegador", () => {
+    const full = new MemoryFile();
+    const refusal = new DOMException("lleno", "QuotaExceededError");
+    full.write = () => {
+      throw refusal;
+    };
+    const host = new MediaHost(mediaModule, [chosen.get(bass as number) as MemoryFile, full]);
+    expect(() => host.intake("keep", { rate: 44_100, guides: false })).toThrow("unwritable");
+    expect(host.refusal).toBe(refusal);
+  });
+
+  it("una canción se puede tocar aunque le falte una pista", () => {
+    const missing = new MemoryFile();
+    const files = [chosen.get(bass as number) as MemoryFile, missing];
+    const host = new MediaHost(mediaModule, files);
+    expect(() => host.open()).toThrow(StemError);
+    host.open(undefined, true);
+    expect(host.failedStems()).toEqual([1]);
   });
 });

@@ -7,8 +7,8 @@ use std::sync::{Arc, LazyLock};
 
 use wf_decode::StemReader;
 use wf_demo::{Demo, SAMPLE_RATE};
-use wf_intake::listen::{self, Role};
-use wf_intake::{keep, Kept, Refused, OUTLINE_PER_SECOND};
+use wf_intake::{keep, listen, piece, small, Kept, Refused};
+use wf_intake::{FOR_GUIDES, FOR_MUSIC, OUTLINE_PER_SECOND};
 
 const CLICK: usize = 0;
 const BASS: usize = 6;
@@ -59,7 +59,7 @@ fn convert(audio: &[u8], extension: &str, options: &[&str]) -> Vec<u8> {
 
 fn load(audio: Vec<u8>, rate: u32) -> (Kept, Vec<u8>) {
     let mut file = Vec::new();
-    let kept = keep(Arc::new(audio), &mut file, rate, false, &mut |_| ()).unwrap();
+    let kept = keep(Arc::new(audio), &mut file, rate, FOR_MUSIC, &mut |_| ()).unwrap();
     (kept, file)
 }
 
@@ -201,7 +201,7 @@ fn a_bad_piece_is_noticed_and_moves_nothing() {
 #[test]
 fn what_is_not_audio_is_refused() {
     for bytes in [vec![], b"hola".to_vec(), vec![7; 50_000], wav(&[], 2, 16, 44_100)] {
-        let refused = keep(Arc::new(bytes), &mut Vec::new(), SAMPLE_RATE, false, &mut |_| ());
+        let refused = keep(Arc::new(bytes), &mut Vec::new(), SAMPLE_RATE, FOR_MUSIC, &mut |_| ());
         assert!(matches!(refused, Err(Refused::Read(_))));
     }
 }
@@ -214,15 +214,19 @@ fn draws_what_it_hears() {
     let mut told = Vec::new();
     let mut file = Vec::new();
     let audio = Arc::new(wav(&samples, 2, 16, SAMPLE_RATE));
-    let kept = keep(audio, &mut file, SAMPLE_RATE, true, &mut |part| told.push(part)).unwrap();
+    let kept = keep(audio, &mut file, SAMPLE_RATE, FOR_MUSIC, &mut |part| told.push(part)).unwrap();
     assert_eq!(kept.outline.len(), OUTLINE_PER_SECOND as usize * 4);
     for (n, level) in kept.outline.iter().enumerate() {
         let expected =
             if n / OUTLINE_PER_SECOND as usize % 2 == 1 { 0.125_f32.sqrt() } else { 0.0 };
         assert!((level - expected).abs() < 1e-3, "{n}: {level}");
     }
-    assert_eq!(kept.whole.len(), second * 4);
     assert_eq!(kept.small.len(), second);
+    let saved = Arc::new(file);
+    assert_eq!(small(saved.clone(), FOR_MUSIC).unwrap(), kept.small);
+    let middle = piece(saved.clone(), second as u64 - 100, 300).unwrap();
+    assert!(middle[..100].iter().all(|x| *x == 0.0) && middle[100..].iter().all(|x| *x == 0.25));
+    assert_eq!(piece(saved, second as u64 * 4 - 10, 300).unwrap().len(), 10);
     assert!(told.is_sorted() && told.last() == Some(&1.0));
 
     let (silent, _) = load(wav(&vec![0.0; second], 1, 16, SAMPLE_RATE), SAMPLE_RATE);
@@ -232,12 +236,14 @@ fn draws_what_it_hears() {
 #[test]
 fn recognizes_the_example() {
     let click = wav(&DEMO.render(CLICK), 2, 16, SAMPLE_RATE);
-    let kept = keep(Arc::new(click), &mut Vec::new(), SAMPLE_RATE, true, &mut |_| ()).unwrap();
-    let heard = listen::closely(&kept.whole, SAMPLE_RATE, Role::Click).click.unwrap();
+    let kept =
+        keep(Arc::new(click), &mut Vec::new(), SAMPLE_RATE, FOR_GUIDES, &mut |_| ()).unwrap();
+    let heard = listen::guides(&kept.small, &[], SAMPLE_RATE / FOR_GUIDES);
     println!("{heard:?}");
-    assert!(heard.downbeat_known);
-    assert_eq!(heard.segments.len(), 1);
-    let segment = &heard.segments[0];
+    let click = heard.click.unwrap();
+    assert!(click.downbeat_known);
+    assert_eq!(click.segments.len(), 1);
+    let segment = &click.segments[0];
     assert_eq!((segment.bpm, segment.beats_per_bar, segment.beat_unit), (84.0, 4, 4));
     assert!(segment.start_seconds < 0.002, "{}", segment.start_seconds);
 
@@ -250,11 +256,11 @@ fn recognizes_the_example() {
         }
         sum
     };
-    let key = listen::key(&mix(&[BASS, 7, 8, PIANO, CHOIR]), SAMPLE_RATE / 4);
+    let key = listen::key(&mix(&[BASS, 7, 8, PIANO, CHOIR]), SAMPLE_RATE / FOR_MUSIC);
     println!("{key:?}");
     assert_eq!(key.key.as_deref(), Some("D"));
 
-    let tempo = listen::tempo(&mix(&[1, 2, 3, 4, BASS, PIANO]), SAMPLE_RATE / 4);
+    let tempo = listen::tempo(&mix(&[1, 2, 3, 4, BASS, PIANO]), SAMPLE_RATE / FOR_MUSIC);
     println!("{tempo:?}");
     let segment = &tempo.segments[0];
     assert!((segment.bpm - 84.0).abs() < 0.1, "{}", segment.bpm);
