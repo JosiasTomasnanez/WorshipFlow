@@ -30,12 +30,12 @@ describe("las filas del mapa", () => {
 
 describe("las tiras de la mezcla", () => {
   it("se reparten el lugar si entran todas", () => {
-    expect(stripWidth(700, 10)).toBeUndefined();
+    expect(stripWidth(700, 400, 10)).toBeUndefined();
   });
 
   it("si no, asoma una parte de la que sigue", () => {
     for (let room = 200; room < 1500; room += 7) {
-      const strip = stripWidth(room, 40) as number;
+      const strip = stripWidth(room, 400, 40) as number;
       expect(strip).toBeGreaterThanOrEqual(64);
       const seen = (room % (strip + 6)) / strip;
       expect(seen).toBeCloseTo(0.4, 5);
@@ -44,8 +44,10 @@ describe("las tiras de la mezcla", () => {
 
   it("con los botones al costado de la perilla, cada una necesita más ancho", () => {
     // Diez tiras de 64 entran en 700; de 76, no.
-    expect(stripWidth(700, 10, true)).toBeGreaterThanOrEqual(76);
-    expect(stripWidth(820, 10, true)).toBeUndefined();
+    expect(stripWidth(700, 303, 10)).toBeGreaterThanOrEqual(76);
+    expect(stripWidth(820, 303, 10)).toBeUndefined();
+    // En un celu chico acostado van de a dos.
+    expect(stripWidth(820, 159, 10)).toBeGreaterThanOrEqual(108);
   });
 });
 

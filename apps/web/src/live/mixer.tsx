@@ -6,7 +6,7 @@ import { Name } from "../ui/name";
 import { Segments } from "../ui/segments";
 import { TouchButton } from "../ui/touch-button";
 import { useSize } from "../ui/use-size";
-import { BESIDE, stripWidth } from "./layout";
+import { stripWidth } from "./layout";
 import {
   alone,
   type Channel,
@@ -38,7 +38,7 @@ export function Mixer({ mix, onChange, stage, unreadable }: MixerProps) {
   const own = mix.groups.filter((group) => group.stems.length === 0);
   const families = mix.groups.filter((group) => group.stems.length > 0);
   const channels = each ? [...own, ...mix.tracks] : mix.groups;
-  const room = stripWidth(width, channels.length, height < BESIDE);
+  const room = stripWidth(width, height, channels.length);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain p-2.5 scrollbar-none *:shrink-0 flat:gap-2 flat:p-2 tight:gap-2 tight:p-2 desk:gap-4 desk:p-4">
       <div className="flex gap-2">
@@ -214,15 +214,15 @@ interface StripProps {
   className: string;
 }
 
-/** De a dos arriba y abajo de la perilla. Si falta alto, los cuatro al costado. */
+/** De a dos arriba y abajo de la perilla. Si falta alto, los cuatro al costado: en fila o de a dos. */
 const LAMPS =
-  "grid h-8 grid-cols-2 gap-1.5 desk:h-9 beside:col-start-2 beside:h-auto! beside:grid-cols-1 beside:empty:hidden";
+  "grid h-8 grid-cols-2 gap-1.5 desk:h-9 beside:col-start-2 beside:h-auto! beside:grid-cols-1 beside:empty:hidden squat:grid-cols-2 squat:gap-1";
 
 function Strip(props: StripProps) {
   const { name, value, home, onLevel, levels, top, bottom, dim, className } = props;
   return (
     <div
-      className={`grid min-h-0 w-full grid-rows-[auto_minmax(0,1fr)_auto_auto_auto] gap-2 rounded-xl p-1.5 beside:grid-cols-[minmax(0,1fr)_1.75rem] beside:grid-rows-[minmax(0,1fr)_minmax(0,1fr)_auto] beside:gap-x-1 beside:p-1 desk:beside:grid-cols-[minmax(0,1fr)_2.25rem] ${className}`}
+      className={`grid min-h-0 w-full grid-rows-[auto_minmax(0,1fr)_auto_auto_auto] gap-2 rounded-xl p-1.5 beside:grid-cols-[minmax(0,1fr)_1.75rem] beside:grid-rows-[minmax(0,1fr)_minmax(0,1fr)_auto] beside:gap-x-1 beside:p-1 desk:beside:grid-cols-[minmax(0,1fr)_2.25rem] squat:grid-cols-[minmax(0,1fr)_3.75rem] squat:gap-y-1 ${className}`}
     >
       <div className={`${LAMPS} beside:row-start-1`}>{top}</div>
       <div

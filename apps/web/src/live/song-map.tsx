@@ -125,7 +125,7 @@ function Clip({ section, index, wide, low, narrow, ...map }: ClipProps) {
       aria-current={active ? "step" : undefined}
       style={wide ? { flexGrow: bars } : undefined}
       {...{ [slides ? "onTap" : "onPress"]: () => onPick?.(index) }}
-      className={`clip relative flex flex-col overflow-hidden rounded-[0.6875rem] text-left leading-[1.05]! font-semibold tracking-tight transition-colors ${shape} ${low ? "justify-center py-0.5" : "justify-between gap-1 py-[clamp(0.3125rem,0.7rem*var(--air),0.75rem)]"}`}
+      className={`clip relative flex flex-col overflow-hidden rounded-[0.6875rem] text-left leading-[1.05]! font-semibold tracking-tight transition-colors ${shape} ${low ? "justify-center py-0.5" : "justify-between gap-1 py-[clamp(0.3125rem,var(--row)*0.14,0.75rem)]"}`}
     >
       {/* Va por encima de la aguja, para que se lea aunque le pase por al lado. */}
       <span className="relative z-1 flex min-w-0 items-center gap-1.5">

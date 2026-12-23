@@ -7,6 +7,7 @@ const SIZES = [
   [360, 640],
   [360, 780],
   [402, 714],
+  [667, 331],
   [844, 390],
   [962, 529],
   [1024, 768],
@@ -54,6 +55,15 @@ const cut = (page: Page) =>
       names
         .filter((n) => n.scrollWidth > n.clientWidth || n.scrollHeight >= n.clientHeight * 1.3)
         .map((name) => name.textContent),
+    );
+
+/** Cuántas partes del mapa tienen lugar para su onda, pero no la muestran. */
+const bare = (map: Locator) =>
+  map
+    .getByRole("button")
+    .evaluateAll(
+      (parts) =>
+        parts.filter((part) => part.clientHeight >= 44 && !part.querySelector("path[d^=M]")).length,
     );
 
 /** Si la letra entra entera en su lugar, y si un poco más grande seguiría entrando. */
@@ -261,6 +271,13 @@ test("se corta una parte a mano y al tocar se puede ir ahí", async ({ page }) =
   await button(page, "Compás 17").click();
   await button(page, /^Cortar acá/).click();
   await button(page, "Nombre").click();
+  // Con el teclado abierto queda poco alto: se sigue viendo lo que se escribe.
+  const field = page.getByRole("textbox", { name: "Otro nombre" });
+  const { width, height } = page.viewportSize() ?? { width: 412, height: 839 };
+  await field.click();
+  await page.setViewportSize({ width, height: 480 });
+  await expect(field).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width, height });
   await page.getByRole("dialog").getByRole("button", { name: "Puente" }).click();
   await button(page, "Entra antes").click();
   const parts = page.getByRole("group", { name: "Partes grabadas" }).getByRole("button");
@@ -419,6 +436,7 @@ test("todo lo que se usa tocando entra en la pantalla, sin deslizar", async ({ p
     for (const view of ["Mezcla", "Pistas", "Pads", "Letra"]) {
       await button(page, view).click();
       await fits(views, map);
+      expect(await bare(map)).toBe(0);
       for (const name of [...names, "Terminar"]) {
         await expect(button(page, name)).toBeInViewport({ ratio: 1 });
       }

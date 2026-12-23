@@ -64,6 +64,9 @@ scripts/build-apk.sh        # necesita el SDK de Android; si no está, que lo ha
   una canción de veinte partes y nombres largos.
 - Los tamaños de pantalla son las variantes `flat`, `half`, `tight`, `tiny`, `low`, `tall` y `desk` de
   `styles.css`. Los altos son fijos: tocando, nada cambia de lugar.
+- Tiene que verse igual en un equipo que no se actualiza: Chrome 111 o Safari 16.4, de 2023. Antes de usar
+  algo nuevo de CSS, mirar desde cuándo existe. Con `E2E_CHROME=<ruta>` las pruebas corren en un Chrome
+  viejo, y el Android simulado ya trae uno.
 - Los nombres de partes y de pistas van con `ui/name.tsx`, que los achica o los parte para que se lean
   enteros. Los escribe cada equipo y pueden ser largos.
 - Un botón que se usa tocando es un `ui/touch-button.tsx`, que responde al apoyar el dedo. Salvo el

@@ -26,18 +26,19 @@ export function split(sizes: readonly number[], room: number): number[][] {
   return pack(high);
 }
 
-/** Con menos alto que esto, los botones de una tira van al costado de la perilla. Igual que `beside`. */
-export const BESIDE = 304;
-/** Lo más angosta que puede ser una tira, sola o con los botones al costado, y lo que hay entre una y otra. */
-const NARROWEST = 64;
-const NARROWEST_BESIDE = 76;
+/**
+ * Lo más angosta que puede ser una tira según el alto que tenga. Con poco, los botones van al costado de la
+ * perilla; con menos todavía, de a dos. Los altos son los de `beside` y `squat`, en `styles.css`.
+ */
+const narrowest = (height: number) => (height < 160 ? 108 : height < 304 ? 76 : 64);
+/** Lo que hay entre una tira y otra. */
 const GAP = 6;
 /** Cuánto asoma la primera que no entra: así se nota que hay más y que se puede deslizar. */
 const PEEK = 0.4;
 
 /** Ancho de cada tira, o nada si entran todas y se reparten el lugar. */
-export function stripWidth(room: number, strips: number, beside = false): number | undefined {
-  const least = beside ? NARROWEST_BESIDE : NARROWEST;
+export function stripWidth(room: number, height: number, strips: number): number | undefined {
+  const least = narrowest(height);
   if (strips * (least + GAP) - GAP <= room) return undefined;
   const whole = Math.max(1, Math.floor((room - PEEK * least) / (least + GAP)));
   return (room - whole * GAP) / (whole + PEEK);

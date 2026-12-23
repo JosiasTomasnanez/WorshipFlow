@@ -19,6 +19,13 @@ export function Sheet({ title, detail, onClose, letKeys = false, children }: She
     dialog.current?.showModal();
     // El foco va al panel entero: si no, Safari recuadra el botón de cerrar.
     dialog.current?.focus();
+    // Al abrirse el teclado queda poco alto: lo que se está escribiendo tiene que seguir a la vista.
+    const show = () => {
+      const field = document.activeElement;
+      if (field instanceof HTMLInputElement) field.scrollIntoView({ block: "center" });
+    };
+    addEventListener("resize", show);
+    return () => removeEventListener("resize", show);
   }, []);
   return (
     <dialog

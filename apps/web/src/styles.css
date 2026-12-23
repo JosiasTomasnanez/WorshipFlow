@@ -94,6 +94,11 @@
     outline-offset: 3px;
   }
 
+  /* Hasta hace poco los navegadores no estiraban lo que un botón tiene adentro: las ondas quedaban sin ancho. */
+  button {
+    align-items: normal;
+  }
+
   button:enabled,
   a {
     cursor: pointer;
@@ -128,6 +133,8 @@
 
 /* Una tira de la mezcla con poco alto: los botones van al costado. El número está en `live/layout.ts`. */
 @custom-variant beside (@container (height < 304px));
+/* Más baja todavía, y si da el ancho: de a dos, porque los cuatro en fila serían muy finitos para el dedo. */
+@custom-variant squat (@container (height < 160px) and (width >= 100px));
 
 @utility strip-box {
   display: flex;
@@ -263,8 +270,6 @@
 /* Cuantas más filas tiene el mapa, más bajas son. `--rows` lo pone `live/song-map.tsx`. */
 @utility map-rows {
   --row: clamp(var(--row-least), var(--rows-room) / var(--rows), var(--row-most));
-  /* Qué tan alta quedó, de 0 a 1: con más alto, más aire entre el nombre y el borde. */
-  --air: calc(var(--row) / 5rem);
   height: calc(var(--rows) * var(--row) + (var(--rows) - 1) * var(--gap));
 }
 
