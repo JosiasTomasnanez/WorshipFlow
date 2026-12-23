@@ -13,6 +13,7 @@ import {
 import { type ReactNode, useCallback, useState } from "react";
 import { BackLink } from "../ui/back-link";
 import { Button } from "../ui/button";
+import { shell } from "../ui/shell";
 import { StemMeters } from "../ui/stem-meters";
 import { useWakeLock } from "../ui/use-wake-lock";
 import { EarTest } from "./ear-test";
@@ -173,7 +174,8 @@ function Result({ results, player, amend, again }: ResultProps) {
 
   const share = async () => {
     try {
-      if (navigator.share) await navigator.share({ text });
+      if (shell) shell.share(text);
+      else if (navigator.share) await navigator.share({ text });
       else {
         await navigator.clipboard.writeText(text);
         setShared("copied");

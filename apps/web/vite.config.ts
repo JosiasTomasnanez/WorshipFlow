@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 export const alias = {
@@ -25,13 +25,34 @@ function publishedHeaders(): Record<string, string> {
 
 const headers = publishedHeaders();
 // Mientras se programa, Vite agrega código suelto en la página que la política no dejaría correr.
-const { "Content-Security-Policy": _, ...development } = headers;
+const { "Content-Security-Policy": policy = "", ...development } = headers;
 
-export default defineConfig({
+/**
+ * Adentro de la app de Android no hay un servidor que mande cabeceras: la política va en la página. Lo
+ * de `frame-ancestors` ahí no se puede, y tampoco hace falta.
+ */
+const withPolicy: Plugin = {
+  name: "politica-en-la-pagina",
+  transformIndexHtml: () => [
+    {
+      tag: "meta",
+      attrs: {
+        "http-equiv": "Content-Security-Policy",
+        content: policy.replace(/;\s*frame-ancestors[^;]*/, ""),
+      },
+      injectTo: "head-prepend",
+    },
+  ],
+};
+
+export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     tailwindcss(),
+    mode === "android" && withPolicy,
     VitePWA({
+      // La app de Android ya trae todo: no hay nada que guardar para cuando no haya internet.
+      disable: mode === "android",
       // La versión nueva se guarda y espera a que se cierre la app. Nunca se recarga sola: podría
       // ser en medio de una canción.
       registerType: "prompt",
@@ -63,4 +84,4 @@ export default defineConfig({
   preview: { headers },
   worker: { format: "es" },
   build: { target: ["chrome111", "safari16.4", "firefox128"] },
-});
+}));

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No pide permiso de internet: la app trae todo adentro y no puede mandar nada afuera. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.worshipflow">
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+
+  <!-- Las canciones ocupan mucho y se vuelven a cargar: no van a la copia de seguridad. -->
+  <application
+    android:allowBackup="false"
+    android:icon="@mipmap/icon"
+    android:label="WorshipFlow"
+    android:theme="@style/App">
+    <!-- `configChanges`: girar el celu, conectar un pedal o cambiar la letra del sistema no puede
+         volver a empezar la app en medio de una canción. -->
+    <activity
+      android:name=".Main"
+      android:configChanges="colorMode|density|fontScale|fontWeightAdjustment|grammaticalGender|keyboard|keyboardHidden|layoutDirection|locale|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode"
+      android:exported="true"
+      android:launchMode="singleTask"
+      android:windowSoftInputMode="adjustResize">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+    <service
+      android:name=".Sounding"
+      android:exported="false"
+      android:foregroundServiceType="mediaPlayback" />
+  </application>
+</manifest>

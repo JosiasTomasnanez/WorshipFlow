@@ -121,6 +121,65 @@ jobs:
             test-results/iphone/servidor.txt
           retention-days: 7
 
+  android:
+    name: App de Android
+    needs: interfaz
+    # Simular un celular lleva varios minutos: corre solo si se pide y con lo que llega a main.
+    if: contains(github.event.head_commit.message, '[android]') || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # La versión del instalador es la cantidad de cambios.
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: interfaz-${{ hashFiles('Cargo.lock', 'crates/**') }}
+          restore-keys: interfaz-
+      - run: npm ci
+      - run: npm run wasm
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;36.0.0" >/dev/null || true
+      - run: scripts/build-apk.sh
+        env:
+          VITE_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/tree/${{ github.sha }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: apps/android/build/worshipflow.apk
+          retention-days: 7
+      # Desde una sesión en la nube no siempre se pueden bajar archivos, pero sí leer el registro.
+      - name: Instalador en el registro
+        run: |
+          sha256sum apps/android/build/worshipflow.apk
+          echo "::group::instalador"
+          base64 -w 200 apps/android/build/worshipflow.apk
+          echo "::endgroup::"
+      # El emulador necesita la virtualización de la máquina.
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: scripts/test-android.sh
+      - name: Capturas en el registro
+        if: always()
+        run: |
+          for photo in test-results/android/*.png; do
+            [ -f "$photo" ] || continue
+            convert "$photo" -resize 900x900 -quality 55 captura.jpg
+            echo "::group::$(basename "$photo")"
+            base64 -w 200 captura.jpg
+            echo "::endgroup::"
+          done
+
   publicar:
     name: Publicar
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

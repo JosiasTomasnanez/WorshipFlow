@@ -18,8 +18,8 @@ interface TopBarProps {
   seconds: number;
   /** Una palabra al lado del título, por ejemplo para avisar que es una muestra. */
   note?: string | undefined;
-  /** Se puede volver al inicio. */
-  back: boolean;
+  /** Vuelve al inicio, si ahora se puede. */
+  onLeave: (() => void) | undefined;
   panel: Panel;
   onPanel: (panel: Panel) => void;
   /** Hay algo callado: conviene saberlo sin entrar a la mezcla. */
@@ -28,18 +28,19 @@ interface TopBarProps {
 }
 
 export function TopBar(props: TopBarProps) {
-  const { song, notation, seconds, note, back, panel, onPanel, hushed, onDetails } = props;
+  const { song, notation, seconds, note, onLeave, panel, onPanel, hushed, onDetails } = props;
   const length = (song.sections.at(-1)?.end ?? 0) / song.timeline.sampleRate;
   return (
     <header className="flex min-w-0 items-center gap-2 [grid-area:top] flat:flex-wrap flat:gap-y-1.5 desk:gap-4">
-      {back && (
-        <a
-          href="#inicio"
+      {onLeave && (
+        <button
+          type="button"
+          onClick={onLeave}
           aria-label="Volver al inicio"
           className="-mr-1 -ml-2.5 grid h-12 w-10 shrink-0 place-items-center rounded-xl flat:h-9"
         >
           <ArrowLeft aria-hidden className="size-5.5" />
-        </a>
+        </button>
       )}
       <div className="@container relative min-w-0 flex-1 flat:flex flat:min-h-9 flat:items-center flat:justify-between flat:gap-3 desk:flex desk:items-center desk:gap-4">
         <h1 className="min-w-0 text-xl leading-tight font-semibold tracking-tight flat:text-base desk:text-2xl">

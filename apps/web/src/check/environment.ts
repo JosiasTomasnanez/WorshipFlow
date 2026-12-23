@@ -1,3 +1,5 @@
+import { shell } from "../ui/shell";
+
 /** Qué puede hacer este equipo, antes de hacer sonar nada. */
 export interface Environment {
   /** Nombre para mostrar, como "iPhone, Safari 18.2". */
@@ -28,7 +30,9 @@ const SIMD = new Uint8Array([
 export async function inspect(): Promise<Environment> {
   const nav = navigator as Navigator & { standalone?: boolean };
   return {
-    device: deviceName(nav.userAgent, nav.maxTouchPoints),
+    device: [shell?.device(), deviceName(nav.userAgent, nav.maxTouchPoints)]
+      .filter(Boolean)
+      .join(", "),
     apple: isApple(nav.userAgent, nav.maxTouchPoints),
     essentials: {
       webAssembly: typeof WebAssembly === "object" && WebAssembly.validate(SIMD),
@@ -38,7 +42,8 @@ export async function inspect(): Promise<Environment> {
     sharedMemory: globalThis.crossOriginIsolated === true,
     wakeLock: "wakeLock" in nav,
     midi: "requestMIDIAccess" in nav,
-    installed: nav.standalone === true || matchMedia("(display-mode: standalone)").matches,
+    installed:
+      shell !== null || nav.standalone === true || matchMedia("(display-mode: standalone)").matches,
     persisted: (await attempt(() => nav.storage.persist())) ?? false,
     free: await freeSpace(),
     cores: nav.hardwareConcurrency ?? null,

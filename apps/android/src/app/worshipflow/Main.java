@@ -1,0 +1,171 @@
+package app.worshipflow;
+
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.media.AudioManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.util.Collections;
+
+/**
+ * La misma app web, adentro de un navegador propio. Todo sale de los archivos que trae el instalador:
+ * no necesita internet ni la primera vez.
+ */
+public final class Main extends Activity {
+  /** Android reserva este nombre para archivos de la app: ninguna página de internet lo puede usar. */
+  private static final String HOST = "appassets.androidplatform.net";
+
+  private WebView web;
+
+  /** Está sonando: «atrás» no hace nada. La página lo avisa desde otro hilo. */
+  private volatile boolean held;
+
+  @Override
+  protected void onCreate(Bundle state) {
+    super.onCreate(state);
+    // Los botones de volumen mueven el de la música aunque todavía no suene nada.
+    setVolumeControlStream(AudioManager.STREAM_MUSIC);
+    // Así se puede probar en un emulador la misma app que se instala, y no una parecida.
+    WebView.setWebContentsDebuggingEnabled(true);
+
+    web = new WebView(this);
+    web.setBackgroundColor(getColor(R.color.background));
+    web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+    web.setWebViewClient(new Pages());
+    web.addJavascriptInterface(new Shell(), "shell");
+    WebSettings settings = web.getSettings();
+    settings.setJavaScriptEnabled(true);
+    settings.setDomStorageEnabled(true);
+    settings.setMediaPlaybackRequiresUserGesture(false);
+    // La pantalla ya mide sus letras para que entren: agrandadas desde afuera quedarían cortadas.
+    settings.setTextZoom(100);
+    setContentView(web);
+    web.loadUrl("https://" + HOST + "/");
+  }
+
+  @Override
+  public void onBackPressed() {
+    if (held) return;
+    if (web.canGoBack()) web.goBack();
+    else moveTaskToBack(true);
+  }
+
+  @Override
+  protected void onDestroy() {
+    sounding(false);
+    web.destroy();
+    super.onDestroy();
+  }
+
+  private void sounding(boolean on) {
+    Intent service = new Intent(this, Sounding.class);
+    try {
+      if (on) startForegroundService(service);
+      else stopService(service);
+    } catch (IllegalStateException refused) {
+      // Desde el fondo no se puede empezar. Suena igual mientras la app esté a la vista.
+    }
+  }
+
+  private void open(Intent other) {
+    try {
+      startActivity(other);
+    } catch (ActivityNotFoundException none) {
+      // No hay con qué abrirlo, y no hay nada mejor para ofrecer.
+    }
+  }
+
+  private static boolean ours(Uri address) {
+    return HOST.equals(address.getHost());
+  }
+
+  private static WebResourceResponse file(String name, java.io.InputStream content) {
+    String type = "application/octet-stream";
+    String text = null;
+    switch (name.substring(name.lastIndexOf('.') + 1)) {
+      case "html": type = "text/html"; text = "utf-8"; break;
+      case "css": type = "text/css"; text = "utf-8"; break;
+      case "js": type = "text/javascript"; text = "utf-8"; break;
+      case "svg": type = "image/svg+xml"; break;
+      case "png": type = "image/png"; break;
+      case "wasm": type = "application/wasm"; break;
+      case "woff2": type = "font/woff2"; break;
+      default: break;
+    }
+    return new WebResourceResponse(type, text, content);
+  }
+
+  private final class Pages extends WebViewClient {
+    @Override
+    public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+      Uri address = request.getUrl();
+      if (!ours(address)) return null;
+      String path = address.getPath();
+      String name = path == null || path.equals("/") ? "index.html" : path.substring(1);
+      try {
+        return file(name, getAssets().open(name));
+      } catch (IOException missing) {
+        return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
+            Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+      }
+    }
+
+    @Override
+    public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+      if (ours(request.getUrl())) return false;
+      open(new Intent(Intent.ACTION_VIEW, request.getUrl()));
+      return true;
+    }
+
+    /** Página nueva: de lo que hubiera antes ya no suena nada. */
+    @Override
+    public void onPageStarted(WebView view, String address, Bitmap icon) {
+      held = false;
+      sounding(false);
+    }
+
+    /** El navegador se cerró, casi siempre por falta de memoria. Mejor empezar de nuevo que cerrarse. */
+    @Override
+    public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+      recreate();
+      return true;
+    }
+  }
+
+  /** Lo que la página le puede pedir al celular. Del otro lado está `apps/web/src/ui/shell.ts`. */
+  final class Shell {
+    @JavascriptInterface
+    public String device() {
+      return Build.MANUFACTURER + " " + Build.MODEL;
+    }
+
+    @JavascriptInterface
+    public void share(String text) {
+      Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain");
+      open(Intent.createChooser(send.putExtra(Intent.EXTRA_TEXT, text), null));
+    }
+
+    @JavascriptInterface
+    public void sounding(boolean on) {
+      Main.this.sounding(on);
+    }
+
+    @JavascriptInterface
+    public void hold(boolean on) {
+      held = on;
+    }
+  }
+}

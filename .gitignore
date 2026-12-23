@@ -5,6 +5,7 @@ dist/
 dist-maqueta/
 *.tsbuildinfo
 apps/web/src/audio/wasm/
+apps/android/build/
 .wrangler/
 
 # Resultados de pruebas
@@ -19,6 +20,8 @@ coverage/
 .dev.vars
 *.pem
 *.key
+*.keystore
+*.jks
 
 # Canciones: nunca van al repositorio. Las pruebas generan su propio audio.
 *.wav

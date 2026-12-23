@@ -85,7 +85,7 @@ export function LiveScreen({ song: recorded, load, note, home = false }: LiveScr
     if (next && JSON.stringify(next) !== JSON.stringify(view)) setSeen({ song, view: next });
   });
   useWakeLock(stage !== null);
-  useStayPut(home && (arranging || !stopped));
+  const leave = useStayPut(home && (arranging || view.mode !== "waiting"));
   useFreeKeys();
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -142,7 +142,7 @@ export function LiveScreen({ song: recorded, load, note, home = false }: LiveScr
               notation={notation}
               seconds={view.seconds}
               note={note}
-              back={home && stopped}
+              onLeave={home && stopped ? leave : undefined}
               panel={panel}
               onPanel={setPanel}
               hushed={hushed}
