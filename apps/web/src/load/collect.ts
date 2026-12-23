@@ -21,8 +21,11 @@ export interface Bundle {
 
 export interface Refused {
   name: string;
-  /** `packed` es un RAR o parecido: hay que abrirlo antes. `other` no es nada que se pueda usar. */
-  problem: ZipProblem | "packed" | "other";
+  /**
+   * `packed` es un RAR o parecido: hay que abrirlo antes. `other` no es nada que se pueda usar. `away` es
+   * que el equipo no lo pudo traer: suele estar en la nube, o lo movieron.
+   */
+  problem: ZipProblem | "packed" | "other" | "away";
 }
 
 export interface Collected {
@@ -75,8 +78,7 @@ export async function collect(chosen: readonly Chosen[]): Promise<Collected> {
     }
   };
 
-  for (const { path, file } of chosen) {
-    if (LITTER.test(path)) continue;
+  const sort = async ({ path, file }: Chosen) => {
     const kind = await kindOf(path, file);
     if (kind === "zip") await open(path, file, 1);
     else if (kind === "packed" || kind === "other")
@@ -85,6 +87,13 @@ export async function collect(chosen: readonly Chosen[]): Promise<Collected> {
       const [folder = ""] = path.includes("/") ? path.split("/") : [];
       add(`/${folder}`, folder, [{ path, source: { blob: file, unpacked: null } }]);
     }
+  };
+  for (const one of chosen) {
+    if (LITTER.test(one.path)) continue;
+    await sort(one).catch((error) => {
+      if (!(error instanceof DOMException)) throw error;
+      refused.push({ name: last(one.path), problem: "away" });
+    });
   }
   return { bundles: [...groups.values()].flatMap(songs).map(tidy), refused };
 }

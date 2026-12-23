@@ -7,7 +7,7 @@ import { ChannelStrip } from "./mixer";
 import type { Stage } from "./stage";
 
 /** Como se los nombra en la iglesia, desde Do. */
-const NOTES = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+export const NOTES = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 
 interface PadsProps {
   songKey: string;

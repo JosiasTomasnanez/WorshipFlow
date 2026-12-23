@@ -13,9 +13,10 @@ const VOICES: readonly [semitones: number, level: number][] = [
   [19, 0.25],
 ];
 
-/** "F#m" y "Gb" dan la misma nota: 6. */
-export function tonic(key: string): number {
-  const [, note = "C", accidental = ""] = /^([A-G])([#b]?)/.exec(key) ?? [];
+/** "F#m" y "Gb" dan la misma nota: 6. Si no se sabe el tono, ninguna: podría chocar con la canción. */
+export function tonic(key: string): number | null {
+  const [, note, accidental] = /^([A-G])([#b]?)/.exec(key) ?? [];
+  if (!note) return null;
   const shift = accidental === "#" ? 1 : accidental === "b" ? -1 : 0;
   return ((NOTES[note] ?? 0) + shift + 12) % 12;
 }

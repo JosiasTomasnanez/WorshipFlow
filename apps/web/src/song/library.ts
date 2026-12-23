@@ -48,8 +48,13 @@ async function read<T>(store: string, ask: (store: IDBObjectStore) => IDBRequest
   return answer(ask((await open()).transaction(store).objectStore(store)));
 }
 
+/** La última lista completa, mientras nada haya cambiado: con ella el inicio aparece ya entero. */
+let latest: readonly Recording[] | null = null;
+export const knownSongs = () => latest;
+
 /** Hasta que no está en el disco no se da por guardado: pueden cerrar la app enseguida. */
 async function write(change: (songs: IDBObjectStore, outlines: IDBObjectStore) => void) {
+  latest = null;
   const base = await open();
   const work = base.transaction([SONGS, OUTLINES], "readwrite", { durability: "strict" });
   change(work.objectStore(SONGS), work.objectStore(OUTLINES));
@@ -57,15 +62,19 @@ async function write(change: (songs: IDBObjectStore, outlines: IDBObjectStore) =
     work.oncomplete = () => resolve();
     work.onabort = () => reject(work.error);
   });
+  latest = null;
 }
 
 const byTitle = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
 
 /** Todas, por orden alfabético. */
-export const allSongs = async (): Promise<Recording[]> =>
-  (await read<Recording[]>(SONGS, (songs) => songs.getAll())).sort(
+export async function allSongs(): Promise<readonly Recording[]> {
+  const found = await read<Recording[]>(SONGS, (songs) => songs.getAll());
+  latest = found.sort(
     (one, other) => byTitle.compare(one.title, other.title) || one.added - other.added,
   );
+  return latest;
+}
 
 export const findSong = async (id: string): Promise<Recording | null> =>
   (await read<Recording | undefined>(SONGS, (songs) => songs.get(id))) ?? null;

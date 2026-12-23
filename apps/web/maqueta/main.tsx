@@ -60,6 +60,7 @@ createRoot(document.getElementById("root") as HTMLElement).render(
     saved={savedArrangement(song)}
     save={(arrangement) => saveArrangement(song, arrangement)}
     load={load}
+    remedy="Al volver a cargar la canción se arregla."
     note="Muestra"
   />,
 );

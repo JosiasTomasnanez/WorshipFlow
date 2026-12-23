@@ -1,0 +1,39 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { outlinesOf, saveSong } from "../song/library";
+import type { Outlines, Recording } from "../song/recording";
+
+/** Cambia algo de la canción. Lo que devuelva se guarda solo. */
+export type Edit = (change: (now: Recording, outlines: Outlines) => Recording) => void;
+
+/** Una canción mientras se la corrige: cada cambio queda guardado en el momento. */
+export function useRecording(loaded: Recording) {
+  const [recording, setRecording] = useState(loaded);
+  /** El dibujo de cada pista, para rehacer lo que dependa de él. `null` es que todavía no llegó. */
+  const [outlines, setOutlines] = useState<Outlines | null>(null);
+  const [unsaved, setUnsaved] = useState(false);
+  const latest = useRef(loaded);
+  const removed = useRef(false);
+
+  useEffect(() => {
+    outlinesOf(loaded.id).then(setOutlines, () => setOutlines([]));
+  }, [loaded.id]);
+
+  const edit: Edit = useCallback(
+    (change) => {
+      const next = change(latest.current, outlines ?? []);
+      // Lo que quedó escribiéndose cuando se la borró no la puede traer de vuelta.
+      if (next === latest.current || removed.current) return;
+      latest.current = next;
+      setRecording(next);
+      saveSong(next).then(
+        () => setUnsaved(false),
+        () => setUnsaved(true),
+      );
+    },
+    [outlines],
+  );
+  const forget = () => {
+    removed.current = true;
+  };
+  return { recording, outlines, unsaved, edit, forget };
+}

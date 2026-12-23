@@ -29,10 +29,12 @@ interface MixerProps {
   stage: Stage | null;
   /** Pistas que no se pudieron leer, enteras o en parte. */
   unreadable: readonly number[];
+  /** Cómo se arregla. */
+  remedy: string;
 }
 
 /** La consola: qué se escucha, cuánto y de qué lado. */
-export function Mixer({ mix, onChange, stage, unreadable }: MixerProps) {
+export function Mixer({ mix, onChange, stage, unreadable, remedy }: MixerProps) {
   const [each, setEach] = useState(false);
   const [list, { width, height }] = useSize<HTMLUListElement>();
   const own = mix.groups.filter((group) => group.stems.length === 0);
@@ -56,7 +58,7 @@ export function Mixer({ mix, onChange, stage, unreadable }: MixerProps) {
           />
         )}
       </div>
-      {unreadable.length > 0 && <Unreadable mix={mix} stems={unreadable} />}
+      {unreadable.length > 0 && <Unreadable mix={mix} stems={unreadable} remedy={remedy} />}
       {/* Más baja no se puede usar: si no entra, se desliza. */}
       <div className="flex min-h-27 flex-1 basis-0 gap-2">
         <ul
@@ -85,14 +87,18 @@ export function Mixer({ mix, onChange, stage, unreadable }: MixerProps) {
   );
 }
 
+interface UnreadableProps extends Pick<MixerProps, "mix" | "remedy"> {
+  stems: readonly number[];
+}
+
 /** El resto sigue sonando: alcanza con saber qué falta y que tiene arreglo. */
-function Unreadable({ mix, stems }: { mix: Mix; stems: readonly number[] }) {
+function Unreadable({ mix, stems, remedy }: UnreadableProps) {
   const missing = mix.tracks.filter((track) => track.stems.some((stem) => stems.includes(stem)));
   const names = missing.map(({ name }) => name).join(", ");
   return (
     <p data-tone="careful" role="alert" className="flex items-center gap-2 text-sm leading-tight">
       <TriangleAlert aria-hidden className="size-4 shrink-0 text-bright" />
-      {`${names}: no se pudo leer ${missing.length === 1 ? "entera" : "todo"}. Al volver a cargar la canción se arregla.`}
+      {`${names}: no se pudo leer ${missing.length === 1 ? "entera" : "todo"}. ${remedy}`}
     </p>
   );
 }

@@ -1,7 +1,7 @@
-import { type Arrangement, type Part, recut } from "./arrangement";
+import { type Arrangement, kindOf, LONGEST_NAME, type Part, recut } from "./arrangement";
 import type { Line, Song } from "./demo";
 import { barAt, bars, EARLY, mainTempo, pulse, type Span, type Tempo, trim } from "./grid";
-import { partsByEar, partsByVoice, type Spoken } from "./suggest";
+import { calledBy, partsByEar, partsByVoice, type Spoken } from "./suggest";
 
 /** Una pista guardada en el equipo. */
 export interface Track {
@@ -17,6 +17,16 @@ export interface Track {
   /** Llegó cortada o con un pedazo roto. */
   damaged: boolean;
 }
+
+/** Algo que venía con la canción y no quedó. */
+export interface LeftOut {
+  name: string;
+  /** No tiene nada grabado, es de un tipo que no se puede leer, o está todo dañado. */
+  reason: "silent" | "unsupported" | "unreadable";
+}
+
+/** Cuando no se encontró cómo se llama. */
+export const UNTITLED = "Sin título";
 
 /** De dónde salió el tempo. */
 export type TempoSource = "click" | "music" | "guess" | "hand";
@@ -37,6 +47,7 @@ export interface Recording extends Span {
   /** Entre qué segundos de los archivos suena la banda, y hasta cuándo queda algo sonando. */
   sound: { start: number; end: number; fades: number };
   tracks: readonly Track[];
+  left: readonly LeftOut[];
   tempo: readonly Tempo[];
   tempoSource: TempoSource;
   parts: readonly Part[];
@@ -281,14 +292,58 @@ export function retimed(
   };
 }
 
-/** Las partes que anuncia la voz, con los nombres que les pusieron. */
-export const named = (recording: Recording, spoken: readonly Spoken[]): Recording => ({
-  ...recording,
-  spoken,
-  parts: partsByVoice(spoken, recording.tempo, recording),
-  partsSource: "voice",
-  order: null,
-});
+/** Con otras pistas prendidas, o de otra familia, puede cambiar dónde empieza la banda y cómo se la dibuja. */
+export const retracked = (recording: Recording, tracks: readonly Track[], outlines: Outlines) =>
+  retimed({ ...recording, tracks, sound: soundOf(tracks, outlines) }, recording.tempo, outlines);
+
+/** Cómo se llama algo que dice la voz guía, todas las veces que lo dice. Vacío: no anuncia una parte. */
+export function named(recording: Recording, which: number, name: string): Recording {
+  const spoken = recording.spoken.map((one, index) => (index === which ? { ...one, name } : one));
+  const parts = partsByVoice(spoken, recording.tempo, recording);
+  const cuts = (list: readonly Part[]) => list.map(({ bar }) => bar).join();
+  return {
+    ...recording,
+    spoken,
+    parts,
+    partsSource: "voice",
+    // Si aparece o se va una parte, el orden hablaría de otras.
+    order: cuts(parts) === cuts(recording.parts) ? recording.order : null,
+  };
+}
+
+/** Les pone nombre a algunas partes, por su lugar. */
+export function renamed(recording: Recording, names: ReadonlyMap<number, string>): Recording {
+  if (recording.partsSource === "voice") {
+    const called = calledBy(recording.spoken);
+    const wanted = new Map<number, string>();
+    const agree = [...names].every(([part, name]) => {
+      const which = called.indexOf(recording.parts[part]?.name ?? "");
+      const known = wanted.get(which) ?? name;
+      wanted.set(which, name);
+      return which >= 0 && known === name;
+    });
+    // Si a lo que la voz dice igual le va el mismo nombre todas las veces, se la sigue a ella.
+    if (agree) {
+      return [...wanted].reduce((now, [which, name]) => named(now, which, name), recording);
+    }
+  }
+  const parts = recording.parts.map((part, index) => {
+    const name = names.get(index)?.slice(0, LONGEST_NAME);
+    return name && name !== part.name ? { ...part, name, kind: kindOf(name) } : part;
+  });
+  const changed = parts.some((part, index) => part !== recording.parts[index]);
+  return changed ? { ...recording, parts, partsSource: "hand" } : recording;
+}
+
+/** De qué compás a qué compás va una parte, contando desde el primero que se toca. */
+export const spanOf = (
+  { parts, bars }: Pick<Recording, "parts" | "bars">,
+  part: number,
+): [from: number, to: number] => [parts[part]?.bar ?? 0, parts[part + 1]?.bar ?? bars];
+
+/** En qué segundo de los archivos empieza un compás, contando desde el primero que se toca. */
+export const startOf = ({ tempo, first }: Pick<Recording, "tempo" | "first">, bar: number) =>
+  bars(tempo, first + bar, 1)[0]?.[0] ?? 0;
 
 /** Cómo quedó armada: por dónde se corta y en qué orden va. */
 export const arrangementOf = (recording: Recording): Arrangement => ({

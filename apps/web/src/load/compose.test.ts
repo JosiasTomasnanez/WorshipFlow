@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ClickAnalysis, Heard, HeardTempo } from "../song/heard";
-import { POINTS, pack, type Track } from "../song/recording";
-import { compose, type Ingredients, needsBand, switchedOn, told, UNTITLED } from "./compose";
+import { POINTS, pack, type Track, UNTITLED } from "../song/recording";
+import { compose, type Ingredients, needsBand, switchedOn, told } from "./compose";
 
 describe("lo que dicen los nombres", () => {
   it("el del ZIP vale más que los de adentro", () => {
@@ -59,6 +59,7 @@ const song = (heard: Partial<Heard>, news: Partial<Ingredients> = {}) =>
     label: { title: "Digno", credits: "Autor", key: null, bpm: null },
     sampleRate: RATE,
     tracks: switchedOn([track("click", "click"), track("bombo", "drums"), track("eg", "guitar")]),
+    left: [],
     outlines: [outline(0, 36), outline(4, 36), outline(20, 36)],
     heard: { ...nothing, ...heard },
     ...news,

@@ -64,8 +64,12 @@ interface SongSheetProps {
   song: Song;
   /** No va como se grabó. */
   arranged: boolean;
-  /** Cambiar las partes y el orden. Sin esto está sonando, y ahora no se puede. */
-  onArrange: (() => void) | undefined;
+  /** No suena nada. Cambiar algo es abrir la canción de nuevo, y con la música andando no se puede. */
+  quiet: boolean;
+  /** Cambiar las partes y el orden. */
+  onArrange: () => void;
+  /** Corregir una canción cargada por ustedes. */
+  onAdjust?: (() => void) | undefined;
   notation: Notation;
   onNotation: (notation: Notation) => void;
   /** Deja los volúmenes como vienen de fábrica. */
@@ -75,7 +79,8 @@ interface SongSheetProps {
 
 /** Los datos de la canción y cómo se maneja todo. No hace falta para tocar. */
 export function SongSheet(props: SongSheetProps) {
-  const { song, arranged, onArrange, notation, onNotation, onReset, onClose } = props;
+  const { song, arranged, quiet, onArrange, onAdjust, notation, onNotation } = props;
+  const { onReset, onClose } = props;
   const [reset, setReset] = useState(false);
   return (
     // El pedal sigue andando: mirar la ayuda no puede dejar a nadie sin manejar la canción.
@@ -87,16 +92,24 @@ export function SongSheet(props: SongSheetProps) {
               {`${arranged ? "Armado por ustedes" : "Como se grabó"}: ${song.sections.length} partes, ${minutes(lasting(song))}.`}
             </p>
             <Button
-              disabled={!onArrange}
+              disabled={!quiet}
               onClick={() => {
                 close();
-                onArrange?.();
+                onArrange();
               }}
               className="w-full min-h-12! text-base!"
             >
-              {onArrange ? "Cambiar el orden o las partes" : "Se cambia con la música en pausa"}
+              {quiet ? "Cambiar el orden o las partes" : "Se cambia con la música en pausa"}
             </Button>
           </Part>
+
+          {onAdjust && (
+            <Part title="Tempo, tono, letra y pistas">
+              <Button disabled={!quiet} onClick={onAdjust} className="w-full min-h-12! text-base!">
+                {quiet ? "Corregir la canción" : "Se corrige con la música en pausa"}
+              </Button>
+            </Part>
+          )}
 
           <Part title="Acordes">
             <Segments

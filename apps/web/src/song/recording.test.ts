@@ -60,6 +60,7 @@ const recording = (news: Partial<Recording> = {}): Recording => {
     sampleRate: RATE,
     sound,
     tracks,
+    left: [],
     tempo: [tempo],
     tempoSource: "click",
     ...span,

@@ -1,9 +1,12 @@
 import { useEffect, useRef } from "react";
 import { shell } from "./shell";
 
+/** Lo que se espera, en milisegundos, a que el navegador vuelva atrás. No avisa si no puede. */
+const NO_ANSWER = 300;
+
 /**
  * Mientras `active`, volver atrás o cerrar sin querer no saca de la pantalla ni corta la música.
- * Devuelve cómo salir a propósito.
+ * Devuelve cómo salir a propósito: a otra pantalla, o a la que estaba antes.
  */
 export function useStayPut(active: boolean) {
   const leaving = useRef(false);
@@ -32,8 +35,21 @@ export function useStayPut(active: boolean) {
       shell?.hold(false);
     };
   }, [active]);
-  return () => {
-    leaving.current = true;
-    location.hash = "#inicio";
+  return {
+    leave(to = "#inicio") {
+      leaving.current = true;
+      // La de más no tiene que quedar en el medio: con «atrás» se volvería a esta pantalla dos veces.
+      if (history.state?.held) location.replace(to);
+      else location.hash = to;
+    },
+    /** Si se entró directo no hay una de antes, y se va a `otherwise`. */
+    back(otherwise = "#inicio") {
+      leaving.current = true;
+      const here = location.href;
+      history.go(history.state?.held ? -2 : -1);
+      setTimeout(() => {
+        if (location.href === here) location.replace(otherwise);
+      }, NO_ANSWER);
+    },
   };
 }

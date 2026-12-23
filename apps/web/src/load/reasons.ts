@@ -1,0 +1,36 @@
+import { explain } from "../audio/explain";
+import { MediaError } from "../audio/media";
+import type { LeftOut } from "../song/recording";
+import type { Refused } from "./collect";
+import { NoRoom, NothingToPlay } from "./load-song";
+
+/** Qué pasó con un archivo que no se pudo usar, y qué se puede hacer. */
+export const REFUSED: Record<Refused["problem"], string> = {
+  cut: "Está incompleto: la descarga se cortó. Bajalo de nuevo.",
+  locked: "Tiene contraseña. Abrilo primero con ella y elegí las pistas que trae.",
+  strange: "Está comprimido de otra forma. Abrilo primero y elegí las pistas que trae.",
+  packed: "Es un RAR o algo parecido. Abrilo primero y elegí las pistas que trae.",
+  other: "No es un audio que se pueda leer. Sirven WAV, AIFF, FLAC, MP3 y M4A.",
+  away: "No se pudo leer. Si está en la nube, bajalo primero a este equipo.",
+};
+
+/** Por qué falta una pista en una canción que sí se cargó. */
+export const LEFT: Record<LeftOut["reason"], string> = {
+  silent: "está vacía",
+  unsupported: "es de un tipo que no se puede leer",
+  unreadable: "está dañada",
+};
+
+/** Por qué no se pudo cargar una canción. */
+export function unloaded(error: unknown): string {
+  if (error instanceof NothingToPlay) {
+    return "No se pudo leer ninguna pista. Si están en la nube, bajalas primero a este equipo.";
+  }
+  if (error instanceof NoRoom) {
+    return `No entra en este equipo: hacen falta unos ${error.needed} MB libres. Borrá algo y probá de nuevo.`;
+  }
+  if (error instanceof MediaError && error.problem === "full") {
+    return "Se llenó este equipo antes de terminar. Borrá algo y probá de nuevo.";
+  }
+  return explain(error);
+}

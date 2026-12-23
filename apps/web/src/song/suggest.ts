@@ -49,17 +49,24 @@ export function announcedBar(
 
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
-/** Las partes según lo que va anunciando la voz. Lo que todavía no tiene nombre va con una letra. */
+/** El nombre lo puso la app, porque todavía nadie le puso otro. */
+export const isUnnamed = (name: string) => /^Parte ([A-Z]|\d+)$/.test(name);
+
+/** Cómo se llama cada cosa que dice la voz. La letra no cambia mientras se les va poniendo nombre a las otras. */
+export const calledBy = (spoken: readonly Spoken[]) =>
+  spoken.map(({ name }, index) => name ?? `Parte ${LETTERS[index % LETTERS.length]}`);
+
+/** Las partes según lo que va anunciando la voz. */
 export function partsByVoice(
   spoken: readonly Spoken[],
   tempo: readonly Tempo[],
   { first, bars: total }: Span,
 ): Part[] {
-  let unnamed = 0;
+  const names = calledBy(spoken);
   const found = new Map<number, string>();
-  for (const { name, said } of spoken) {
-    if (name === "") continue;
-    const called = name ?? `Parte ${LETTERS[unnamed++ % LETTERS.length]}`;
+  for (const [which, { said }] of spoken.entries()) {
+    const called = names[which];
+    if (!called) continue;
     for (const phrase of said) {
       const bar = Math.max(0, announcedBar(tempo, phrase) - first);
       if (bar < total) found.set(bar, called);

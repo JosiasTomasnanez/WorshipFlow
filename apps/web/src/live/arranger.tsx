@@ -53,7 +53,7 @@ import { SongMap } from "./song-map";
 import type { Stage } from "./stage";
 import type { Loading } from "./use-stage";
 
-type Tab = "order" | "parts";
+export type Tab = "order" | "parts";
 
 const TABS = [
   { id: "order", name: "Orden", icon: ListOrdered },
@@ -73,6 +73,8 @@ interface ArrangerProps {
   song: Song;
   saved: Arrangement;
   save: SaveArrangement;
+  /** Por dónde se empieza. */
+  first?: Tab;
   notation: Notation;
   /** Lo que está sonando para probar, o listo para sonar. */
   stage: Stage | null;
@@ -95,8 +97,8 @@ type Question = "leave" | "unsaved";
  */
 export function Arranger(props: ArrangerProps) {
   const { song, saved, save, notation, stage, view, loading, problem } = props;
-  const { onTry, onCancel, onDone } = props;
-  const [tab, setTab] = useState<Tab>("order");
+  const { first = "order", onTry, onCancel, onDone } = props;
+  const [tab, setTab] = useState<Tab>(first);
   const [left] = useState(() => {
     const before = unfinished(song);
     return before && !sameArrangement(before, saved) ? before : null;

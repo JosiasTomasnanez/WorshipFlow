@@ -21,6 +21,7 @@ const own = (tempo: readonly Tempo[], bars: number, ...parts: number[]) =>
     sampleRate: RATE,
     sound: { start: 0, end: 1, fades: 1 },
     tracks: [],
+    left: [],
     tempo,
     tempoSource: "click",
     first: 0,

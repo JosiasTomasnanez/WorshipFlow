@@ -10,9 +10,9 @@ import {
   RotateCcw,
   Share2,
 } from "lucide-react";
-import { type ReactNode, useCallback, useState } from "react";
-import { BackLink } from "../ui/back-link";
+import { useCallback, useState } from "react";
 import { Button } from "../ui/button";
+import { PANEL, Page, Title } from "../ui/page";
 import { shell } from "../ui/shell";
 import { StemMeters } from "../ui/stem-meters";
 import { useWakeLock } from "../ui/use-wake-lock";
@@ -30,31 +30,9 @@ const ICONS: Record<Finding["level"], LucideIcon> = {
   tip: Lightbulb,
 };
 
-const Page = ({ tone, children }: { tone?: string; children: ReactNode }) => (
-  <main data-tone={tone} className="min-h-dvh bg-ground text-ink">
-    <div className="screen-pad mx-auto flex min-h-dvh max-w-3xl flex-col gap-6 flat:gap-3">
-      <BackLink />
-      {children}
-    </div>
-  </main>
-);
-
-/** Con `arrived`, quien la usa con la voz del celu se entera de que cambió la pantalla. */
-const Title = ({ children, arrived }: { children: ReactNode; arrived?: boolean }) => (
-  <h1
-    ref={(title) => {
-      if (arrived) title?.focus();
-    }}
-    tabIndex={-1}
-    className="text-4xl leading-[1.05] font-bold tracking-[-0.035em] text-balance outline-none sm:text-5xl flat:text-3xl"
-  >
-    {children}
-  </h1>
-);
-
 function Finds({ findings }: { findings: readonly Finding[] }) {
   return (
-    <ul className="grid gap-5 rounded-[1.125rem] bg-deep p-4 inset-ring inset-ring-line sm:p-6">
+    <ul className={`grid gap-5 ${PANEL}`}>
       {findings.map(({ level, title, advice }) => {
         const Icon = ICONS[level];
         return (
@@ -100,7 +78,7 @@ export function CheckScreen() {
           <Title>{titles[step]}</Title>
           <p className="mt-3 text-lg text-soft">{notes[step]}</p>
         </div>
-        <div className="rounded-[1.125rem] bg-deep p-4 inset-ring inset-ring-line sm:p-6">
+        <div className={PANEL}>
           <StemMeters
             stems={song.stems}
             level={(stem) =>

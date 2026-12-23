@@ -19,16 +19,23 @@ const USUAL = [
 ];
 
 interface PartNameProps {
+  /** Vacío si todavía no tiene. */
   name: string;
   onName: (name: string) => void;
+  /** Si puede no ser una parte, qué hacer entonces. */
+  onNone?: () => void;
   onClose: () => void;
 }
 
 /** Cómo se llama una parte. Con los nombres de siempre es un solo toque, y ya toma su color. */
-export function PartName({ name, onName, onClose }: PartNameProps) {
+export function PartName({ name, onName, onNone, onClose }: PartNameProps) {
   const [other, setOther] = useState(name);
   return (
-    <Sheet title="Nombre de la parte" detail={`Ahora se llama ${name}.`} onClose={onClose}>
+    <Sheet
+      title="Nombre de la parte"
+      {...(name && { detail: `Ahora se llama ${name}.` })}
+      onClose={onClose}
+    >
       {(close) => {
         const choose = (chosen: string) => {
           onName(chosen);
@@ -72,6 +79,17 @@ export function PartName({ name, onName, onClose }: PartNameProps) {
                 Listo
               </Button>
             </form>
+            {onNone && (
+              <Button
+                onClick={() => {
+                  onNone();
+                  close();
+                }}
+                className="w-full"
+              >
+                No es una parte
+              </Button>
+            )}
           </>
         );
       }}

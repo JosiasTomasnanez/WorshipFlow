@@ -210,6 +210,9 @@ export function keepUnfinished(song: Song, draft: Arrangement | null) {
   remember(`${DRAFT} ${song.id}`, draft && { parts: draft.parts, order: draft.order });
 }
 
+/** Lo que quedó a medio armar de una canción que ya no está. */
+export const forgetUnfinished = (id: string) => remember(`${DRAFT} ${id}`, null);
+
 function valid(song: Song, saved: Partial<Arrangement>): saved is Arrangement {
   const { parts, order } = saved;
   const some = (list: unknown): list is readonly unknown[] =>

@@ -229,7 +229,9 @@ export class Stage {
    * demás y se elige por dónde volver.
    */
   padOnly() {
-    const note = tonic(this.song.key);
+    const note = tonic(this.song.key) ?? this.#pad.note;
+    // Sin saber el tono no hay con qué quedarse, salvo que ya haya uno prendido a mano.
+    if (note === null) return;
     // Es lo único que va a quedar: tiene que oírse, y en este tono aunque se haya prendido otro a mano.
     this.#setLoud(true);
     if (this.#pad.note !== note) {

@@ -65,9 +65,11 @@ export function TopBar(props: TopBarProps) {
           </button>
         </h1>
         <p className="mt-1 flex items-center gap-x-2 overflow-hidden font-mono text-[0.8125rem] leading-none whitespace-nowrap text-soft flat:mt-0 flat:shrink-0 desk:mt-0 desk:shrink-0 desk:text-[0.9375rem]">
-          <span className="font-semibold text-ink desk:rounded-md desk:px-2 desk:py-1.5 desk:inset-ring desk:inset-ring-line">
-            {spell(song.key, notation)}
-          </span>
+          {song.key && (
+            <span className="font-semibold text-ink desk:rounded-md desk:px-2 desk:py-1.5 desk:inset-ring desk:inset-ring-line">
+              {spell(song.key, notation)}
+            </span>
+          )}
           <span className="flat:hidden desk:rounded-md desk:px-2 desk:py-1.5 desk:inset-ring desk:inset-ring-line">
             {song.tempo.toLocaleString("es")}
             <span className="hidden @min-[10.5rem]:inline"> bpm</span>

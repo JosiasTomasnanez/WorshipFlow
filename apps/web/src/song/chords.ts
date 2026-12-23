@@ -1,7 +1,12 @@
 import { parseLyricLine } from "@libretracks/chordChart";
+import { recall, remember } from "../ui/memory";
 
 /** Cómo se escriben los acordes: C D E, o Do Re Mi. */
 export type Notation = "letters" | "latin";
+
+const KEY = "acordes";
+export const savedNotation = (): Notation => (recall(KEY) === "latin" ? "latin" : "letters");
+export const saveNotation = (notation: Notation) => remember(KEY, notation);
 
 const LATIN: Record<string, string> = {
   C: "Do",

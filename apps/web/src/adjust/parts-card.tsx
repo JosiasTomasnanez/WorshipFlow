@@ -1,0 +1,113 @@
+import { Scissors } from "lucide-react";
+import { useState } from "react";
+import { PartName } from "../live/part-name";
+import { kindOf } from "../song/arrangement";
+import {
+  named,
+  type PartsSource,
+  type Recording,
+  renamed,
+  spanOf,
+  startOf,
+} from "../song/recording";
+import { calledBy, isUnnamed } from "../song/suggest";
+import { bars as countBars } from "../ui/time";
+import { Card, Hint, SMALL } from "./card";
+import { Hear } from "./hear";
+import type { Listen } from "./use-listen";
+import type { Edit } from "./use-recording";
+
+const SOURCES: Record<PartsSource, string> = {
+  voice:
+    "Las anuncia la voz guía. Escuchá qué dice cada vez y elegí el nombre: vale para todas las veces que lo dice.",
+  ear: "Se cortó donde entran y salen instrumentos. Escuchá cada una y ponele nombre. Si algún corte no quedó bien, movelo.",
+  hand: "Así las cortaron ustedes.",
+};
+
+interface PartsCardProps {
+  recording: Recording;
+  edit: Edit;
+  listen: Listen;
+}
+
+/** Las partes de la canción: cómo se llaman, y de ahí el color. */
+export function PartsCard({ recording, edit, listen }: PartsCardProps) {
+  const { id, parts, partsSource, spoken } = recording;
+  const [naming, setNaming] = useState<number | null>(null);
+  const byVoice = partsSource === "voice";
+  const names = byVoice ? calledBy(spoken) : parts.map(({ name }) => name);
+  const detail = (index: number) => {
+    if (!byVoice) {
+      const [from, to] = spanOf(recording, index);
+      return countBars(to - from);
+    }
+    const times = spoken[index]?.said.length ?? 0;
+    return times === 1 ? "una vez" : `${times} veces`;
+  };
+  const hear = (index: number, name: string) => {
+    const [phrase] = spoken[index]?.said ?? [];
+    if (byVoice && phrase) return listen.say(phrase, name);
+    listen.from(startOf(recording, parts[index]?.bar ?? 0), name);
+  };
+  const unnamed = names.filter(isUnnamed).length;
+  return (
+    <Card
+      title="Partes"
+      alert={
+        unnamed > 0
+          ? unnamed === 1
+            ? "A una parte le falta el nombre."
+            : `A ${unnamed} partes les falta el nombre.`
+          : undefined
+      }
+      aside={
+        <a href={`#partes/${id}`} className={`key inline-flex items-center gap-2 ${SMALL}`}>
+          <Scissors aria-hidden className="size-4.5" />
+          Cortar y ordenar
+        </a>
+      }
+    >
+      <Hint>{SOURCES[partsSource]}</Hint>
+      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+        {names.map((name, index) => {
+          const button = `parte ${index}`;
+          return (
+            // biome-ignore lint/suspicious/noArrayIndexKey: dos partes pueden llamarse igual.
+            <li key={index} className="flex gap-2">
+              <Hear
+                name={button}
+                label={name ? `Escuchar ${name}` : "Escuchar"}
+                listen={listen}
+                onPlay={() => hear(index, button)}
+              />
+              <button
+                type="button"
+                data-tone={name && kindOf(name)}
+                aria-haspopup="dialog"
+                onClick={() => setNaming(index)}
+                className="clip flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl px-3.5 text-left"
+              >
+                <span className={`truncate font-semibold ${name ? "" : "text-soft"}`}>
+                  {name || "No es una parte"}
+                </span>
+                <span className="shrink-0 text-sm opacity-75">{detail(index)}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {naming !== null && (
+        <PartName
+          name={isUnnamed(names[naming] ?? "") ? "" : (names[naming] ?? "")}
+          onName={(name) =>
+            edit((now) =>
+              byVoice ? named(now, naming, name) : renamed(now, new Map([[naming, name]])),
+            )
+          }
+          {...(byVoice && { onNone: () => edit((now) => named(now, naming, "")) })}
+          onClose={() => setNaming(null)}
+        />
+      )}
+    </Card>
+  );
+}

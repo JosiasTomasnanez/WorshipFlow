@@ -4,6 +4,7 @@ import type { ClickAnalysis, Heard } from "../song/heard";
 import {
   drawing,
   inTheBand,
+  type LeftOut,
   NO_TEMPO,
   type Outlines,
   type Recording,
@@ -11,11 +12,10 @@ import {
   suggested,
   type TempoSource,
   type Track,
+  UNTITLED,
 } from "../song/recording";
 import { announcements } from "../song/suggest";
 import { type Label, label, sharedTitle } from "./names";
-
-export const UNTITLED = "Sin título";
 
 /** Lo que dicen los nombres, empezando por el que más vale: el ZIP, la carpeta y las pistas. */
 export function told(name: string, paths: readonly string[]): Label {
@@ -69,13 +69,14 @@ export interface Ingredients {
   label: Label;
   sampleRate: number;
   tracks: readonly Track[];
+  left: readonly LeftOut[];
   outlines: Outlines;
   heard: Heard;
 }
 
 /** Arma la canción con lo que se leyó en los nombres y lo que se escuchó en las pistas. */
 export function compose(ingredients: Ingredients): Recording {
-  const { id, added, label, sampleRate, tracks, outlines, heard } = ingredients;
+  const { id, added, label, sampleRate, tracks, left, outlines, heard } = ingredients;
   const sound = soundOf(tracks, outlines);
   const clicked = usable(heard.click);
   const played = clicked ?? usable(heard.tempo);
@@ -96,6 +97,7 @@ export function compose(ingredients: Ingredients): Recording {
     sampleRate,
     sound,
     tracks,
+    left,
     tempo,
     tempoSource,
     ...span,

@@ -79,6 +79,11 @@
     height: 100%;
   }
 
+  /* Lo que el navegador trae a la vista no queda abajo de lo que está fijo arriba, ni de lo de abajo. */
+  html {
+    scroll-padding-block: 5.5rem 7.5rem;
+  }
+
   body {
     background: var(--color-ground);
     color: var(--color-ink);

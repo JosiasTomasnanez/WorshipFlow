@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Status } from "../audio/protocol";
 import { type Arrangement, arrange, sameArrangement, turn } from "../song/arrangement";
-import type { Notation } from "../song/chords";
+import { type Notation, savedNotation, saveNotation } from "../song/chords";
 import type { Section, Song } from "../song/demo";
 import { Button } from "../ui/button";
 import { Guard } from "../ui/guard";
-import { recall, remember } from "../ui/memory";
 import { useSteadyButtons } from "../ui/touch-button";
 import { useFrame } from "../ui/use-frame";
 import { useFreeKeys } from "../ui/use-free-keys";
@@ -43,7 +42,6 @@ const STILL: Status = {
 
 /** Otra vez la misma tecla vuelve a la letra. */
 const PANEL_KEYS: Record<string, Panel> = { m: "mix", p: "pads" };
-const NOTATION = "acordes";
 
 interface LiveScreenProps {
   /** La canción como se grabó. */
@@ -52,17 +50,24 @@ interface LiveScreenProps {
   saved: Arrangement;
   save: SaveArrangement;
   load: LoadDeck;
+  /** Cómo se arregla una pista que no se pudo leer. */
+  remedy: string;
   note?: string;
   /** Es una pantalla más de la app, y se puede volver al inicio. */
   home?: boolean;
+  /** Dónde se corrige la canción: el tempo, el tono, la letra. */
+  adjust?: string;
+  /** Se entró solo para armar las partes y el orden: al terminar, se vuelve a la pantalla de antes. */
+  arrangeOnly?: boolean;
 }
 
 /** El modo pianista: se lee de lejos y se maneja con un toque, sin dejar de tocar. */
 export function LiveScreen(props: LiveScreenProps) {
-  const { song: recorded, saved, save, load, note, home = false } = props;
+  const { song: recorded, saved, save, load, remedy, note, home = false } = props;
+  const { adjust, arrangeOnly = false } = props;
   const [arrangement, setArrangement] = useState<Arrangement>(saved);
   const arranged = useMemo(() => arrange(recorded, arrangement), [recorded, arrangement]);
-  const [arranging, setArranging] = useState(false);
+  const [arranging, setArranging] = useState(arrangeOnly);
   /** Mientras se la arma, la versión que se está escuchando. */
   const [trial, setTrial] = useState<Song | null>(null);
   const song = trial ?? arranged;
@@ -75,9 +80,7 @@ export function LiveScreen(props: LiveScreenProps) {
   );
   const [panel, setPanel] = useState<Panel>("chart");
   const [details, setDetails] = useState(false);
-  const [notation, setNotation] = useState<Notation>(() =>
-    recall(NOTATION) === "latin" ? "latin" : "letters",
-  );
+  const [notation, setNotation] = useState<Notation>(savedNotation);
   const stopped = view.mode === "waiting" || view.mode === "paused";
   const quiet = !loading && (stopped || view.mode === "padOnly") && !view.ending;
   const sounding = !view.asleep && (view.ending || !(stopped || view.mode === "padOnly"));
@@ -88,7 +91,7 @@ export function LiveScreen(props: LiveScreenProps) {
     if (next && JSON.stringify(next) !== JSON.stringify(view)) setSeen({ song, view: next });
   });
   useWakeLock(stage !== null || loading !== null);
-  const leave = useStayPut(home && (arranging || view.mode !== "waiting"));
+  const { leave, back: goBack } = useStayPut(home && (arranging || view.mode !== "waiting"));
   useFreeKeys();
   useSteadyButtons();
   useEffect(() => {
@@ -108,6 +111,7 @@ export function LiveScreen(props: LiveScreenProps) {
     return () => removeEventListener("keydown", onKey);
   }, [stage, details, arranging, sounding, view.asleep]);
   const back = () => {
+    if (arrangeOnly) return goBack(adjust);
     setArranging(false);
     setTrial(null);
   };
@@ -138,6 +142,7 @@ export function LiveScreen(props: LiveScreenProps) {
               song={recorded}
               saved={arrangement}
               save={save}
+              first={arrangeOnly ? "parts" : "order"}
               notation={notation}
               stage={stage}
               view={view}
@@ -162,7 +167,7 @@ export function LiveScreen(props: LiveScreenProps) {
                 seconds={view.seconds}
                 note={note}
                 home={home}
-                onLeave={stopped ? leave : undefined}
+                onLeave={stopped ? () => leave() : undefined}
                 panel={panel}
                 onPanel={setPanel}
                 mixAlert={
@@ -201,7 +206,13 @@ export function LiveScreen(props: LiveScreenProps) {
                   />
                 )}
                 {panel === "mix" && (
-                  <Mixer mix={mix} onChange={setMix} stage={stage} unreadable={view.unreadable} />
+                  <Mixer
+                    mix={mix}
+                    onChange={setMix}
+                    stage={stage}
+                    unreadable={view.unreadable}
+                    remedy={remedy}
+                  />
                 )}
                 {panel === "pads" && (
                   <Pads
@@ -234,12 +245,13 @@ export function LiveScreen(props: LiveScreenProps) {
           <SongSheet
             song={song}
             arranged={song !== recorded}
-            // Es abrir la canción de nuevo: nunca con algo sonando.
-            onArrange={quiet ? () => setArranging(true) : undefined}
+            quiet={quiet}
+            onArrange={() => setArranging(true)}
+            onAdjust={adjust ? () => leave(adjust) : undefined}
             notation={notation}
             onNotation={(next) => {
               setNotation(next);
-              remember(NOTATION, next);
+              saveNotation(next);
             }}
             onReset={() => setMix(resetLevels(mix, song))}
             onClose={() => setDetails(false)}

@@ -111,7 +111,7 @@ function Playing({ song, view, stage }: ActionsProps) {
         aria-pressed={lowered}
         onPress={() => stage.toggleBand()}
       />
-      <LiveButton icon={Waves} name="Solo pad" onPress={() => stage.padOnly()} />
+      <PadOnly song={song} view={view} stage={stage} />
       <LiveButton icon={Pause} name="Pausa" onPress={() => stage.pause()} />
       <LiveButton
         icon={Square}
@@ -120,6 +120,20 @@ function Playing({ song, view, stage }: ActionsProps) {
         onPress={() => stage.finish()}
       />
     </div>
+  );
+}
+
+/** De una canción cargada se puede no saber el tono: un pad en cualquier otro chocaría con ella. */
+function PadOnly({ song, view, stage }: ActionsProps) {
+  const lost = !song.key && view.pad === null;
+  return (
+    <LiveButton
+      icon={Waves}
+      name="Solo pad"
+      detail={lost ? "sin tono" : undefined}
+      disabled={lost}
+      onPress={() => stage.padOnly()}
+    />
   );
 }
 
@@ -173,7 +187,7 @@ function Resting({
         onPress={() => stage.rewind()}
       />
       {pad === null ? (
-        <LiveButton icon={Waves} name="Solo pad" onPress={() => stage.padOnly()} />
+        <PadOnly song={song} view={view} stage={stage} />
       ) : (
         <LiveButton icon={Power} name="Apagar el pad" onPress={() => stage.silencePad()} />
       )}

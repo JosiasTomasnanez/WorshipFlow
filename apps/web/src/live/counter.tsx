@@ -98,7 +98,7 @@ const Note = ({ children }: { children: string }) => (
  * El pulso, para verlo de reojo. El primer golpe del compás es blanco. Un 9/8 y un 12/8 van de a tres:
  * así se sienten, y doce luces no entran en un celu.
  */
-function Lights({ beatsPerBar, beat: now }: { beatsPerBar: number; beat: number }) {
+export function Lights({ beatsPerBar, beat: now }: { beatsPerBar: number; beat: number }) {
   const each = beatsPerBar > 6 && beatsPerBar % 3 === 0 ? 3 : 1;
   const beats = beatsPerBar / each;
   const current = Math.floor(now / each);

@@ -1,11 +1,10 @@
 import type { Incoming } from "../audio/incoming";
 import { TEMPORARY } from "../audio/incoming";
 import { Media, MediaError } from "../audio/media";
-import type { Problem } from "../audio/media.worker";
 import { keepFiles, removeFile, removeOthers } from "../audio/storage";
 import type { Heard } from "../song/heard";
 import { addSong, sweep, trackFile } from "../song/library";
-import { inTheBand, pack, type Recording, type Track } from "../song/recording";
+import { inTheBand, type LeftOut, pack, type Recording, type Track } from "../song/recording";
 import type { Bundle, Loose } from "./collect";
 import { compose, needsBand, switchedOn, told } from "./compose";
 import { trackNames } from "./names";
@@ -14,23 +13,16 @@ export interface TrackProgress {
   name: string;
   /** Cuánto va, de 0 a 1. */
   part: number;
+  /** Su dibujo, cuando ya está guardada. */
+  outline?: Uint8Array;
   /** Por qué no va a estar en la canción. */
-  left?: Reason;
+  left?: LeftOut["reason"];
 }
 
 export interface LoadProgress {
   title: string;
   step: "tracks" | "listening";
   tracks: readonly TrackProgress[];
-}
-
-/** `silent` es que no tiene nada grabado. */
-export type Reason = "silent" | Exclude<Problem, "busy" | "full" | "blocked">;
-
-export interface Loaded {
-  recording: Recording;
-  /** Lo que venía y no quedó. */
-  left: readonly { name: string; reason: Reason }[];
 }
 
 /** No quedó ninguna pista que sirva. */
@@ -53,6 +45,11 @@ interface LoadOptions {
 
 /** Más bajo que esto es ruido de una pista vacía. */
 const SILENCE = 0.001;
+const EMPTY = "vacía";
+const reasonOf = ({ message, problem }: MediaError): LeftOut["reason"] => {
+  if (message === EMPTY) return "silent";
+  return problem === "unsupported" ? "unsupported" : "unreadable";
+};
 /** Con esto no se puede seguir con ninguna pista. */
 const STOPPERS = new Set<unknown>(["full", "blocked", "busy"]);
 /** Entre lo que ocupa una canción sin comprimir y lo que ocupa guardada, por lo bajo. */
@@ -64,12 +61,12 @@ const GUIDES = new Set(["click", "guide"]);
  * Deja una canción lista para tocar. De a una: con la app abierta en dos ventanas, la segunda espera. Si
  * algo sale mal no queda nada a medias.
  */
-export const loadSong = (bundle: Bundle, options: LoadOptions = {}): Promise<Loaded> =>
+export const loadSong = (bundle: Bundle, options: LoadOptions = {}): Promise<Recording> =>
   navigator.locks.request("cargar", options.signal ? { signal: options.signal } : {}, () =>
     load(bundle, options),
   );
 
-async function load(bundle: Bundle, { onProgress, signal }: LoadOptions): Promise<Loaded> {
+async function load(bundle: Bundle, { onProgress, signal }: LoadOptions): Promise<Recording> {
   await removeOthers(TEMPORARY, () => false);
   await sweep();
   void keepFiles();
@@ -111,11 +108,12 @@ async function load(bundle: Bundle, { onProgress, signal }: LoadOptions): Promis
             if (part - before >= 0.01) change({ part });
           },
         );
-        if (result.peak < SILENCE) throw new MediaError("unknown", null, "silent");
-        const { damaged, outline, small } = result;
+        if (result.peak < SILENCE) throw new MediaError("unknown", null, EMPTY);
+        const { damaged, small } = result;
+        const outline = pack(result.outline);
         kept.set(index, {
           track: { id: `${index}`, file, name: names[index] as string, kind, damaged },
-          outline: pack(outline),
+          outline,
         });
         if (kind === "click") sums.click.add(small);
         if (kind === "guide") {
@@ -124,12 +122,11 @@ async function load(bundle: Bundle, { onProgress, signal }: LoadOptions): Promis
         }
         if (inTheBand({ kind })) sums.band.add(small);
         if (inTheBand({ kind }) && kind !== "drums") sums.harmony.add(small);
-        change({ part: 1 });
+        change({ part: 1, outline });
       } catch (error) {
         if (!(error instanceof MediaError) || STOPPERS.has(error.problem)) throw error;
         await removeFile(file);
-        const left = error.message === "silent" ? "silent" : (error.problem as Reason);
-        change({ part: 1, left });
+        change({ part: 1, left: reasonOf(error) });
       }
     });
 
@@ -154,11 +151,12 @@ async function load(bundle: Bundle, { onProgress, signal }: LoadOptions): Promis
       heard = { ...heard, tempo };
     }
     const added = Date.now();
-    const recording = compose({ id, added, label, sampleRate: rate, tracks, outlines, heard });
+    const left = progress.flatMap(({ name, left }) => (left ? [{ name, reason: left }] : []));
+    const about = { id, added, label, sampleRate: rate, tracks, left };
+    const recording = compose({ ...about, outlines, heard });
     signal?.throwIfAborted();
     await addSong(recording, outlines);
-    const left = progress.flatMap(({ name, left }) => (left ? [{ name, reason: left }] : []));
-    return { recording, left };
+    return recording;
   } catch (error) {
     team.stop();
     await removeOthers(trackFile(id, 0).replace(/0\.flac$/, ""), () => false);

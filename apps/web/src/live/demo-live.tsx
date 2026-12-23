@@ -54,6 +54,7 @@ export function DemoLive() {
       saved={savedArrangement(song)}
       save={(arrangement) => saveArrangement(song, arrangement)}
       load={load}
+      remedy="Al volver a cargar la canción se arregla."
       home
     />
   );

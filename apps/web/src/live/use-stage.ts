@@ -27,11 +27,15 @@ interface Sound {
   pad: Pad;
 }
 
-/** Abre la canción cuando se prende el sonido, y la vuelve a abrir si es otra. */
-export function useStage(song: Song, load: LoadDeck) {
+/**
+ * Abre la canción cuando se prende el sonido, y la vuelve a abrir si es otra. Con `fixed` se oye así, sin
+ * tocar la mezcla que tengan guardada.
+ */
+export function useStage(song: Song, load: LoadDeck, fixed?: Mix) {
   const [sound, setSound] = useState<Sound | null>(null);
   const [stage, setStage] = useState<Stage | null>(null);
-  const [mix, setMix] = useState<Mix>(() => savedMix(song));
+  const [own, setMix] = useState<Mix>(() => fixed ?? savedMix(song));
+  const mix = fixed ?? own;
   const [loading, setLoading] = useState<Loading | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const chosen = useRef(mix);
@@ -103,6 +107,10 @@ export function useStage(song: Song, load: LoadDeck) {
     },
     [stage, song],
   );
+
+  useEffect(() => {
+    if (fixed) stage?.setMix(fixed);
+  }, [stage, fixed]);
 
   // Al cambiar de canción, la anterior todavía está un instante.
   const ready = stage?.song === song ? stage : null;

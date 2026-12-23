@@ -153,6 +153,31 @@ export const metered = (
     return next;
   });
 
+/** Cuánto le puede errar al tempo alguien que marca con el dedo, y a un golpe, en partes de un golpe. */
+const LOOSE = 0.04;
+const OFF_BEAT = 0.3;
+
+/**
+ * Quien marca con el dedo sabe cuál es el pulso y dónde está el uno, pero no es exacto. Si lo que ya se
+ * midió va a ese pulso, al doble o a la mitad, vale lo medido, acomodado a lo que marcó. Si es otra cosa,
+ * no hay nada que aprovechar.
+ */
+export function agreed(hand: Tempo, measured: readonly Tempo[]): readonly Tempo[] | null {
+  const near = [measured, scaled(measured, 2), scaled(measured, 0.5)].find((tempos) => {
+    const here = tempos.findLast(({ start }) => start <= hand.start) ?? tempos[0];
+    return here && Math.abs(pulse(here) / pulse(hand) - 1) < LOOSE;
+  });
+  if (!near) return null;
+  const [beats = [], next = []] = bars(near, barAt(near, hand.start), 2);
+  const all = [...beats, ...next];
+  const distances = all.map((time) => Math.abs(time - hand.start));
+  const nearest = distances.indexOf(Math.min(...distances));
+  const placed = turned(near, nearest % beats.length);
+  const away = hand.start - (all[nearest] as number);
+  // Lo medido puede ir justo en los contratiempos: ahí manda el dedo.
+  return Math.abs(away) < OFF_BEAT * beatLength(hand) ? placed : nudged(placed, away);
+}
+
 /** Menos golpes que estos no alcanzan para saber el tempo. */
 export const FEWEST_TAPS = 8;
 
