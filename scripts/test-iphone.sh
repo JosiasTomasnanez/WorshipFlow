@@ -52,6 +52,12 @@ if curl --silent --output /dev/null http://localhost:4173/; then
   echo "El servidor sigue prendido: la prueba sin internet no serviría." >&2
   exit 1
 fi
-run sin-servidor -only-testing:SafariTests/Offline || failed=1
+run sin-servidor -only-testing:SafariTests/Offline || {
+  failed=1
+  echo "--- Lo que anotó Safari sobre la app guardada"
+  xcrun simctl spawn "$id" log show --last 8m --info --style compact --predicate \
+    'subsystem == "com.apple.WebKit" AND (category == "ServiceWorker" OR eventMessage CONTAINS "SWServer" OR eventMessage CONTAINS "ServiceWorker" OR eventMessage CONTAINS "SWRegistration" OR eventMessage CONTAINS "SWScript")' |
+    cut -c1-330 | tail -500 || true
+}
 [ "$failed" = 0 ] && echo "Pasó todo, también con el servidor apagado."
 exit "$failed"

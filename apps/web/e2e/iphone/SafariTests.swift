@@ -42,22 +42,24 @@ class PhoneTest: XCTestCase {
         }
     }
 
-    /// La abre desde su ícono, como cualquier otra app, y toca el principio de la canción.
-    func playInstalled() {
+    /// La abre desde su ícono, como cualquier otra app. Dice si apareció.
+    func openInstalled() -> Bool {
         if webApp.state != .notRunning { webApp.terminate() }
         XCUIDevice.shared.press(.home)
         let icon = springboard.icons["WorshipFlow"].firstMatch
         XCTAssertTrue(icon.waitForExistence(timeout: 20), "no está el ícono")
         for _ in 1...3 where !icon.isHittable { springboard.swipeLeft() }
-        photo("ícono")
         icon.tap()
-
         app = webApp
-        let entry = text("Modo pianista")
-        XCTAssertTrue(entry.waitForExistence(timeout: 30), "no abrió la app instalada")
+        return text("Modo pianista").waitForExistence(timeout: 30)
+    }
+
+    /// Además toca el principio de la canción.
+    func playInstalled() {
+        XCTAssertTrue(openInstalled(), "no abrió la app instalada")
         see("Ya funciona sin internet", within: 60)
         photo("instalada")
-        entry.tap()
+        text("Modo pianista").tap()
         tap("Cargar la canción")
         tap("Empezar", within: 120)
         see("Compás 2 de 4")
@@ -228,7 +230,15 @@ final class Online: PhoneTest {
 
 /// Con el servidor apagado: si algo no quedó guardado, no abre.
 final class Offline: PhoneTest {
+    /// Tiene que abrir siempre, no casi siempre.
     func testInstalled() {
+        var opened: [String] = []
+        for time in 1...6 {
+            opened.append(openInstalled() ? "sí" : "no")
+            if opened.last == "no" { photo("no abrió, vez \(time)") }
+        }
+        tell("Instalada, sin internet. ¿Abrió? \(opened.joined(separator: ", "))")
+        XCTAssertFalse(opened.contains("no"), "no siempre abre sin internet")
         playInstalled()
     }
 

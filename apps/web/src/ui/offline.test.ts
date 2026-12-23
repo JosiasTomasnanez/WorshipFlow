@@ -14,6 +14,7 @@ let page: EventTarget;
 let register: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
+  vi.useFakeTimers();
   vi.resetModules();
   vi.stubEnv("DEV", false);
   page = new EventTarget();
@@ -27,11 +28,12 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 
-const settle = () => new Promise((resolve) => setTimeout(resolve));
+const settle = () => vi.advanceTimersByTimeAsync(0);
 
 /** Abre la app, y deja que pida guardarse. */
 async function open() {
@@ -69,6 +71,29 @@ it("si se corta lo dice, y al volver internet se guarda sola", async () => {
   // Ya guardada no hay nada más que pedir.
   page.dispatchEvent(new Event("online"));
   expect(register).toHaveBeenCalledTimes(2);
+});
+
+it("si falla con internet insiste sola, cada vez más espaciado", async () => {
+  register.mockRejectedValue(new TypeError("no arrancó"));
+  const offline = await open();
+  const waits = [2, 8, 32, 128, 512, 1800, 1800];
+  for (const [n, seconds] of waits.entries()) {
+    await vi.advanceTimersByTimeAsync(seconds * 1000 - 1);
+    expect(register).toHaveBeenCalledTimes(n + 1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(register).toHaveBeenCalledTimes(n + 2);
+    expect(offline()).toBe("no");
+  }
+  // Volvió internet: no se queda esperando media hora.
+  page.dispatchEvent(new Event("online"));
+  await settle();
+  const worker = new FakeWorker();
+  register.mockResolvedValue({ active: null, installing: worker });
+  await vi.advanceTimersByTimeAsync(2000);
+  worker.become("activated");
+  expect(offline()).toBe("yes");
+  await vi.advanceTimersByTimeAsync(3_600_000);
+  expect(register).toHaveBeenCalledTimes(waits.length + 3);
 });
 
 it("con una versión guardada anda aunque no haya internet para buscar otra", async () => {

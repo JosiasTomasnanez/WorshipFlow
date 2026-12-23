@@ -14,6 +14,24 @@ const update = (next: Offline) => {
   for (const listener of listeners) listener();
 };
 
+/** Seguidas, desde la última vez que volvió internet. */
+let failures = 0;
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+const again = () => {
+  if (state === "no" && document.visibilityState === "visible") void save();
+};
+
+/**
+ * Vuelve a probar sola: en un equipo exigido, Safari a veces no la guarda a la primera. Cada vez espera
+ * más, porque si lo que falta es lugar sería bajarla entera una y otra vez.
+ */
+function fail() {
+  update("no");
+  clearTimeout(timer);
+  timer = setTimeout(again, 1000 * Math.min(2 * 4 ** failures++, 1800));
+}
+
 /**
  * Guarda la app en el equipo. Si la primera descarga se corta, el navegador la descarta sin decir nada:
  * hay que volver a pedirla, y avisar que todavía falta. Con una versión ya guardada solo busca la nueva.
@@ -26,24 +44,24 @@ async function save() {
     const worker = installing ?? waiting;
     const follow = () => {
       if (worker?.state === "activated") update("yes");
-      if (worker?.state === "redundant") update("no");
+      if (worker?.state === "redundant") fail();
     };
     worker?.addEventListener("statechange", follow);
     follow();
   } catch {
     // Sin internet, o en una ventana que no deja guardar.
-    update("no");
+    fail();
   }
 }
 
 if (!COMPLETE) {
-  const again = () => {
-    if (state === "no" && document.visibilityState === "visible") void save();
-  };
   // Recién cuando se terminó de abrir: primero que aparezca la pantalla.
   if (document.readyState === "complete") void save();
   else addEventListener("load", () => void save(), { once: true });
-  addEventListener("online", again);
+  addEventListener("online", () => {
+    failures = 0;
+    again();
+  });
   document.addEventListener("visibilitychange", again);
 }
 

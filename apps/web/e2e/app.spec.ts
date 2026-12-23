@@ -213,6 +213,14 @@ test("el modo pianista funciona entero sin internet", async ({ page, context }) 
   await expect(button(page, /^Empezar/)).toBeVisible({ timeout: 15_000 });
 });
 
+test("si se corta la primera descarga, se termina de guardar sola", async ({ page, context }) => {
+  // Solo la pide el que guarda la app: la pantalla no la necesita.
+  await context.route("**/agpl.txt*", (route) => route.abort(), { times: 1 });
+  await page.goto("/");
+  await expect(page.getByText("Falta guardarla")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Ya funciona sin internet")).toBeVisible({ timeout: 30_000 });
+});
+
 test("manda el click a la izquierda y la banda a la derecha", async ({ page }) => {
   await listen(page);
   await page.goto("/#pianista");

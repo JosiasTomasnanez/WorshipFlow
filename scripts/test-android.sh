@@ -14,6 +14,10 @@ mkdir -p "$ANDROID_AVD_HOME"
 
 yes 2>/dev/null | "$tools/sdkmanager" --install emulator platform-tools "$image" >instalacion.txt 2>&1 || true
 echo no | "$tools/avdmanager" --silent create avd --force --name prueba --package "$image" --device pixel_6
+# Viene con 6 GB para guardar cosas, y a la máquina de GitHub no siempre le sobran.
+config=$ANDROID_AVD_HOME/prueba.avd/config.ini
+sed -i '/^disk\.dataPartition\.size/d' "$config"
+echo "disk.dataPartition.size=3221225472" >>"$config"
 
 "$ANDROID_HOME/emulator/emulator" -avd prueba -no-window -no-audio -no-boot-anim -no-snapshot \
   -gpu swiftshader_indirect -memory 4096 >emulador.txt 2>&1 &
