@@ -60,10 +60,28 @@ const breathe = () =>
     channel.port2.postMessage(null);
   });
 
-async function openAll(names: readonly string[], create: boolean): Promise<OpenFile[]> {
+/** Ocupa el lugar de una pista que ya no está: así las demás siguen siendo las mismas. */
+const GONE: OpenFile = {
+  getSize: () => 0,
+  read: () => 0,
+  write: () => 0,
+  flush() {},
+  close() {},
+};
+
+/** Con `anyway`, la que falte no frena a las demás. */
+async function openAll(
+  names: readonly string[],
+  create: boolean,
+  anyway = false,
+): Promise<OpenFile[]> {
   const opened: OpenFile[] = [];
+  const instead = (error: unknown) => {
+    if (anyway && error instanceof StorageError && error.problem === "missing") return GONE;
+    throw error;
+  };
   try {
-    for (const name of names) opened.push(await openFile(name, create));
+    for (const name of names) opened.push(await openFile(name, create).catch(instead));
     return opened;
   } catch (error) {
     for (const file of opened) file.close();
@@ -124,12 +142,18 @@ async function handle(request: MediaRequest, id: number): Promise<unknown> {
       return;
     case "play": {
       close();
-      const { buffers, relay } = request;
-      const files = await openAll(request.files, false);
+      const { anyway, buffers, relay } = request;
+      const files = await openAll(request.files, false, anyway);
       try {
         const sender = relay && new Sender(relay, buffers);
         const host = new MediaHost(wasm, files, buffers, sender);
-        host.open(request.order, request.anyway);
+        host.open(request.order, anyway);
+        // Con todas mudas no hay nada que tocar.
+        const [first, ...others] = host.failedStems();
+        if (first !== undefined && others.length === files.length - 1) {
+          throw new StemError(first, "unreadable");
+        }
+        if (first !== undefined) tell({ news: "unreadable", stems: [first, ...others] });
         playing = { host, files, sender };
       } catch (error) {
         for (const file of files) file.close();
