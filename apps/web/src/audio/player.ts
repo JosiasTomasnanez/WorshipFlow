@@ -1,6 +1,8 @@
 import { Deck } from "./deck";
+import { download, within } from "./download";
 import type { EngineSetup } from "./engine-host";
 import { Media } from "./media";
+import type { MediaNews } from "./media.worker";
 import {
   allocate,
   audioBytes,
@@ -10,12 +12,13 @@ import {
   encodeOrder,
   LOWEST_MARGIN,
   type SharedBuffers,
+  started,
   type Timeline,
   words,
 } from "./protocol";
 import { apart, update } from "./relay";
 import wasmUrl from "./wasm/engine.wasm?url";
-import type { Message } from "./worklet";
+import type { Message, News } from "./worklet";
 import workletUrl from "./worklet?worker&url";
 
 export interface PlayerOptions {
@@ -28,6 +31,10 @@ export interface PlayerOptions {
 
 /** Cuánto se espera a que una canción termine de cerrarse, en milisegundos. */
 const PATIENCE = 1000;
+/** Y a que el motor dé la primera señal. Con todo bien tarda menos de una décima de segundo. */
+const FIRST_SIGNAL = 8000;
+/** Veces que se reemplaza al lector en un minuto. Si se sigue cayendo, no es mala suerte. */
+const SPARE_READERS = 3;
 
 /**
  * La memoria de audio de la última canción cerrada, para la próxima. El navegador puede tardar
@@ -44,6 +51,9 @@ function takeSpare(stems: number): ArrayBufferLike | undefined {
   return taken;
 }
 
+/** Cuando terminó de cerrarse la última canción: recién ahí sus archivos quedan libres. */
+export const settled = () => closing;
+
 const equipped = new WeakMap<AudioContext, Promise<void>>();
 
 /** Sin memoria compartida, la del audio la tiene el motor y a los demás les toca hablarle. */
@@ -56,7 +66,7 @@ const share = (stems: number, outputs: number) =>
 function equip(context: AudioContext): Promise<void> {
   const known = equipped.get(context);
   if (known) return known;
-  const added = context.audioWorklet.addModule(workletUrl);
+  const added = within(context.audioWorklet.addModule(workletUrl));
   equipped.set(context, added);
   added.catch(() => equipped.delete(context));
   return added;
@@ -74,25 +84,47 @@ async function release(media: Media, buffers?: SharedBuffers) {
   media.stop();
 }
 
+/** Pone al lector a llenar la memoria. Devuelve por dónde le va a hablar el motor, si hace falta. */
+async function read(media: Media, { files, timeline }: PlayerOptions, buffers: SharedBuffers) {
+  const relay = apart(buffers) ? new MessageChannel() : null;
+  await media.ask(
+    { type: "play", files, order: encodeOrder(timeline), buffers, relay: relay?.port1 },
+    relay ? [relay.port1] : [],
+  );
+  return relay?.port2;
+}
+
 /** Reproduce pistas guardadas en el equipo, con un hilo para leer y otro para sonar. */
 export class Player extends Deck {
   /** Lo que sale hacia los parlantes, por si hay que medirlo. */
   readonly output: AudioWorkletNode;
-  readonly #media: Media;
+  readonly #options: PlayerOptions;
   readonly #buffers: SharedBuffers;
   readonly #control: Int32Array;
+  #media: Media;
+  /** Cuándo hubo que reemplazar al lector. */
+  readonly #replaced: number[] = [];
+  #broken: unknown = null;
+  #closed = false;
 
   private constructor(
-    { context, timeline }: PlayerOptions,
+    options: PlayerOptions,
     output: AudioWorkletNode,
     media: Media,
     buffers: SharedBuffers,
   ) {
-    super(context, timeline, buffers);
+    super(options.context, options.timeline, buffers);
     this.output = output;
+    this.#options = options;
     this.#media = media;
     this.#buffers = buffers;
     this.#control = words(buffers);
+    output.onprocessorerror = () => this.#fail(new Error("el motor no arrancó"));
+    output.port.onmessage = ({ data }: MessageEvent<News>) => {
+      if (data === "dead") this.#fail(new Error("el motor se detuvo"));
+      else update(buffers, data);
+    };
+    media.onNews = (news) => this.#hear(news);
   }
 
   static async open(options: PlayerOptions): Promise<Player> {
@@ -101,17 +133,13 @@ export class Player extends Deck {
     let buffers: SharedBuffers | undefined;
     try {
       const [wasm] = await Promise.all([
-        fetch(wasmUrl).then((response) => response.arrayBuffer()),
+        download(wasmUrl, (response) => response.arrayBuffer()),
         equip(context),
         closing,
       ]);
       const outputs = Math.max(2, context.destination.channelCount);
       buffers = share(files.length, outputs);
-      const relay = apart(buffers) ? new MessageChannel() : null;
-      await media.ask(
-        { type: "play", files, order: encodeOrder(timeline), buffers, relay: relay?.port1 },
-        relay ? [relay.port1] : [],
-      );
+      const reader = await read(media, options, buffers);
       const setup: EngineSetup = { wasm, buffers, timeline };
       const output = new AudioWorkletNode(context, "worshipflow", {
         numberOfInputs: 0,
@@ -120,7 +148,13 @@ export class Player extends Deck {
       });
       output.connect(context.destination);
       const player = new Player(options, output, media, buffers);
-      if (relay) player.#listen(relay.port2);
+      player.#introduce(reader);
+      try {
+        await player.#firstSignal();
+      } catch (error) {
+        player.#leave();
+        throw error;
+      }
       return player;
     } catch (error) {
       closing = Promise.all([closing, release(media, buffers)]);
@@ -128,9 +162,9 @@ export class Player extends Deck {
     }
   }
 
-  /** Veces que hubo que levantar el motor de nuevo. */
+  /** Veces que hubo que levantar de nuevo el motor o el lector. */
   crashes(): number {
-    return this.#control[CRASHES] ?? 0;
+    return (this.#control[CRASHES] ?? 0) + this.#replaced.length;
   }
 
   /** Lo menos que hubo guardado desde la última consulta, en segundos. */
@@ -139,13 +173,8 @@ export class Player extends Deck {
     return lowest / this.timeline.sampleRate;
   }
 
-  failedStems(): Promise<number[]> {
-    return this.#media.ask({ type: "failedStems" });
-  }
-
   close() {
-    this.#post("close");
-    this.output.disconnect();
+    this.#leave();
     closing = Promise.all([closing, release(this.#media, this.#buffers)]);
   }
 
@@ -157,10 +186,61 @@ export class Player extends Deck {
     this.output.port.postMessage(message, handOver);
   }
 
-  /** Presenta al motor con el lector, y se entera por mensajes de en qué anda. */
-  #listen(reader: MessagePort) {
-    this.output.port.onmessage = ({ data }: MessageEvent<ArrayBuffer>) =>
-      update(this.#buffers, data);
-    this.#post(reader, [reader]);
+  /** Le dice al motor por dónde hablar con el lector, si no comparten memoria. */
+  #introduce(reader: MessagePort | undefined) {
+    if (reader) this.#post(reader, [reader]);
+  }
+
+  #leave() {
+    this.#closed = true;
+    this.#post("close");
+    this.output.disconnect();
+  }
+
+  /**
+   * Una canción está lista cuando el motor contesta, no antes: si no pudo arrancar, tocar «Empezar» no
+   * haría nada. Con el sonido frenado por el equipo no contesta, y está bien.
+   */
+  async #firstSignal() {
+    const until = performance.now() + FIRST_SIGNAL;
+    while (!this.#broken && this.context.state === "running" && !started(this.#buffers)) {
+      if (performance.now() > until) throw new Error("el motor no contesta");
+      await new Promise((resolve) => setTimeout(resolve, 15));
+    }
+    if (this.#broken) throw this.#broken;
+  }
+
+  #fail(error: unknown) {
+    if (this.#closed || this.#broken) return;
+    this.#broken = error;
+    this.onFail?.(error);
+  }
+
+  #hear(news: MediaNews) {
+    // Un lector nuevo empieza sin saber lo que le falló al anterior.
+    if (news.news === "unreadable") {
+      this.unreadable = [...new Set([...this.unreadable, ...news.stems])];
+    } else void this.#replaceReader(news.detail);
+  }
+
+  /** Hay unos segundos de audio guardado: si otro lector llega a tiempo, no se nota. */
+  async #replaceReader(detail: string) {
+    const now = performance.now();
+    if (this.#closed || this.#broken) return;
+    if (this.#replaced.filter((time) => now - time < 60_000).length >= SPARE_READERS) {
+      return this.#fail(new Error(`el lector se detuvo: ${detail}`));
+    }
+    this.#replaced.push(now);
+    this.#media.stop();
+    try {
+      const media = await Media.start();
+      this.#media = media;
+      media.onNews = (news) => this.#hear(news);
+      if (!this.#closed) this.#introduce(await read(media, this.#options, this.#buffers));
+      // Se cerró la canción mientras tanto.
+      if (this.#closed) media.stop();
+    } catch (error) {
+      this.#fail(error);
+    }
   }
 }

@@ -91,7 +91,7 @@ function playback({ steady, jumping, jumps, crashes, failedStems }: Measurements
   if (crashes > 0) {
     findings.push({
       level: "careful",
-      title: `El motor se reinició ${times(crashes, "vez", "veces")}`,
+      title: `El sonido se cayó y se levantó solo ${times(crashes, "vez", "veces")}`,
       advice:
         "Siguió sonando, pero no debería pasar. Compartí este resultado para que se pueda revisar.",
     });
@@ -168,6 +168,14 @@ function sound({ ears, locked, environment }: Measurements): Finding[] {
 
 function storage({ environment }: Measurements): Finding[] {
   const findings: Finding[] = [];
+  if (!environment.offline) {
+    findings.push({
+      level: "careful",
+      title: "Todavía no se puede usar sin internet",
+      advice:
+        "La app no terminó de guardarse en este equipo. Con conexión, dejá abierto el inicio hasta que diga que ya funciona sin internet.",
+    });
+  }
   const songs = environment.free === null ? null : Math.floor(environment.free / SONG_BYTES);
   if (songs !== null && songs < 15) {
     findings.push({

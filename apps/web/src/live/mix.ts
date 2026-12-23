@@ -90,6 +90,24 @@ export function freshMix(song: Song): Mix {
 /** El oído no es parejo: con el cuadrado, el medio del recorrido suena a la mitad. */
 const loudness = (level: number) => level ** 2;
 
+/**
+ * Los volúmenes como vienen de fábrica. Los lados quedan: se eligen una vez, según cómo está conectado
+ * el equipo, y cambiarlos tocando mandaría el click a la iglesia.
+ */
+export function resetLevels(mix: Mix, song: Song): Mix {
+  const { master, groups, tracks } = freshMix(song);
+  const keep = (fresh: readonly Channel[], from: readonly Channel[]) =>
+    fresh.map((one) => ({
+      ...one,
+      route: from.find((other) => other.id === one.id)?.route ?? one.route,
+    }));
+  return { master, groups: keep(groups, mix.groups), tracks: keep(tracks, mix.tracks) };
+}
+
+/** Hay algo que no se va a oír: conviene saberlo antes de tocar. */
+export const isHushed = ({ master, groups, tracks }: Mix) =>
+  master === 0 || [...groups, ...tracks].some((one) => one.muted || one.solo || one.level === 0);
+
 /** Qué le toca a cada cosa que suena, una vez sumado todo lo que la afecta. */
 export interface Levels {
   master: number;
@@ -102,18 +120,21 @@ export interface Output {
   route: Route;
 }
 
-export function levels({ master, groups, tracks }: Mix, stems: number): Levels {
+/** Con `rescue` el pad suena aunque esté callado en la mezcla: es lo único que queda. */
+export function levels({ master, groups, tracks }: Mix, stems: number, rescue = false): Levels {
   const alone = [...groups, ...tracks].some((one) => one.solo);
   const own = (id: string): Output => {
     const found = groups.find((group) => group.id === id) as Channel;
     const silent = found.muted || (alone && !found.solo && !isGuide(id));
     return { gain: silent ? 0 : loudness(found.level), route: found.route };
   };
+  const pad = own("pad");
+  // Va por otro camino que las pistas, así que la perilla general se le aplica acá.
+  const mixed = pad.gain * loudness(master);
   const result: Levels = {
     master: loudness(master),
     click: own("click"),
-    // Va por otro camino que las pistas, así que la perilla general se le aplica acá.
-    pad: { ...own("pad"), gain: own("pad").gain * loudness(master) },
+    pad: { ...pad, gain: rescue ? mixed || loudness(OWN_LEVEL) : mixed },
     stems: Array.from({ length: stems }, () => ({ gain: 0, route: STEREO })),
   };
   for (const track of tracks) {
@@ -127,6 +148,19 @@ export function levels({ master, groups, tracks }: Mix, stems: number): Levels {
     };
   }
   return result;
+}
+
+/** Cuánto se oye de un canal, contando lo que lo calla desde otro lado: su familia, o el solo de otro. */
+export type Heard = "all" | "some" | "none";
+
+export function heard({ click, pad, stems }: Levels, channel: Channel): Heard {
+  const own: Record<string, Output> = { click, pad };
+  const outputs = channel.stems.map((stem) => stems[stem]);
+  const quiet = (channel.id in own ? [own[channel.id]] : outputs).filter(
+    (one) => !one?.gain,
+  ).length;
+  if (quiet === 0) return "all";
+  return quiet < outputs.length ? "some" : "none";
 }
 
 export const sameRoute = (a: Route, b: Route) => a.left === b.left && a.right === b.right;
@@ -180,6 +214,20 @@ export const isArranged = (mix: Mix, route: (id: string) => Route) => {
     sameRoute(one.route, ([...wanted.groups, ...wanted.tracks][index] as Channel).route),
   );
 };
+
+/** Lo que más se usa con un solo cable: quien toca oye el click y la iglesia no. */
+const APART = (id: string): Route => (isGuide(id) ? LEFT : RIGHT);
+
+export const isClickApart = (mix: Mix) => isArranged(mix, APART);
+export const setClickApart = (mix: Mix, on: boolean) => arrange(mix, on ? APART : () => STEREO);
+
+/** Los que están solos: mientras haya uno, lo demás está callado. */
+export const alone = ({ groups, tracks }: Mix) => [...groups, ...tracks].filter((one) => one.solo);
+
+export function withoutSolo(mix: Mix): Mix {
+  const off = (one: Channel) => ({ ...one, solo: false });
+  return { ...mix, groups: mix.groups.map(off), tracks: mix.tracks.map(off) };
+}
 
 const KEY = "mezcla";
 

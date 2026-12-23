@@ -48,4 +48,18 @@ describe("los acordes", () => {
     ]);
     expect(plain("[G]fui a Je[D]sús")).toBe("fui a Jesús");
   });
+
+  it("los que van sueltos, o entre espacios, no se pierden", () => {
+    expect(words("[G][D]luz  y[A] ")).toEqual([
+      [
+        { chord: "G", text: "" },
+        { chord: "D", text: "luz " },
+      ],
+      [{ chord: null, text: " " }],
+      [
+        { chord: null, text: "y" },
+        { chord: "A", text: " " },
+      ],
+    ]);
+  });
 });

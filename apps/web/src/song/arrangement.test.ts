@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type Arrangement,
   arrange,
+  keepUnfinished,
   kindOf,
   LONGEST,
   measures,
@@ -11,8 +12,9 @@ import {
   saveArrangement,
   savedArrangement,
   turn,
+  unfinished,
 } from "./arrangement";
-import { demoSong, type Section, type Song } from "./demo";
+import { demoSong, lasting, type Section, type Song } from "./demo";
 
 const song = demoSong("full");
 const { parts } = recorded(song);
@@ -21,9 +23,10 @@ const BAR = BEAT * 4;
 const [INTRO, VERSE, CHORUS, ENDING] = [0, 1, 2, 7];
 const start = (part: number) => song.sections[part]?.start as number;
 const names = (sections: readonly Section[]) => sections.map((section) => section.name);
-/** Dónde empieza cada parte, según lo que se le dice al motor. */
-const starts = ({ timeline }: Song) => timeline.sections.map((section) => section.start);
-const earlies = ({ timeline }: Song) => timeline.sections.map((section) => section.early);
+/** Lo que sabe el motor de cada parte. La última marca no es una parte: dice dónde terminan. */
+const entries = ({ timeline }: Song) => timeline.sections.slice(0, -1);
+const starts = (song: Song) => entries(song).map((section) => section.start);
+const earlies = (song: Song) => entries(song).map((section) => section.early);
 const inOrder = (...order: number[]) => arrange(song, { parts, order });
 /** Las mismas partes, con el cambio que se pida en una. */
 const changed = (index: number, news: Partial<Part>) =>
@@ -123,10 +126,26 @@ describe("la voz que entra antes del compás", () => {
     expect(earlies(recut(song, early))).toEqual([0, 0, 2 * BEAT, 0, 0, 0, 0, 0]);
   });
 
-  it("la primera de todas no tiene dónde adelantarse", () => {
+  it("si es la primera de todas, se adelanta sobre la cuenta", () => {
     const first = arrange(song, { parts: early, order: [CHORUS, INTRO] });
-    expect(first.timeline.cuts[0]).toEqual({ at: 0, from: start(CHORUS) });
-    expect(earlies(first)).toEqual([0, 0]);
+    // La canción empieza dos golpes antes que su primer compás.
+    expect(first.timeline.cuts).toEqual([
+      { at: 0, from: start(CHORUS) - 2 * BEAT },
+      { at: 2 * BEAT + 8 * BAR, from: 0 },
+    ]);
+    expect(earlies(first)).toEqual([2 * BEAT, 0]);
+    expect(starts(first)).toEqual([2 * BEAT, 2 * BEAT + 8 * BAR]);
+    expect(first.timeline.beats[0]).toEqual({ frame: 2 * BEAT, downbeat: true });
+    expect(lasting(first)).toBeCloseTo((12 * BAR) / 44_100, 6);
+  });
+
+  it("la última parte termina en su compás, no cuando se apaga la grabación", () => {
+    const { timeline } = song;
+    expect(timeline.sections.at(-1)).toEqual({ start: 50 * BAR, early: 0 });
+    expect(timeline.length).toBeGreaterThan(50 * BAR);
+    const moved = arrange(song, { parts: early, order: [INTRO, ENDING] });
+    expect(moved.timeline.sections.at(-1)).toEqual({ start: 6 * BAR, early: 0 });
+    expect(recut(song, early).timeline.sections.at(-1)).toEqual({ start: 50 * BAR, early: 0 });
   });
 
   it("no tapa entera la parte de antes", () => {
@@ -205,7 +224,14 @@ describe("cortar la grabación en otras partes", () => {
       Intro: "intro",
       Final: "ending",
       Tag: "ending",
+      Coda: "ending",
+      Refrán: "chorus",
+      "2do verso": "verse",
+      "Último coro": "chorus",
+      "Coro 2 y final": "chorus",
+      "Intro del puente": "intro",
       Espontáneo: "interlude",
+      Finalmente: "interlude",
     };
     for (const [name, kind] of Object.entries(kinds))
       expect([name, kindOf(name)]).toEqual([name, kind]);
@@ -238,17 +264,45 @@ describe("lo guardado", () => {
     vi.stubGlobal("localStorage", {
       getItem: (name: string) => store.get(name) ?? null,
       setItem: (name: string, value: string) => store.set(name, value),
+      removeItem: (name: string) => store.delete(name),
     });
   });
 
   it("vuelve igual, y es de cada canción", () => {
     const own = { parts: changed(VERSE, { name: "Estrofa", early: 1 }), order: [1, 2, 2] };
-    saveArrangement(song, own);
+    expect(saveArrangement(song, own)).toBe(true);
     expect(savedArrangement(song)).toEqual(own);
     const other = { ...song, title: "Otra" };
     expect(savedArrangement(other)).toEqual(recorded(other));
     saveArrangement(song, recorded(song));
-    expect(store.get(key)).toBe("null");
+    expect(store.has(key)).toBe(false);
+  });
+
+  it("avisa si el equipo no pudo guardarlo", () => {
+    vi.stubGlobal("localStorage", {
+      getItem: () => null,
+      setItem: () => {
+        throw new DOMException("lleno", "QuotaExceededError");
+      },
+      removeItem: () => {},
+    });
+    expect(saveArrangement(song, { parts, order: [2, 1] })).toBe(false);
+  });
+
+  it("lo que quedó a medias vuelve, sin pisar lo guardado", () => {
+    const [done, half] = [
+      { parts, order: [0, 1, 2] },
+      { parts, order: [2, 1] },
+    ];
+    expect(unfinished(song)).toBeNull();
+    saveArrangement(song, done);
+    // El borrador trae además qué estaba elegido: eso no se guarda.
+    keepUnfinished(song, { ...half, chosen: 1, bar: 20 } as Arrangement);
+    expect(unfinished(song)).toEqual(half);
+    expect(savedArrangement(song)).toEqual(done);
+    expect(unfinished({ ...song, title: "Otra" })).toBeNull();
+    keepUnfinished(song, null);
+    expect(unfinished(song)).toBeNull();
   });
 
   it("si no sirve, es como se grabó", () => {

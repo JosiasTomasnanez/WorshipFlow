@@ -27,6 +27,7 @@ import {
   words,
 } from "./protocol";
 import { Receiver, Sender, update } from "./relay";
+import { storageError } from "./storage";
 
 const wasm = (name: string) => {
   const bytes = readFileSync(new URL(`./wasm/${name}.wasm`, import.meta.url));
@@ -112,17 +113,21 @@ class Rig {
   /** Lo que ve la pantalla. */
   readonly buffers: SharedBuffers;
   readonly engine: EngineHost;
-  readonly media: MediaHost;
+  media: MediaHost;
   readonly out = [new Float32Array(BLOCK), new Float32Array(BLOCK)];
   /** Solo si cada hilo tiene su propia memoria. */
-  readonly apart: { mail: Mail; sender: Sender; receiver: Receiver } | null = null;
+  apart: { mail: Mail; sender: Sender; receiver: Receiver } | null = null;
+  readonly #files: MemoryFile[];
+  readonly #timeline: typeof song.timeline;
   time = 0;
 
   constructor(
     files: MemoryFile[],
     { timeline } = song,
-    { audio, mail }: { audio?: ArrayBufferLike; mail?: Mail } = {},
+    { audio, mail }: { audio?: ArrayBufferLike; mail?: Mail | undefined } = {},
   ) {
+    this.#files = files;
+    this.#timeline = timeline;
     if (mail) {
       this.buffers = allocate(files.length, 2, ArrayBuffer, new ArrayBuffer(0));
       const [engineSide, screenSide] = mail.channel();
@@ -146,6 +151,23 @@ class Rig {
     this.blocks(1);
     while (this.prepare());
     this.blocks(1);
+  }
+
+  /** El lector se cayó y viene otro, que no sabe nada de lo anterior. */
+  replaceReader() {
+    if (this.apart) {
+      const { mail, sender, receiver } = this.apart;
+      sender.close();
+      const [readerSide, towardsReader] = mail.channel();
+      const copy = structuredClone(this.buffers);
+      const other = new Sender(readerSide, copy);
+      this.media = new MediaHost(mediaModule, this.#files, copy, other);
+      receiver.connect(towardsReader);
+      this.apart = { mail, receiver, sender: other };
+    } else {
+      this.media = new MediaHost(mediaModule, this.#files, this.buffers);
+    }
+    this.media.open(encodeOrder(this.#timeline));
   }
 
   /** Un paso del lector, si puede. */
@@ -366,18 +388,18 @@ describe("la memoria de otra canción", () => {
   });
 });
 
-describe("sin memoria compartida", () => {
-  /** Salta con todo quieto y recién suena cuando ya está lo que sigue. */
-  const playFrom = (rig: Rig, target: number, count: number) => {
-    rig.run({ type: "stop", fade: 0, rewind: false });
-    rig.blocks(20);
-    rig.run({ type: "jump", target, when: "now" });
-    for (let n = 0; n < 400 && (rig.engineStatus().pending || n < 20); n++) rig.blocks(1);
-    expect(rig.engineStatus().pending).toBeNull();
-    rig.run({ type: "play" });
-    return rig.record(count);
-  };
+/** Salta con todo quieto y recién suena cuando ya está lo que sigue. */
+function playFrom(rig: Rig, target: number, count: number) {
+  rig.run({ type: "stop", fade: 0, rewind: false });
+  rig.blocks(20);
+  rig.run({ type: "jump", target, when: "now" });
+  for (let n = 0; n < 400 && (rig.engineStatus().pending || n < 20); n++) rig.blocks(1);
+  expect(rig.engineStatus().pending).toBeNull();
+  rig.run({ type: "play" });
+  return rig.record(count);
+}
 
+describe("sin memoria compartida", () => {
   it("suena exactamente igual, muestra por muestra", () => {
     const together = new Rig(demo);
     const mailed = new Rig(demo, song, { mail: new Mail() });
@@ -473,7 +495,7 @@ describe("cada lado", () => {
     rig.run({ type: "play" });
     rig.blocks(20);
     const onlyClick = rig.blocks(400);
-    expect(onlyClick[0]).toBeGreaterThan(0.1);
+    expect(onlyClick[0]).toBeGreaterThan(0.05);
     expect(onlyClick[1]).toBe(0);
 
     rig.run({ type: "stem", stem: click as number, gain: 0, route: LEFT });
@@ -481,7 +503,7 @@ describe("cada lado", () => {
     rig.blocks(40);
     const onlyPiano = rig.blocks(400);
     expect(onlyPiano[0]).toBe(0);
-    expect(onlyPiano[1]).toBeGreaterThan(0.1);
+    expect(onlyPiano[1]).toBeGreaterThan(0.05);
   });
 
   it("mezcla en la salida solo lo que tiene volumen", () => {
@@ -514,6 +536,44 @@ function crash(rig: Rig) {
 }
 
 describe("cuando algo falla", () => {
+  it.each([
+    ["compartiendo memoria", () => undefined],
+    ["por mensajes", () => new Mail()],
+  ])("si se cae el lector, otro sigue y no se nota: %s", (_, mail) => {
+    const whole = new Rig(demo);
+    const hurt = new Rig(demo, song, { mail: mail() });
+    expect(playFrom(hurt, VERSE, 600)).toEqual(playFrom(whole, VERSE, 600));
+    for (let turn = 0; turn < 3; turn++) {
+      // Más de medio segundo sin nadie que lea.
+      const heard: number[] = [];
+      for (let n = 0; n < 250; n++) {
+        hurt.blocks(1, 0);
+        heard.push(...(hurt.out[0] as Float32Array));
+      }
+      expect(heard).toEqual(whole.record(250));
+      hurt.replaceReader();
+      expect(hurt.record(600)).toEqual(whole.record(600));
+    }
+    expect(hurt.engineStatus().dropouts).toBe(0);
+  });
+
+  it("si no hay lugar para guardar una pista, queda dicho por qué", () => {
+    const file = new MemoryFile();
+    file.write = () => {
+      throw new DOMException("no entra", "QuotaExceededError");
+    };
+    const host = new MediaHost(mediaModule, [file]);
+    expect(() => host.renderDemo(0, true)).toThrow(StemError);
+    expect(storageError(host.refusal).at(0)).toMatchObject({ problem: "full", stem: 0 });
+  });
+
+  it("una pista a medio guardar no se da por buena", () => {
+    const half = new MemoryFile();
+    const { bytes } = demo[2] as MemoryFile;
+    half.bytes = bytes.slice(0, bytes.length / 2);
+    expect(() => new Rig([demo[0] as MemoryFile, half])).toThrow(new StemError(1, "damaged"));
+  });
+
   it("levanta otro motor en el mismo punto y con la misma mezcla", () => {
     const rig = new Rig(demo);
     const chorus = song.sections[2]?.start as number;

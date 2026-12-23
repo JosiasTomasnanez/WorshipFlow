@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrange, LONGEST, type Part, recorded } from "./arrangement";
+import { arrange, LONGEST, LONGEST_NAME, type Part, recorded } from "./arrangement";
 import { demoSong } from "./demo";
 import { add, again, cut, type Draft, drop, earlier, join, move, partAt, rename } from "./draft";
 
@@ -109,6 +109,17 @@ describe("cortar a mano", () => {
     let draft = start;
     for (const bar of [16, 14, 18]) draft = cut({ ...draft, bar });
     expect(names(draft).slice(2, 6)).toEqual(["Coro", "Coro C", "Coro B", "Coro D"]);
+  });
+
+  it("en un nombre largo se acorta el nombre, y no la letra que los distingue", () => {
+    const long = "Puente instrumental dos";
+    const named = rename({ ...start, bar: 16 }, long);
+    const halves = names(cut(named)).slice(2, 4);
+    expect(halves).toEqual([long, "Puente instrumental do B"]);
+    for (const name of halves) expect(name.length).toBeLessThanOrEqual(LONGEST_NAME);
+    // Si el corte cae en un espacio, no queda uno de más.
+    const spaced = names(cut(rename({ ...start, bar: 16 }, "Coro final con la banda x")));
+    expect(spaced[3]).toBe("Coro final con la band B");
   });
 
   it("se corta en cualquier compás y la canción se arma igual", () => {

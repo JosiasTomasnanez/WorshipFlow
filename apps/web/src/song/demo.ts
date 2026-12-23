@@ -50,6 +50,12 @@ export interface Song {
   timeline: Timeline;
 }
 
+/** Cuántos segundos dura, desde el primer compás hasta el último. */
+export function lasting({ sections, timeline }: Song): number {
+  const [first, last] = [sections[0], sections.at(-1)];
+  return first && last ? (last.end - first.start) / timeline.sampleRate : 0;
+}
+
 /** El himno de ejemplo. La versión corta dura un minuto. */
 export function demoSong(form: "full" | "short"): Song {
   const beat = (SAMPLE_RATE * 60) / sheet.tempo;
@@ -103,7 +109,10 @@ export function demoSong(form: "full" | "short"): Song {
       // Después del último compás queda uno más para que se apague el sonido.
       length: start + bar,
       beats,
-      sections: sections.map(({ start }) => ({ start, early: 0 })),
+      sections: [...sections.map((section) => section.start), start].map((at) => ({
+        start: at,
+        early: 0,
+      })),
       cuts: [{ at: 0, from: 0 }],
       fadeFrom: start + bar,
     },

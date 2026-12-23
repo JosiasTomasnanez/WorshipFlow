@@ -45,8 +45,9 @@ interface EngineExports extends WebAssembly.Exports {
   status(): number;
   levels(): number;
   play(): void;
-  enter(target: number, countIn: number): void;
+  enter(target: number, countIn: number, keep: number): void;
   stop(fade: number, rewind: number): void;
+  keep_going(): void;
   jump(target: number, when: number): void;
   cancel_jump(): void;
   set_loop(section: number): void;
@@ -98,12 +99,17 @@ export class EngineHost {
     this.#start();
   }
 
+  /** Se cayó tantas veces seguidas que no va a volver. */
+  get dead(): boolean {
+    return this.#crashes >= MAX_CRASHES;
+  }
+
   run(command: Command) {
     if ("stem" in command) this.#mixer.set(`${command.type} ${command.stem}`, command);
     if (command.type === "click" || command.type === "master") {
       this.#mixer.set(command.type, command);
     }
-    if (this.#crashes >= MAX_CRASHES) return;
+    if (this.dead) return;
     try {
       this.#apply(command);
     } catch {
@@ -114,7 +120,7 @@ export class EngineHost {
   /** Llena un bloque que empieza a sonar en `time`: un arreglo por canal de salida. */
   process(out: Float32Array[], time: number) {
     const frames = out[0]?.length ?? 0;
-    if (frames === 0 || this.#crashes >= MAX_CRASHES) return;
+    if (frames === 0 || this.dead) return;
     try {
       const start = this.#engine.process(frames) >> 2;
       for (let channel = 0; channel < out.length; channel++) {
@@ -153,7 +159,7 @@ export class EngineHost {
   #recover() {
     this.#crashes++;
     Atomics.add(this.#control, CRASHES, 1);
-    if (this.#crashes >= MAX_CRASHES) return;
+    if (this.dead) return;
     try {
       const before = readStatus(this.#setup.buffers);
       this.#start();
@@ -161,6 +167,7 @@ export class EngineHost {
       if (!before) return;
       if (before.lowered) this.#engine.lower_band(1, 0);
       this.#engine.jump(before.position, WHEN.now);
+      if (before.looping !== null) this.#engine.set_loop(before.looping);
       if (before.phase !== "stopped") this.#engine.play();
     } catch {
       this.#crashes = MAX_CRASHES;
@@ -173,9 +180,11 @@ export class EngineHost {
       case "play":
         return engine.play();
       case "enter":
-        return engine.enter(command.target, command.countIn);
+        return engine.enter(command.target, command.countIn, Number(command.keep));
       case "stop":
         return engine.stop(command.fade, Number(command.rewind));
+      case "keepGoing":
+        return engine.keep_going();
       case "jump":
         return engine.jump(command.target, WHEN[command.when]);
       case "cancelJump":

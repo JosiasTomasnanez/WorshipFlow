@@ -56,7 +56,8 @@ export default defineConfig(({ mode }) => ({
       // La versión nueva se guarda y espera a que se cierre la app. Nunca se recarga sola: podría
       // ser en medio de una canción.
       registerType: "prompt",
-      injectRegister: "script-defer",
+      // La guarda `src/ui/offline.ts`, que además cuenta si se pudo.
+      injectRegister: false,
       manifest: {
         id: "/",
         name: "WorshipFlow",

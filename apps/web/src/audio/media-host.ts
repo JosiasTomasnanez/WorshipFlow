@@ -72,6 +72,8 @@ function inPlace({ control, audio, stems }: SharedBuffers): Delivery {
 
 /** Lee y guarda pistas. Corre en un hilo aparte: acá sí se puede esperar al disco. */
 export class MediaHost {
+  /** Por qué no se pudo escribir la última vez, como lo dijo el navegador. */
+  refusal: unknown = null;
   readonly #files: readonly OpenFile[];
   readonly #media: MediaExports;
 
@@ -132,8 +134,14 @@ export class MediaHost {
         ),
       read: (file: number, at: number, to: number, length: number) =>
         attempt(() => this.#files[file]?.read(bytes(to, length), { at }) ?? -1),
-      write: (file: number, at: number, from: number, length: number) =>
-        attempt(() => this.#files[file]?.write(bytes(from, length), { at }) ?? -1),
+      write: (file: number, at: number, from: number, length: number) => {
+        try {
+          return this.#files[file]?.write(bytes(from, length), { at }) ?? -1;
+        } catch (error) {
+          this.refusal = error;
+          return -1;
+        }
+      },
     };
   }
 

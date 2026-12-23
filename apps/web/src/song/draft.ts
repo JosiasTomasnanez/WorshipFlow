@@ -110,12 +110,17 @@ function change(draft: Draft, news: Partial<Part>): Draft {
 
 /** "Coro" cortado en dos da "Coro" y "Coro B". Si se lo vuelve a cortar, "Coro C". */
 function halfName(parts: readonly Part[], index: number): string {
-  const base = (name = "") => name.replace(/ [B-Z]$/, "");
+  // Se recorta acá, y no al final: si no, en un nombre largo se perdería justo la letra.
+  const base = (name = "") =>
+    name
+      .replace(/ [B-Z]$/, "")
+      .slice(0, LONGEST_NAME - 2)
+      .trimEnd();
   const own = base(parts[index]?.name);
   let [first, last] = [index, index];
   while (first > 0 && base(parts[first - 1]?.name) === own) first--;
   while (last < parts.length - 1 && base(parts[last + 1]?.name) === own) last++;
   const taken = new Set(parts.slice(first, last + 1).map((part) => part.name));
   const letters = Array.from("BCDEFGHIJKLMNOPQRSTUVWXYZ", (letter) => `${own} ${letter}`);
-  return (letters.find((name) => !taken.has(name)) ?? own).slice(0, LONGEST_NAME);
+  return letters.find((name) => !taken.has(name)) ?? own;
 }

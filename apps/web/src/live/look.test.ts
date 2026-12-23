@@ -15,6 +15,7 @@ const calm: Status = {
   entry: 0,
   ready: true,
   pending: null,
+  queued: null,
   looping: null,
   ending: false,
   lowered: false,
@@ -112,10 +113,35 @@ describe("dónde estamos", () => {
     expect(at(song.timeline.length, stopped).mode).toBe("waiting");
   });
 
-  it("con el pad solo muestra eso, también mientras la banda se apaga", () => {
-    expect(at(start(VERSE) + 50, { phase: "stopped" }, { pad: 2 }).mode).toBe("padOnly");
-    expect(at(start(VERSE) + 50, { ending: true }, { pad: 2 }).mode).toBe("padOnly");
-    expect(at(start(VERSE) + 50, {}, { pad: 2 })).toMatchObject({ mode: "playing", pad: 2 });
+  it("en el rescate muestra que queda solo el pad, también mientras la banda se apaga", () => {
+    const rescue = { pad: 2, rescued: true };
+    expect(at(start(VERSE) + 50, { phase: "stopped" }, rescue).mode).toBe("padOnly");
+    expect(at(start(VERSE) + 50, { ending: true }, rescue).mode).toBe("padOnly");
+    expect(at(start(VERSE) + 50, {}, rescue)).toMatchObject({ mode: "playing", pad: 2 });
+    // Prendido entre canciones no es un rescate: se puede elegir una parte sin que suene.
+    expect(at(start(VERSE), { phase: "stopped" }, { pad: 2 }).mode).toBe("waiting");
+  });
+
+  it("en pausa no se olvida de lo que estaba pedido", () => {
+    const paused = { phase: "stopped", looping: VERSE } as const;
+    expect(at(start(VERSE) + BAR, paused)).toMatchObject({ mode: "paused", repeating: true });
+    // Con un salto pedido no se va a repetir, y sigue pedido mientras cuenta.
+    const asked = { ...paused, queued: start(CHORUS) + BAR * 8 };
+    const jump = { repeating: false, next: 3, queued: { section: 3, soon: false, beats: null } };
+    expect(at(start(VERSE) + BAR, asked)).toMatchObject({ mode: "paused", ...jump });
+    const counting = { ...asked, phase: "countIn", entry: start(VERSE) + BAR } as const;
+    expect(at(start(VERSE) + 5, counting)).toMatchObject({ mode: "countIn", ...jump });
+  });
+
+  it("si la primera parte se adelanta, parada al principio espera ahí", () => {
+    const sections = song.sections.map((section) => ({
+      ...section,
+      start: section.start + BEAT,
+      end: section.end + BEAT,
+    }));
+    const later = { ...song, sections };
+    const view = look(later, { ...calm, phase: "stopped" }, 0, QUIET);
+    expect(view).toMatchObject({ mode: "waiting", section: INTRO, bar: 0, seconds: 0 });
   });
 
   it("avisa que se está apagando, menos en una pausa: dura un parpadeo", () => {

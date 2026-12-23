@@ -1,12 +1,16 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { heard, listen } from "./listen";
 
-/** Celu chico con la barra del navegador, sin ella, acostado, tablet y notebook. */
+/** Celu chico con la barra del navegador, sin ella, celu común, acostado, tablet y notebook. */
 const SIZES = [
   [360, 560],
   [360, 640],
+  [360, 780],
+  [402, 714],
   [844, 390],
+  [962, 529],
   [1024, 768],
+  [1366, 620],
   [1366, 768],
 ] as const;
 
@@ -64,6 +68,18 @@ const lyrics = (page: Page) =>
     return { whole: fits(0), larger };
   });
 
+/** Las pistas guardadas en el equipo, y cuánto ocupa cada una. */
+const saved = (page: Page) =>
+  page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const folder = await root.getDirectoryHandle("pistas");
+    const sizes: Record<string, number> = {};
+    for await (const name of folder.keys()) {
+      sizes[name] = (await (await folder.getFileHandle(name)).getFile()).size;
+    }
+    return sizes;
+  });
+
 /** Cualquier error en la consola es una falla, aunque la pantalla se vea bien. */
 test.beforeEach(({ page }) => {
   page.on("pageerror", (error) => {
@@ -87,7 +103,7 @@ test("sin compartir memoria, como adentro de otra app, tampoco hay cortes", asyn
   const report = page.locator("pre");
   await expect(report).toContainText("16 pistas: 12 s, 0 cortes");
   await expect(report).toContainText("Con 10 saltos: 9 s, 0 cortes");
-  await expect(report).toContainText("Reinicios del motor: 0. Pistas con error: 0");
+  await expect(report).toContainText("Reinicios: 0. Pistas con error: 0");
   await expect(report).toContainText("Memoria compartida: no");
 });
 
@@ -102,7 +118,7 @@ test("la prueba del equipo llega hasta el resultado sin cortes", async ({ page }
   await page.getByText("Ver todas las mediciones").click({ timeout: 30_000 });
   await expect(report).toContainText("16 pistas: 12 s, 0 cortes");
   await expect(report).toContainText("Con 10 saltos");
-  await expect(report).toContainText("Reinicios del motor: 0. Pistas con error: 0");
+  await expect(report).toContainText("Reinicios: 0. Pistas con error: 0");
 
   // De oído: primero suena el click de un lado y después el piano del otro.
   const sides = async () => {
@@ -123,11 +139,12 @@ test("la prueba del equipo llega hasta el resultado sin cortes", async ({ page }
 test("el modo pianista funciona entero sin internet", async ({ page, context }) => {
   await listen(page);
   await page.goto("/");
-  // Queda guardada apenas se abre por primera vez.
-  await page.evaluate(() => navigator.serviceWorker.ready);
+  // Queda guardada apenas se abre por primera vez, y lo dice.
+  await expect(page.getByText("Ya funciona sin internet")).toBeVisible({ timeout: 30_000 });
   await context.setOffline(true);
   await page.reload();
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
+  await expect(page.getByText("Ya funciona sin internet")).toBeVisible();
 
   await page.getByRole("link", { name: /Modo pianista/ }).click();
   await load(page);
@@ -143,8 +160,8 @@ test("el modo pianista funciona entero sin internet", async ({ page, context }) 
   await expect(page.getByText("Sobre una cruz")).toBeVisible();
 
   // La banda se va de a poco, y vuelve con el mismo botón.
-  await button(page, "Bajar pistas").click();
-  await button(page, "Subir pistas").click();
+  await button(page, "Bajar la banda").click();
+  await button(page, "Subir la banda").click();
   // En pausa no se pierde el lugar.
   await button(page, "Pausa").click();
   await page.waitForTimeout(DOUBLE_TAP);
@@ -255,11 +272,21 @@ test("se corta una parte a mano y al tocar se puede ir ahí", async ({ page }) =
   await expect.poll(async () => (await heard(page)).left).toBeGreaterThan(0.05);
   await button(page, "Parar").click();
 
-  // Irse sin querer no pierde lo armado.
+  // Aunque se cierre la app sin guardar, lo armado sigue ahí.
+  await page.reload();
+  await load(page);
+  await button(page, "Orden").click();
+  await button(page, "Partes").click();
+  await expect(parts).toHaveText([...cut, "Final"]);
+
+  // Irse sin querer tampoco lo pierde.
   await button(page, "Salir").click();
   await button(page, "Seguir armando").click();
+  await page.waitForTimeout(DOUBLE_TAP);
   await button(page, "Listo").click();
 
+  await expect(button(page, "Empezar")).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(DOUBLE_TAP);
   await button(page, "Empezar").click();
   await expect(page.getByText("Compás 1 de 4")).toBeVisible({ timeout: 10_000 });
   await button(page, "Puente").click();
@@ -269,6 +296,99 @@ test("se corta una parte a mano y al tocar se puede ir ahí", async ({ page }) =
   // La letra también se cortó: queda solo la segunda mitad del coro.
   await expect(page.getByText("Jesús,")).toBeVisible();
   await expect(page.getByText("primero")).toHaveCount(0);
+});
+
+test("una pista rota avisa sin cortar la música, y se arregla sola", async ({ page }) => {
+  await page.goto("/#pianista");
+  await load(page);
+  const whole = await saved(page);
+  expect(Object.keys(whole)).toHaveLength(16);
+  await button(page, "Volver al inicio").click();
+
+  // A una le falta la mitad, como si se hubiera apagado el equipo. A otra se le borró un pedacito.
+  await page.waitForTimeout(500);
+  await page.evaluate(async (names) => {
+    const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle("pistas");
+    const change = async (name: string, work: (file: FileSystemWritableFileStream) => unknown) => {
+      const handle = await folder.getFileHandle(name);
+      const file = await handle.createWritable({ keepExistingData: true });
+      await work(file);
+      await file.close();
+    };
+    const [half, spotted] = names as [string, string];
+    const { size } = await (await folder.getFileHandle(half)).getFile();
+    await change(half, (file) => file.truncate(size / 2));
+    const blank = new Uint8Array(20_000);
+    await change(spotted, (file) => file.write({ type: "write", position: 40_000, data: blank }));
+  }, Object.keys(whole).slice(-2));
+
+  await page.getByRole("link", { name: /Modo pianista/ }).click();
+  await load(page);
+  await button(page, "Empezar").click();
+  await expect(button(page, /^Mezcla/)).toHaveAccessibleName(/no se pudo leer/, {
+    timeout: 20_000,
+  });
+  await button(page, /^Mezcla/).click();
+  await expect(page.getByRole("alert")).toContainText("Al volver a cargar la canción se arregla");
+  await expect(page.getByText(/^Compás [23] de/)).toBeVisible({ timeout: 15_000 });
+
+  // Al cargarla de nuevo están todas enteras.
+  await button(page, "Pausa").click();
+  await button(page, "Volver al inicio").click();
+  await page.getByRole("link", { name: /Modo pianista/ }).click();
+  await load(page);
+  expect(await saved(page)).toEqual(whole);
+});
+
+test("si se cae el que lee las pistas, viene otro y la música sigue", async ({ page }) => {
+  await listen(page);
+  await page.goto("/#pianista");
+  await load(page);
+  await button(page, "Empezar").click();
+  await expect(page.getByText("Compás 1 de 4")).toBeVisible({ timeout: 10_000 });
+  const [reader] = page.workers();
+  await reader?.evaluate(() => {
+    Atomics.wait = () => {
+      throw new Error("de prueba");
+    };
+  });
+  // Hay tres segundos guardados: después de eso, lo que suena lo leyó otro.
+  for (let second = 0; second < 6; second++) {
+    await page.waitForTimeout(1000);
+    expect((await heard(page)).left).toBeGreaterThan(0.05);
+  }
+  expect(page.workers()).toHaveLength(1);
+  expect(page.workers()[0]).not.toBe(reader);
+});
+
+test("un doble toque no hace dos cosas", async ({ page }) => {
+  await page.goto("/#pianista");
+  await load(page);
+  for (const [width, height] of [
+    [402, 714],
+    [844, 390],
+    [1366, 768],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(DOUBLE_TAP);
+    const { x, y, width: wide, height: tall } = await box(button(page, /^Empezar/));
+    for (const side of [0.2, 0.5, 0.8]) {
+      const spot = [x + wide * side, y + tall / 2] as const;
+      await page.mouse.click(...spot);
+      await page.waitForTimeout(250);
+      await page.mouse.click(...spot);
+      await expect(page.getByText(/^Entra en|^Compás/).first()).toBeVisible();
+      await expect(button(page, "Pausa")).toBeVisible();
+      await expect(button(page, "Cancelar")).toHaveCount(0);
+      await expect(button(page, "Repetiendo")).toHaveCount(0);
+      await page.waitForTimeout(DOUBLE_TAP);
+      await button(page, "Pausa").click();
+      await page.waitForTimeout(DOUBLE_TAP);
+      // Vuelve al principio, si es que llegó a empezar.
+      await page.keyboard.press("Home");
+      await page.waitForTimeout(DOUBLE_TAP);
+    }
+  }
 });
 
 test("todo lo que se usa tocando entra en la pantalla, sin deslizar", async ({ page }) => {
@@ -291,7 +411,7 @@ test("todo lo que se usa tocando entra en la pantalla, sin deslizar", async ({ p
   };
   const views = page.getByRole("navigation");
   const map = page.getByRole("group", { name: "Partes de la canción" });
-  const names = ["Repetir", "Una vez más", /^Siguiente ya/, "Bajar pistas", "Solo pad", "Pausa"];
+  const names = ["Repetir", "Una vez más", /^Siguiente ya/, "Bajar la banda", "Solo pad", "Pausa"];
   await button(page, "Empezar").click();
   await expect(page.getByText("Compás 1 de 4")).toBeVisible({ timeout: 10_000 });
   for (const [width, height] of SIZES) {
@@ -370,8 +490,29 @@ test("si está abierta en otra pestaña avisa, y al cerrarla sigue", async ({ pa
   await second.goto("/#pianista");
   await button(second, "Cargar la canción").click();
   await expect(second.getByText("La app está abierta en otra pestaña")).toBeVisible();
+  await second.waitForTimeout(DOUBLE_TAP);
   // La primera se cierra cuando la segunda ya está insistiendo.
   await button(second, "Probar de nuevo").click();
   await page.close();
   await expect(button(second, "Empezar")).toBeVisible();
+});
+
+test.describe("si falta bajar una parte de la app", () => {
+  test.use({ serviceWorkers: "block" });
+
+  test("lo dice, y con internet sigue sin recargar", async ({ page }) => {
+    // El navegador anota en la consola cada descarga que falla.
+    page.removeAllListeners("console");
+    const engine = "**/engine-*.wasm";
+    await page.route(engine, (route) => route.fulfill({ status: 404 }));
+    await page.goto("/#pianista");
+    await button(page, "Cargar la canción").click();
+    await expect(page.getByText("Falta bajar una parte de la app")).toBeVisible({
+      timeout: 60_000,
+    });
+    await page.unroute(engine);
+    await page.waitForTimeout(DOUBLE_TAP);
+    await button(page, "Probar de nuevo").click();
+    await expect(button(page, "Empezar")).toBeVisible({ timeout: 60_000 });
+  });
 });

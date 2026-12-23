@@ -1,8 +1,9 @@
 import { ArrowLeft, ChevronDown, SlidersVertical, TextInitial, Waves } from "lucide-react";
 import { type Notation, spell } from "../song/chords";
-import type { Song } from "../song/demo";
+import { lasting, type Song } from "../song/demo";
 import { Tabs } from "../ui/tabs";
 import { minutes } from "../ui/time";
+import { TouchButton } from "../ui/touch-button";
 
 export type Panel = "chart" | "mix" | "pads";
 
@@ -18,29 +19,37 @@ interface TopBarProps {
   seconds: number;
   /** Una palabra al lado del título, por ejemplo para avisar que es una muestra. */
   note?: string | undefined;
-  /** Vuelve al inicio, si ahora se puede. */
+  /** Es una pantalla más de la app, y se puede volver al inicio. */
+  home: boolean;
+  /** Cómo volver. Con la música sonando no se puede: la flecha queda en su lugar, pero apagada. */
   onLeave: (() => void) | undefined;
   panel: Panel;
   onPanel: (panel: Panel) => void;
-  /** Hay algo callado: conviene saberlo sin entrar a la mezcla. */
-  hushed: boolean;
+  /** Algo de la mezcla que conviene saber sin entrar. */
+  mixAlert: string | false;
+  /** Suena el pad. */
+  padded: boolean;
   onDetails: () => void;
 }
 
 export function TopBar(props: TopBarProps) {
-  const { song, notation, seconds, note, onLeave, panel, onPanel, hushed, onDetails } = props;
-  const length = (song.sections.at(-1)?.end ?? 0) / song.timeline.sampleRate;
+  const { song, notation, seconds, note, home, onLeave, panel, onPanel, onDetails } = props;
+  const alerts: Partial<Record<Panel, string | false>> = {
+    mix: props.mixAlert,
+    pads: props.padded && "suena el pad",
+  };
   return (
     <header className="flex min-w-0 items-center gap-2 [grid-area:top] flat:flex-wrap flat:gap-y-1.5 desk:gap-4">
-      {onLeave && (
-        <button
-          type="button"
-          onClick={onLeave}
+      {home && (
+        <TouchButton
+          means="volver"
+          disabled={!onLeave}
+          onTap={onLeave}
           aria-label="Volver al inicio"
-          className="-mr-1 -ml-2.5 grid h-12 w-10 shrink-0 place-items-center rounded-xl flat:h-9"
+          className="-mr-1.5 -ml-3 grid size-11 shrink-0 place-items-center rounded-xl transition-opacity disabled:opacity-25 flat:h-9"
         >
           <ArrowLeft aria-hidden className="size-5.5" />
-        </button>
+        </TouchButton>
       )}
       <div className="@container relative min-w-0 flex-1 flat:flex flat:min-h-9 flat:items-center flat:justify-between flat:gap-3 desk:flex desk:items-center desk:gap-4">
         <h1 className="min-w-0 text-xl leading-tight font-semibold tracking-tight flat:text-base desk:text-2xl">
@@ -68,16 +77,14 @@ export function TopBar(props: TopBarProps) {
           </span>
           <span className="desk:ml-2 desk:text-xl desk:text-ink">
             {minutes(seconds)}
-            <span className="text-soft">{`/${minutes(length)}`}</span>
+            <span className="text-soft">{`/${minutes(lasting(song))}`}</span>
           </span>
           {note && <span className="hidden font-sans @min-[17rem]:inline">{note}</span>}
         </p>
       </div>
       <Tabs
         label="Vistas"
-        tabs={PANELS.map((tab) =>
-          tab.id === "mix" ? { ...tab, alert: hushed && "hay algo callado" } : tab,
-        )}
+        tabs={PANELS.map((tab) => ({ ...tab, alert: alerts[tab.id] ?? false }))}
         value={panel}
         onChange={onPanel}
       />

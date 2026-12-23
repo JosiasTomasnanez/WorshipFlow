@@ -4,6 +4,7 @@ import { explain } from "../audio/explain";
 import { Player } from "../audio/player";
 import { demoSong } from "../song/demo";
 import { prepareDemo } from "../song/prepare-demo";
+import { offline } from "../ui/offline";
 import { type Environment, inspect } from "./environment";
 import { type Measurements, measure, timeJump, wait, waitUntilReady } from "./measure";
 
@@ -123,14 +124,15 @@ async function run(
   player.stop(1.2, true);
 
   return {
-    environment,
+    // Puede haberse terminado de guardar mientras tanto.
+    environment: { ...environment, offline: offline() === "yes" },
     speed,
     stems: stems.length,
     steady,
     jumping,
     jumps,
     crashes: player.crashes(),
-    failedStems: (await player.failedStems()).length,
+    failedStems: player.unreadable.length,
     latency: context.outputLatency || context.baseLatency || 0,
     channels: context.destination.maxChannelCount,
   };

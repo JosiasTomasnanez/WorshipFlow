@@ -24,17 +24,24 @@ export const LONGEST = 40;
 export const LONGEST_NAME = 24;
 
 const KINDS: readonly [RegExp, SectionKind][] = [
-  [/^(pre|sub)\W*(coro|chorus|estribillo)/i, "prechorus"],
-  [/^(coro|chorus|estribillo)/i, "chorus"],
-  [/^(verso|verse|estrofa)/i, "verse"],
-  [/^(puente|bridge)/i, "bridge"],
-  [/^intro/i, "intro"],
-  [/^(final|fin|salida|outro|ending|tag)\b/i, "ending"],
+  [/(pre|sub)\W*(coro|chorus|estribillo)/i, "prechorus"],
+  [/coro|chorus|estribillo|refr[aá]n/i, "chorus"],
+  [/verso|verse|estrofa/i, "verse"],
+  [/puente|bridge/i, "bridge"],
+  [/\bintro/i, "intro"],
+  [/\b(final|fin|salida|outro|ending|tag|coda)\b/i, "ending"],
 ];
 
-/** El color sale del nombre. Lo que no se conoce va como una parte instrumental. */
-export const kindOf = (name: string): SectionKind =>
-  KINDS.find(([pattern]) => pattern.test(name.trim()))?.[1] ?? "interlude";
+/**
+ * El color sale del nombre: de la primera palabra que se conozca, así «Último coro» también es un coro.
+ * Si no se conoce ninguna, va como una parte instrumental.
+ */
+export function kindOf(name: string): SectionKind {
+  const found = KINDS.map(([word, kind]) => ({ at: name.search(word), kind })).filter(
+    ({ at }) => at >= 0,
+  );
+  return found.sort((one, other) => one.at - other.at)[0]?.kind ?? "interlude";
+}
 
 /** Un compás de lo grabado, con lo que hace falta para reconocerlo. */
 export interface Measure {
@@ -101,7 +108,8 @@ export function recut(song: Song, parts: readonly Part[]): Song {
       early: pickup(song, section, sections[index - 1]),
     }),
   );
-  return { ...song, sections, timeline: { ...song.timeline, sections: entries } };
+  const end = { start: sections.at(-1)?.end ?? 0, early: 0 };
+  return { ...song, sections, timeline: { ...song.timeline, sections: [...entries, end] } };
 }
 
 /**
@@ -116,13 +124,14 @@ export function arrange(song: Song, { parts, order }: Arrangement): Song {
   const entries: Entry[] = [];
   const beats: Beat[] = [];
   const cuts: Cut[] = [];
-  let at = 0;
+  // Si la primera parte se adelanta, ese pedacito va antes y se oye sobre la cuenta.
+  let at = pickup(source, source.sections[order[0] as number] as Section);
   let next = Number.NaN;
   for (const part of order) {
     const section = source.sections[part] as Section;
     // En cuadros enteros: con muchos tempos las marcas caen entre dos, y el error se iría sumando.
     const [start, end] = [Math.round(section.start), Math.round(section.end)];
-    const early = pickup(source, section, sections.at(-1));
+    const early = sections.length > 0 ? pickup(source, section, sections.at(-1)) : at;
     if (start !== next) cuts.push({ at: at - early, from: start - early });
     for (const { frame, downbeat } of timeline.beats) {
       if (frame >= section.start && frame < section.end) {
@@ -147,20 +156,23 @@ export function arrange(song: Song, { parts, order }: Arrangement): Song {
       ...timeline,
       length,
       beats,
-      sections: entries,
+      sections: [...entries, { start: at, early: 0 }],
       cuts,
       fadeFrom: whole ? length : at,
     },
   };
 }
 
-/** Cuántos cuadros antes de su compás se oye ya una parte, sobre el final de la de antes. */
+/**
+ * Cuántos cuadros antes de su compás se oye ya una parte: sobre el final de la de antes o, si es la
+ * primera, sobre la cuenta.
+ */
 function pickup({ timeline }: Song, { start, early }: Section, before?: Section): number {
-  if (early === 0 || !before) return 0;
+  if (early === 0) return 0;
   const [first] = timeline.beats.filter((beat) => beat.frame < start).slice(-early);
   const frames = Math.round(start) - Math.round(first?.frame ?? start);
   // Una parte más corta que eso no se llegaría a oír.
-  return frames < before.end - before.start ? frames : 0;
+  return !before || frames < before.end - before.start ? frames : 0;
 }
 
 /** Cuando una parte va varias veces seguidas, cuál es esta y cuántas son. */
@@ -173,16 +185,27 @@ export function turn(sections: readonly Section[], index: number): [at: number, 
 }
 
 const KEY = "arreglo";
+const DRAFT = "borrador";
 
 /** Se guarda por canción. Lo que no se entienda, o no sea de esta canción, es como no tener nada. */
-export function savedArrangement(song: Song): Arrangement {
-  const saved = recall(`${KEY} ${song.title}`) as Partial<Arrangement> | null;
-  return saved && valid(song, saved) ? saved : recorded(song);
+function read(key: string, song: Song): Arrangement | null {
+  const saved = recall(`${key} ${song.title}`) as Partial<Arrangement> | null;
+  return saved && valid(song, saved) ? { parts: saved.parts, order: saved.order } : null;
 }
 
-export function saveArrangement(song: Song, { parts, order }: Arrangement) {
+export const savedArrangement = (song: Song): Arrangement => read(KEY, song) ?? recorded(song);
+
+/** Dice si se pudo guardar. */
+export function saveArrangement(song: Song, { parts, order }: Arrangement): boolean {
   const own = { parts, order };
-  remember(`${KEY} ${song.title}`, sameArrangement(own, recorded(song)) ? null : own);
+  return remember(`${KEY} ${song.title}`, sameArrangement(own, recorded(song)) ? null : own);
+}
+
+/** Lo que se estaba armando si la app se cerró en el medio: un celu la cierra sin preguntar. */
+export const unfinished = (song: Song): Arrangement | null => read(DRAFT, song);
+
+export function keepUnfinished(song: Song, draft: Arrangement | null) {
+  remember(`${DRAFT} ${song.title}`, draft && { parts: draft.parts, order: draft.order });
 }
 
 function valid(song: Song, saved: Partial<Arrangement>): saved is Arrangement {

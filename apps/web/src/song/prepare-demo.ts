@@ -16,8 +16,16 @@ export interface PrepareOptions {
   signal?: AbortSignal;
 }
 
-/** Genera las pistas de la canción de ejemplo y devuelve los nombres de los archivos. */
-export async function prepareDemo(song: Song, options: PrepareOptions = {}): Promise<string[]> {
+/**
+ * Genera las pistas de la canción de ejemplo y devuelve los nombres de los archivos. De a uno: con la
+ * app abierta en dos ventanas, la segunda espera y las encuentra hechas.
+ */
+export const prepareDemo = (song: Song, options: PrepareOptions = {}): Promise<string[]> =>
+  navigator.locks.request("preparar", options.signal ? { signal: options.signal } : {}, () =>
+    prepare(song, options),
+  );
+
+async function prepare(song: Song, options: PrepareOptions): Promise<string[]> {
   const { fresh, onProgress, signal } = options;
   await removeOthers(PREFIX, (name) => name.endsWith(VERSION));
   const files = song.stems.map((_, stem) => fileName(song, stem));
@@ -62,6 +70,10 @@ export async function prepareDemo(song: Song, options: PrepareOptions = {}): Pro
 
   signal?.removeEventListener("abort", onAbort);
   for (const media of team) media.stop();
-  if (problems.length > 0) throw problems[0];
+  if (problems.length > 0) {
+    // Lo que quedó a medio hacer ocupa un lugar que quizás era justo lo que faltaba.
+    for (const file of files) if (!(await isComplete(file))) await removeFile(file);
+    throw problems[0];
+  }
   return files;
 }

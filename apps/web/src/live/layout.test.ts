@@ -41,6 +41,12 @@ describe("las tiras de la mezcla", () => {
       expect(seen).toBeCloseTo(0.4, 5);
     }
   });
+
+  it("con los botones al costado de la perilla, cada una necesita más ancho", () => {
+    // Diez tiras de 64 entran en 700; de 76, no.
+    expect(stripWidth(700, 10, true)).toBeGreaterThanOrEqual(76);
+    expect(stripWidth(820, 10, true)).toBeUndefined();
+  });
 });
 
 describe("el dibujo del sonido", () => {

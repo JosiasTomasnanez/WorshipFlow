@@ -16,6 +16,7 @@ import {
   FILLED,
   HAVE_GENERATION,
   LOWEST_MARGIN,
+  SEQUENCE,
   type SharedBuffers,
   STATUS,
   WAKE,
@@ -198,5 +199,7 @@ export function update(buffers: SharedBuffers, news: ArrayBuffer) {
   // Lo menos que hubo guardado se junta acá hasta que alguien lo consulte.
   const lowest = control[LOWEST_MARGIN] as number;
   new Uint8Array(buffers.control, STATUS * 4).set(new Uint8Array(news));
+  // Par, como cuando nadie está escribiendo.
+  Atomics.add(control, SEQUENCE, 2);
   control[LOWEST_MARGIN] = Math.min(lowest, control[LOWEST_MARGIN] as number);
 }

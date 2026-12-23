@@ -3,7 +3,10 @@ import type { Section, Song } from "../song/demo";
 
 /** Lo que muestra la pantalla en un momento dado. */
 export interface View {
-  /** `waiting` es parada al principio de una parte; `paused`, en el medio. */
+  /**
+   * `waiting` es parada al principio de una parte; `paused`, en el medio. `padOnly` es que algo salió
+   * mal: se fue la banda, quedó el pad y hay que elegir por dónde volver.
+   */
   mode: "waiting" | "paused" | "countIn" | "playing" | "padOnly";
   /** Se está apagando para terminar. */
   ending: boolean;
@@ -22,12 +25,16 @@ export interface View {
   following: number | null;
   /** La que viene de verdad, contando el salto pedido. */
   next: number | null;
-  /** Salto pedido. `soon` es al próximo compás; si no, al terminar la sección. */
+  /** Salto pedido. `soon` es al próximo compás; si no, al terminar la sección. Una pausa no lo olvida. */
   queued: { section: number; soon: boolean; beats: number | null } | null;
   /** Segundos de canción que ya pasaron. */
   seconds: number;
   /** Nota del pad que está sonando, en semitonos desde Do. */
   pad: number | null;
+  /** El equipo frenó el sonido, por ejemplo por una llamada. Vuelve con un toque. */
+  asleep: boolean;
+  /** Pistas que no se pudieron leer, enteras o en parte. */
+  unreadable: readonly number[];
 }
 
 /** Lo que el motor no sabe y la pantalla sí. */
@@ -36,9 +43,20 @@ export interface Intent {
   soon: boolean;
   /** Lo que se apaga es una pausa. Dura tan poco que avisarlo sería un parpadeo. */
   pausing: boolean;
+  /** Se pidió «Solo pad» con la música andando. */
+  rescued: boolean;
+  asleep: boolean;
+  unreadable: readonly number[];
 }
 
-export const QUIET: Intent = { pad: null, soon: false, pausing: false };
+export const QUIET: Intent = {
+  pad: null,
+  soon: false,
+  pausing: false,
+  rescued: false,
+  asleep: false,
+  unreadable: [],
+};
 
 /**
  * El motor cuenta cuadros enteros, y los golpes de muchos tempos caen entre dos. Sin este margen, justo
@@ -64,7 +82,7 @@ export function look(song: Song, status: Status, heard: number, intent: Intent):
   const counting = status.phase === "countIn";
   const moving = status.phase === "playing";
   const stopped = status.phase === "stopped";
-  const padOnly = intent.pad !== null && (stopped || status.ending);
+  const padOnly = intent.rescued && (stopped || status.ending);
   // Hasta llegar, lo que se muestra es por dónde se entra: en la cuenta, mientras suena lo que se
   // adelanta de una parte, y lo que tarda en oírse un salto.
   const at = Math.max(0, status.entry, heard);
@@ -72,7 +90,8 @@ export function look(song: Song, status: Status, heard: number, intent: Intent):
   const section = song.sections[index] as Section;
 
   const inside = at - section.start + MARGIN;
-  const bar = Math.min(section.bars - 1, Math.floor(inside / barFrames(song)));
+  // Si la primera parte se adelanta, la canción empieza un poco antes que su primer compás.
+  const bar = Math.min(section.bars - 1, Math.max(0, Math.floor(inside / barFrames(song))));
   const line = section.lines.findLastIndex((line) => line.bar <= bar);
   // Antes de llegar los golpes son negativos: el módulo los devuelve a 0, 1, 2, 3.
   const beats = Math.floor((heard + MARGIN - section.start) / beatFrames);
@@ -81,16 +100,21 @@ export function look(song: Song, status: Status, heard: number, intent: Intent):
   // Lo que tarda en oírse el primer golpe de la cuenta no es un golpe más, y todavía no hay ninguno.
   const unheard = counting && toEntry > song.beatsPerBar;
 
-  // Durante la cuenta lo pendiente es la entrada misma, no un salto pedido.
+  // Durante la cuenta lo pendiente es la entrada misma: el salto pedido espera aparte.
   const pending = moving && !status.pending?.looped ? status.pending : null;
-  const queued = pending && {
-    section: sectionAt(song, pending.target),
-    soon: intent.soon,
-    beats:
-      pending.lead === null
-        ? null
-        : Math.max(1, Math.ceil((pending.lead + status.position - heard) / beatFrames)),
-  };
+  const target = pending?.target ?? status.queued;
+  const lead = pending?.lead ?? null;
+  const queued =
+    target === null
+      ? null
+      : {
+          section: sectionAt(song, target),
+          soon: intent.soon,
+          beats:
+            lead === null
+              ? null
+              : Math.max(1, Math.ceil((lead + status.position - heard) / beatFrames)),
+        };
   const following = index + 1 < song.sections.length ? index + 1 : null;
   const resting = inside > 1 && at < section.end ? "paused" : "waiting";
 
@@ -103,11 +127,17 @@ export function look(song: Song, status: Status, heard: number, intent: Intent):
     beat: stopped || unheard ? -1 : inBar,
     line,
     countdown: counting ? Math.min(song.beatsPerBar, toEntry) : 0,
-    repeating: !stopped && status.looping !== null,
+    // Con un salto pedido ya no se va a repetir. Si se cancela, sigue repitiendo.
+    repeating: status.looping !== null && !queued,
     following,
     next: queued ? queued.section : following,
     queued,
-    seconds: Math.floor(at / song.timeline.sampleRate),
+    seconds: Math.max(
+      0,
+      Math.floor((at - (song.sections[0]?.start ?? 0)) / song.timeline.sampleRate),
+    ),
     pad: intent.pad,
+    asleep: intent.asleep,
+    unreadable: intent.unreadable,
   };
 }

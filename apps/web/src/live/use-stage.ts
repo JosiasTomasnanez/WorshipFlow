@@ -59,6 +59,11 @@ export function useStage(song: Song, load: LoadDeck) {
         const next = await load(context, song, (now) => !signal.aborted && setLoading(now), signal);
         if (signal.aborted) return next.close();
         deck = next;
+        // Se cayó del todo: queda el aviso, con el botón para cargarla de nuevo.
+        next.onFail = (error) => {
+          setProblem(explain(error));
+          setSound(null);
+        };
         setStage(new Stage(song, next, pad, chosen.current));
       } catch (error) {
         if (signal.aborted) return;
@@ -76,14 +81,16 @@ export function useStage(song: Song, load: LoadDeck) {
     };
   }, [sound, song, load]);
 
-  // Una llamada o un aviso pueden dejar el audio en pausa: el próximo toque lo despierta.
+  // Una llamada o un aviso pueden dejar el audio en pausa: lo despierta el próximo toque, o el pedal.
   useEffect(() => {
     if (!stage) return;
     const wake = () => stage.wake();
     addEventListener("click", wake);
+    addEventListener("keydown", wake);
     document.addEventListener("visibilitychange", wake);
     return () => {
       removeEventListener("click", wake);
+      removeEventListener("keydown", wake);
       document.removeEventListener("visibilitychange", wake);
     };
   }, [stage]);

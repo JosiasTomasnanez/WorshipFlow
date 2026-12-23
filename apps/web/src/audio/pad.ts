@@ -125,14 +125,22 @@ export class Pad {
   }
 }
 
-/** El eco de una sala grande: ruido que se apaga en `seconds`. */
+/**
+ * El eco de una sala grande: ruido que se apaga en `seconds`. Es siempre el mismo, porque cada ruido
+ * hace sobresalir otras notas. De 1200 probados, este es el más parejo en los doce tonos y los dos lados.
+ */
 function room(context: AudioContext, seconds: number): AudioBuffer {
+  let seed = 466;
+  const noise = () => {
+    seed = (seed * 48_271) % 2_147_483_647;
+    return (seed / 2_147_483_647) * 2 - 1;
+  };
   const frames = Math.round(context.sampleRate * seconds);
   const buffer = context.createBuffer(2, frames, context.sampleRate);
   for (const channel of [0, 1]) {
     const samples = buffer.getChannelData(channel);
     for (let n = 0; n < frames; n++) {
-      samples[n] = (Math.random() * 2 - 1) * (1 - n / frames) ** 3;
+      samples[n] = noise() * (1 - n / frames) ** 3;
     }
   }
   return buffer;

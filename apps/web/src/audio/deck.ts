@@ -15,6 +15,10 @@ export const RIGHT: Route = { left: 1, right: 1 };
 
 /** Una canción lista para sonar, vista desde la pantalla. */
 export abstract class Deck {
+  /** Dejó de funcionar y no hay forma de que siga. */
+  onFail: ((error: unknown) => void) | null = null;
+  /** Pistas que no se pudieron leer, enteras o en parte. En su lugar hay silencio. */
+  unreadable: readonly number[] = [];
   readonly context: AudioContext;
   readonly timeline: Timeline;
   readonly stems: number;
@@ -41,15 +45,23 @@ export abstract class Deck {
     this.send({ type: "play" });
   }
 
-  /** Cuenta `countIn` golpes y entra por `target`. Si algo todavía suena, primero se calla. */
-  enter(target: number, countIn: number) {
-    this.send({ type: "enter", target: Math.round(target), countIn });
+  /**
+   * Cuenta `countIn` golpes y entra por `target`. Si algo todavía suena, primero se calla. Con `keep`
+   * vuelve todo como estaba al frenar: lo que se repetía, el salto pedido y la banda baja.
+   */
+  enter(target: number, countIn: number, keep = false) {
+    this.send({ type: "enter", target: Math.round(target), countIn, keep });
   }
 
   /** Baja el volumen en `fade` segundos y se detiene donde está, o vuelve al principio. */
   stop(fade = 0.05, rewind = false) {
     const frames = Math.round(fade * this.timeline.sampleRate);
     this.send({ type: "stop", fade: frames, rewind });
+  }
+
+  /** Se arrepintió de terminar. Si ya terminó, no hace nada. */
+  keepGoing() {
+    this.send({ type: "keepGoing" });
   }
 
   jump(target: number, when: When = "bar") {

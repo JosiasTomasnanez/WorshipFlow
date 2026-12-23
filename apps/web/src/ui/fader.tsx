@@ -2,6 +2,10 @@ import { type KeyboardEvent, type PointerEvent, useRef } from "react";
 
 /** Alto de la perilla, en píxeles. */
 const KNOB = 30;
+/** Lo que se mueve la perilla: nunca menos que nada, por más bajo que sea el lugar. */
+const TRAVEL = `max(0px, 100% - ${KNOB}px)`;
+/** Lo mínimo que recorre el dedo de punta a punta. Con menos, un milímetro ya sería mucho volumen. */
+const LEAST = 120;
 /** Cerca de lo grabado se queda ahí: encontrar justo ese punto con el dedo es imposible. */
 const MAGNET = 0.025;
 const DOUBLE_TAP = 320;
@@ -48,10 +52,10 @@ export function Fader({ label, value, max, home, onChange }: FaderProps) {
   const drag = (event: PointerEvent) => {
     const held = grip.current;
     if (!held || !box.current) return;
-    const travel = held.y - event.clientY;
-    if (!held.moved && Math.abs(travel) < 3) return;
+    const moved = held.y - event.clientY;
+    if (!held.moved && Math.abs(moved) < 3) return;
     held.moved = true;
-    set(held.from + (travel / (box.current.clientHeight - KNOB)) * max);
+    set(held.from + (moved / Math.max(LEAST, box.current.clientHeight - KNOB)) * max);
   };
   const drop = (event: PointerEvent) => {
     const held = grip.current;
@@ -100,11 +104,11 @@ export function Fader({ label, value, max, home, onChange }: FaderProps) {
       {/* La marca de lo grabado. */}
       <span
         className="absolute left-1/2 h-px w-7 max-w-full -translate-x-1/2 bg-white/35"
-        style={{ bottom: `calc(${KNOB / 2}px + (100% - ${KNOB}px) * ${1 / max})` }}
+        style={{ bottom: `calc(${KNOB / 2}px + ${TRAVEL} * ${1 / max})` }}
       />
       <span
         className="absolute left-1/2 grid w-10 max-w-full -translate-x-1/2 place-items-center rounded-lg bg-linear-to-b from-[#e9ecf0] to-[#aab2bc] shadow-[0_3px_8px_rgb(0_0_0/0.6),inset_0_1px_0_white]"
-        style={{ height: KNOB, bottom: `calc((100% - ${KNOB}px) * ${share})` }}
+        style={{ height: KNOB, bottom: `calc(${TRAVEL} * ${share})` }}
       >
         <span className="h-0.5 w-3/5 rounded-full bg-dark/75" />
       </span>

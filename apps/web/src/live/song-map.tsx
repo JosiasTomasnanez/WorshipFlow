@@ -2,7 +2,7 @@ import { ArrowRight, Repeat, Repeat1 } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { Section, Song } from "../song/demo";
 import { Name } from "../ui/name";
-import { press, type Reaction } from "../ui/press";
+import { TouchButton } from "../ui/touch-button";
 import { useProgress } from "../ui/use-progress";
 import { type Size, useSize } from "../ui/use-size";
 import { Wave } from "../ui/wave";
@@ -39,7 +39,8 @@ interface SongMapProps {
   chosen?: number;
   /** Qué pasa al tocar una parte. Sin esto están apagadas. */
   onPick?: ((index: number) => void) | undefined;
-  on?: Reaction;
+  /** Está en un lugar que se desliza: responde recién al levantar el dedo. */
+  slides?: boolean;
 }
 
 /**
@@ -97,7 +98,7 @@ interface ClipProps extends Omit<SongMapProps, "label" | "song"> {
 }
 
 function Clip({ section, index, wide, low, narrow, ...map }: ClipProps) {
-  const { view, position, chosen, onPick, on = press } = map;
+  const { view, position, chosen, onPick, slides } = map;
   const { name, kind, wave, start, end, bars } = section;
   const picked = index === chosen;
   const active = view ? index === view.section : picked;
@@ -114,16 +115,16 @@ function Clip({ section, index, wide, low, narrow, ...map }: ClipProps) {
     ? "min-w-max basis-0 px-2.5 whitespace-nowrap"
     : `size-full ${narrow ? "px-1.5 text-xs" : "px-2"}`;
   return (
-    <button
+    <TouchButton
       ref={button}
-      type="button"
+      means={name}
       data-tone={kind}
       data-wide={wide || undefined}
       data-past={(view && index < view.section) || undefined}
       disabled={!onPick}
       aria-current={active ? "step" : undefined}
       style={wide ? { flexGrow: bars } : undefined}
-      {...on(() => onPick?.(index))}
+      {...{ [slides ? "onTap" : "onPress"]: () => onPick?.(index) }}
       className={`clip relative flex flex-col overflow-hidden rounded-[0.6875rem] text-left leading-[1.05]! font-semibold tracking-tight transition-colors ${shape} ${low ? "justify-center py-0.5" : "justify-between gap-1 py-[clamp(0.3125rem,0.7rem*var(--air),0.75rem)]"}`}
     >
       {/* Va por encima de la aguja, para que se lea aunque le pase por al lado. */}
@@ -153,7 +154,7 @@ function Clip({ section, index, wide, low, narrow, ...map }: ClipProps) {
           className={`absolute inset-0 rounded-[inherit] border-[2.5px] ${picked ? "border-white" : `motion-safe:animate-pulse ${active && !wide ? "border-dark/60" : "border-bright"}`}`}
         />
       )}
-    </button>
+    </TouchButton>
   );
 }
 

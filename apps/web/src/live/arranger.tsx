@@ -19,15 +19,18 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
   type Arrangement,
   arrange,
+  keepUnfinished,
   LONGEST,
   measures,
   type Part,
   recorded,
   recut,
   sameArrangement,
+  saveArrangement,
+  unfinished,
 } from "../song/arrangement";
 import type { Notation } from "../song/chords";
-import type { Song } from "../song/demo";
+import { lasting, type Song } from "../song/demo";
 import {
   add,
   again,
@@ -40,10 +43,9 @@ import {
   partAt,
   rename,
 } from "../song/draft";
-import { Button } from "../ui/button";
-import { press, tap } from "../ui/press";
 import { Tabs } from "../ui/tabs";
-import { minutes } from "../ui/time";
+import { beats, minutes } from "../ui/time";
+import { TouchButton } from "../ui/touch-button";
 import { LiveButton } from "./live-button";
 import type { View } from "./look";
 import { PartName } from "./part-name";
@@ -61,6 +63,8 @@ const TABS = [
 
 /** Compases que se escuchan antes de una parte, para oír cómo se llega. */
 const LEAD_IN = 2;
+/** Milisegundos que tarda en apagarse lo que se estaba escuchando. */
+const HUSH = 150;
 
 interface ArrangerProps {
   /** La canción como se grabó. */
@@ -75,8 +79,12 @@ interface ArrangerProps {
   /** Abre esta versión de la canción, para escucharla. */
   onTry: (song: Song) => void;
   onCancel: () => void;
+  /** Quedó así. Ya está guardado, salvo que el equipo no haya podido. */
   onDone: (arrangement: Arrangement) => void;
 }
+
+/** Lo que hay que contestar antes de salir. */
+type Question = "leave" | "unsaved";
 
 /**
  * Antes de empezar: en qué partes se corta la canción, cuáles van, en qué orden y cuántas veces. Usa
@@ -85,9 +93,16 @@ interface ArrangerProps {
 export function Arranger(props: ArrangerProps) {
   const { song, saved, notation, stage, view, loading, problem, onTry, onCancel, onDone } = props;
   const [tab, setTab] = useState<Tab>("order");
-  const [steps, setSteps] = useState<readonly Draft[]>([{ ...saved, chosen: 0, bar: 0 }]);
+  const [left] = useState(() => {
+    const before = unfinished(song);
+    return before && !sameArrangement(before, saved) ? before : null;
+  });
+  const [steps, setSteps] = useState<readonly Draft[]>(() =>
+    // Deshacer vuelve a lo guardado.
+    [saved, ...(left ? [left] : [])].map((one) => ({ ...one, chosen: 0, bar: 0 })),
+  );
   const [naming, setNaming] = useState(false);
-  const [leaving, setLeaving] = useState(false);
+  const [question, setQuestion] = useState<Question | null>(null);
   /** Lo que se pidió escuchar y todavía no empezó. */
   const [cue, setCue] = useState<{ song: Song; from: number } | null>(null);
 
@@ -131,7 +146,15 @@ export function Arranger(props: ArrangerProps) {
     setCue(null);
     sounding?.stopNow();
   };
+  /** Al salir la canción se cierra: si algo sonaba, primero se apaga. */
+  const goodbye = (then: () => void) => {
+    keepUnfinished(song, null);
+    stop();
+    if (sounding) setTimeout(then, HUSH);
+    else then();
+  };
   const toggle = () => {
+    if (empty && tab === "order") return;
     if (!sounding) return listenFrom(tab === "order" ? leadIn(chosen) : (bars[bar]?.start ?? 0));
     pick({ bar });
     stop();
@@ -151,9 +174,17 @@ export function Arranger(props: ArrangerProps) {
     if (tab === "order") stop();
   };
   const leave = () => {
-    if (sameArrangement(draft, saved)) return onCancel();
+    if (sameArrangement(draft, saved)) return goodbye(onCancel);
     stop();
-    setLeaving(true);
+    setQuestion("leave");
+  };
+  const finish = () => {
+    const done = { parts, order };
+    if (!saveArrangement(song, done) && question !== "unsaved") {
+      stop();
+      return setQuestion("unsaved");
+    }
+    goodbye(() => onDone(done));
   };
   /** Quien marca mientras escucha toca un poco antes o después del golpe: vale el más cercano. */
   const cutNow = () => {
@@ -163,11 +194,15 @@ export function Arranger(props: ArrangerProps) {
   };
 
   useEffect(() => {
+    keepUnfinished(song, sameArrangement({ parts, order }, saved) ? null : { parts, order });
+  }, [song, saved, parts, order]);
+
+  useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const onButton = event.target instanceof Element && event.target.closest("button");
       if (event.key === "Escape") leave();
       else if (event.key === "z" && (event.ctrlKey || event.metaKey)) undo();
-      else if (event.key === " " && !onButton && !event.repeat && !leaving) toggle();
+      else if (event.key === " " && !onButton && !event.repeat && !question) toggle();
       else return;
       event.preventDefault();
     };
@@ -176,37 +211,35 @@ export function Arranger(props: ArrangerProps) {
   });
 
   const starts = parts[part]?.bar === bar;
-  const seconds = (built.sections.at(-1)?.end ?? 0) / song.timeline.sampleRate;
   const count = tab === "order" ? order.length : parts.length;
   const size = count === 1 ? "1 parte" : `${count} partes`;
   const tone = tab === "order" ? built.sections[chosen]?.kind : kind;
-  const reset = !sameArrangement(draft, original) && (
-    <Button
-      icon={RotateCcw}
-      onClick={() => edit({ ...original, chosen: 0, bar: 0 })}
-      className="mx-auto mt-5 flex! min-h-11! w-fit px-4! text-base! text-soft!"
-    >
-      Volver a como se grabó
-    </Button>
-  );
+  const onReset = sameArrangement(draft, original)
+    ? undefined
+    : () => edit({ ...original, chosen: 0, bar: 0 });
+  // Lo más urgente primero.
+  const news =
+    problem ??
+    (cue && loading?.text) ??
+    (left && draft === steps[1] ? "Seguís con lo que había quedado sin guardar." : null);
 
   return (
     <div data-tone={tone} className="contents">
       <header className="flex min-w-0 items-center gap-2 [grid-area:top] flat:flex-wrap flat:gap-y-1.5 desk:gap-4">
-        <button
-          type="button"
+        <TouchButton
+          means="salir"
           aria-label="Salir"
-          onClick={leave}
-          className="-mr-1 -ml-2.5 grid h-12 w-10 shrink-0 place-items-center rounded-xl flat:h-9"
+          onTap={leave}
+          className="-mr-1.5 -ml-3 grid size-11 shrink-0 place-items-center rounded-xl flat:h-9"
         >
           <X aria-hidden className="size-6" />
-        </button>
+        </TouchButton>
         <div className="min-w-0 flex-1 desk:flex desk:items-baseline desk:gap-4">
           <h1 className="truncate text-xl leading-tight font-semibold tracking-tight flat:text-base desk:text-2xl">
             {song.title}
           </h1>
           <p className="mt-1 font-mono text-[0.8125rem] leading-none whitespace-nowrap text-soft flat:mt-0.5 desk:mt-0 desk:text-base">
-            {tab === "order" ? `${size} · ${minutes(seconds)}` : size}
+            {tab === "order" ? `${size} · ${minutes(lasting(built))}` : size}
           </p>
         </div>
         <Tabs
@@ -226,7 +259,7 @@ export function Arranger(props: ArrangerProps) {
           label="Así va a ir"
           song={built}
           chosen={chosen}
-          on={tap}
+          slides
           {...(sounding && { view, position: () => sounding.position() })}
           onPick={(index) => {
             pick({ chosen: index });
@@ -244,7 +277,7 @@ export function Arranger(props: ArrangerProps) {
           label="Partes grabadas"
           song={source}
           chosen={part}
-          on={tap}
+          slides
           onPick={(index) => {
             const first = parts[index]?.bar ?? 0;
             pick({ bar: first });
@@ -258,21 +291,21 @@ export function Arranger(props: ArrangerProps) {
           key="order"
           title="Agregar una parte"
           hint={
-            problem ??
+            news ??
             (order.length < LONGEST
               ? "Se suma después de la que está elegida arriba."
               : "No entran más partes.")
           }
+          onReset={onReset}
         >
           <div className="palette">
             <SongMap
               label="Partes grabadas"
               song={source}
-              on={tap}
+              slides
               onPick={order.length < LONGEST ? (index) => edit(add(draft, index)) : undefined}
             />
           </div>
-          {reset}
         </Panel>
       ) : (
         <Panel
@@ -280,11 +313,12 @@ export function Arranger(props: ArrangerProps) {
           title={name}
           tinted
           hint={
-            problem ??
+            news ??
             (early > 0
-              ? `Entra ${early === 1 ? "un golpe" : `${early} golpes`} antes: no se pierde el comienzo.`
+              ? `Entra ${beats(early)} antes: no se pierde el comienzo.`
               : "Tocá dónde empieza otra parte y cortá ahí.")
           }
+          onReset={onReset}
         >
           <Recording
             measures={bars}
@@ -297,26 +331,22 @@ export function Arranger(props: ArrangerProps) {
               if (sounding) listenFrom(bars[index]?.start ?? 0);
             }}
           />
-          {reset}
         </Panel>
       )}
 
-      {leaving ? (
-        <div className="flex min-h-0 flex-col justify-center gap-2 [grid-area:controls] desk:flex-row desk:items-center desk:gap-3">
-          <p className="text-center font-medium desk:flex-1 desk:text-left desk:text-xl">
-            ¿Salir sin guardar los cambios?
-          </p>
-          <div className="grid flex-1 grid-cols-2 gap-2 flat:grid-cols-1 desk:h-full desk:flex-2 desk:gap-3">
-            <LiveButton icon={Trash2} name="Salir sin guardar" onClick={onCancel} />
-            <LiveButton
-              lit
-              icon={PencilLine}
-              name="Seguir armando"
-              onClick={() => setLeaving(false)}
-            />
-          </div>
-        </div>
-      ) : (
+      {question === "leave" && (
+        <Ask text="¿Salir sin guardar los cambios?">
+          <LiveButton icon={Trash2} name="Salir sin guardar" onTap={() => goodbye(onCancel)} />
+          <LiveButton lit icon={PencilLine} name="Seguir armando" onTap={() => setQuestion(null)} />
+        </Ask>
+      )}
+      {question === "unsaved" && (
+        <Ask text="Este equipo no pudo guardarlo: al cerrar la app se pierde.">
+          <LiveButton icon={Check} name="Usarlo igual" onTap={finish} />
+          <LiveButton lit icon={PencilLine} name="Seguir armando" onTap={() => setQuestion(null)} />
+        </Ask>
+      )}
+      {!question && (
         <div className="grid min-h-0 auto-rows-fr grid-cols-4 gap-2 [grid-area:controls] flat:grid-cols-2 tight:gap-1.5 desk:grid-cols-8 desk:gap-3">
           {tab === "order" ? (
             <>
@@ -334,7 +364,7 @@ export function Arranger(props: ArrangerProps) {
                   name="Unir"
                   detail={`con ${parts[part - 1]?.name}`}
                   className="col-span-2"
-                  {...press(() => edit(join(draft)))}
+                  onPress={() => edit(join(draft))}
                 />
               ) : (
                 <LiveButton
@@ -344,13 +374,13 @@ export function Arranger(props: ArrangerProps) {
                   detail={sounding ? "cuando cambie" : `compás ${bar + 1}`}
                   disabled={!sounding && cut(draft) === draft}
                   className="col-span-2"
-                  {...press(cutNow)}
+                  onPress={cutNow}
                 />
               )}
               <LiveButton
                 icon={PencilLine}
                 name="Nombre"
-                onClick={() => {
+                onTap={() => {
                   // Si siguiera sonando, al elegir el nombre ya sería otra parte.
                   pick({ bar });
                   stop();
@@ -360,21 +390,23 @@ export function Arranger(props: ArrangerProps) {
               <LiveButton
                 icon={StepBack}
                 name="Entra antes"
-                detail={early > 0 ? `${early} de ${song.beatsPerBar}` : undefined}
+                detail={early > 0 ? beats(early) : undefined}
                 lit={early > 0}
                 disabled={part === 0}
-                {...press(() => edit(earlier({ ...draft, bar }, song.beatsPerBar)))}
+                // Con tres renglones, en una pantalla baja el dibujo no entra.
+                className={early > 0 ? "low:[&>svg]:hidden" : ""}
+                onPress={() => edit(earlier({ ...draft, bar }, song.beatsPerBar))}
               />
             </>
           )}
           <LiveButton
             icon={sounding ? Square : Play}
-            name={cue ? (loading?.text ?? "Cargando") : sounding ? "Parar" : "Escuchar"}
+            name={cue ? "Cargando" : sounding ? "Parar" : "Escuchar"}
             disabled={cue !== null || (empty && tab === "order")}
             // Espera al clic: es lo que el navegador acepta para empezar a sonar.
-            {...tap(toggle)}
+            onTap={toggle}
           />
-          <LiveButton icon={Undo2} name="Deshacer" disabled={steps.length === 1} {...press(undo)} />
+          <LiveButton icon={Undo2} name="Deshacer" disabled={steps.length === 1} onPress={undo} />
           <LiveButton
             wide
             lit
@@ -382,7 +414,7 @@ export function Arranger(props: ArrangerProps) {
             name="Listo"
             disabled={empty}
             className="col-span-2"
-            onClick={() => onDone({ parts, order })}
+            onTap={finish}
           />
         </div>
       )}
@@ -397,28 +429,60 @@ export function Arranger(props: ArrangerProps) {
   );
 }
 
+/** Una pregunta en el lugar de los botones. */
+const Ask = ({ text, children }: { text: string; children: ReactNode }) => (
+  <div
+    role="alert"
+    className="flex min-h-0 flex-col justify-center gap-2 [grid-area:controls] desk:flex-row desk:items-center desk:gap-3"
+  >
+    <p className="text-center leading-tight font-medium text-balance desk:flex-1 desk:text-left desk:text-xl">
+      {text}
+    </p>
+    <div className="grid flex-1 grid-cols-2 gap-2 flat:grid-cols-1 desk:h-full desk:flex-2 desk:gap-3">
+      {children}
+    </div>
+  </div>
+);
+
 interface PanelProps {
   title: string;
   /** Con el color de la parte elegida. */
   tinted?: boolean;
   hint: string;
+  /** Vuelve a como se grabó, si se cambió algo. */
+  onReset?: (() => void) | undefined;
   children: ReactNode;
 }
 
-const Panel = ({ title, tinted, hint, children }: PanelProps) => (
+const Panel = ({ title, tinted, hint, onReset, children }: PanelProps) => (
   <section
     aria-label={title}
     className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[1.125rem] bg-deep inset-ring inset-ring-line [grid-area:panel]"
   >
-    <header className="flex min-h-(--head) shrink-0 flex-col justify-center gap-0.5 border-b border-line px-4 py-2 desk:px-6.5">
-      <h2
-        className={`truncate text-lg leading-tight font-semibold flat:text-base desk:text-2xl ${tinted ? "text-bright" : ""}`}
+    <header className="flex min-h-(--head) shrink-0 items-center gap-3 border-b border-line px-4 py-2 desk:px-6.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <h2
+          className={`truncate text-lg leading-tight font-semibold flat:text-base desk:text-2xl ${tinted ? "text-bright" : ""}`}
+        >
+          {title}
+        </h2>
+        <p role="status" className="text-sm leading-tight text-pretty text-soft desk:text-base">
+          {hint}
+        </p>
+      </div>
+      {/* Está siempre, así el texto de al lado no se acomoda de nuevo con el primer cambio. */}
+      <TouchButton
+        means="original"
+        aria-label="Volver a como se grabó"
+        disabled={!onReset}
+        onTap={onReset}
+        className="key relative flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs leading-tight font-semibold transition-opacity before:absolute before:-inset-2 disabled:opacity-40 desk:px-4 desk:text-base"
       >
-        {title}
-      </h2>
-      <p role="status" className="text-sm leading-tight text-pretty text-soft desk:text-base">
-        {hint}
-      </p>
+        <RotateCcw aria-hidden className="size-3.5 desk:size-4.5" />
+        <span aria-hidden className="max-w-min desk:max-w-none">
+          {"Como\u00a0se grabó"}
+        </span>
+      </TouchButton>
     </header>
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 scrollbar-none desk:p-5">
       {children}
@@ -436,5 +500,5 @@ interface ToolProps {
 }
 
 const Tool = ({ icon, name, from, to, edit }: ToolProps) => (
-  <LiveButton icon={icon} name={name} disabled={from === to} {...press(() => edit(to))} />
+  <LiveButton icon={icon} name={name} disabled={from === to} onPress={() => edit(to)} />
 );

@@ -1,7 +1,7 @@
 import { MediaHost, type MediaProblem, type OpenFile, StemError } from "./media-host";
 import { type SharedBuffers, WAKE, words } from "./protocol";
 import { Sender } from "./relay";
-import { openFile, StorageError, type StorageProblem } from "./storage";
+import { openFile, StorageError, type StorageProblem, storageError } from "./storage";
 
 export type Problem = MediaProblem | StorageProblem | "unknown";
 
@@ -17,17 +17,25 @@ export type MediaRequest =
       relay?: MessagePort | undefined;
     }
   | { type: "renderDemo"; stem: number; short: boolean; file: string }
-  | { type: "failedStems" }
   | { type: "close" };
 
 export type MediaReply =
   | { id: number; result: unknown }
   | { id: number; problem: Problem; stem: number | null; detail: string };
 
+/** Lo que cuenta sin que se le pregunte, mientras se toca. */
+export type MediaNews =
+  /** Todas las pistas que hasta ahora no se pudieron leer, enteras o en parte. */
+  | { news: "unreadable"; stems: number[] }
+  /** Dejó de trabajar. Quedan unos segundos de audio guardado. */
+  | { news: "stopped"; detail: string };
+
 /** Cuánto se trabaja sin mirar si llegó un mensaje, en milisegundos. */
 const SHIFT = 25;
 /** Con todo lleno, cada cuánto se mira igual si hay lugar. El motor avisa cuando hay apuro. */
 const NAP = 25;
+/** Cada cuánto se fija si hay pistas que no se pudieron leer. */
+const INSPECTION = 500;
 
 let wasm: WebAssembly.Module;
 let playing: { host: MediaHost; files: OpenFile[]; sender?: Sender | undefined } | null = null;
@@ -51,10 +59,20 @@ async function openAll(names: readonly string[], create: boolean): Promise<OpenF
   }
 }
 
+const tell = (news: MediaNews) => self.postMessage(news);
+
 async function feed(session: NonNullable<typeof playing>, buffers: SharedBuffers) {
   const control = words(buffers);
   const { host, sender } = session;
+  let unreadable = 0;
+  let inspected = performance.now();
   while (playing === session) {
+    if (performance.now() - inspected > INSPECTION) {
+      inspected = performance.now();
+      const stems = host.failedStems();
+      if (stems.length > unreadable) tell({ news: "unreadable", stems });
+      unreadable = stems.length;
+    }
     if (sender) {
       // De a un paso: lo que pide el motor llega como mensaje, y para verlo hay que soltar el hilo.
       if (!sender.free || !host.step()) await sender.news(NAP);
@@ -93,21 +111,27 @@ async function handle(request: MediaRequest): Promise<unknown> {
         for (const file of files) file.close();
         throw error;
       }
-      void feed(playing, buffers);
+      const session = playing;
+      feed(session, buffers).catch((error: unknown) => {
+        if (playing !== session) return;
+        close();
+        tell({ news: "stopped", detail: String(error) });
+      });
       return;
     }
     case "renderDemo": {
       const files = await openAll([request.file], true);
+      const host = new MediaHost(wasm, files);
       try {
-        const frames = new MediaHost(wasm, files).renderDemo(request.stem, request.short);
+        const frames = host.renderDemo(request.stem, request.short);
         for (const file of files) file.flush();
         return frames;
+      } catch (error) {
+        throw host.refusal ? storageError(host.refusal).at(request.stem) : error;
       } finally {
         for (const file of files) file.close();
       }
     }
-    case "failedStems":
-      return playing?.host.failedStems() ?? [];
     case "close":
       return close();
   }

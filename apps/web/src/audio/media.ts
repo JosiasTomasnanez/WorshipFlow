@@ -1,4 +1,5 @@
-import type { MediaReply, MediaRequest, Problem } from "./media.worker";
+import { download, within } from "./download";
+import type { MediaNews, MediaReply, MediaRequest, Problem } from "./media.worker";
 import MediaWorker from "./media.worker?worker";
 import wasmUrl from "./wasm/media.wasm?url";
 
@@ -18,10 +19,7 @@ let compiled: Promise<WebAssembly.Module> | null = null;
 
 /** El módulo se compila una sola vez y lo comparten todos los hilos. */
 function compile(): Promise<WebAssembly.Module> {
-  compiled ??= fetch(wasmUrl).then((response) => {
-    if (!response.ok) throw new Error(`no se pudo descargar el lector (${response.status})`);
-    return WebAssembly.compileStreaming(response);
-  });
+  compiled ??= download(wasmUrl, (response) => WebAssembly.compileStreaming(response));
   compiled.catch(() => {
     compiled = null;
   });
@@ -30,6 +28,8 @@ function compile(): Promise<WebAssembly.Module> {
 
 /** Un hilo aparte que lee y guarda pistas. */
 export class Media {
+  /** Lo que cuenta mientras se toca. */
+  onNews: ((news: MediaNews) => void) | null = null;
   readonly #worker = new MediaWorker();
   readonly #waiting = new Map<
     number,
@@ -38,7 +38,11 @@ export class Media {
   #next = 0;
 
   private constructor() {
-    this.#worker.onmessage = ({ data }: MessageEvent<MediaReply>) => {
+    this.#worker.onmessage = ({ data }: MessageEvent<MediaReply | MediaNews>) => {
+      if ("news" in data) {
+        this.onNews?.(data);
+        return;
+      }
       const call = this.#waiting.get(data.id);
       this.#waiting.delete(data.id);
       if ("problem" in data) {
@@ -48,14 +52,21 @@ export class Media {
       }
     };
     this.#worker.onerror = (event) => {
-      this.#abandon(event.message || "el lector se detuvo");
+      const detail = event.message || "el lector se detuvo";
+      this.#abandon(detail);
+      this.onNews?.({ news: "stopped", detail });
     };
   }
 
   static async start(): Promise<Media> {
     const module = await compile();
     const media = new Media();
-    await media.ask({ type: "load", module });
+    try {
+      await within(media.ask({ type: "load", module }));
+    } catch (error) {
+      media.stop();
+      throw error;
+    }
     return media;
   }
 

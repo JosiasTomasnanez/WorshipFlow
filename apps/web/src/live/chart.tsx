@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { type Notation, type Syllable, spell, words } from "../song/chords";
 import type { Section } from "../song/demo";
+import { glide } from "../ui/motion";
 import { type FitOptions, useFit } from "../ui/use-fit";
 import { useProgress } from "../ui/use-progress";
 import { Wave } from "../ui/wave";
@@ -37,7 +38,7 @@ function useFollow(content: string, step: number, options: FitOptions) {
     const current = element?.querySelectorAll<HTMLElement>("[data-step]")[step];
     if (!element || !current) return;
     const top = current.offsetTop - (element.clientHeight - current.offsetHeight) / 2;
-    element.scrollTo({ top, behavior: "smooth" });
+    element.scrollTo({ top, behavior: glide() });
   }, [box, step, content]);
   return box;
 }
@@ -133,10 +134,14 @@ function Word({ word, notation, lit }: WordProps) {
   );
 }
 
+/**
+ * Ninguna columna es más angosta que sus acordes: si no, la de al lado los taparía y se leerían otros. Así,
+ * cuando no entran, lo que se achica es la letra.
+ */
 const columns = (bars: number) => {
   if (bars === 1) return "";
-  if (bars <= 4) return "grid-cols-2 flat:grid-cols-4";
-  return bars <= 8 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-4";
+  if (bars <= 4) return "chart-2 flat:chart-4";
+  return bars <= 8 ? "chart-2 sm:chart-4" : "chart-4";
 };
 
 /** Una parte sin letra: su sonido y los acordes de cada compás. */
@@ -203,7 +208,7 @@ function Bar({ number, chords, state, done }: BarProps) {
       >
         {number}
       </span>
-      <span className="relative flex gap-[0.32em]">
+      <span className="relative flex gap-[0.32em] whitespace-nowrap">
         {chords.map((name, at) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: los acordes no cambian de lugar.
           <span key={at}>{name}</span>

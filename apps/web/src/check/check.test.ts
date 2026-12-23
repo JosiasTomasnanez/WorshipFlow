@@ -13,6 +13,7 @@ const environment: Environment = {
   wakeLock: true,
   midi: true,
   installed: true,
+  offline: true,
   persisted: true,
   free: 20e9,
   cores: 8,
@@ -52,6 +53,12 @@ describe("el veredicto", () => {
   it("avisa cuando lee con lo justo o tarda en saltar", () => {
     expect(levels({ ...good, steady: { ...clean, margin: 0.4 } })).toEqual(["careful"]);
     expect(levels({ ...good, jumps: [0.1, 1.8] })).toEqual(["careful"]);
+  });
+
+  it("si la app no quedó guardada, no dice que está listo", () => {
+    const unsaved = judge({ ...good, environment: { ...environment, offline: false } });
+    expect(unsaved.level).toBe("careful");
+    expect(unsaved.findings[0]?.title).toBe("Todavía no se puede usar sin internet");
   });
 
   it("un consejo no baja la nota", () => {

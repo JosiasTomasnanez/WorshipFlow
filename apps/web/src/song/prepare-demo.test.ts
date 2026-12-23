@@ -54,7 +54,8 @@ const settle = () => new Promise((resolve) => setTimeout(resolve));
 beforeEach(() => {
   files.clear();
   team.length = 0;
-  vi.stubGlobal("navigator", { hardwareConcurrency: 4 });
+  const locks = { request: (_name: string, _options: object, work: () => unknown) => work() };
+  vi.stubGlobal("navigator", { hardwareConcurrency: 4, locks });
 });
 
 /** Termina lo que cada hilo tenga entre manos, hasta que no quede nada. */
@@ -110,6 +111,8 @@ it("si una falla se frenan todas y no se avisa ningún avance más", async () =>
   await settle();
   expect(progress).toEqual([0]);
   expect(team.every((media) => media.stopped)).toBe(true);
+  // Nada a medio hacer ocupando el lugar que faltaba.
+  expect([...files.values()]).not.toContain(false);
 });
 
 it("al salir de la pantalla no queda nadie trabajando", async () => {

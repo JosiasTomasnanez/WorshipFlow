@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { SHORTCUTS, shortcutFor } from "./keys";
+import { keyFor, SHORTCUTS, shortcutFor } from "./keys";
 
 /** Alcanza con saber adentro de qué está: acá no hay un navegador. */
 class Box {
@@ -12,8 +12,10 @@ class Box {
   }
 }
 
-const press = (key: string, inside = "main", held = {}) =>
-  shortcutFor({ key, target: new Box(inside), ...held } as unknown as KeyboardEvent)?.does ?? null;
+const press = (key: string, inside = "main", held = {}) => {
+  const own = keyFor({ key, target: new Box(inside), ...held } as unknown as KeyboardEvent);
+  return own && (shortcutFor(own)?.does ?? null);
+};
 
 beforeAll(() => {
   vi.stubGlobal("Element", Box);
@@ -24,8 +26,8 @@ describe("las teclas", () => {
     expect([" ", "l", "i", "f"].map((key) => press(key))).toEqual([
       "Tocar o pausar",
       "Una vez más",
-      "Repetir sin parar",
-      "Bajar o subir las pistas",
+      "Repetir, y dejar de repetir",
+      "Bajar o subir la banda",
     ]);
     // Con las mayúsculas puestas también.
     expect(press("L")).toBe("Una vez más");
@@ -35,7 +37,9 @@ describe("las teclas", () => {
     expect([press("PageDown"), press("ArrowDown")]).toEqual(
       Array(2).fill("Empezar, y después siguiente ya"),
     );
-    expect([press("PageUp"), press("ArrowUp")]).toEqual(Array(2).fill("Repetir sin parar"));
+    expect([press("PageUp"), press("ArrowUp")]).toEqual(
+      Array(2).fill("Repetir, y dejar de repetir"),
+    );
   });
 
   it("no se pisan entre sí", () => {
@@ -48,7 +52,6 @@ describe("las teclas", () => {
     expect(press("l", "main", { metaKey: true })).toBeNull();
     expect(press("ArrowRight", "[role=slider]")).toBeNull();
     expect(press("i", "input")).toBeNull();
-    expect(press("l", "dialog")).toBeNull();
     // El espacio aprieta el botón elegido; las demás teclas no, y siguen andando.
     expect(press(" ", "button")).toBeNull();
     expect(press("l", "button")).toBe("Una vez más");

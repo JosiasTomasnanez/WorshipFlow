@@ -15,7 +15,7 @@ interface CounterProps {
 export function Counter({ view, section, turn, beatsPerBar }: CounterProps) {
   const once = view.queued?.section === view.section;
   const Mark = view.repeating ? Repeat : once ? Repeat1 : null;
-  const pulse = view.mode !== "padOnly" && !view.ending;
+  const pulse = view.mode !== "padOnly" && !view.ending && !view.asleep;
   return (
     <header className="flex h-(--head) shrink-0 items-center justify-between gap-3 border-b border-line px-4 text-3xl leading-none max-[380px]:text-[1.625rem] flat:text-2xl tight:text-[1.625rem] desk:px-6.5 desk:text-[clamp(2rem,5.4dvh,2.75rem)]">
       <h2 className="flex h-[calc(100%-0.25rem)] min-w-0 items-center gap-2 leading-[1.02] font-bold tracking-[-0.035em] text-bright">
@@ -53,10 +53,15 @@ export function Counter({ view, section, turn, beatsPerBar }: CounterProps) {
   );
 }
 
-function Place({ view: { mode, ending, bar, countdown }, bars }: { view: View; bars: number }) {
+function Place({ view, bars }: { view: View; bars: number }) {
+  const { mode, ending, bar, countdown, pad, asleep } = view;
+  if (asleep) return <Note>No está saliendo sonido</Note>;
   if (mode === "padOnly") return <Note>Suena solo el pad</Note>;
   if (ending) return <Note>Se está apagando</Note>;
-  if (mode === "waiting") return <Note>{bars === 1 ? "1 compás" : `${bars} compases`}</Note>;
+  if (mode === "waiting") {
+    if (pad !== null) return <Note>Suena el pad</Note>;
+    return <Note>{bars === 1 ? "1 compás" : `${bars} compases`}</Note>;
+  }
   if (mode === "countIn") {
     return (
       <p className="flex items-center gap-[0.35em] sm:items-baseline">

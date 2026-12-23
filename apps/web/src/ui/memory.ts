@@ -1,9 +1,12 @@
-/** Preferencias de este equipo. Nada de lo que se guarda acá hace falta para tocar. */
-export function remember(key: string, value: unknown) {
+/** Guarda algo en este equipo. Dice si pudo: puede estar lleno, o bloqueado por el navegador. */
+export function remember(key: string, value: unknown): boolean {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    // Con el almacenamiento bloqueado se toca igual; solo hay que acomodarlo de nuevo cada vez.
+    // Se toca igual; solo hay que acomodarlo de nuevo cada vez.
+    return false;
   }
 }
 

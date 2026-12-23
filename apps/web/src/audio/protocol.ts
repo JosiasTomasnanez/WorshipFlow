@@ -23,7 +23,7 @@ export const FILLED = 4;
 export const WAKE = 16;
 export const SEQUENCE = 17;
 export const STATUS = 18;
-export const STATUS_WORDS = 11;
+export const STATUS_WORDS = 12;
 /** Veces que el motor se cayó y hubo que levantarlo. */
 export const CRASHES = STATUS + STATUS_WORDS;
 /** Lo menos que llegó a haber guardado, en cuadros. */
@@ -77,6 +77,8 @@ export interface Status {
   ready: boolean;
   /** Salto pedido, y cuántos cuadros faltan si ya se sabe. */
   pending: { target: number; lead: number | null; looped: boolean } | null;
+  /** A dónde se va a saltar después de entrar, si estaba pedido desde antes de frenar. */
+  queued: number | null;
   /** Sección que se está repitiendo. */
   looping: number | null;
   /** Está bajando el volumen para terminar. */
@@ -88,6 +90,9 @@ export interface Status {
   /** Hora del reloj de audio a la que corresponde `position`. */
   time: number;
 }
+
+/** Si el motor ya dio alguna señal. */
+export const started = (buffers: SharedBuffers) => Atomics.load(words(buffers), SEQUENCE) > 0;
 
 const orNull = (value: number) => (value < 0 ? null : value);
 
@@ -104,6 +109,7 @@ type StatusWords = [
   dropouts: number,
   lowered: number,
   entry: number,
+  queued: number,
 ];
 
 /** Lee el estado, o `null` si justo se estaba escribiendo. */
@@ -124,6 +130,7 @@ export function readStatus(buffers: SharedBuffers): Status | null {
       dropouts,
       lowered,
       entry,
+      queued,
     ] = [...control.slice(STATUS, STATUS + STATUS_WORDS)] as StatusWords;
     const time = clock(buffers)[0] ?? 0;
     if (Atomics.load(control, SEQUENCE) !== before) continue;
@@ -133,6 +140,7 @@ export function readStatus(buffers: SharedBuffers): Status | null {
       entry,
       ready: ready === 1,
       pending: target < 0 ? null : { target, lead: orNull(lead), looped: looped === 1 },
+      queued: orNull(queued),
       looping: orNull(looping),
       ending: ending === 1,
       lowered: lowered === 1,
@@ -155,8 +163,9 @@ export interface Route {
 
 export type Command =
   | { type: "play" }
-  | { type: "enter"; target: number; countIn: number }
+  | { type: "enter"; target: number; countIn: number; keep: boolean }
   | { type: "stop"; fade: number; rewind: boolean }
+  | { type: "keepGoing" }
   | { type: "jump"; target: number; when: When }
   | { type: "cancelJump" }
   | { type: "loop"; section: number | null }
@@ -172,7 +181,7 @@ export interface Beat {
   downbeat: boolean;
 }
 
-/** Dónde empieza una sección, y cuántos cuadros antes ya se la oye. */
+/** Dónde empieza una sección, y cuántos cuadros antes ya se la oye. La última marca es el final. */
 export interface Entry {
   start: number;
   early: number;

@@ -38,8 +38,11 @@ const PROBLEMS: Record<string, StorageProblem> = {
 
 const nameOf = (error: unknown) => (error instanceof DOMException ? error.name : "");
 
-const explain = (error: unknown) =>
-  new StorageError(PROBLEMS[nameOf(error)] ?? "blocked", null, String(error));
+/** Lo que dijo el navegador, en los términos de la app. */
+export const storageError = (error: unknown) =>
+  error instanceof StorageError
+    ? error
+    : new StorageError(PROBLEMS[nameOf(error)] ?? "blocked", null, String(error));
 
 async function folder(): Promise<FileSystemDirectoryHandle> {
   const root = await navigator.storage.getDirectory();
@@ -47,14 +50,14 @@ async function folder(): Promise<FileSystemDirectoryHandle> {
 }
 
 interface Lockable {
-  createSyncAccessHandle(): Promise<OpenFile>;
+  createSyncAccessHandle(): Promise<OpenFile & { truncate(size: number): void }>;
 }
 
 /**
  * Un archivo lo puede tener abierto uno solo. Al salir de una canción y volver a entrar enseguida,
  * la vez anterior todavía lo está soltando: se espera un poco antes de darlo por ocupado.
  */
-async function lock(handle: Lockable): Promise<OpenFile> {
+async function lock(handle: Lockable) {
   const until = performance.now() + PATIENCE;
   for (;;) {
     try {
@@ -69,15 +72,23 @@ async function lock(handle: Lockable): Promise<OpenFile> {
   }
 }
 
-/** Solo desde un hilo aparte: en la pantalla el navegador no lo permite. */
+/**
+ * Solo desde un hilo aparte: en la pantalla el navegador no lo permite. Con `create` se empieza de cero,
+ * sin nada de lo que haya quedado de un intento anterior.
+ */
 export async function openFile(name: string, create: boolean): Promise<OpenFile> {
   try {
     const handle = await (await folder()).getFileHandle(name, { create });
-    return await lock(handle as unknown as Lockable);
+    const file = await lock(handle as unknown as Lockable);
+    if (create) file.truncate(0);
+    return file;
   } catch (error) {
-    throw error instanceof StorageError ? error : explain(error);
+    throw storageError(error);
   }
 }
+
+/** Le pide al navegador que no borre las pistas cuando falte lugar. Si no quiere, se sigue igual. */
+export const keepFiles = () => navigator.storage.persist().catch(() => false);
 
 /** La marca de FLAC se escribe recién al terminar: sin ella, el archivo quedó a medio hacer. */
 export async function isComplete(name: string): Promise<boolean> {

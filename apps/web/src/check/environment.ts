@@ -1,3 +1,4 @@
+import { offline } from "../ui/offline";
 import { shell } from "../ui/shell";
 
 /** Qué puede hacer este equipo, antes de hacer sonar nada. */
@@ -14,6 +15,8 @@ export interface Environment {
   midi: boolean;
   /** Está agregada a la pantalla de inicio. */
   installed: boolean;
+  /** Quedó guardada entera, y se puede abrir sin internet. */
+  offline: boolean;
   /** El navegador prometió no borrar las pistas. */
   persisted: boolean;
   /** Espacio libre, en bytes. */
@@ -44,6 +47,7 @@ export async function inspect(): Promise<Environment> {
     midi: "requestMIDIAccess" in nav,
     installed:
       shell !== null || nav.standalone === true || matchMedia("(display-mode: standalone)").matches,
+    offline: offline() === "yes",
     persisted: (await attempt(() => nav.storage.persist())) ?? false,
     free: await freeSpace(),
     cores: nav.hardwareConcurrency ?? null,

@@ -112,10 +112,10 @@ final class Online: PhoneTest {
         // Queda debajo de la barra de Safari.
         safari.swipeUp()
         details.tap()
-        see("Reinicios del motor", within: 10)
+        see("Reinicios:", within: 10)
         for line in page.staticTexts.allElementsBoundByIndex { tell(line.label) }
         see("16 pistas: 12 s, 0 cortes")
-        see("Reinicios del motor: 0. Pistas con error: 0")
+        see("Reinicios: 0. Pistas con error: 0")
     }
 
     func testPianistMode() {

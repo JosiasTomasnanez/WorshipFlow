@@ -32,17 +32,22 @@ export const SHORTCUTS: readonly Shortcut[] = [
     action: (stage) => stage.step(-1),
   },
   { keys: ["l"], label: "L", does: "Una vez más", action: (stage) => stage.again() },
-  { keys: ["i"], label: "I", does: "Repetir sin parar", action: (stage) => stage.toggleRepeat() },
+  {
+    keys: ["i"],
+    label: "I",
+    does: "Repetir, y dejar de repetir",
+    action: (stage) => stage.toggleRepeat(),
+  },
   {
     keys: ["f"],
     label: "F",
-    does: "Bajar o subir las pistas",
+    does: "Bajar o subir la banda",
     action: (stage) => stage.toggleBand(),
   },
   {
     keys: ["Home"],
     label: "Inicio",
-    does: "Volver al principio",
+    does: "Volver al principio, con la música en pausa",
     action: (stage) => stage.rewind(),
   },
   {
@@ -54,17 +59,22 @@ export const SHORTCUTS: readonly Shortcut[] = [
   {
     keys: ["PageUp", "ArrowUp"],
     label: "Pedal izquierdo",
-    does: "Repetir sin parar",
+    does: "Repetir, y dejar de repetir",
     action: (stage) => stage.toggleRepeat(),
   },
 ];
 
-/** La acción de una tecla, si tiene. Lo que ya usa el control que está elegido no se toca. */
-export function shortcutFor(event: KeyboardEvent): Shortcut | null {
+/**
+ * La tecla que se apretó, si es para la app. Lo que ya usa el control que está elegido no se toca, ni
+ * lo que es del navegador: con Ctrl+P se quiere imprimir, no ver los pads.
+ */
+export function keyFor(event: KeyboardEvent): string | null {
   if (event.ctrlKey || event.metaKey || event.altKey) return null;
   const inside = event.target instanceof Element ? event.target : null;
-  if (inside?.closest("dialog, input, [role=slider]")) return null;
+  if (inside?.closest("input, [role=slider]")) return null;
   if (event.key === " " && inside?.closest("button, a, summary")) return null;
-  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-  return SHORTCUTS.find((shortcut) => shortcut.keys.includes(key)) ?? null;
+  return event.key.length === 1 ? event.key.toLowerCase() : event.key;
 }
+
+export const shortcutFor = (key: string): Shortcut | null =>
+  SHORTCUTS.find((shortcut) => shortcut.keys.includes(key)) ?? null;

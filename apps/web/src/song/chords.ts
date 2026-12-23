@@ -32,7 +32,7 @@ export function words(line: string): Syllable[][] {
   const result: Syllable[][] = [];
   let word: Syllable[] = [];
   for (const { chord, text } of parseLyricLine(line)) {
-    for (const [index, part] of text.split(/(?<=\s)/).entries()) {
+    for (const [index, part] of (text.match(/\S*\s|\S+/g) ?? [""]).entries()) {
       word.push({ chord: index === 0 ? chord : null, text: part });
       if (/\s$/.test(part)) {
         result.push(word);

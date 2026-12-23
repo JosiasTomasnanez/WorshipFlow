@@ -1,5 +1,6 @@
 import { type Notation, spell } from "../song/chords";
 import type { Section, Song } from "../song/demo";
+import { beats } from "../ui/time";
 import { Lyrics } from "./chart";
 import type { View } from "./look";
 
@@ -10,9 +11,11 @@ interface NextUpProps {
 }
 
 function heading({ mode, queued, section, repeating }: View): string {
-  if (mode === "padOnly" || mode === "waiting" || mode === "paused") return "Después sigue";
   if (queued?.section === section) return "Una vez más";
-  if (queued?.soon) return queued.beats === null ? "Salta a" : `En ${queued.beats} salta a`;
+  if (!queued && (mode === "padOnly" || mode === "waiting" || mode === "paused")) {
+    return repeating ? "Al dejar de repetir" : "Después sigue";
+  }
+  if (queued?.soon) return queued.beats === null ? "Salta a" : `En ${beats(queued.beats)} salta a`;
   if (queued) return "Al terminar salta a";
   return repeating ? "Al dejar de repetir" : "Sigue";
 }

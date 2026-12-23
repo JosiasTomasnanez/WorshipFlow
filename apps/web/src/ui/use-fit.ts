@@ -4,6 +4,8 @@ import { onLateFonts } from "./fonts";
 const SMALLEST = 16;
 /** Cuánto tiene que agrandar la letra para que valga la pena leer en dos columnas. */
 const WORTH = 1.15;
+/** Lo más angosta que puede ser cada una, en letras M: con menos, quedan renglones de una palabra. */
+const NARROWEST = 9;
 
 type Columns = 1 | 2;
 /** Si el contenido entraría con ese tamaño de letra, en píxeles. */
@@ -55,7 +57,8 @@ export function useFit<T extends HTMLElement>(
       const fits = foresee?.(element) ?? tried;
       const single = biggest((size) => fits(size, 1), SMALLEST, largest);
       const wide = Math.max(SMALLEST, single * WORTH);
-      const double = columns === 2 ? biggest((size) => fits(size, 2), wide, largest) : 0;
+      const most = Math.min(largest, element.clientWidth / 2 / NARROWEST);
+      const double = columns === 2 ? biggest((size) => fits(size, 2), wide, most) : 0;
       const amount = double ? 2 : 1;
       let size = Math.max(SMALLEST, double || single);
       // La cuenta puede errar por lo que redondea cada navegador: lo que vale es lo que se ve.
@@ -90,7 +93,7 @@ export function useFit<T extends HTMLElement>(
 
 /** El tamaño más grande con el que entra, o 0 si no entra ni con `smallest`. */
 function biggest(fits: (size: number) => boolean, smallest: number, largest: number): number {
-  if (!fits(smallest)) return 0;
+  if (smallest > largest || !fits(smallest)) return 0;
   let [low, high] = [smallest, largest];
   while (high - low > 0.5) {
     const size = (low + high) / 2;

@@ -13,11 +13,12 @@ import {
   Waves,
   X,
 } from "lucide-react";
-import { type MouseEvent, type PointerEvent, type ReactNode, useRef } from "react";
+import type { ReactNode } from "react";
 import type { Song } from "../song/demo";
-import { DOUBLE_TAP, press } from "../ui/press";
+import { Segments } from "../ui/segments";
 import { LiveButton } from "./live-button";
 import type { View } from "./look";
+import { isClickApart, type Mix, setClickApart } from "./mix";
 import type { Stage } from "./stage";
 import type { Loading } from "./use-stage";
 
@@ -30,53 +31,21 @@ interface ControlsProps {
   open: () => void;
   /** Elegir antes en qué partes se corta y en qué orden van. */
   onArrange: () => void;
-}
-
-/** Cada momento tiene sus botones. */
-function momentOf({ mode, ending, seconds }: View) {
-  if (mode === "countIn" || (mode === "playing" && !ending)) return "going";
-  if (mode === "playing") return "ending";
-  if (mode === "padOnly") return "padOnly";
-  return seconds === 0 ? "beginning" : "still";
+  mix: Mix;
+  onMix: (mix: Mix) => void;
 }
 
 /** Solo lo que sirve en cada momento. Lo que se usa tocando está siempre en el mismo lugar. */
-export function Controls(props: ControlsProps) {
-  const { song, view, stage, loading, problem, open, onArrange } = props;
-  const moment = stage ? momentOf(view) : "opening";
-  const firstTap = useFirstTap(moment);
-  return (
-    <div className="contents" {...firstTap}>
-      {!stage ? (
-        <Opening loading={loading} problem={problem} open={open} />
-      ) : moment === "going" ? (
-        <Playing song={song} view={view} stage={stage} />
-      ) : (
-        <Resting song={song} view={view} stage={stage} onArrange={onArrange} />
-      )}
-    </div>
-  );
-}
-
-/**
- * A veces un toque cambia todos los botones: donde estaba «Terminar» aparece «Parar ya». El segundo de
- * un doble toque caería ahí y cortaría la música de golpe.
- */
-function useFirstTap(moment: string) {
-  const first = useRef({ at: Number.NEGATIVE_INFINITY, moment });
-  const ignored = useRef(false);
-  return {
-    onPointerDownCapture: (event: PointerEvent) => {
-      const { at, moment: before } = first.current;
-      ignored.current = before !== moment && event.timeStamp - at < DOUBLE_TAP;
-      if (ignored.current) event.stopPropagation();
-      else first.current = { at: event.timeStamp, moment };
-    },
-    onClickCapture: (event: MouseEvent) => {
-      // Con el teclado o un lector de pantalla no hay dedo que caiga en otro lado.
-      if (ignored.current && event.detail > 0) event.stopPropagation();
-    },
-  };
+export function Controls({ song, view, stage, onArrange, ...opening }: ControlsProps) {
+  if (!stage) return <Opening {...opening} />;
+  const { mode, ending, asleep } = view;
+  if (asleep) return <Asleep stage={stage} />;
+  if (mode === "padOnly") return <Rescue song={song} view={view} stage={stage} />;
+  if (mode === "playing" && ending) return <Ending stage={stage} />;
+  if (mode === "playing" || mode === "countIn") {
+    return <Playing song={song} view={view} stage={stage} />;
+  }
+  return <Resting song={song} view={view} stage={stage} onArrange={onArrange} />;
 }
 
 interface ActionsProps {
@@ -99,10 +68,10 @@ function Playing({ song, view, stage }: ActionsProps) {
         name={repeating ? "Repitiendo" : "Repetir"}
         lit={repeating}
         aria-pressed={repeating}
-        {...press(() => stage.toggleRepeat())}
+        onPress={() => stage.toggleRepeat()}
       />
       {jumping ? (
-        <LiveButton icon={X} name="Cancelar" {...press(() => stage.cancelJump())} />
+        <LiveButton icon={X} name="Cancelar" onPress={() => stage.cancelJump()} />
       ) : (
         <LiveButton
           icon={Repeat1}
@@ -110,38 +79,76 @@ function Playing({ song, view, stage }: ActionsProps) {
           lit={once}
           aria-pressed={once}
           disabled={mode === "countIn"}
-          {...press(() => stage.again())}
+          onPress={() => stage.again()}
         />
       )}
       <LiveButton
         wide
         icon={SkipForward}
+        // Dice cosas distintas, pero siempre es ir para adelante. Dos toques los cuida `stage`.
+        means="adelante"
         name={!jumping ? "Siguiente ya" : jumping.soon ? `Salta en ${beats ?? "…"}` : "Saltar ya"}
-        detail={target && `${target.name}${beats && !jumping?.soon ? ` en ${beats}` : ""}`}
+        detail={target?.name}
+        tail={
+          beats &&
+          !jumping?.soon && (
+            <>
+              {` en ${beats}`}
+              <span className="hidden sm:inline">{beats === 1 ? " golpe" : " golpes"}</span>
+            </>
+          )
+        }
         tone={target?.kind}
         lit={jumping !== null}
         disabled={!target || mode === "countIn"}
         className="col-span-2"
-        {...press(() => stage.advance())}
+        onPress={() => stage.advance()}
       />
       <LiveButton
         icon={lowered ? ArrowUpToLine : ArrowDownToLine}
-        name={lowered ? "Subir pistas" : "Bajar pistas"}
+        name={lowered ? "Subir la banda" : "Bajar la banda"}
         lit={lowered}
         aria-pressed={lowered}
-        {...press(() => stage.toggleBand())}
+        onPress={() => stage.toggleBand()}
       />
-      <LiveButton icon={Waves} name="Solo pad" {...press(() => stage.padOnly())} />
-      <LiveButton icon={Pause} name="Pausa" {...press(() => stage.pause())} />
+      <LiveButton icon={Waves} name="Solo pad" onPress={() => stage.padOnly()} />
+      <LiveButton icon={Pause} name="Pausa" onPress={() => stage.pause()} />
       <LiveButton
         icon={Square}
         name="Terminar"
         disabled={mode === "countIn"}
-        {...press(() => stage.finish())}
+        onPress={() => stage.finish()}
       />
     </div>
   );
 }
+
+const Ending = ({ stage }: { stage: Stage }) => (
+  <Row>
+    <Main name="Seguir tocando" onPress={() => stage.keepPlaying()} />
+    <LiveButton icon={Square} name="Parar ya" onPress={() => stage.stopNow()} />
+  </Row>
+);
+
+/** Se fue la banda y queda el pad: volver es lo único que importa. */
+const Rescue = ({ song, view, stage }: ActionsProps) => (
+  <Row>
+    <Main
+      name="Volver a entrar"
+      detail={`en ${song.sections[view.section]?.name} · o tocá otra parte`}
+      onPress={() => stage.start()}
+    />
+    <LiveButton icon={Power} name="Apagar el pad" onPress={() => stage.silencePad()} />
+  </Row>
+);
+
+/** Entró una llamada, o el equipo decidió que no suene nada más. */
+const Asleep = ({ stage }: { stage: Stage }) => (
+  <Row>
+    {/* Espera al clic: es lo que el navegador acepta para volver a sonar. */}
+    <Main name="Volver a sonar" detail="el equipo frenó el sonido" onTap={() => stage.wake()} />
+  </Row>
+);
 
 function Resting({
   song,
@@ -149,42 +156,28 @@ function Resting({
   stage,
   onArrange,
 }: ActionsProps & Pick<ControlsProps, "onArrange">) {
-  const { mode, ending, section, bar, seconds } = view;
-  const { name } = song.sections[section] as Song["sections"][number];
-  if (mode === "playing" && ending) {
-    return (
-      <Row>
-        <Main name="Seguir tocando" onPress={() => stage.keepPlaying()} />
-        <LiveButton icon={Square} name="Parar ya" {...press(() => stage.stopNow())} />
-      </Row>
-    );
-  }
-  const beginning = seconds === 0;
-  if (mode === "padOnly") {
-    return (
-      <Row>
-        <Main
-          name={beginning ? "Empezar" : "Volver a entrar"}
-          detail={beginning ? undefined : `en ${name}`}
-          onPress={() => stage.start()}
-        />
-        <LiveButton icon={Power} name="Apagar el pad" {...press(() => stage.silencePad())} />
-      </Row>
-    );
-  }
-  const paused = mode === "paused";
+  const { mode, section, bar, pad } = view;
+  const beginning = section === 0 && bar === 0;
+  const from = beginning ? undefined : `desde ${song.sections[section]?.name}`;
   return (
     <Row>
-      <Main
-        name={paused ? "Seguir" : "Empezar"}
-        detail={paused ? `desde el compás ${bar + 1}` : beginning ? undefined : `desde ${name}`}
-        onPress={() => stage.advance()}
-      />
-      {!beginning && (
-        <LiveButton icon={SkipBack} name="Al principio" {...press(() => stage.rewind())} />
+      {mode === "paused" ? (
+        <Main name="Seguir" detail={`desde el compás ${bar + 1}`} onPress={() => stage.advance()} />
+      ) : (
+        <Main name="Empezar" detail={from} onPress={() => stage.advance()} />
       )}
-      <LiveButton icon={Waves} name="Solo pad" {...press(() => stage.padOnly())} />
-      <LiveButton icon={ListOrdered} name="Orden" onClick={onArrange} />
+      <LiveButton
+        icon={SkipBack}
+        name="Al principio"
+        disabled={beginning}
+        onPress={() => stage.rewind()}
+      />
+      {pad === null ? (
+        <LiveButton icon={Waves} name="Solo pad" onPress={() => stage.padOnly()} />
+      ) : (
+        <LiveButton icon={Power} name="Apagar el pad" onPress={() => stage.silencePad()} />
+      )}
+      <LiveButton icon={ListOrdered} name="Orden" onTap={onArrange} />
     </Row>
   );
 }
@@ -199,22 +192,39 @@ const Row = ({ children }: { children: ReactNode }) => (
 interface MainProps {
   name: string;
   detail?: string | undefined;
-  onPress: () => void;
+  onPress?: () => void;
+  onTap?: () => void;
 }
 
-const Main = ({ name, detail, onPress }: MainProps) => (
-  <LiveButton wide lit icon={Play} name={name} detail={detail} {...press(onPress)} />
-);
+const Main = (props: MainProps) => <LiveButton wide lit icon={Play} {...props} />;
 
-type OpeningProps = Pick<ControlsProps, "loading" | "problem" | "open">;
+type OpeningProps = Omit<ControlsProps, "song" | "view" | "stage" | "onArrange">;
 
-function Opening({ loading, problem, open }: OpeningProps) {
+function Opening({ loading, problem, open, mix, onMix }: OpeningProps) {
   return (
     <div className="flex min-h-0 flex-col justify-end gap-2 [grid-area:controls]">
-      {problem && <p className="text-soft">{problem}</p>}
+      {problem && (
+        <p role="alert" className="text-soft">
+          {problem}
+        </p>
+      )}
+      {/* Antes de que suene: con el click de los dos lados, lo escucharía toda la iglesia. */}
+      <Segments
+        label="Por dónde sale el click"
+        options={[
+          { value: "together", name: "Todo de los dos lados" },
+          { value: "apart", name: "Click de un lado, banda del otro" },
+        ]}
+        value={isClickApart(mix) ? "apart" : "together"}
+        onChange={(value) => onMix(setClickApart(mix, value === "apart"))}
+        className="*:px-2 *:leading-tight *:text-balance"
+      />
       {loading ? (
         <div
-          role="status"
+          // Se puede consultar cuánto falta, pero no se lee cada pista en voz alta.
+          role="progressbar"
+          aria-label="Preparando la canción"
+          aria-valuenow={Math.round((loading.done ?? 0) * 100)}
           className="relative grid h-18 place-items-center overflow-hidden rounded-2xl bg-raised text-lg font-semibold tabular-nums tiny:h-15"
         >
           <span
@@ -231,7 +241,7 @@ function Opening({ loading, problem, open }: OpeningProps) {
           lit
           icon={Play}
           name={problem ? "Probar de nuevo" : "Cargar la canción"}
-          onClick={open}
+          onTap={open}
           className="h-18 tiny:h-15"
         />
       )}

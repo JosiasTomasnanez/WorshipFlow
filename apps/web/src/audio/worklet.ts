@@ -14,6 +14,8 @@ declare function registerProcessor(
 
 /** `MessagePort` es para hablar con el lector cuando no se puede compartir memoria. */
 export type Message = Command | MessagePort | "close";
+/** Lo que cuenta el motor: que se cayó, o en qué anda si no se puede compartir memoria. */
+export type News = ArrayBuffer | "dead";
 
 registerProcessor(
   "worshipflow",
@@ -37,10 +39,15 @@ registerProcessor(
       if (this.#closed) return false;
       this.#host.process(outputs[0] as Float32Array[], currentTime);
       this.#receiver?.tell();
+      if (this.#host.dead) {
+        this.port.postMessage("dead" satisfies News);
+        this.#close();
+      }
       return true;
     }
 
     #close() {
+      if (this.#closed) return;
       this.#closed = true;
       this.#receiver?.close();
     }

@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { type Notation, spell } from "../song/chords";
-import type { Song } from "../song/demo";
+import { lasting, type Song } from "../song/demo";
 import { Button } from "../ui/button";
 import { Segments } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
@@ -17,7 +17,7 @@ interface Help {
 const HELP: readonly Help[] = [
   {
     name: "Orden",
-    does: "Antes de empezar: qué partes van, en qué orden y cuántas veces. Al tocar va pasando sola.",
+    does: "Antes de empezar: qué partes van, en qué orden y cuántas veces. Al tocar, la app pasa sola de una a la otra.",
     known: "Arreglo",
   },
   {
@@ -41,13 +41,13 @@ const HELP: readonly Help[] = [
     known: "Loop Infinito",
   },
   {
-    name: "Bajar pistas",
-    does: "La banda se va de a poco y queda el click, para seguir tocando ustedes solos.",
+    name: "Bajar la banda",
+    does: "Las pistas se van de a poco y queda el click, para seguir tocando ustedes solos.",
     known: "Fade",
   },
   {
     name: "Solo pad",
-    does: "Si algo sale mal: se apaga la banda y queda un colchón en el tono.",
+    does: "Si algo sale mal: se apaga la banda y queda sonando el pad, en el tono de la canción. Después tocás la parte por la que quieren volver, y entra contando.",
   },
   {
     name: "Terminar",
@@ -68,7 +68,7 @@ interface SongSheetProps {
   onArrange: (() => void) | undefined;
   notation: Notation;
   onNotation: (notation: Notation) => void;
-  /** Deja la mezcla como viene de fábrica. */
+  /** Deja los volúmenes como vienen de fábrica. */
   onReset: () => void;
   onClose: () => void;
 }
@@ -76,14 +76,15 @@ interface SongSheetProps {
 /** Los datos de la canción y cómo se maneja todo. No hace falta para tocar. */
 export function SongSheet(props: SongSheetProps) {
   const { song, arranged, onArrange, notation, onNotation, onReset, onClose } = props;
-  const length = (song.sections.at(-1)?.end ?? 0) / song.timeline.sampleRate;
+  const [reset, setReset] = useState(false);
   return (
-    <Sheet title={song.title} detail={song.credits} onClose={onClose}>
+    // El pedal sigue andando: mirar la ayuda no puede dejar a nadie sin manejar la canción.
+    <Sheet title={song.title} detail={song.credits} onClose={onClose} letKeys>
       {(close) => (
         <>
           <Part title="Orden y partes">
             <p className="mb-3 text-soft">
-              {`${arranged ? "Armado por ustedes" : "Como se grabó"}: ${song.sections.length} partes, ${minutes(length)}.`}
+              {`${arranged ? "Armado por ustedes" : "Como se grabó"}: ${song.sections.length} partes, ${minutes(lasting(song))}.`}
             </p>
             <Button
               disabled={!onArrange}
@@ -93,7 +94,7 @@ export function SongSheet(props: SongSheetProps) {
               }}
               className="w-full min-h-12! text-base!"
             >
-              {onArrange ? "Cambiar el orden o las partes" : "Se cambia con la canción frenada"}
+              {onArrange ? "Cambiar el orden o las partes" : "Se cambia con la música en pausa"}
             </Button>
           </Part>
 
@@ -110,9 +111,19 @@ export function SongSheet(props: SongSheetProps) {
           </Part>
 
           <Part title="Mezcla">
-            <Button onClick={onReset} className="w-full min-h-12! text-base!">
-              Volver a los volúmenes originales
+            <Button
+              disabled={reset}
+              onClick={() => {
+                onReset();
+                setReset(true);
+              }}
+              className="w-full min-h-12! text-base!"
+            >
+              {reset ? "Listo: volumen original" : "Volver a los volúmenes originales"}
             </Button>
+            <p role="status" className="mt-2 text-sm text-soft">
+              No cambia por qué lado sale cada cosa.
+            </p>
           </Part>
 
           <Part title="Qué hace cada cosa">
@@ -141,6 +152,10 @@ export function SongSheet(props: SongSheetProps) {
                 </div>
               ))}
             </dl>
+            <p className="mt-3 text-sm text-soft text-pretty">
+              Los pedales de pasar páginas andan en el modo «Page Up / Page Down» o en el de
+              flechas.
+            </p>
           </Part>
         </>
       )}

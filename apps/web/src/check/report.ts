@@ -30,7 +30,7 @@ export function report(verdict: Verdict, results: Measurements): string {
     `Izquierda y derecha: ${results.ears ? EARS[results.ears] : "sin probar"}`,
     `Pantalla bloqueada: ${results.locked === undefined ? "sin probar" : `sonó el ${decimal(results.locked * 100, 0)} %`}`,
     `Espacio libre: ${environment.free === null ? "?" : decimal(environment.free / 1e9)} GB. Núcleos: ${environment.cores ?? "?"}`,
-    `Instalada: ${yes(environment.installed)}. Descargas protegidas: ${yes(environment.persisted)}. Pantalla encendida: ${yes(environment.wakeLock)}. MIDI: ${yes(environment.midi)}`,
-    `Reinicios del motor: ${results.crashes}. Pistas con error: ${results.failedStems}. Memoria compartida: ${yes(environment.sharedMemory)}`,
+    `Instalada: ${yes(environment.installed)}. Se abre sin internet: ${yes(environment.offline)}. Descargas protegidas: ${yes(environment.persisted)}. Pantalla encendida: ${yes(environment.wakeLock)}. MIDI: ${yes(environment.midi)}`,
+    `Reinicios: ${results.crashes}. Pistas con error: ${results.failedStems}. Memoria compartida: ${yes(environment.sharedMemory)}`,
   ].join("\n");
 }

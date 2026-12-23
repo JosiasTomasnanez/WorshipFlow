@@ -5,12 +5,14 @@ interface SheetProps {
   title: string;
   detail?: string;
   onClose: () => void;
+  /** Las teclas llegan también a la pantalla de atrás. */
+  letKeys?: boolean;
   /** Recibe cómo cerrarlo desde adentro. */
   children: (close: () => void) => ReactNode;
 }
 
 /** Un panel que tapa la pantalla: desde abajo en un celu, al costado donde hay lugar. */
-export function Sheet({ title, detail, onClose, children }: SheetProps) {
+export function Sheet({ title, detail, onClose, letKeys = false, children }: SheetProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
   useEffect(() => {
@@ -24,7 +26,7 @@ export function Sheet({ title, detail, onClose, children }: SheetProps) {
       tabIndex={-1}
       onClose={onClose}
       onClick={(event) => event.target === dialog.current && close()}
-      onKeyDown={(event) => event.stopPropagation()}
+      onKeyDown={(event) => !letKeys && event.stopPropagation()}
       aria-label={title}
       className="m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl bg-ground text-ink inset-ring inset-ring-line outline-none backdrop:bg-black/65 sm:mt-0 sm:ml-auto sm:h-dvh sm:max-h-none sm:max-w-md sm:rounded-none"
     >

@@ -32,15 +32,22 @@ const ICONS: Record<Finding["level"], LucideIcon> = {
 
 const Page = ({ tone, children }: { tone?: string; children: ReactNode }) => (
   <main data-tone={tone} className="min-h-dvh bg-ground text-ink">
-    <div className="screen-pad mx-auto flex min-h-dvh max-w-3xl flex-col gap-6">
+    <div className="screen-pad mx-auto flex min-h-dvh max-w-3xl flex-col gap-6 flat:gap-3">
       <BackLink />
       {children}
     </div>
   </main>
 );
 
-const Title = ({ children }: { children: ReactNode }) => (
-  <h1 className="text-4xl leading-[1.05] font-bold tracking-[-0.035em] text-balance sm:text-5xl">
+/** Con `arrived`, quien la usa con la voz del celu se entera de que cambió la pantalla. */
+const Title = ({ children, arrived }: { children: ReactNode; arrived?: boolean }) => (
+  <h1
+    ref={(title) => {
+      if (arrived) title?.focus();
+    }}
+    tabIndex={-1}
+    className="text-4xl leading-[1.05] font-bold tracking-[-0.035em] text-balance outline-none sm:text-5xl flat:text-3xl"
+  >
     {children}
   </h1>
 );
@@ -114,7 +121,9 @@ export function CheckScreen() {
   if (obstacle || step === "failed") {
     return (
       <Page tone="no">
-        <Title>{obstacle ? "Acá no se puede tocar" : "No se pudo completar la prueba"}</Title>
+        <Title arrived>
+          {obstacle ? "Acá no se puede tocar" : "No se pudo completar la prueba"}
+        </Title>
         {obstacle ? (
           <Finds findings={[obstacle]} />
         ) : (
@@ -132,7 +141,7 @@ export function CheckScreen() {
   return (
     <Page>
       <Title>¿Este equipo sirve para tocar en vivo?</Title>
-      <div className="max-w-prose space-y-3 text-lg text-soft">
+      <div className="max-w-prose space-y-3 text-lg text-soft flat:max-w-none flat:space-y-1.5 flat:text-base">
         <p>
           Toca 16 instrumentos a la vez, salta de una parte a otra y mide si se corta. Dura cerca de
           un minuto y suena.
@@ -189,8 +198,8 @@ function Result({ results, player, amend, again }: ResultProps) {
   return (
     <Page tone={verdict.level}>
       <div>
-        <Icon aria-hidden className="mb-4 size-14 text-bright" />
-        <Title>{verdict.headline}</Title>
+        <Icon aria-hidden className="mb-4 size-14 text-bright flat:mb-2 flat:size-9" />
+        <Title arrived>{verdict.headline}</Title>
         <p className="mt-3 text-lg text-soft">
           {results.steady.dropouts + results.jumping.dropouts === 0 &&
           results.steady.lost + results.jumping.lost === 0

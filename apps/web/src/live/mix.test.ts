@@ -2,18 +2,25 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LEFT, RIGHT, STEREO } from "../audio/deck";
 import { demoSong } from "../song/demo";
 import {
+  alone,
   arrange,
+  heard as audible,
   type Channel,
   change,
   freshMix,
   isArranged,
+  isClickApart,
   isGuide,
+  isHushed,
   levels,
   type Mix,
+  resetLevels,
   savedMix,
   saveMix,
+  setClickApart,
   sides,
   toggleSide,
+  withoutSolo,
 } from "./mix";
 
 const song = demoSong("full");
@@ -93,7 +100,73 @@ describe("las perillas", () => {
   });
 });
 
+describe("lo que no se oye", () => {
+  const state = (mix: Mix, id: string) => audible(levels(mix, count), find(mix, id));
+
+  it("se sabe aunque lo calle otra perilla", () => {
+    expect([state(fresh, "drums"), state(fresh, "pad"), state(fresh, "stem:bass")]).toEqual([
+      "all",
+      "all",
+      "all",
+    ]);
+    const solo = change(fresh, "stem:piano", { solo: true });
+    expect([state(solo, "drums"), state(solo, "pad"), state(solo, "stem:bass")]).toEqual([
+      "none",
+      "none",
+      "none",
+    ]);
+    expect([state(solo, "click"), state(solo, "stem:piano")]).toEqual(["all", "all"]);
+    // La familia del piano tiene otras pistas, que se callaron.
+    expect(state(solo, "keys")).toBe("some");
+    const muted = change(fresh, "drums", { muted: true });
+    for (const stem of drums) expect(state(muted, `stem:${song.stems[stem]?.id}`)).toBe("none");
+  });
+
+  it("se avisa en la solapa: algo callado, algo solo o una perilla abajo de todo", () => {
+    expect(isHushed(fresh)).toBe(false);
+    expect(isHushed(change(fresh, "drums", { level: 0.2, route: LEFT }))).toBe(false);
+    expect(isHushed(change(fresh, "drums", { muted: true }))).toBe(true);
+    expect(isHushed(change(fresh, "stem:bass", { solo: true }))).toBe(true);
+    expect(isHushed(change(fresh, "pad", { level: 0 }))).toBe(true);
+    expect(isHushed({ ...fresh, master: 0 })).toBe(true);
+  });
+
+  it("de un toque se vuelve a oír todo", () => {
+    const quiet = change(fresh, "drums", { muted: true });
+    const solo = change(change(quiet, "stem:piano", { solo: true }), "bass", { solo: true });
+    expect(alone(solo).map(({ id }) => id)).toEqual(["bass", "stem:piano"]);
+    // Lo que se había callado a propósito sigue callado.
+    expect(withoutSolo(solo)).toEqual(quiet);
+  });
+
+  it("en un rescate el pad suena igual", () => {
+    const rescue = (mix: Mix) => levels(mix, count, true).pad.gain;
+    expect(rescue(change(fresh, "pad", { muted: true }))).toBeCloseTo(0.85 ** 2);
+    expect(rescue(change(fresh, "drums", { solo: true }))).toBeCloseTo(0.85 ** 2);
+    expect(rescue({ ...fresh, master: 0 })).toBeCloseTo(0.85 ** 2);
+    // Si se oía, va como estaba.
+    expect(rescue(change(fresh, "pad", { level: 0.3 }))).toBeCloseTo(0.3 ** 2);
+  });
+});
+
+describe("los volúmenes de fábrica", () => {
+  it("vuelven sin tocar los lados, que dependen de cómo está conectado el equipo", () => {
+    const apart = setClickApart(fresh, true);
+    const moved = change(change(apart, "drums", { level: 0.3 }), "stem:bass", { muted: true });
+    expect(resetLevels({ ...moved, master: 0.4 }, song)).toEqual(apart);
+    expect(resetLevels(change(fresh, "pad", { solo: true }), song)).toEqual(fresh);
+  });
+});
+
 describe("los lados", () => {
+  it("el click de un lado y la banda del otro, de una vez", () => {
+    expect(isClickApart(fresh)).toBe(false);
+    const apart = setClickApart(fresh, true);
+    expect(isClickApart(apart)).toBe(true);
+    expect([find(apart, "click").route, find(apart, "drums").route]).toEqual([LEFT, RIGHT]);
+    expect(setClickApart(apart, false)).toEqual(fresh);
+  });
+
   it("nunca quedan los dos apagados", () => {
     expect(toggleSide(STEREO, "left")).toEqual(RIGHT);
     expect(toggleSide(STEREO, "right")).toEqual(LEFT);
