@@ -18,12 +18,15 @@ import {
   CRASHES,
   encodeMarks,
   encodeOrder,
+  LOWEST_MARGIN,
+  meters,
   type Route,
   readStatus,
   type SharedBuffers,
   type Status,
   words,
 } from "./protocol";
+import { Receiver, Sender, update } from "./relay";
 
 const wasm = (name: string) => {
   const bytes = readFileSync(new URL(`./wasm/${name}.wasm`, import.meta.url));
@@ -73,24 +76,82 @@ const BEAT = (song.timeline.sampleRate * 60) / song.tempo;
 /** El motor arranca un cruce antes del primer golpe, para que el ataque suene entero. */
 const RUN_UP = 441;
 
+/** Mensajes entre hilos que tardan en llegar, algunos más que otros, pero siempre en orden. */
+class Mail {
+  readonly #waiting: { days: number; deliver(): void }[] = [];
+  #sent = 0;
+
+  /** Las dos puntas de un canal. Lo que se entrega con el mensaje deja de ser de quien lo mandó. */
+  channel(): [MessagePort, MessagePort] {
+    type End = { onmessage: ((event: { data: unknown }) => void) | null };
+    const ends: [End, End] = [{ onmessage: null }, { onmessage: null }];
+    const port = (mine: End, other: End) =>
+      Object.assign(mine, {
+        postMessage: (message: unknown, transfer: Transferable[] = []) => {
+          const data = structuredClone(message, { transfer });
+          this.#waiting.push({
+            days: this.#sent++ % 3,
+            deliver: () => other.onmessage?.({ data }),
+          });
+        },
+        close: () => {
+          mine.onmessage = null;
+        },
+      }) as unknown as MessagePort;
+    return [port(...ends), port(ends[1], ends[0])];
+  }
+
+  deliver() {
+    for (const letter of this.#waiting) letter.days--;
+    while (this.#waiting[0] && this.#waiting[0].days < 0) this.#waiting.shift()?.deliver();
+  }
+}
+
 /** Todo el camino del audio, avanzando de a un bloque. */
 class Rig {
+  /** Lo que ve la pantalla. */
   readonly buffers: SharedBuffers;
   readonly engine: EngineHost;
   readonly media: MediaHost;
   readonly out = [new Float32Array(BLOCK), new Float32Array(BLOCK)];
+  /** Solo si cada hilo tiene su propia memoria. */
+  readonly apart: { mail: Mail; sender: Sender; receiver: Receiver } | null = null;
   time = 0;
 
-  constructor(files: MemoryFile[], { timeline } = song, audio?: ArrayBufferLike) {
-    this.buffers = allocate(files.length, 2, SharedArrayBuffer, audio);
-    const { buffers } = this;
-    this.engine = new EngineHost({ wasm: engineWasm, buffers, timeline });
-    this.media = new MediaHost(mediaModule, files, buffers);
+  constructor(
+    files: MemoryFile[],
+    { timeline } = song,
+    { audio, mail }: { audio?: ArrayBufferLike; mail?: Mail } = {},
+  ) {
+    if (mail) {
+      this.buffers = allocate(files.length, 2, ArrayBuffer, new ArrayBuffer(0));
+      const [engineSide, screenSide] = mail.channel();
+      const [readerSide, towardsReader] = mail.channel();
+      const receiver = new Receiver(structuredClone(this.buffers), engineSide);
+      this.engine = new EngineHost({ wasm: engineWasm, buffers: receiver.buffers, timeline });
+      screenSide.onmessage = ({ data }) => update(this.buffers, data);
+      const copy = structuredClone(this.buffers);
+      const sender = new Sender(readerSide, copy);
+      this.media = new MediaHost(mediaModule, files, copy, sender);
+      receiver.connect(towardsReader);
+      this.apart = { mail, sender, receiver };
+    } else {
+      this.buffers = allocate(files.length, 2, SharedArrayBuffer, audio);
+      const { buffers } = this;
+      this.engine = new EngineHost({ wasm: engineWasm, buffers, timeline });
+      this.media = new MediaHost(mediaModule, files, buffers);
+    }
     this.media.open(encodeOrder(timeline));
     this.run({ type: "click", gain: 0, route: STEREO });
     this.blocks(1);
-    while (this.media.step());
+    while (this.prepare());
     this.blocks(1);
+  }
+
+  /** Un paso del lector, si puede. */
+  prepare(): boolean {
+    this.apart?.mail.deliver();
+    return (this.apart?.sender.free ?? true) && this.media.step();
   }
 
   run(...commands: Command[]) {
@@ -102,8 +163,10 @@ class Rig {
     const peaks: [number, number] = [0, 0];
     for (let n = 0; n < count; n++) {
       this.engine.process(this.out, this.time);
+      this.apart?.receiver.tell();
+      this.apart?.mail.deliver();
       this.time += BLOCK / song.timeline.sampleRate;
-      for (let step = 0; step < steps && this.media.step(); step++);
+      for (let step = 0; step < steps && this.prepare(); step++);
       for (const side of [0, 1] as const) {
         for (const sample of this.out[side] as Float32Array) {
           peaks[side] = Math.max(peaks[side], Math.abs(sample));
@@ -125,6 +188,11 @@ class Rig {
 
   status(): Status {
     return readStatus(this.buffers) as Status;
+  }
+
+  /** Lo que sabe el propio motor, sin esperar a que lo cuente. */
+  engineStatus(): Status {
+    return readStatus(this.apart?.receiver.buffers ?? this.buffers) as Status;
   }
 }
 
@@ -272,7 +340,7 @@ describe("la memoria de otra canción", () => {
     const used = new SharedArrayBuffer(audioBytes(demo.length + 3));
     new Float32Array(used).fill(1);
     const clean = new Rig(demo);
-    const reused = new Rig(demo, song, used);
+    const reused = new Rig(demo, song, { audio: used });
     const same = (count: number, steps: number) => {
       let equal = true;
       for (let n = 0; n < count; n++) {
@@ -295,6 +363,102 @@ describe("la memoria de otra canción", () => {
       expect(same(100, 1)).toBe(true);
     }
     expect(reused.status().dropouts).toBeGreaterThan(5);
+  });
+});
+
+describe("sin memoria compartida", () => {
+  /** Salta con todo quieto y recién suena cuando ya está lo que sigue. */
+  const playFrom = (rig: Rig, target: number, count: number) => {
+    rig.run({ type: "stop", fade: 0, rewind: false });
+    rig.blocks(20);
+    rig.run({ type: "jump", target, when: "now" });
+    for (let n = 0; n < 400 && (rig.engineStatus().pending || n < 20); n++) rig.blocks(1);
+    expect(rig.engineStatus().pending).toBeNull();
+    rig.run({ type: "play" });
+    return rig.record(count);
+  };
+
+  it("suena exactamente igual, muestra por muestra", () => {
+    const together = new Rig(demo);
+    const mailed = new Rig(demo, song, { mail: new Mail() });
+    let loud = false;
+    // También para atrás, y más de lo que entra en la memoria.
+    for (const [turn, target] of [CHORUS, VERSE, 98_765, 0, CHORUS + 4321].entries()) {
+      const count = turn === 0 ? Math.ceil((CAPACITY * 1.5) / BLOCK) : 250;
+      const expected = playFrom(together, target, count);
+      expect(playFrom(mailed, target, count)).toEqual(expected);
+      loud ||= expected.some((sample) => sample > 0.2);
+    }
+    expect(loud).toBe(true);
+    expect(mailed.engineStatus().dropouts).toBe(0);
+  });
+
+  it("salta tocando sin que falte audio", () => {
+    const rig = new Rig(demo, song, { mail: new Mail() });
+    rig.run({ type: "play" });
+    for (let turn = 0; turn < 40; turn++) {
+      const target = turn % 2 ? CHORUS : (turn * 98_765) % song.timeline.length;
+      rig.run({ type: "jump", target, when: (["now", "beat", "bar"] as const)[turn % 3] ?? "now" });
+      rig.run({ type: "play" });
+      expect(Math.max(...rig.blocks(300, 1))).toBeLessThanOrEqual(1);
+    }
+    expect(rig.engineStatus().dropouts).toBe(0);
+  });
+
+  it("la pantalla se entera de todo, un instante después", () => {
+    const rig = new Rig(demo, song, { mail: new Mail() });
+    rig.run({ type: "jump", target: CHORUS, when: "now" }, { type: "play" });
+    rig.blocks(300);
+    const { position, time, ...seen } = rig.status();
+    const now = rig.engineStatus();
+    expect(now).toMatchObject(seen);
+    // La hora es la del mismo momento que la posición, así se puede calcular por dónde va.
+    const late = now.time - time;
+    expect(late).toBeGreaterThanOrEqual(0);
+    expect(late).toBeLessThan(0.03);
+    expect(now.position - position).toBeCloseTo(late * song.timeline.sampleRate, 0);
+    expect(meters(rig.buffers)[demo.length + 1]).toBeGreaterThan(0.05);
+  });
+
+  it("cuenta lo menos que hubo guardado, y vuelve a empezar cuando se lo consulta", () => {
+    const rig = new Rig(demo, song, { mail: new Mail() });
+    const lowest = () => Atomics.exchange(words(rig.buffers), LOWEST_MARGIN, CAPACITY);
+    rig.run({ type: "play" });
+    rig.blocks(400);
+    lowest();
+    rig.blocks(400, 0);
+    const short = lowest();
+    expect(short).toBeGreaterThan(CAPACITY - 420 * BLOCK - 3 * 4096);
+    expect(short).toBeLessThan(CAPACITY - 380 * BLOCK);
+    rig.blocks(200);
+    lowest();
+    rig.blocks(100);
+    expect(lowest()).toBeGreaterThan(short);
+  });
+
+  it("al hilo de audio nunca le llega todo de golpe", () => {
+    const mail = new Mail();
+    const rig = new Rig(demo, song, { mail });
+    rig.run({ type: "jump", target: CHORUS, when: "now" });
+    rig.blocks(3, 0);
+    // El motor no contesta: el lector manda dos paquetes y espera.
+    let sent = 0;
+    while (rig.apart?.sender.free && rig.media.step() && sent < 50) sent++;
+    expect(sent).toBeLessThanOrEqual(3);
+  });
+
+  it("la memoria del que cierra la usa el próximo, y nunca se oye lo que tenía", () => {
+    const first = new Rig(demo, song, { mail: new Mail() });
+    first.run({ type: "play" });
+    first.blocks(500);
+    const { receiver } = first.apart as NonNullable<typeof first.apart>;
+    const { audio } = receiver.buffers;
+    receiver.close();
+    const next = new Rig(demo, song, { mail: new Mail() });
+    expect(next.apart?.receiver.buffers.audio).toBe(audio);
+    expect(playFrom(next, VERSE, 200)).toEqual(playFrom(new Rig(demo), VERSE, 200));
+    const other = new Rig(demo, song, { mail: new Mail() });
+    expect(other.apart?.receiver.buffers.audio).not.toBe(audio);
   });
 });
 

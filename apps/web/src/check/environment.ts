@@ -4,7 +4,9 @@ export interface Environment {
   device: string;
   apple: boolean;
   /** Lo indispensable. Si falta algo, no hay forma de tocar. */
-  essentials: { webAssembly: boolean; sharedMemory: boolean; audioThread: boolean; files: boolean };
+  essentials: { webAssembly: boolean; audioThread: boolean; files: boolean };
+  /** Los hilos comparten el audio. Si no, se lo pasan por mensajes, que cuesta un poco más. */
+  sharedMemory: boolean;
   /** Puede mantener la pantalla encendida. */
   wakeLock: boolean;
   midi: boolean;
@@ -30,10 +32,10 @@ export async function inspect(): Promise<Environment> {
     apple: isApple(nav.userAgent, nav.maxTouchPoints),
     essentials: {
       webAssembly: typeof WebAssembly === "object" && WebAssembly.validate(SIMD),
-      sharedMemory: globalThis.crossOriginIsolated === true,
       audioThread: "AudioWorkletNode" in globalThis,
       files: await canStoreFiles(),
     },
+    sharedMemory: globalThis.crossOriginIsolated === true,
     wakeLock: "wakeLock" in nav,
     midi: "requestMIDIAccess" in nav,
     installed: nav.standalone === true || matchMedia("(display-mode: standalone)").matches,

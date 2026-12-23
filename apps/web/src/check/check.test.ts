@@ -8,7 +8,8 @@ import { compareSides, judge, missing } from "./verdict";
 const environment: Environment = {
   device: "Android 14, Chrome 143",
   apple: false,
-  essentials: { webAssembly: true, sharedMemory: true, audioThread: true, files: true },
+  essentials: { webAssembly: true, audioThread: true, files: true },
+  sharedMemory: true,
   wakeLock: true,
   midi: true,
   installed: true,
@@ -72,7 +73,7 @@ describe("el veredicto", () => {
 
   it("explica qué falta en un navegador que no sirve", () => {
     expect(missing(environment)).toBeNull();
-    const old = { ...environment.essentials, sharedMemory: false };
+    const old = { ...environment.essentials, audioThread: false };
     expect(missing({ ...environment, essentials: old })?.advice).toContain("Chrome");
     expect(missing({ ...environment, apple: true, essentials: old })?.advice).toContain("iOS 16.4");
     const secret = { ...environment.essentials, files: false };

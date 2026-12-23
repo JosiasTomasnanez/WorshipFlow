@@ -1,5 +1,6 @@
 import { MediaHost, type MediaProblem, type OpenFile, StemError } from "./media-host";
 import { type SharedBuffers, WAKE, words } from "./protocol";
+import { Sender } from "./relay";
 import { openFile, StorageError, type StorageProblem } from "./storage";
 
 export type Problem = MediaProblem | StorageProblem | "unknown";
@@ -7,7 +8,14 @@ export type Problem = MediaProblem | StorageProblem | "unknown";
 /** Lo que se le puede pedir a este hilo. */
 export type MediaRequest =
   | { type: "load"; module: WebAssembly.Module }
-  | { type: "play"; files: readonly string[]; order: Int32Array; buffers: SharedBuffers }
+  | {
+      type: "play";
+      files: readonly string[];
+      order: Int32Array;
+      buffers: SharedBuffers;
+      /** Por dónde hablar con el motor, si no se puede compartir memoria. */
+      relay?: MessagePort | undefined;
+    }
   | { type: "renderDemo"; stem: number; short: boolean; file: string }
   | { type: "failedStems" }
   | { type: "close" };
@@ -22,7 +30,7 @@ const SHIFT = 25;
 const NAP = 25;
 
 let wasm: WebAssembly.Module;
-let playing: { host: MediaHost; files: OpenFile[] } | null = null;
+let playing: { host: MediaHost; files: OpenFile[]; sender?: Sender | undefined } | null = null;
 
 const channel = new MessageChannel();
 /** Deja pasar los mensajes pendientes. Un `setTimeout` tardaría más. */
@@ -45,17 +53,24 @@ async function openAll(names: readonly string[], create: boolean): Promise<OpenF
 
 async function feed(session: NonNullable<typeof playing>, buffers: SharedBuffers) {
   const control = words(buffers);
+  const { host, sender } = session;
   while (playing === session) {
-    const seen = Atomics.load(control, WAKE);
-    const until = performance.now() + SHIFT;
-    let busy = true;
-    while (busy && performance.now() < until) busy = session.host.step();
-    if (!busy) Atomics.wait(control, WAKE, seen, NAP);
+    if (sender) {
+      // De a un paso: lo que pide el motor llega como mensaje, y para verlo hay que soltar el hilo.
+      if (!sender.free || !host.step()) await sender.news(NAP);
+    } else {
+      const seen = Atomics.load(control, WAKE);
+      const until = performance.now() + SHIFT;
+      let busy = true;
+      while (busy && performance.now() < until) busy = host.step();
+      if (!busy) Atomics.wait(control, WAKE, seen, NAP);
+    }
     await breathe();
   }
 }
 
 function close() {
+  playing?.sender?.close();
   for (const file of playing?.files ?? []) file.close();
   playing = null;
 }
@@ -67,16 +82,18 @@ async function handle(request: MediaRequest): Promise<unknown> {
       return;
     case "play": {
       close();
+      const { buffers, relay } = request;
       const files = await openAll(request.files, false);
       try {
-        const host = new MediaHost(wasm, files, request.buffers);
+        const sender = relay && new Sender(relay, buffers);
+        const host = new MediaHost(wasm, files, buffers, sender);
         host.open(request.order);
-        playing = { host, files };
+        playing = { host, files, sender };
       } catch (error) {
         for (const file of files) file.close();
         throw error;
       }
-      void feed(playing, request.buffers);
+      void feed(playing, buffers);
       return;
     }
     case "renderDemo": {

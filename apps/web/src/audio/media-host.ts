@@ -1,4 +1,5 @@
 import {
+  allocate,
   CAPACITY,
   CONSUMED,
   DECK_WORDS,
@@ -42,14 +43,46 @@ export class StemError extends Error {
   }
 }
 
+/** Adónde va a parar el audio que se prepara. */
+export interface Delivery {
+  /** Guarda audio de una pista desde la muestra `at` del buffer circular. */
+  store(deck: number, stem: number, at: number, samples: Float32Array): void;
+  /** Avisa hasta dónde hay audio, ya guardado en todas las pistas. */
+  publish(deck: number, generation: number, filled: number): void;
+}
+
+/** Lo deja directamente donde lo lee el motor. */
+function inPlace({ control, audio, stems }: SharedBuffers): Delivery {
+  const decks = new Int32Array(control);
+  const rings = new Float32Array(audio);
+  const size = CAPACITY * 2;
+  return {
+    store(deck, stem, at, samples) {
+      const start = (deck * stems + stem) * size;
+      const fits = Math.min(samples.length, size - at);
+      rings.set(samples.subarray(0, fits), start + at);
+      rings.set(samples.subarray(fits), start);
+    },
+    publish(deck, generation, filled) {
+      Atomics.store(decks, deck * DECK_WORDS + FILLED, filled);
+      Atomics.store(decks, deck * DECK_WORDS + HAVE_GENERATION, generation);
+    },
+  };
+}
+
 /** Lee y guarda pistas. Corre en un hilo aparte: acá sí se puede esperar al disco. */
 export class MediaHost {
   readonly #files: readonly OpenFile[];
   readonly #media: MediaExports;
 
-  constructor(module: WebAssembly.Module, files: readonly OpenFile[], buffers?: SharedBuffers) {
+  constructor(
+    module: WebAssembly.Module,
+    files: readonly OpenFile[],
+    buffers = allocate(0, 0, ArrayBuffer),
+    delivery = inPlace(buffers),
+  ) {
     this.#files = files;
-    const imports = { files: this.#storage(), rings: this.#rings(buffers) };
+    const imports = { files: this.#storage(), rings: this.#rings(buffers, delivery) };
     this.#media = new WebAssembly.Instance(module, imports).exports as MediaExports;
   }
 
@@ -104,27 +137,19 @@ export class MediaHost {
     };
   }
 
-  #rings(buffers?: SharedBuffers) {
-    const control = buffers ? words(buffers) : new Int32Array(DECK_WORDS * 2);
-    const audio = buffers ? new Float32Array(buffers.audio) : new Float32Array();
-    const stems = buffers?.stems ?? 0;
-    const ring = CAPACITY * 2;
+  #rings(buffers: SharedBuffers, delivery: Delivery) {
+    const control = words(buffers);
     return {
       capacity: () => CAPACITY,
       wanted: (deck: number) => Atomics.load(control, deck * DECK_WORDS + WANT_GENERATION),
       origin: (deck: number) => Atomics.load(control, deck * DECK_WORDS + WANT_ORIGIN),
       consumed: (deck: number) => Atomics.load(control, deck * DECK_WORDS + CONSUMED),
       store: (deck: number, stem: number, at: number, from: number, samples: number) => {
-        const start = (deck * stems + stem) * ring;
-        const first = (at * 2) % ring;
-        const fits = Math.min(samples, ring - first);
         const source = new Float32Array(this.#media.memory.buffer, from, samples);
-        audio.set(source.subarray(0, fits), start + first);
-        audio.set(source.subarray(fits), start);
+        delivery.store(deck, stem, (at * 2) % (CAPACITY * 2), source);
       },
       publish: (deck: number, generation: number, filled: number) => {
-        Atomics.store(control, deck * DECK_WORDS + FILLED, filled);
-        Atomics.store(control, deck * DECK_WORDS + HAVE_GENERATION, generation);
+        delivery.publish(deck, generation, filled);
       },
     };
   }

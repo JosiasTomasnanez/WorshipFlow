@@ -1,6 +1,6 @@
-# Las dos primeras permiten compartir memoria entre hilos: sin ellas no hay sonido. La política de
-# contenido deja cargar solo lo propio. También las usa `npm run preview`, para probar igual que
-# publicado.
+# Las dos primeras permiten compartir memoria entre hilos: sin ellas también suena, pero le cuesta más
+# al equipo. La política de contenido deja cargar solo lo propio. También las usa `npm run preview`,
+# para probar igual que publicado.
 /*
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp

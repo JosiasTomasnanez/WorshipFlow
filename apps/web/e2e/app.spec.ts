@@ -74,6 +74,23 @@ test.beforeEach(({ page }) => {
   });
 });
 
+test("sin compartir memoria, como adentro de otra app, tampoco hay cortes", async ({ page }) => {
+  await page.route("/", async (route) => {
+    const response = await route.fetch();
+    const headers = response.headers();
+    delete headers["cross-origin-embedder-policy"];
+    await route.fulfill({ response, headers });
+  });
+  await page.goto("/#prueba");
+  await button(page, "Empezar la prueba").click();
+  await page.getByText("Ver todas las mediciones").click({ timeout: 90_000 });
+  const report = page.locator("pre");
+  await expect(report).toContainText("16 pistas: 12 s, 0 cortes");
+  await expect(report).toContainText("Con 10 saltos: 9 s, 0 cortes");
+  await expect(report).toContainText("Reinicios del motor: 0. Pistas con error: 0");
+  await expect(report).toContainText("Memoria compartida: no");
+});
+
 test("la prueba del equipo llega hasta el resultado sin cortes", async ({ page }) => {
   await listen(page);
   await page.goto("/#prueba");

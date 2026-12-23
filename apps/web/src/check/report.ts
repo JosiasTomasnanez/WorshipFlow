@@ -31,6 +31,6 @@ export function report(verdict: Verdict, results: Measurements): string {
     `Pantalla bloqueada: ${results.locked === undefined ? "sin probar" : `sonó el ${decimal(results.locked * 100, 0)} %`}`,
     `Espacio libre: ${environment.free === null ? "?" : decimal(environment.free / 1e9)} GB. Núcleos: ${environment.cores ?? "?"}`,
     `Instalada: ${yes(environment.installed)}. Descargas protegidas: ${yes(environment.persisted)}. Pantalla encendida: ${yes(environment.wakeLock)}. MIDI: ${yes(environment.midi)}`,
-    `Reinicios del motor: ${results.crashes}. Pistas con error: ${results.failedStems}`,
+    `Reinicios del motor: ${results.crashes}. Pistas con error: ${results.failedStems}. Memoria compartida: ${yes(environment.sharedMemory)}`,
   ].join("\n");
 }

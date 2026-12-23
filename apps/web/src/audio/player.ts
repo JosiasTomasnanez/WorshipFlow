@@ -13,7 +13,9 @@ import {
   type Timeline,
   words,
 } from "./protocol";
+import { apart, update } from "./relay";
 import wasmUrl from "./wasm/engine.wasm?url";
+import type { Message } from "./worklet";
 import workletUrl from "./worklet?worker&url";
 
 export interface PlayerOptions {
@@ -44,6 +46,12 @@ function takeSpare(stems: number): ArrayBufferLike | undefined {
 
 const equipped = new WeakMap<AudioContext, Promise<void>>();
 
+/** Sin memoria compartida, la del audio la tiene el motor y a los demás les toca hablarle. */
+const share = (stems: number, outputs: number) =>
+  globalThis.crossOriginIsolated
+    ? allocate(stems, outputs, SharedArrayBuffer, takeSpare(stems))
+    : allocate(stems, outputs, ArrayBuffer, new ArrayBuffer(0));
+
 /** Le enseña a una salida de audio a usar el motor. Con una vez alcanza para todas sus canciones. */
 function equip(context: AudioContext): Promise<void> {
   const known = equipped.get(context);
@@ -61,7 +69,8 @@ async function release(media: Media, buffers?: SharedBuffers) {
     () => false,
   );
   const late = new Promise<boolean>((resolve) => setTimeout(resolve, PATIENCE, false));
-  if ((await Promise.race([closed, late])) && buffers) spare = buffers.audio;
+  const free = await Promise.race([closed, late]);
+  if (free && buffers && !apart(buffers)) spare = buffers.audio;
   media.stop();
 }
 
@@ -97,8 +106,12 @@ export class Player extends Deck {
         closing,
       ]);
       const outputs = Math.max(2, context.destination.channelCount);
-      buffers = allocate(files.length, outputs, SharedArrayBuffer, takeSpare(files.length));
-      await media.ask({ type: "play", files, order: encodeOrder(timeline), buffers });
+      buffers = share(files.length, outputs);
+      const relay = apart(buffers) ? new MessageChannel() : null;
+      await media.ask(
+        { type: "play", files, order: encodeOrder(timeline), buffers, relay: relay?.port1 },
+        relay ? [relay.port1] : [],
+      );
       const setup: EngineSetup = { wasm, buffers, timeline };
       const output = new AudioWorkletNode(context, "worshipflow", {
         numberOfInputs: 0,
@@ -106,7 +119,9 @@ export class Player extends Deck {
         processorOptions: setup,
       });
       output.connect(context.destination);
-      return new Player(options, output, media, buffers);
+      const player = new Player(options, output, media, buffers);
+      if (relay) player.#listen(relay.port2);
+      return player;
     } catch (error) {
       closing = Promise.all([closing, release(media, buffers)]);
       throw error;
@@ -129,12 +144,23 @@ export class Player extends Deck {
   }
 
   close() {
-    this.output.port.postMessage("close");
+    this.#post("close");
     this.output.disconnect();
     closing = Promise.all([closing, release(this.#media, this.#buffers)]);
   }
 
   protected send(command: Command) {
-    this.output.port.postMessage(command);
+    this.#post(command);
+  }
+
+  #post(message: Message, handOver: Transferable[] = []) {
+    this.output.port.postMessage(message, handOver);
+  }
+
+  /** Presenta al motor con el lector, y se entera por mensajes de en qué anda. */
+  #listen(reader: MessagePort) {
+    this.output.port.onmessage = ({ data }: MessageEvent<ArrayBuffer>) =>
+      update(this.#buffers, data);
+    this.#post(reader, [reader]);
   }
 }

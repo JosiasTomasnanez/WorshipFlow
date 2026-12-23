@@ -59,11 +59,11 @@ export class Media {
     return media;
   }
 
-  ask<T = void>(request: MediaRequest): Promise<T> {
+  ask<T = void>(request: MediaRequest, handOver: Transferable[] = []): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       const id = this.#next++;
       this.#waiting.set(id, { resolve: (result) => resolve(result as T), reject });
-      this.#worker.postMessage({ ...request, id });
+      this.#worker.postMessage({ ...request, id }, handOver);
     });
   }
 

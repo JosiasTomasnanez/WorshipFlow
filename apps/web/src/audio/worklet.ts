@@ -1,5 +1,6 @@
 import { EngineHost, type EngineSetup } from "./engine-host";
 import type { Command } from "./protocol";
+import { apart, Receiver } from "./relay";
 
 // Lo que existe solo en el hilo de audio y TypeScript no trae.
 declare const currentTime: number;
@@ -11,24 +12,37 @@ declare function registerProcessor(
   processor: new (options: { processorOptions: EngineSetup }) => AudioWorkletProcessor,
 ): void;
 
+/** `MessagePort` es para hablar con el lector cuando no se puede compartir memoria. */
+export type Message = Command | MessagePort | "close";
+
 registerProcessor(
   "worshipflow",
   class extends AudioWorkletProcessor {
     readonly #host: EngineHost;
+    readonly #receiver: Receiver | null;
     #closed = false;
 
-    constructor({ processorOptions }: { processorOptions: EngineSetup }) {
+    constructor({ processorOptions: setup }: { processorOptions: EngineSetup }) {
       super();
-      this.#host = new EngineHost(processorOptions);
-      this.port.onmessage = ({ data }: MessageEvent<Command | "close">) => {
-        if (data === "close") this.#closed = true;
+      this.#receiver = apart(setup.buffers) ? new Receiver(setup.buffers, this.port) : null;
+      this.#host = new EngineHost({ ...setup, buffers: this.#receiver?.buffers ?? setup.buffers });
+      this.port.onmessage = ({ data }: MessageEvent<Message>) => {
+        if (data === "close") this.#close();
+        else if (data instanceof MessagePort) this.#receiver?.connect(data);
         else this.#host.run(data);
       };
     }
 
     process(_inputs: Float32Array[][], outputs: Float32Array[][]) {
+      if (this.#closed) return false;
       this.#host.process(outputs[0] as Float32Array[], currentTime);
-      return !this.#closed;
+      this.#receiver?.tell();
+      return true;
+    }
+
+    #close() {
+      this.#closed = true;
+      this.#receiver?.close();
     }
   },
 );
