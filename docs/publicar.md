@@ -26,7 +26,7 @@ Cloudflare cambia seguido sus pantallas. Si un nombre no coincide, buscá el má
 5. Copiá la clave. Se muestra una sola vez.
 
 La clave permite publicar en tu cuenta. No la mandes por chat ni la pongas en ningún archivo: va
-solamente en el paso 3.
+solamente en el paso 3. Si alguna vez se te escapa, borrala en esa misma pantalla y creá otra.
 
 ## 3. Guardarlas en GitHub
 
@@ -42,7 +42,8 @@ dos:
 ## 4. Hacer público el repositorio
 
 La licencia pide que quien use la app pueda ver el código. En **Settings**, **General**, al final de
-la página, **Change visibility**.
+la página, **Change visibility**. Quedan a la vista el código, su historial y las pruebas viejas de la
+pestaña **Actions**. Las claves del paso 3, no.
 
 ## 5. Publicar
 
@@ -66,6 +67,20 @@ instalada.
 
 Después abrí **Probar este equipo**. En un minuto dice si sirve para tocar en vivo y qué conviene
 ajustar.
+
+### Android con el instalador (APK)
+
+Es la misma app, armada como instalador. Lo que suma: sigue sonando aunque se pase a otra app. Lo que
+pierde: no se actualiza sola, cada versión nueva se instala a mano.
+
+1. Abrí el archivo `worshipflow.apk` en el celu.
+2. Android pregunta si dejás instalar desde ahí (el navegador, Archivos, WhatsApp). Aceptá y volvé.
+3. Si aparece un aviso de **Play Protect**, es porque no viene de la tienda: **Más detalles** e
+   **Instalar de todos modos**.
+
+El instalador que arma GitHub en cada prueba va firmado con una clave de descarte: para poner otro hay
+que desinstalar el anterior, y se pierde lo que se armó en la app. Antes de cargar canciones propias
+hace falta una clave fija (es parte de la Etapa 1).
 
 ## Actualizaciones
 

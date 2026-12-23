@@ -13,6 +13,8 @@ La medida es que no falte nada de lo que ya da Playback, la app de Secuencias. F
   - ir a cualquier parte, repetir, bajar las pistas, pausar, terminar de a poco y quedarse solo con el pad;
   - consola con volumen, silencio, solo y lado de cada canal; pads en los 12 tonos;
   - **orden y partes:** antes de empezar se elige qué partes van, en qué orden y cuántas veces, y se corrigen los cortes a mano.
+- La app web instalable y, para Android, también un APK que sigue sonando con otra app adelante.
+- Fallas que se arreglan solas: una descarga cortada, un archivo dañado, el celu sin lugar o un hilo de audio que se cae.
 
 **Lista cuando:** la prueba pasa en un equipo de cada tipo y la pantalla está aprobada. Es lo único que falta.
 
@@ -25,6 +27,18 @@ La medida es que no falte nada de lo que ya da Playback, la app de Secuencias. F
 - Partes de click o de pad sin final, que duran hasta que se las suelta.
 - Qué hace el pad en cada canción: si arranca solo y dónde se calla.
 - Mezcla propia de cada canción o una general para todas, y una pista de referencia que no sale por los parlantes.
+- Más a mano mientras se toca:
+  - click más fuerte o más bajo con dos botones, sin entrar a la mezcla, y que no lo baje el volumen general;
+  - **Espontáneo:** un solo toque repite la parte, baja la banda y prende el pad;
+  - en el celu, la primera línea de la letra que sigue.
+- Medidores de volumen más grandes, que marquen el pico y muestren los dos lados.
+
+Lo que hay que resolver para que cargar canciones sea confiable:
+
+- Leer cada archivo entero al cargarlo, y avisar ahí si algo está dañado, no el domingo.
+- Archivos que hoy no caen justo al saltar: M4A en fragmentos, MP3 de calidad variable con un pedazo roto y los que no dicen cuánto silencio traen al principio. Se convierten al cargarlos.
+- Pistas de una misma canción grabadas a distinta frecuencia, y formatos que no se pueden leer: decirlo con el nombre del archivo.
+- En el APK de Android, poder elegir archivos del celu y firmarlo con una clave fija, para actualizar sin desinstalar.
 
 **Lista cuando:** suena una hora seguida con saltos y sin cortes en el equipo más flojo, y cargar una canción lleva menos de 5 minutos.
 
@@ -44,8 +58,8 @@ La medida es que no falte nada de lo que ya da Playback, la app de Secuencias. F
 
 - **Toda la banda en la misma parte.** Un equipo dirige, el que está conectado a la consola, y los demás ven lo mismo al mismo tiempo por el wifi del lugar. Cómo funciona está en [La banda, en la misma parte](./banda-sincronizada.md).
 - **Permisos:** quien dirige decide quién puede manejar la canción y quién solo mira.
-- **Pianista:** además del pedal, que ya anda, con el teclado por MIDI donde el equipo lo permita.
-- **Director:** desde el celu repite, salta o termina.
+- **Pianista:** además del pedal, que ya anda, con el teclado por MIDI donde el equipo lo permita. Se elige qué hace cada pedal.
+- **Director:** desde el celu repite, salta o termina. O lo pide, y quien toca lo acepta con un toque.
 - **Operador:** mezclador completo.
 - **Músico:** su letra y acordes, y ensayo en casa bajando su instrumento.
 - **Voz guía** en español, o grabada por el equipo. Anuncia la parte que de verdad sigue: la que viene grabada en un multitrack anuncia la original, aunque se haya cambiado el orden.

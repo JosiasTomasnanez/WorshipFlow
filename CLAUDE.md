@@ -26,6 +26,7 @@ y no tiene que faltar, en `docs/comparacion.md`.
 | `crates/wf-wasm`     | El motor y el lector, compilados para el navegador         |
 | `apps/web/src`       | `audio/` puente con el motor, `song/` la canción y su orden, `live/` modo pianista, `check/` prueba del equipo |
 | `apps/web/maqueta`   | El modo pianista como página suelta, para mostrar          |
+| `apps/android`       | La app web como APK. Suma lo que un navegador no da: seguir sonando con otra app adelante |
 | `vendor/libretracks` | Análisis de tempo y tono, reglas de salto, letra y acordes |
 
 ## Comandos
@@ -39,6 +40,7 @@ npm test                    # interfaz y charts
 npm run build && npm run test:e2e -- --trace off   # en un navegador, con sonido y sin internet
 npm run lint                # `npm run format` corrige lo que se puede
 npm run check:repo && npm run check:vendor
+scripts/build-apk.sh        # necesita el SDK de Android; si no está, que lo haga GitHub con `[android]`
 ```
 
 ## Convenciones
@@ -48,22 +50,26 @@ npm run check:repo && npm run check:vendor
 - Los textos de la app van en español rioplatense, sin tecnicismos: la usa alguien mientras toca.
 - Los comentarios explican por qué, no qué.
 - Con `[iphone]` en el mensaje, GitHub también prueba el commit en el Safari de un iPhone simulado.
-  Con el repositorio privado gasta diez veces más minutos: usarlo solo cuando haga falta.
+  Con el repositorio privado gasta diez veces más minutos: usarlo solo cuando haga falta. Con
+  `[android]`, además arma el APK y lo prueba en un celu simulado.
+- Lo que se suma a la app con otra licencia aparece solo en «Acerca de», si trae su `LICENSE`. Lo que
+  Vite no ve pasar (estilos, tipografías) se anota en `HIDDEN`, en `vite.config.ts`.
 
 ## Pantallas
 
 - **El color dice en qué parte de la canción estamos.** `data-tone` elige el tono y de ahí salen
   `bright` y `pale`; lo demás es gris. No se usan colores sueltos.
-- El modo en vivo entra entero sin deslizar: 360×560 (celu chico con la barra del navegador),
-  360×640, 844×390, 1024×768 y 1366×768. Lo controla `e2e/app.spec.ts`, pero mirarlo igual. También
-  con una canción de veinte partes y nombres largos.
-- Los tamaños de pantalla son las variantes `flat`, `tight`, `tiny`, `low`, `tall` y `desk` de
+- El modo en vivo entra entero sin deslizar, desde 360×560 (celu chico con la barra del navegador)
+  hasta 1366×768. La lista está en `e2e/app.spec.ts`, que lo controla, pero mirarlo igual. También con
+  una canción de veinte partes y nombres largos.
+- Los tamaños de pantalla son las variantes `flat`, `half`, `tight`, `tiny`, `low`, `tall` y `desk` de
   `styles.css`. Los altos son fijos: tocando, nada cambia de lugar.
 - Los nombres de partes y de pistas van con `ui/name.tsx`, que los achica o los parte para que se lean
   enteros. Los escribe cada equipo y pueden ser largos.
-- Un botón que se usa tocando responde al apoyar el dedo (`ui/press.ts`), salvo el que enciende el
-  audio: ese tiene que esperar al clic. Si el primer toque cambió los botones, el segundo de un doble
-  toque no cuenta: caería en otro.
+- Un botón que se usa tocando es un `ui/touch-button.tsx`, que responde al apoyar el dedo. Salvo el
+  que enciende el audio: ese tiene que esperar al clic.
+- El segundo toque de un doble toque no hace otra cosa. Si un botón cambió o recién aparece, por medio
+  segundo no acepta un toque en el mismo lugar; uno en otro lado, sí (`ui/press.ts`).
 - Una frase es un solo texto (`` {`Compás ${n}`} ``). En pedazos, un iPhone la lee como cosas sueltas.
 - Medir un texto traba la pantalla de un celu lento. `ui/use-fit.ts` y `ui/name.tsx` lo hacen una vez y
   todos juntos: lo que se agregue, igual.
@@ -72,6 +78,8 @@ npm run check:repo && npm run check:vendor
 - Lo que se enciende no cambia de ancho (ni negrita, ni otra letra): cortaría el nombre o correría al
   resto.
 - La app nunca se recarga ni se actualiza sola mientras está abierta.
+- Una falla se arregla sola si se puede: se baja de nuevo, se rehace el archivo o se levanta otro
+  lector, sin cortar la música. Si no se puede, un cartel dice qué hacer, nunca un código de error.
 - Las funciones que también tiene Playback, la app de Secuencias, van con las mismas ideas y teclas.
   El nombre que usa ella se aclara en la ayuda (`live/song-sheet.tsx`).
 

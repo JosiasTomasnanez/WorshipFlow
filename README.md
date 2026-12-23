@@ -15,6 +15,7 @@ Pistas, click, pad y letra en vivo para la iglesia. Se abre en el navegador de c
 - Letra y acordes que acompañan, en la misma pantalla desde la que se maneja todo.
 - Consola con volumen, silencio y solo; cada canal sale por la izquierda, por la derecha o por los dos lados.
 - Click propio y pad en los 12 tonos.
+- En Android también se puede instalar como APK, y ahí sigue sonando con otra app adelante.
 
 ## Qué va a hacer
 
@@ -46,6 +47,7 @@ npm install
 | `npm run build` | Compila la app para publicarla |
 | `npm run test:e2e -- --trace off` | Prueba lo compilado en un navegador de verdad: sonido, saltos y modo sin internet |
 | `scripts/test-iphone.sh` | Prueba lo compilado en el Safari de un iPhone simulado. Necesita una Mac con Xcode |
+| `scripts/build-apk.sh` | Arma el APK de Android. Necesita el SDK de Android; `scripts/test-android.sh` lo prueba en un emulador |
 | `npm run check:repo` | Revisa que no haya audio ni claves |
 
 Cada cambio se prueba solo en GitHub. Cómo se publica está en [docs/publicar.md](./docs/publicar.md).

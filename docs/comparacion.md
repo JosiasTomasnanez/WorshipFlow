@@ -14,7 +14,7 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | Loop en Vivo: repite la parte una vez | Ya está: **Una vez más** |
 | Loop Infinito | Ya está: **Repetir** |
 | Reordenar en Vivo: tocar otra parte para ir ahí | Ya está. Avisa cuántos compases faltan, y con **Saltar ya** no espera a que termine |
-| Fade: se va la banda y queda el click | Ya está: **Bajar pistas** |
+| Fade: se va la banda y queda el click | Ya está: **Bajar la banda** |
 | Pads en 12 tonos, con volumen propio | Ya está, en la vista **Pads** |
 | Pausar, volver al principio, tiempo transcurrido | Ya está |
 | La onda de sonido con las partes marcadas | Ya está, con un color por parte |
@@ -46,7 +46,7 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | --- | --- |
 | Volumen, silencio y solo por pista, y volumen general | Ya está, en la vista **Mezcla**, por grupos o por pista |
 | AutoPan: click de un lado y banda del otro | Ya está: **Auto Pan**. Además, cada canal elige su lado |
-| Mezcla guardada por canción | Ya está. Etapa 1: también una general para todas |
+| Mezcla guardada por canción | Hoy se guarda una sola, para todo. Etapa 1: una por canción, a partir de esa |
 | Pista de referencia, que no sale por los parlantes | Etapa 1 |
 | Hasta 16 salidas separadas | Etapa 5: con la versión instalable |
 

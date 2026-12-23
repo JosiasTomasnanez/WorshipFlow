@@ -46,3 +46,7 @@ Thumbs.db
 .vscode/
 test-results/
 playwright-report/
+
+# Lo que deja la prueba de Android
+instalacion.txt
+emulador.txt
