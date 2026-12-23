@@ -67,7 +67,8 @@ Store.
 | Windows y Mac | En Chrome o Edge, tocá **Instalar en este equipo** |
 
 En iPhone y iPad conviene instalarla antes de armar nada: lo que se guarda en Safari no pasa a la app
-instalada.
+instalada. Si alguna vez, en lugar de la app, aparece un cartel que dice que no se puede abrir la página,
+cerrala del todo y abrila otra vez.
 
 Después abrí **Probar este equipo**. En un minuto dice si sirve para tocar en vivo y qué conviene
 ajustar.

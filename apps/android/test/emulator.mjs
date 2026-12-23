@@ -22,6 +22,35 @@ const shell = async (command) => (await device.shell(command)).toString().trim()
 const button = (name) => page.getByRole("button", { name, exact: typeof name === "string" });
 const photo = async (name) => writeFileSync(`${PHOTOS}/${name}.png`, await device.screenshot());
 
+/**
+ * Milisegundos de sonido que pierde en 12 segundos este celular simulado, sin placa de sonido, tocando
+ * un tono solo. Medido como la app en «Probar este equipo»: lo que falte acá no es culpa de ella.
+ */
+const lostAnyway = () =>
+  page.evaluate(async () => {
+    const context = new AudioContext();
+    const tone = new OscillatorNode(context);
+    tone.connect(new GainNode(context, { gain: 0 })).connect(context.destination);
+    tone.start();
+    await context.resume();
+    const lags = [];
+    for (let second = 0; second < 13; second++) {
+      let least = Number.POSITIVE_INFINITY;
+      for (let look = 0; look < 40; look++) {
+        await new Promise((done) => setTimeout(done, 25));
+        least = Math.min(least, performance.now() - context.currentTime * 1000);
+      }
+      lags.push(least);
+    }
+    await context.close();
+    let lost = 0;
+    for (let second = 1; second < 12; second++) {
+      const more = Math.min(...lags.slice(second)) - Math.min(...lags.slice(second - 1));
+      if (more > 8) lost += more;
+    }
+    return Math.round(lost);
+  });
+
 function check(what, right, seen = "") {
   if (!right) failures.push(what);
   console.log(`${right ? "  bien" : "  MAL "}  ${what}${seen === "" ? "" : ` (${seen})`}`);
@@ -102,6 +131,7 @@ await step("Probar este equipo", async () => {
   await page.getByText("Ver todas las mediciones").click({ timeout: 300_000 });
   const report = await page.locator("pre").innerText();
   console.log(report.replace(/^/gm, "    "));
+  console.log(`    Un tono solo, sin las pistas: ${await lostAnyway()} ms perdidos`);
   check("tocó las 16 pistas", report.includes("16 pistas: 12 s"));
   check("saltó diez veces", report.includes("Con 10 saltos"));
   check("el motor no se cayó", report.includes("Reinicios: 0. Pistas con error: 0"));
