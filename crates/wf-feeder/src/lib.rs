@@ -38,7 +38,7 @@ pub struct Feeder {
     decks: [Deck; DECKS],
     order: Order,
     chunk: Vec<f32>,
-    /// Pistas que en algún momento no se pudieron leer.
+    /// Pistas que en algún momento no se pudieron leer, enteras o en parte.
     failed: Vec<bool>,
 }
 
@@ -82,14 +82,20 @@ impl Feeder {
         self.failed.get(stem).copied().unwrap_or(false)
     }
 
+    /// La primera pista que no está entera, como la dejó la app al guardarla.
+    pub fn first_broken(&self) -> Option<usize> {
+        self.decks[0].stems.iter().position(|stem| !stem.reader.is_whole())
+    }
+
     /// Hace una porción chica de trabajo, para poder enterarse enseguida de un pedido nuevo.
     /// Devuelve `false` si está todo lleno.
     pub fn step(&mut self, rings: &mut impl Rings) -> bool {
         for (index, deck) in self.decks.iter_mut().enumerate() {
             let (generation, origin) = rings.wanted(index);
+            // No hace falta avisar que todavía no hay nada: el motor no mira lo que había para otro
+            // pedido. Así, si este lector reemplaza a uno que se cayó, lo que aquel dejó listo sirve.
             if generation != deck.generation {
                 (deck.generation, deck.origin, deck.filled) = (generation, origin, 0);
-                rings.publish(index, generation, 0);
             }
         }
         // Primero el que tiene menos: el que se está por usar nunca espera a que el otro se llene.
@@ -115,9 +121,8 @@ impl Feeder {
         deck.filled = deck.filled.max(rings.consumed(index));
         let from = deck.origin + deck.filled as i64;
         for (number, stem) in deck.stems.iter_mut().enumerate() {
-            if stem.read_at(&self.order, from, &mut self.chunk).is_err() {
-                self.failed[number] = true;
-            }
+            let read = stem.read_at(&self.order, from, &mut self.chunk);
+            self.failed[number] |= read.is_err() || stem.reader.damaged();
             rings.write(index, number, deck.filled, &self.chunk);
         }
         deck.filled += CHUNK as u64;

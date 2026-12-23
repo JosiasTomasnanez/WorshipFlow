@@ -118,6 +118,75 @@ fn a_bad_stem_does_not_take_the_others_down() {
     assert_eq!([0, 1, 2].map(|stem| stage.feeder.stem_failed(stem)), [false, false, true]);
 }
 
+/// Una pista con un pedazo ilegible sigue en su lugar, y se sabe cuál es.
+#[test]
+fn a_damaged_stem_is_reported() {
+    let original = stem_audio(1, 1.0);
+    let mut writer = FlacWriter::new(Vec::new(), RATE, 2, 16, LENGTH as u64).unwrap();
+    writer.write(&original).unwrap();
+    let mut bytes = writer.finish().unwrap();
+    let middle = bytes.len() / 2;
+    bytes[middle..middle + 40].fill(0);
+    let mut stage = Stage::new(vec![flac(&original), Arc::new(bytes)]);
+    stage.blocks(20, 2);
+    stage.engine.play(0);
+    stage.blocks(100, 1);
+    assert_eq!([0, 1].map(|stem| stage.feeder.stem_failed(stem)), [false, false]);
+    stage.engine.jump(LENGTH / 2 - BEAT, When::Now);
+    stage.blocks(400, 1);
+    assert_eq!([0, 1].map(|stem| stage.feeder.stem_failed(stem)), [false, true]);
+    assert_eq!(stage.engine.status().dropouts, 0);
+}
+
+/// Un archivo a medio guardar se abre igual, pero se sabe antes de tocar.
+#[test]
+fn half_saved_files_are_noticed_before_playing() {
+    let mut writer = FlacWriter::new(Vec::new(), RATE, 2, 16, LENGTH as u64).unwrap();
+    writer.write(&stem_audio(1, 1.0)).unwrap();
+    let good = writer.finish().unwrap();
+    let mut blank = good.clone();
+    blank[good.len() / 2..].fill(0);
+    let cases = [
+        ("está sano", good.clone(), None),
+        ("le falta la mitad", good[..good.len() / 2].to_vec(), Some(1)),
+        ("le falta un byte", good[..good.len() - 1].to_vec(), Some(1)),
+        ("la mitad quedó en blanco", blank, Some(1)),
+    ];
+    for (case, bytes, broken) in cases {
+        let sources: Vec<Arc<dyn Source>> = vec![Arc::new(good.clone()), Arc::new(bytes)];
+        let feeder = Feeder::open(sources, Order::default()).expect(case);
+        assert_eq!(feeder.first_broken(), broken, "{case}");
+    }
+}
+
+/// Si el lector se cae tocando, uno nuevo sigue por donde iba y no se nota.
+#[test]
+fn a_new_reader_takes_over_without_a_gap() {
+    let sources = || vec![flac(&stem_audio(3, 1.0)), flac(&stem_audio(3, -1.0))];
+    let mut stage = Stage::new(sources());
+    stage.blocks(20, 2);
+    stage.engine.play(0);
+    let mut worst = 0.0_f32;
+    let mut played = 0;
+    for round in 0..12 {
+        for _ in 0..60 {
+            worst = worst.max(peak(&stage.block(1)));
+            played += u32::from(stage.engine.status().phase == Phase::Playing);
+        }
+        // Un rato sin nadie que lea: lo que ya estaba listo tiene que alcanzar.
+        for _ in 0..15 {
+            worst = worst.max(peak(&stage.block(0)));
+        }
+        stage.feeder = Feeder::open(sources(), Order::default()).ok().unwrap();
+        if round % 3 == 2 {
+            stage.engine.jump(i64::from(round) * BEAT, When::Now);
+        }
+    }
+    assert!(played > 600);
+    assert_eq!(stage.engine.status().dropouts, 0);
+    assert!(worst < 1e-6, "residuo de {worst}");
+}
+
 #[test]
 fn a_file_that_cannot_be_opened_is_named() {
     let good = flac(&stem_audio(0, 1.0));

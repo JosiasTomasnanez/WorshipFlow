@@ -267,13 +267,17 @@ fn damage_in_the_middle_does_not_shift_the_rest() {
         ("m4a", ffmpeg(&original, "m4a", &["-b:a", "256k", "-aac_pns", "0"])),
     ];
     for (name, good) in cases {
-        let expected = read_all(&mut open(good.clone()));
+        let mut intact = open(good.clone());
+        let expected = read_all(&mut intact);
+        assert!(!intact.damaged(), "{name}: un archivo sano no se da por dañado");
         let mut bad = good.clone();
         let middle = bad.len() / 2;
         for (n, byte) in bad[middle..middle + 6000].iter_mut().enumerate() {
             *byte = byte.wrapping_mul(31).wrapping_add(n as u8) & 0x7f;
         }
-        let decoded = read_all(&mut open(bad));
+        let mut reader = open(bad);
+        let decoded = read_all(&mut reader);
+        assert!(reader.damaged(), "{name}: no avisa que falta un pedazo");
         assert_eq!(decoded.len(), expected.len(), "{name}");
         let tail = RATE as usize * 2 * 2;
         let difference = largest_difference(

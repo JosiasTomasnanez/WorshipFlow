@@ -18,7 +18,7 @@
     { "id": "rhodes", "name": "Piano eléctrico", "kind": "keys" },
     { "id": "organ", "name": "Órgano", "kind": "keys" },
     { "id": "strings", "name": "Cuerdas", "kind": "strings" },
-    { "id": "pad", "name": "Colchón", "kind": "strings" },
+    { "id": "pad", "name": "Sintetizador", "kind": "strings" },
     { "id": "choir", "name": "Coros", "kind": "voices" },
     { "id": "bells", "name": "Campanitas", "kind": "keys" }
   ],

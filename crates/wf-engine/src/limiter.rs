@@ -3,6 +3,9 @@
 const CEILING: f32 = 0.891;
 const LOOKAHEAD_SECONDS: f32 = 0.0015;
 const RELEASE_SECONDS: f32 = 0.12;
+/// Ninguna suma de pistas llega acá. Un archivo dañado sí, y con números tan grandes la cuenta pierde
+/// precisión y dejaría pasar un golpe.
+const ABSURD: f32 = 64.0;
 
 /// Evita que la suma de muchas pistas sature.
 ///
@@ -51,7 +54,7 @@ impl Limiter {
         let window = self.delay.len();
         for sample in channel {
             // Un número inválido dejaría el canal mudo para siempre.
-            let input = if sample.is_finite() { *sample } else { 0.0 };
+            let input = if sample.is_finite() { sample.clamp(-ABSURD, ABSURD) } else { 0.0 };
             let needed = self.hold((CEILING / input.abs()).min(1.0));
             // Baja en el acto y se recupera de a poco.
             self.gain = needed.min(self.gain + (needed - self.gain) * self.release);
@@ -109,7 +112,7 @@ mod tests {
 
     #[test]
     fn nothing_goes_over_the_ceiling() {
-        for scale in [1.0, 1.5, 4.0, 100.0] {
+        for scale in [1.0, 1.5, 4.0, 100.0, 1e30] {
             let mut limiter = Limiter::new(48_000);
             let mut audio = noise(50_000, scale);
             // Picos sueltos, que son los más difíciles de atajar.

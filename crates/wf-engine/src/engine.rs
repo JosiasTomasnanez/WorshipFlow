@@ -39,8 +39,8 @@ pub enum Rest {
     Here,
     /// Queda parada en el principio.
     Start,
-    /// Cuenta `count_in` golpes y entra por `target`.
-    Enter { target: i64, count_in: u32 },
+    /// Cuenta `count_in` golpes y entra por `target`. Con `keep`, igual que como estaba.
+    Enter { target: i64, count_in: u32, keep: bool },
 }
 
 /// Lo que la pantalla necesita mostrar.
@@ -54,6 +54,9 @@ pub struct Status {
     /// Ya se puede empezar, o saltar, sin esperar.
     pub ready: bool,
     pub pending: Option<Pending>,
+    /// A dónde se va a saltar después de entrar, si estaba pedido desde antes de frenar.
+    pub queued: Option<i64>,
+    /// Lo que se repite, salvo que haya un salto pedido por una persona.
     pub looping: Option<usize>,
     /// Está bajando el volumen para detenerse.
     pub ending: bool,
@@ -132,7 +135,8 @@ pub struct Engine {
     next: Option<Next>,
     /// Los dos platos están sonando, uno bajando y el otro subiendo.
     fading: bool,
-    /// Un salto pedido durante el fundido de otro.
+    /// Un salto que espera a que se termine de entrar: se pidió durante el fundido de otro, o antes de
+    /// frenar.
     queued: Option<(i64, When)>,
     looping: Option<usize>,
     pulse: Pulse,
@@ -226,39 +230,57 @@ impl Engine {
 
     /// Entra por `target` con `count_in` golpes de cuenta previa. Si algo todavía suena, primero se
     /// calla: si no, la banda volvería de golpe y sin que nadie la espere.
-    pub fn enter(&mut self, target: i64, count_in: u32) {
+    ///
+    /// Con `keep` vuelve todo como estaba al frenar: lo que se repetía, el salto pedido y la banda baja.
+    pub fn enter(&mut self, target: i64, count_in: u32, keep: bool) {
         if self.phase == Phase::Playing || self.fading {
-            self.stop(0, Rest::Enter { target, count_in });
-        } else {
-            self.jump(target, When::Now);
-            self.play(count_in);
+            if !keep {
+                // Se olvida ya, y no al entrar: lo que se pida mientras tanto es para después.
+                (self.looping, self.queued) = (None, None);
+            }
+            return self.stop(0, Rest::Enter { target, count_in, keep });
         }
+        let (looping, queued) = (self.looping, self.queued);
+        self.jump(target, When::Now);
+        if keep {
+            (self.looping, self.queued) = (looping, queued);
+        } else {
+            self.band = Ramp::at(1.0);
+        }
+        self.play(count_in);
     }
 
-    /// Baja el volumen durante `fade` cuadros y se detiene.
+    /// Baja el volumen durante `fade` cuadros y se detiene. Mientras baja la canción va por donde iba a
+    /// ir, así arrepentirse no pierde nada.
     pub fn stop(&mut self, fade: u32, rest: Rest) {
         self.rest = Some(rest);
-        self.queued = None;
-        if rest != Rest::Here {
-            self.looping = None;
-        }
         if self.phase == Phase::Playing || self.fading {
-            if !self.fading {
-                self.next = None;
-            }
             self.ending.go(0.0, (fade as usize).max(self.curve.len()));
         } else {
             self.halt();
         }
     }
 
+    /// Cancela un final en curso. Devuelve si había uno: cuando ya terminó, no hace nada.
+    pub fn keep_going(&mut self) -> bool {
+        let ending = self.rest.take().is_some();
+        if ending {
+            self.ending.go(1.0, self.curve.len() * 5);
+        }
+        ending
+    }
+
     /// Va a otro punto de la canción. Si está sonando, en el momento que indica `when`.
     pub fn jump(&mut self, target: i64, when: When) {
         let target = target.clamp(0, self.last());
-        self.looping = None;
+        if self.phase != Phase::Playing {
+            // Con algo sonando recién se olvida al llegar, por si el salto se cancela.
+            (self.looping, self.queued) = (None, None);
+        }
         if let Some(Rest::Enter { target: entry, .. }) = &mut self.rest {
             // Está por contar: igual que durante la cuenta, solo cambia por dónde se entra.
             *entry = target;
+            (self.looping, self.queued) = (None, None);
             return;
         }
         self.keep_going();
@@ -287,9 +309,17 @@ impl Engine {
         }
     }
 
-    /// Repite una sección hasta que se pida otra cosa. Con `None` sigue de largo.
+    /// Repite una sección hasta que se pida otra cosa. Con `None` sigue de largo. Una que ya pasó no se
+    /// puede repetir: el pedido llegó tarde.
     pub fn set_loop(&mut self, section: Option<usize>) {
-        self.looping = section;
+        let place = match self.rest {
+            Some(Rest::Enter { target, .. }) => target,
+            _ => self.place(),
+        };
+        self.looping = section.filter(|section| {
+            let range = self.song.section_range(*section);
+            self.phase != Phase::Playing || range.is_some_and(|range| range.contains(&place))
+        });
         if self.phase == Phase::Playing && !self.fading {
             self.next = self.next.filter(|next| !next.looped);
         }
@@ -346,6 +376,7 @@ impl Engine {
                 lead,
                 looped: next.looped,
             }),
+            queued: self.queued.map(|(target, _)| target),
             looping: self.looping,
             ending: self.rest.is_some(),
             lowered: self.band.target() == 0.0,
@@ -450,6 +481,12 @@ impl Engine {
     ) {
         let samples = self.song.stems * frames * 2;
         let takeover = self.takeover().filter(|_| self.fading);
+        // Saltar justo a lo que venía: de los dos lados suena lo mismo, y sumado sería más fuerte.
+        let seamless = self.phase == Phase::Playing
+            && self
+                .next
+                .zip(takeover)
+                .is_some_and(|(next, left)| self.position + left == next.target - next.early);
         let playing = &mut self.playing[..samples];
         if self.phase == Phase::Playing {
             let deck = &mut self.decks[self.current];
@@ -472,6 +509,7 @@ impl Engine {
                 for ((old, new), (up, down)) in
                     old.chunks_exact_mut(2).zip(new.chunks_exact(2)).zip(gains)
                 {
+                    let (up, down) = if seamless { (up * up, down * down) } else { (*up, *down) };
                     old[0] = old[0] * down + new[0] * up;
                     old[1] = old[1] * down + new[1] * up;
                 }
@@ -543,7 +581,7 @@ impl Engine {
     }
 
     fn arm_loop(&mut self) {
-        if self.phase != Phase::Playing || self.next.is_some() || self.rest.is_some() {
+        if self.phase != Phase::Playing || self.next.is_some() {
             return;
         }
         let range = self.looping.and_then(|section| self.song.section_range(section));
@@ -583,8 +621,9 @@ impl Engine {
                 return;
             }
             // Nunca se corta la música para saltar: se sigue tocando hasta la próxima oportunidad.
+            // En la cuenta, un compás entero más: un golpe suelto dejaría a todos corridos.
             Start::In(lead) if self.phase == Phase::CountIn => {
-                Start::In(lead + self.pulse.interval)
+                Start::In(lead + self.pulse.interval * self.pulse.per_bar)
             }
             Start::In(_) => {
                 let when = if next.when == When::Beat { When::Beat } else { When::Bar };
@@ -598,6 +637,10 @@ impl Engine {
     /// El plato nuevo ya suena solo.
     fn arrive(&mut self) {
         let Some(next) = self.next.take() else { return };
+        if self.phase == Phase::Playing && !next.looped {
+            // Se eligió otra cosa: lo que se repetía quedó atrás.
+            self.looping = None;
+        }
         self.fading = false;
         self.current = 1 - self.current;
         self.counted = self.phase == Phase::CountIn;
@@ -616,12 +659,13 @@ impl Engine {
     fn end(&mut self) {
         match self.next {
             // Había un salto que no llegó a tiempo: se hace igual, apenas esté listo.
-            Some(next) => {
+            Some(next) if self.rest.is_none() => {
                 self.phase = Phase::Stopped;
                 self.next = Some(Next { start: Start::Ready, ..next });
             }
-            None => {
-                self.rest = Some(Rest::Start);
+            _ => {
+                // Si justo se estaba frenando para otra cosa, se hace esa.
+                self.rest.get_or_insert(Rest::Start);
                 self.halt();
             }
         }
@@ -629,34 +673,35 @@ impl Engine {
 
     /// Queda parada, con el otro plato listo para volver a empezar.
     fn halt(&mut self) {
-        let (position, count_in) = match self.rest.take() {
-            Some(Rest::Here) => (self.place().clamp(0, self.last()), None),
-            Some(Rest::Enter { target, count_in }) => {
-                (target.clamp(0, self.last()), Some(count_in))
+        let (position, count_in, keep) = match self.rest.take() {
+            Some(Rest::Here) => (self.place(), None, true),
+            Some(Rest::Enter { target, count_in, keep }) => (target, Some(count_in), keep),
+            Some(Rest::Start) | None => {
+                (self.looping, self.queued) = (None, None);
+                (0, None, false)
             }
-            Some(Rest::Start) | None => (0, None),
         };
+        let position = position.clamp(0, self.last());
+        if keep {
+            self.queued = self.queued.or(self.asked());
+            self.band = Ramp::at(self.band.target());
+        } else {
+            self.band = Ramp::at(1.0);
+        }
+        if self.ending.target() == 0.0 {
+            // Al volver el volumen se oiría lo que quedaba del golpe. En la cuenta, en cambio, no se
+            // bajó nada: ahí el último golpe suena entero.
+            self.click.silence();
+        }
         self.phase = Phase::Stopped;
         (self.position, self.entry) = (position, position);
         self.fading = false;
-        self.queued = None;
         self.ending = Ramp::at(1.0);
-        self.band = Ramp::at(1.0);
-        self.click.silence();
         self.next = None;
         self.arm(position, Start::Held, When::Now, false);
         if let Some(count_in) = count_in {
             self.play(count_in);
         }
-    }
-
-    /// Cancela un final en curso. Devuelve si había uno.
-    fn keep_going(&mut self) -> bool {
-        let ending = self.rest.take().is_some();
-        if ending {
-            self.ending.go(1.0, self.curve.len() * 5);
-        }
-        ending
     }
 
     /// Dispara el click si en este cuadro hay un golpe.
@@ -686,6 +731,13 @@ impl Engine {
             Some(frame) => Start::In(frame - self.position),
             None => Start::Ready,
         }
+    }
+
+    /// El salto que alguien pidió y todavía no se hizo.
+    fn asked(&self) -> Option<(i64, When)> {
+        let sounding = self.phase == Phase::Playing && !self.still_counting();
+        let next = self.next.filter(|next| sounding && !next.looped)?;
+        Some((next.target, next.when))
     }
 
     /// Cuadro que dice en qué parte de la canción estamos.

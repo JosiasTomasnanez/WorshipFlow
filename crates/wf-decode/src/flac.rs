@@ -135,6 +135,13 @@ impl FlacBlocks {
         self.next = self.index.edges.partition_point(|edge| edge.0 <= frame).saturating_sub(1);
     }
 
+    /// Si el último bloque está sano. A un archivo que quedó a medio guardar le falta el final.
+    pub fn ends_well(&self) -> bool {
+        let [.., (_, from), (_, to)] = self.index.edges.as_slice() else { return false };
+        read_block(self.source.as_ref(), *from, (to - from) as usize)
+            .is_ok_and(|block| is_intact(&block))
+    }
+
     /// Un bloque dañado viene vacío: suena como silencio y no corre lo que sigue.
     pub fn next_block(&mut self) -> io::Result<Option<Block>> {
         let Some(&[(start, from), (end, to)]) = self.index.edges.get(self.next..self.next + 2)
@@ -152,9 +159,10 @@ impl FlacBlocks {
 }
 
 /// Cada bloque termina con su suma de control. Un bloque dañado sin detectar sonaría como un
-/// golpe de ruido a todo volumen.
+/// golpe de ruido a todo volumen. También se mira cómo empieza: la suma de puros ceros es cero, y un
+/// pedazo en blanco pasaría por bueno.
 fn is_intact(block: &[u8]) -> bool {
-    let Some((content, sum)) = block.split_last_chunk::<2>() else {
+    let Some((content @ [0xff, 0xf8..=0xfb, ..], sum)) = block.split_last_chunk::<2>() else {
         return false;
     };
     let mut crc = Crc16Ansi::new(0);

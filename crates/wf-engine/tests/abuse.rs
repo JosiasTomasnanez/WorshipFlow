@@ -52,7 +52,7 @@ fn random_order(engine: &mut Engine, dice: &mut Dice, length: i64) {
         11 => engine.set_click(dice.roll(200) as f32 / 100.0, Route::LEFT),
         12 => engine.lower_band(dice.roll(2) == 0, dice.roll(20_000)),
         13 => engine.set_guide(dice.roll(20) as usize, dice.roll(2) == 0),
-        14 => engine.enter(place, dice.roll(9)),
+        14 => engine.enter(place, dice.roll(9), dice.roll(2) == 0),
         _ => engine.set_master(dice.roll(125) as f32 / 100.0),
     }
 }

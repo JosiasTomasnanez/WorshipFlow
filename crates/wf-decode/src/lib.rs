@@ -86,6 +86,7 @@ pub struct StemReader {
     pending_at: usize,
     scratch: Vec<f32>,
     ended: bool,
+    damaged: bool,
 }
 
 impl StemReader {
@@ -170,7 +171,7 @@ impl StemReader {
             source: source.clone(),
             track_id: track.id,
             preroll: if params.codec == CODEC_ID_AAC { AAC_PREROLL } else { 0 },
-            fresh_seeks: params.codec == CODEC_ID_FLAC,
+            flac: params.codec == CODEC_ID_FLAC,
             ticks,
             format,
         });
@@ -199,11 +200,27 @@ impl StemReader {
             pending_at: 0,
             scratch: Vec::new(),
             ended: false,
+            damaged: false,
         })
     }
 
     pub fn info(&self) -> StemInfo {
         self.info
+    }
+
+    /// Si un FLAC está entero, como lo guarda la app: con todos sus bloques en el índice y el último
+    /// sano. De los otros formatos no se puede saber sin leerlos completos.
+    pub fn is_whole(&self) -> bool {
+        match &self.packets {
+            Packets::Flac(blocks) => blocks.ends_well(),
+            Packets::Mp3(_) => true,
+            Packets::Container(container) => !container.flac,
+        }
+    }
+
+    /// Si hubo que poner silencio en lugar de un pedazo ilegible.
+    pub fn damaged(&self) -> bool {
+        self.damaged
     }
 
     /// Próximo cuadro que va a entregar [`read`](Self::read).
@@ -294,14 +311,19 @@ impl StemReader {
             self.pending.clear();
             return Ok(());
         }
+        // Muchos MP3 empiezan con un bloque que necesita del anterior, y no es un daño.
+        let past_start = start > i64::from(self.info.sample_rate / 10);
         if start > position {
             self.silence = (start - position) as u64;
+            // Falta un pedazo, salvo que sea el silencio con el que empiezan algunas pistas.
+            self.damaged |= past_start && block.start > 0;
         }
         let skip = (position - start).max(0) as usize;
         if audible {
             self.pending_at = skip * 2;
         } else {
             self.silence += frames - skip as u64;
+            self.damaged |= past_start;
         }
         Ok(())
     }
@@ -332,8 +354,8 @@ struct Container {
     format: Box<dyn FormatReader>,
     track_id: u32,
     preroll: u64,
-    /// Volver a abrir el archivo en cada salto.
-    fresh_seeks: bool,
+    /// Hay que volver a abrir el archivo en cada salto.
+    flac: bool,
     ticks: Ticks,
 }
 
@@ -367,7 +389,7 @@ impl Container {
     fn seek(&mut self, raw: u64) -> Result<bool, DecodeError> {
         // Al volver hacia atrás, el lector de FLAC compara cada bloque con el último que leyó
         // antes del salto y descarta los que no vienen después. Uno nuevo no recuerda nada.
-        if self.fresh_seeks {
+        if self.flac {
             self.format = probe(self.source.clone())?;
         }
         // Tampoco encuentra el último bloque si es muy grande, como pasa con 24 bits: llega al

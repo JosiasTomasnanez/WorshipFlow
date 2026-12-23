@@ -38,7 +38,7 @@ fn every_stem_sounds_and_none_is_broken() {
         mix.iter_mut().zip(&samples).for_each(|(total, sample)| *total += sample);
     }
     // Todo junto suena fuerte pero casi sin pasarse: del resto se ocupa el limitador.
-    assert!((0.7..1.6).contains(&peak(&mix)), "pico de la mezcla: {}", peak(&mix));
+    assert!((0.7..0.95).contains(&peak(&mix)), "pico de la mezcla: {}", peak(&mix));
     assert!((-24.0..-12.0).contains(&loudness(&mix)), "mezcla: {} dB", loudness(&mix));
 }
 

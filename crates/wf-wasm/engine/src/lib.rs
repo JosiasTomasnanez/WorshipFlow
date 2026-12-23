@@ -40,7 +40,7 @@ impl Feed for Shared {
 }
 
 /// Lugares de [`Player::status`], en el mismo orden que en `protocol.ts`.
-const STATUS_WORDS: usize = 11;
+const STATUS_WORDS: usize = 12;
 const NONE: i32 = -1;
 
 struct Player {
@@ -138,6 +138,7 @@ pub extern "C" fn status() -> *const i32 {
             status.dropouts as i32,
             i32::from(status.lowered),
             status.entry as i32,
+            status.queued.map_or(NONE, |target| target as i32),
         ];
         player.status.as_ptr()
     })
@@ -166,8 +167,13 @@ pub extern "C" fn play() {
 }
 
 #[no_mangle]
-pub extern "C" fn enter(target: i32, count_in: u32) {
-    with(|player| player.engine.enter(i64::from(target), count_in));
+pub extern "C" fn enter(target: i32, count_in: u32, keep: u32) {
+    with(|player| player.engine.enter(i64::from(target), count_in, keep != 0));
+}
+
+#[no_mangle]
+pub extern "C" fn keep_going() {
+    with(|player| player.engine.keep_going());
 }
 
 #[no_mangle]

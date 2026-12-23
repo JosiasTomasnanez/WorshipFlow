@@ -4,7 +4,7 @@
 mod common;
 
 use common::{decode, frame_number, noise, song, Dice, Rig, BAR, BEAT, FADE, RATE, SECTION};
-use wf_engine::{Phase, Rest, Route, When};
+use wf_engine::{Phase, Rest, Route, Section, When};
 
 /// Los tramos que sonaron de corrido: primer cuadro y último. Ignora silencios y fundidos.
 fn stretches(heard: &[i64]) -> Vec<(i64, i64)> {
@@ -369,7 +369,7 @@ fn entering_over_a_fade_out_still_counts_first() {
     rig.blocks(40);
     rig.left.clear();
     rig.right.clear();
-    rig.engine.enter(SECTION, 4);
+    rig.engine.enter(SECTION, 4, false);
     // Con dos dedos a la vez vale el último, y también cuenta.
     rig.engine.jump(2 * SECTION, When::Now);
     rig.until(|engine| engine.status().phase == Phase::CountIn);
@@ -392,12 +392,12 @@ fn entering_over_a_fade_out_still_counts_first() {
 fn entering_from_a_standstill_counts_right_away() {
     let mut rig = Rig::new(song(1, 16), frame_number);
     rig.blocks(40);
-    rig.engine.enter(SECTION, 4);
+    rig.engine.enter(SECTION, 4, false);
     let status = rig.engine.status();
     assert_eq!((status.phase, status.position), (Phase::CountIn, SECTION - BAR));
     // Durante la cuenta no se cuenta de nuevo: solo cambia por dónde se entra.
     rig.blocks(100);
-    rig.engine.enter(2 * SECTION, 4);
+    rig.engine.enter(2 * SECTION, 4, false);
     assert_eq!(rig.engine.status().position, 2 * SECTION - BAR + 100 * 128);
 }
 
@@ -736,4 +736,211 @@ fn a_song_without_beats_or_sections_can_be_played() {
     rig.engine.jump(100_000, When::Bar);
     rig.until_position(100_000);
     rig.until(|engine| engine.status().phase == Phase::Stopped);
+}
+
+/// Frena, deja que termine de apagarse y vuelve a entrar por el mismo compás.
+fn pause_and_return(rig: &mut Rig, bar: i64, keep: bool) {
+    rig.engine.stop(0, Rest::Here);
+    rig.until(|engine| engine.status().phase == Phase::Stopped);
+    rig.blocks(20);
+    rig.engine.enter(bar, 4, keep);
+}
+
+#[test]
+fn a_pause_forgets_nothing() {
+    let mut rig = silent_click(Rig::new(song(1, 16), frame_number));
+    rig.play();
+    rig.engine.set_loop(Some(0));
+    rig.until_position(BAR + 1000);
+    pause_and_return(&mut rig, BAR, true);
+    assert_eq!(rig.engine.status().looping, Some(0));
+    rig.until_position(BAR + 1000);
+    rig.until(|engine| engine.status().position < BAR);
+    // Ahora con un salto pedido: se hace al terminar la parte, aunque se haya frenado en el medio.
+    rig.until_position(BAR + 1000);
+    rig.engine.jump(2 * SECTION, When::SectionEnd);
+    pause_and_return(&mut rig, BAR, true);
+    assert_eq!(rig.engine.status().queued, Some(2 * SECTION));
+    rig.left.clear();
+    rig.until_position(2 * SECTION + BAR);
+    let status = rig.engine.status();
+    assert_eq!((status.queued, status.looping), (None, None));
+    // La última muestra de un fundido es casi igual a la original: puede contar como una más.
+    let starts: Vec<_> = stretches(&rig.heard()).iter().map(|part| part.0).collect();
+    assert!(starts == [BAR, 2 * SECTION] || starts == [BAR - 1, 2 * SECTION], "{starts:?}");
+    // La entrada misma no es un salto pedido.
+    rig.engine.enter(BAR, 4, false);
+    rig.until(|engine| engine.status().phase == Phase::CountIn);
+    pause_and_return(&mut rig, BAR, true);
+    assert_eq!(rig.engine.status().queued, None);
+}
+
+#[test]
+fn starting_over_forgets_what_was_asked_before() {
+    let mut rig = band_and_guide();
+    rig.play();
+    rig.engine.set_loop(Some(0));
+    rig.engine.lower_band(true, 0);
+    rig.until_position(BAR);
+    pause_and_return(&mut rig, BAR, true);
+    let status = rig.engine.status();
+    assert_eq!((status.lowered, status.looping), (true, Some(0)));
+    rig.until_position(BAR + 1000);
+    pause_and_return(&mut rig, 0, false);
+    let status = rig.engine.status();
+    assert_eq!((status.lowered, status.looping), (false, None));
+    // Elegir otra parte con todo parado también es empezar de nuevo.
+    rig.until_position(1000);
+    rig.engine.set_loop(Some(0));
+    rig.engine.stop(0, Rest::Here);
+    rig.until(|engine| engine.status().phase == Phase::Stopped);
+    rig.engine.jump(SECTION, When::Now);
+    assert_eq!(rig.engine.status().looping, None);
+}
+
+#[test]
+fn repeating_asked_while_going_back_in_is_for_after() {
+    let mut rig = silent_click(Rig::new(song(1, 16), frame_number));
+    rig.play();
+    rig.engine.set_loop(Some(0));
+    rig.until_position(2 * SECTION - BAR - 5000 - SECTION);
+    rig.engine.stop(FADE_OUT, Rest::Here);
+    rig.blocks(20);
+    // La banda todavía se está apagando. Lo que se repetía antes se olvida; lo de ahora, no.
+    rig.engine.enter(SECTION, 4, false);
+    rig.engine.set_loop(Some(1));
+    rig.until(|engine| engine.status().phase == Phase::CountIn);
+    assert_eq!(rig.engine.status().looping, Some(1));
+    rig.until_position(2 * SECTION - BAR);
+    rig.until(|engine| engine.status().position < SECTION + BAR);
+    // Si se cambia por dónde entrar, repetir era para la otra.
+    rig.engine.enter(SECTION, 4, false);
+    rig.engine.set_loop(Some(1));
+    rig.engine.jump(0, When::Now);
+    rig.until(|engine| engine.status().phase == Phase::CountIn);
+    let status = rig.engine.status();
+    assert_eq!((status.entry, status.looping), (0, None));
+}
+
+#[test]
+fn an_undone_ending_keeps_the_plan() {
+    let mut rig = silent_click(Rig::new(song(1, 16), frame_number));
+    rig.play();
+    rig.engine.set_loop(Some(0));
+    rig.until_position(3 * BAR);
+    rig.engine.stop(8 * RATE, Rest::Start);
+    // La vuelta que tocaba se hace igual, mientras se apaga.
+    rig.until(|engine| engine.status().position < BAR);
+    rig.engine.jump(2 * SECTION, When::SectionEnd);
+    rig.engine.stop(FADE_OUT, Rest::Start);
+    rig.blocks(50);
+    assert!(rig.engine.keep_going());
+    assert_eq!(rig.engine.status().pending.map(|pending| pending.target), Some(2 * SECTION));
+    rig.engine.cancel_jump();
+    rig.blocks(2);
+    // Cancelado el salto, se sigue repitiendo como antes.
+    let status = rig.engine.status();
+    assert_eq!(status.looping, Some(0));
+    assert_eq!(status.pending.map(|pending| pending.looped), Some(true));
+}
+
+#[test]
+fn too_late_to_undo_an_ending_does_not_start_over() {
+    let mut rig = silent_click(Rig::new(song(1, 8), frame_number));
+    rig.play();
+    rig.until_position(BAR);
+    rig.engine.stop(0, Rest::Start);
+    rig.until(|engine| engine.status().phase == Phase::Stopped);
+    assert!(!rig.engine.keep_going());
+    rig.blocks(50);
+    assert_eq!(rig.engine.status().phase, Phase::Stopped);
+}
+
+#[test]
+fn a_part_that_is_over_cannot_be_repeated() {
+    let mut rig = silent_click(Rig::new(song(1, 16), frame_number));
+    rig.play();
+    rig.until_position(SECTION + 100);
+    rig.engine.set_loop(Some(0));
+    assert_eq!(rig.engine.status().looping, None);
+    rig.engine.set_loop(Some(1));
+    assert_eq!(rig.engine.status().looping, Some(1));
+}
+
+#[test]
+fn going_back_in_as_the_song_ends_is_not_lost() {
+    let mut rig = silent_click(Rig::new(song(1, 8), frame_number));
+    rig.play();
+    rig.until_position(8 * BAR - FADE / 2);
+    rig.engine.enter(SECTION, 4, false);
+    rig.until(|engine| engine.status().phase == Phase::CountIn);
+    assert_eq!(rig.engine.status().entry, SECTION);
+}
+
+#[test]
+fn jumping_to_what_comes_next_sounds_the_same() {
+    let mut rig = silent_click(Rig::new(song(1, 16), |_, _, _| 0.5));
+    rig.play();
+    rig.until_position(3 * BAR + 1000);
+    rig.engine.jump(SECTION, When::Bar);
+    rig.until_position(SECTION + BAR);
+    let settled = &rig.left[2000..];
+    assert!(settled.iter().all(|sample| (sample - 0.5).abs() < 1e-4));
+}
+
+#[test]
+fn a_late_change_of_entry_counts_a_whole_bar_more() {
+    let mut rig = Rig::new(song(1, 16), frame_number);
+    rig.engine.set_stem(0, 1.0, Route::LEFT);
+    rig.engine.set_click(1.0, Route::RIGHT);
+    rig.blocks(40);
+    rig.right.clear();
+    rig.left.clear();
+    rig.engine.enter(SECTION, 4, false);
+    rig.blocks((4 * BEAT / 128) as usize - 20);
+    // Faltan 50 milisegundos para entrar, y lo nuevo tarda un segundo.
+    rig.feed.delay = 300;
+    rig.engine.jump(2 * SECTION, When::Now);
+    rig.until_position(2 * SECTION + BAR);
+    let latency = rig.engine.latency();
+    assert_eq!(rig.heard()[8 * BEAT as usize + latency], 2 * SECTION);
+    let clicks: Vec<_> = (0..12).map(|n| n * BEAT + latency as i64).collect();
+    assert_eq!(onsets(&rig.right)[..12], clicks);
+}
+
+#[test]
+fn pausing_the_count_does_not_cut_the_click() {
+    let ring = |pause: bool| {
+        let mut rig = Rig::new(song(1, 8), |_, _, _| 0.0);
+        rig.blocks(40);
+        rig.left.clear();
+        rig.engine.enter(0, 4, false);
+        rig.blocks(5);
+        if pause {
+            rig.engine.stop(5000, Rest::Here);
+        }
+        rig.blocks(40);
+        rig.left
+    };
+    assert_eq!(ring(true), ring(false));
+}
+
+#[test]
+fn the_last_part_repeats_without_waiting_for_the_tail() {
+    let mut ringing = song(1, 16);
+    // Después del último compás la grabación se sigue apagando un compás más.
+    ringing.sections.push(Section::at(ringing.length));
+    ringing.length += BAR;
+    let mut rig = silent_click(Rig::new(ringing, frame_number));
+    rig.engine.jump(3 * SECTION, When::Now);
+    rig.play();
+    rig.engine.set_loop(Some(3));
+    rig.until_position(3 * SECTION + BAR);
+    rig.until(|engine| engine.status().position < 3 * SECTION + BAR);
+    rig.engine.set_loop(None);
+    rig.until(|engine| engine.status().phase == Phase::Stopped);
+    rig.blocks(1);
+    let heard = stretches(&rig.heard());
+    assert_eq!(heard[0], (3 * SECTION, 4 * SECTION - FADE - 1));
+    assert_eq!(heard[1], (3 * SECTION, 4 * SECTION + BAR - 1));
 }

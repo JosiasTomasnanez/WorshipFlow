@@ -105,23 +105,24 @@ fn chosen_order() -> Order {
 }
 
 /// Abre las pistas `0..count`. Devuelve 0 si salió bien; si no, el número de la primera que falló
-/// (contando desde 1) por diez, más el motivo.
+/// (contando desde 1) por diez, más el motivo. Una que quedó a medio guardar cuenta como dañada: es
+/// mejor conseguirla de nuevo que enterarse a mitad de la canción.
 #[no_mangle]
 pub extern "C" fn open(count: u32) -> u32 {
+    const DAMAGED: u32 = 2;
+    let failure = |stem: usize, reason: u32| (stem as u32 + 1) * 10 + reason;
     let sources = (0..count).map(|file| Arc::new(File(file)) as Arc<dyn Source>).collect();
     match Feeder::open(sources, chosen_order()) {
-        Ok(feeder) => {
-            FEEDER.set(Some(feeder));
-            0
-        }
-        Err((stem, error)) => {
-            let reason = match error {
-                DecodeError::Unsupported => 1,
-                DecodeError::Damaged(_) => 2,
-                DecodeError::Io(_) => 3,
-            };
-            (stem as u32 + 1) * 10 + reason
-        }
+        Ok(feeder) => match feeder.first_broken() {
+            Some(stem) => failure(stem, DAMAGED),
+            None => {
+                FEEDER.set(Some(feeder));
+                0
+            }
+        },
+        Err((stem, DecodeError::Unsupported)) => failure(stem, 1),
+        Err((stem, DecodeError::Damaged(_))) => failure(stem, DAMAGED),
+        Err((stem, DecodeError::Io(_))) => failure(stem, 3),
     }
 }
 

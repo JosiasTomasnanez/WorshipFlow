@@ -12,6 +12,9 @@ pub const SAMPLE_RATE: u32 = 44_100;
 
 /// Valores por compás que da [`Demo::outline`].
 pub const OUTLINE_PER_BAR: usize = 16;
+/// Todas las pistas juntas llegan justo hasta arriba, como en una canción de verdad. Más fuerte, el
+/// limitador estaría apretando la banda a cada golpe.
+const HEADROOM: f32 = 0.56;
 
 /// La ficha de la canción. La interfaz lee el mismo archivo.
 #[derive(Debug, Deserialize)]
@@ -130,7 +133,9 @@ impl Demo {
 
     /// Genera una pista entera, en estéreo entrelazado.
     pub fn render(&self, stem: usize) -> Vec<f32> {
-        parts::render(self, &self.stems[stem])
+        let mut samples = parts::render(self, &self.stems[stem]);
+        samples.iter_mut().for_each(|sample| *sample *= HEADROOM);
+        samples
     }
 
     /// Qué tan fuerte suena la banda en cada momento, de 0 a 100. Es el dibujo de la canción.

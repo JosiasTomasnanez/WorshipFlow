@@ -47,6 +47,8 @@ impl Strip {
     }
 
     pub fn set(&mut self, gain: f32, route: Route, ramp: usize) {
+        // Un volumen inválido dejaría la pista muda para siempre.
+        let gain = if gain.is_finite() { gain } else { 0.0 };
         for (output, slot) in self.gains.iter_mut().enumerate() {
             slot.target = route.share(output).map(|share| share * gain);
             if ramp == 0 {
@@ -124,6 +126,7 @@ impl Ramp {
     }
 
     pub fn go(&mut self, target: f32, frames: usize) {
+        let target = if target.is_finite() { target } else { 0.0 };
         self.target = target;
         self.left = frames.max(1);
         self.step = (target - self.now) / self.left as f32;
