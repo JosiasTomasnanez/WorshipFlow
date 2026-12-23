@@ -103,6 +103,7 @@ public final class Main extends Activity {
       case "html": type = "text/html"; text = "utf-8"; break;
       case "css": type = "text/css"; text = "utf-8"; break;
       case "js": type = "text/javascript"; text = "utf-8"; break;
+      case "txt": type = "text/plain"; text = "utf-8"; break;
       case "svg": type = "image/svg+xml"; break;
       case "png": type = "image/png"; break;
       case "wasm": type = "application/wasm"; break;

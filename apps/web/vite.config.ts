@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -45,10 +47,59 @@ const withPolicy: Plugin = {
   ],
 };
 
+interface License {
+  name: string;
+  version: string;
+  license: string;
+  source: string;
+  text: string;
+}
+
+/** Quedan en lo que se publica sin pasar por el código de la app. */
+const HIDDEN = [
+  "@fontsource-variable/geist",
+  "@fontsource-variable/geist-mono",
+  "tailwindcss",
+  "workbox-core",
+  "workbox-precaching",
+  "workbox-routing",
+];
+
+/** Las licencias de todo lo que lleva adentro lo publicado. Cada una pide que su texto vaya con la app. */
+export const withLicenses: Plugin = {
+  name: "licencias",
+  apply: "build",
+  generateBundle() {
+    const local = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8");
+    const find = createRequire(import.meta.url).resolve;
+    const folders = new Set(HIDDEN.map((name) => path.dirname(find(`${name}/package.json`))));
+    for (const id of this.getModuleIds()) {
+      const folder = /^\0?(.*\/node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(id)?.[1];
+      if (folder && existsSync(`${folder}/package.json`)) folders.add(folder);
+    }
+    const all: License[] = JSON.parse(local("src/audio/wasm/licenses.json"));
+    for (const folder of folders) {
+      const { name, version, license } = JSON.parse(readFileSync(`${folder}/package.json`, "utf8"));
+      const source = `https://www.npmjs.com/package/${name}/v/${version}`;
+      all.push({ name, version, license, source, text: readFileSync(`${folder}/LICENSE`, "utf8") });
+    }
+    const same = Map.groupBy(all, ({ text }) => text.trim());
+    const parts = [...same].map(([text, group]) => {
+      const names = group.map(
+        (one) => `${one.name} ${one.version} (${one.license})\n${one.source}`,
+      );
+      return `${"—".repeat(16)}\n${names.join("\n")}\n\n${text}\n`;
+    });
+    this.emitFile({ type: "asset", fileName: "licencias.txt", source: parts.join("\n") });
+    this.emitFile({ type: "asset", fileName: "agpl.txt", source: local("../../LICENSE") });
+  },
+};
+
 export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     tailwindcss(),
+    withLicenses,
     mode === "android" && withPolicy,
     VitePWA({
       // La app de Android ya trae todo: no hay nada que guardar para cuando no haya internet.
@@ -74,7 +125,7 @@ export default defineConfig(({ mode }) => ({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{html,js,css,wasm,woff2,svg,png}"],
+        globPatterns: ["**/*.{html,js,css,wasm,woff2,svg,png,txt}"],
         // El lector de audio pesa casi 2 MB, y sin él no hay música.
         maximumFileSizeToCacheInBytes: 8e6,
       },

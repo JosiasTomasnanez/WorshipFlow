@@ -1,6 +1,8 @@
 # Créditos y licencias
 
-WorshipFlow es software libre con licencia **AGPL-3.0-or-later**. El texto completo está en [LICENSE](./LICENSE).
+Copyright © 2026 de quienes participan en WorshipFlow.
+
+WorshipFlow es software libre: se puede copiar, cambiar y compartir bajo los términos de la licencia **AGPL, versión 3 o posterior**. Se entrega sin ninguna garantía. El texto completo está en [LICENSE](./LICENSE).
 
 ## LibreTracks
 
@@ -16,16 +18,17 @@ Esta atribución es obligatoria según la sección 7(b) de su licencia: tiene qu
 
 ## Otros componentes
 
+La app lleva adentro la lista completa, con la versión y la licencia de cada pieza: está en **Acerca de**, y en `licencias.txt` una vez compilada. Se arma sola con lo que de verdad se usó (`scripts/licenses.mjs` y `apps/web/vite.config.ts`). Las principales:
+
 | Componente | Uso | Licencia |
 |---|---|---|
 | [Symphonia](https://github.com/pdeljanov/Symphonia) | Leer FLAC, MP3, M4A y WAV | MPL-2.0 |
 | [flacenc](https://github.com/yotarok/flacenc-rs) | Guardar en FLAC | Apache-2.0 |
 | [React](https://react.dev) | Interfaz | MIT |
 | [Tailwind CSS](https://tailwindcss.com) | Estilos | MIT |
+| [Workbox](https://developer.chrome.com/docs/workbox) | Guardar la app para usarla sin internet | MIT |
 | [Lucide](https://lucide.dev) | Íconos | ISC |
 | [Geist y Geist Mono](https://github.com/vercel/geist-font) | Tipografías | OFL-1.1 |
-
-El resto de las dependencias, con su versión exacta, está en `Cargo.lock` y `package-lock.json`.
 
 ## Himno de ejemplo
 

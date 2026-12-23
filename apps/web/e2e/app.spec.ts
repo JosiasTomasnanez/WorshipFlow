@@ -482,6 +482,19 @@ test("un nombre largo se lee entero, también cuando su parte se enciende", asyn
   }
 });
 
+test("las licencias de lo que lleva adentro se leen en la app", async ({ page }) => {
+  await page.goto("/#acerca");
+  await expect(page.getByText("Otoniel Pérez Velarde")).toBeVisible();
+  await page.getByText("Las de todas las piezas").click();
+  const list = page.locator("pre").last();
+  for (const piece of ["symphonia", "flacenc", "react-dom", "lucide-react", "geist-mono"]) {
+    await expect(list).toContainText(`${piece} `);
+  }
+  await expect(list).toContainText("Mozilla Public License");
+  await page.getByText("La de WorshipFlow (AGPL)").click();
+  await expect(page.locator("pre").first()).toContainText("GNU AFFERO GENERAL PUBLIC LICENSE");
+});
+
 test("si está abierta en otra pestaña avisa, y al cerrarla sigue", async ({ page, context }) => {
   await page.goto("/#pianista");
   await load(page);
