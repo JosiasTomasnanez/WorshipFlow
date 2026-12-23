@@ -39,11 +39,11 @@ dos:
 | `CLOUDFLARE_API_TOKEN`  | La clave del paso 2    |
 | `CLOUDFLARE_ACCOUNT_ID` | El Account ID del paso 1 |
 
-## 4. Hacer público el repositorio
+## 4. Que el repositorio sea público
 
-La licencia pide que quien use la app pueda ver el código. En **Settings**, **General**, al final de
-la página, **Change visibility**. Quedan a la vista el código, su historial y las pruebas viejas de la
-pestaña **Actions**. Las claves del paso 3, no.
+La licencia pide que quien use la app pueda ver el código. Este ya lo es. En una copia propia se cambia en
+**Settings**, **General**, al final de la página, **Change visibility**: quedan a la vista el código, su
+historial y las pruebas viejas de la pestaña **Actions**. Las claves del paso 3, no.
 
 ## 5. Publicar
 

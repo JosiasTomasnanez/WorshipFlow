@@ -50,9 +50,9 @@ scripts/build-apk.sh        # necesita el SDK de Android; si no está, que lo ha
   commits y descripciones de las pruebas web en español.
 - Los textos de la app van en español rioplatense, sin tecnicismos: la usa alguien mientras toca.
 - Los comentarios explican por qué, no qué.
-- Con `[iphone]` en el mensaje, GitHub también prueba el commit en el Safari de un iPhone simulado, con
-  iOS 27. Con el repositorio privado gasta diez veces más minutos: usarlo solo cuando haga falta. Con
-  `[android]`, además arma el APK y lo prueba en un celu simulado.
+- Con `[iphone]` en el mensaje, GitHub también prueba el commit en el Safari de un iPhone simulado, con los
+  dos últimos iOS. Con `[android]`, además arma el APK y lo prueba en un celu simulado. Tardan una media
+  hora: van cuando el cambio puede afectar a esos equipos.
 - Lo que se suma a la app con otra licencia aparece solo en «Acerca de», si trae su `LICENSE`. Lo que
   Vite no ve pasar (estilos, tipografías) se anota en `HIDDEN`, en `vite.config.ts`.
 
