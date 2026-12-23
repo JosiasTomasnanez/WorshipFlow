@@ -172,6 +172,7 @@ jobs:
       - name: Capturas en el registro
         if: always()
         run: |
+          command -v convert >/dev/null || { sudo apt-get update -qq; sudo apt-get install -yqq imagemagick; } >/dev/null
           for photo in test-results/android/*.png; do
             [ -f "$photo" ] || continue
             convert "$photo" -resize 900x900 -quality 55 captura.jpg

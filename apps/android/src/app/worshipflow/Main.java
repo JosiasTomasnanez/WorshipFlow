@@ -59,7 +59,11 @@ public final class Main extends Activity {
   @Override
   public void onBackPressed() {
     if (held) return;
-    if (web.canGoBack()) web.goBack();
+    // Desde el inicio sale de la app, aunque antes se haya pasado por otras pantallas.
+    String address = web.getUrl();
+    String screen = address == null ? null : Uri.parse(address).getFragment();
+    boolean home = screen == null || screen.isEmpty() || screen.equals("inicio");
+    if (!home && web.canGoBack()) web.goBack();
     else moveTaskToBack(true);
   }
 

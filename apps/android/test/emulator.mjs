@@ -55,7 +55,11 @@ async function open() {
 
 /** Los segundos de la canción que muestra la pantalla. */
 async function clock() {
-  const text = await page.locator("header p").innerText();
+  const text = await page
+    .locator("header p")
+    .filter({ hasText: /\d:\d\d\s*\// })
+    .first()
+    .innerText();
   const [, minutes, seconds] = /(\d+):(\d\d)\s*\//.exec(text) ?? [];
   return Number(minutes) * 60 + Number(seconds);
 }
@@ -77,6 +81,8 @@ const same = () => page.evaluate(() => globalThis.marca === "la de antes");
 
 [device] = await _android.devices();
 console.log(device.model(), "· Android", await shell("getprop ro.build.version.release"));
+// Con la pantalla apagada no se puede tocar nada. Mientras suena, la app la deja prendida ella sola.
+await shell("settings put system screen_off_timeout 1800000");
 
 await step("Se instala y abre sola, sin internet", async () => {
   await shell("cmd connectivity airplane-mode enable");
@@ -98,7 +104,7 @@ await step("Probar este equipo", async () => {
   console.log(report.replace(/^/gm, "    "));
   check("tocó las 16 pistas", report.includes("16 pistas: 12 s"));
   check("saltó diez veces", report.includes("Con 10 saltos"));
-  check("el motor no se cayó", report.includes("Reinicios del motor: 0. Pistas con error: 0"));
+  check("el motor no se cayó", report.includes("Reinicios: 0. Pistas con error: 0"));
   await photo("prueba");
   await button("Compartir el resultado").click();
   await wait(3000);
@@ -207,9 +213,10 @@ await step("Al salir no queda nada prendido", async () => {
 await step("Lo armado queda guardado", async () => {
   await open();
   await page.goto("https://appassets.androidplatform.net/#pianista");
+  await load();
   await button("Orden").click();
   await wait(DOUBLE_TAP);
-  await page.getByRole("tab", { name: "Partes" }).click();
+  await button("Partes").click();
   await button("Nombre").click();
   const field = page.getByRole("textbox");
   await field.click();
