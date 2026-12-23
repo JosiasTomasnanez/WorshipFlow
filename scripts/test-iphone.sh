@@ -17,8 +17,10 @@ sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
 read -r id ios < <(xcrun simctl list devices available -j |
   jq -r --arg name "$DEVICE" --arg sdk "$sdk" '
     def numbers(mark): split(mark) | map(tonumber);
-    [.devices | to_entries[] | select(.key | contains(".iOS-"))
-      | (.key | sub(".*iOS-"; "") | numbers("-")) as $ios | select($ios <= ($sdk | numbers(".")))
+    [.devices | to_entries[]
+      # Los que traen algo más después del número son para un solo modelo.
+      | (.key | capture("[.]iOS-(?<ios>[0-9-]+)$").ios | numbers("-")) as $ios
+      | select($ios <= ($sdk | numbers(".")))
       | .value[] | select(.name == $name) | {$ios, udid}]
     | sort_by(.ios) | last | "\(.udid) \(.ios | join("."))"')
 echo "Usando $DEVICE con iOS $ios ($id)"
