@@ -25,6 +25,7 @@ y no tiene que faltar, en `docs/comparacion.md`.
 | `crates/wf-demo`     | Himno de ejemplo: genera sus 16 pistas                     |
 | `crates/wf-wasm`     | El motor y el lector, compilados para el navegador         |
 | `apps/web/src`       | `audio/` puente con el motor, `song/` la canción y su orden, `live/` modo pianista, `check/` prueba del equipo |
+| `apps/web/sw`        | Guarda la app para abrirla sin internet. Corre aparte de la página |
 | `apps/web/maqueta`   | El modo pianista como página suelta, para mostrar          |
 | `apps/android`       | La app web como APK. Suma lo que un navegador no da: seguir sonando con otra app adelante |
 | `vendor/libretracks` | Análisis de tempo y tono, reglas de salto, letra y acordes |
@@ -49,8 +50,8 @@ scripts/build-apk.sh        # necesita el SDK de Android; si no está, que lo ha
   commits y descripciones de las pruebas web en español.
 - Los textos de la app van en español rioplatense, sin tecnicismos: la usa alguien mientras toca.
 - Los comentarios explican por qué, no qué.
-- Con `[iphone]` en el mensaje, GitHub también prueba el commit en el Safari de un iPhone simulado.
-  Con el repositorio privado gasta diez veces más minutos: usarlo solo cuando haga falta. Con
+- Con `[iphone]` en el mensaje, GitHub también prueba el commit en el Safari de un iPhone simulado, con
+  iOS 27. Con el repositorio privado gasta diez veces más minutos: usarlo solo cuando haga falta. Con
   `[android]`, además arma el APK y lo prueba en un celu simulado.
 - Lo que se suma a la app con otra licencia aparece solo en «Acerca de», si trae su `LICENSE`. Lo que
   Vite no ve pasar (estilos, tipografías) se anota en `HIDDEN`, en `vite.config.ts`.
@@ -81,8 +82,9 @@ scripts/build-apk.sh        # necesita el SDK de Android; si no está, que lo ha
 - Lo que se enciende no cambia de ancho (ni negrita, ni otra letra): cortaría el nombre o correría al
   resto.
 - La app nunca se recarga ni se actualiza sola mientras está abierta.
-- Sin internet abre por dos caminos: lo que guarda `ui/offline.ts` y, si Safari se lo saltea, la copia
-  común del navegador, que se pide con el `Cache-Control` de `/` en `public/_headers`.
+- Sin internet abre con lo que guarda `sw/sw.ts`. Si Safari se lo saltea, con la copia común del
+  navegador, que se pide con el `Cache-Control` de `/` en `public/_headers`. `ui/offline.ts` pregunta cada
+  vez si está todo guardado, y dice la verdad.
 - Lo que se guarda va por `ui/memory.ts`. `localStorage` tarda unos segundos en llegar al disco y se pierde
   si cierran la app antes; por eso en Android lo guarda `Main.java`.
 - Una falla se arregla sola si se puede: se baja de nuevo, se rehace el archivo o se levanta otro

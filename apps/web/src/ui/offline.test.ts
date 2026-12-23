@@ -3,6 +3,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 /** El que guarda la app, visto desde la página. */
 class FakeWorker extends EventTarget {
   state = "installing";
+  /** Para contestarle a la app cuando pregunta si está todo. */
+  asked: MessagePort[] = [];
+
+  postMessage(_: null, ports: MessagePort[]) {
+    this.asked.push(...ports);
+  }
 
   become(state: string) {
     this.state = state;
@@ -99,6 +105,22 @@ it("si falla con internet insiste sola, cada vez más espaciado", async () => {
 it("con una versión guardada anda aunque no haya internet para buscar otra", async () => {
   register.mockResolvedValue({ active: new FakeWorker(), installing: new FakeWorker() });
   expect((await open())()).toBe("yes");
+});
+
+it("si a la copia guardada se le perdió algo, lo dice hasta que lo recupera", async () => {
+  const worker = new FakeWorker();
+  register.mockResolvedValue({ active: worker });
+  const offline = await open();
+  expect(offline()).toBe("yes");
+  worker.asked[0]?.postMessage(false);
+  await vi.waitFor(() => expect(offline()).toBe("no"));
+
+  page.dispatchEvent(new Event("online"));
+  await settle();
+  expect(worker.asked).toHaveLength(2);
+  expect(offline()).toBe("no");
+  worker.asked[1]?.postMessage(true);
+  await vi.waitFor(() => expect(offline()).toBe("yes"));
 });
 
 it("si el navegador no deja guardar, no promete nada", async () => {

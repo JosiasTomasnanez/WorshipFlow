@@ -32,14 +32,26 @@ function fail() {
   timer = setTimeout(again, 1000 * Math.min(2 * 4 ** failures++, 1800));
 }
 
+/** Le pregunta a `sw/sw.ts` si está todo. Si al navegador se le perdió algo, lo baja antes de contestar. */
+const whole = (worker: ServiceWorker) =>
+  new Promise<boolean>((answer) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = ({ data }) => answer(data);
+    worker.postMessage(null, [port2]);
+  });
+
 /**
  * Guarda la app en el equipo. Si la primera descarga se corta, el navegador la descarta sin decir nada:
- * hay que volver a pedirla, y avisar que todavía falta. Con una versión ya guardada solo busca la nueva.
+ * hay que volver a pedirla, y avisar que todavía falta. La versión nueva la busca solo el navegador.
  */
 async function save() {
   try {
     const { active, installing, waiting } = await navigator.serviceWorker.register("/sw.js");
-    if (active) return update("yes");
+    if (active) {
+      // Casi siempre está todo: se dice enseguida, y si no era así se corrige.
+      if (state === "saving") update("yes");
+      return (await whole(active)) ? update("yes") : fail();
+    }
     update("saving");
     const worker = installing ?? waiting;
     const follow = () => {

@@ -1,11 +1,11 @@
-import { existsSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig, type Plugin } from "vite";
-import { VitePWA } from "vite-plugin-pwa";
+import { defineConfig, type Plugin, transformWithOxc } from "vite";
 
 export const alias = {
   "@libretracks": fileURLToPath(
@@ -71,14 +71,7 @@ interface License {
 }
 
 /** Quedan en lo que se publica sin pasar por el código de la app. */
-const HIDDEN = [
-  "@fontsource-variable/geist",
-  "@fontsource-variable/geist-mono",
-  "tailwindcss",
-  "workbox-core",
-  "workbox-precaching",
-  "workbox-routing",
-];
+const HIDDEN = ["@fontsource-variable/geist", "@fontsource-variable/geist-mono", "tailwindcss"];
 
 /** Las licencias de todo lo que lleva adentro lo publicado. Cada una pide que su texto vaya con la app. */
 export const withLicenses: Plugin = {
@@ -98,7 +91,11 @@ export const withLicenses: Plugin = {
       const source = `https://www.npmjs.com/package/${name}/v/${version}`;
       all.push({ name, version, license, source, text: readFileSync(`${folder}/LICENSE`, "utf8") });
     }
-    const same = Map.groupBy(all, ({ text }) => text.trim());
+    const same = new Map<string, License[]>();
+    for (const one of all) {
+      const text = one.text.trim();
+      same.set(text, [...(same.get(text) ?? []), one]);
+    }
     const parts = [...same].map(([text, group]) => {
       const names = group.map(
         (one) => `${one.name} ${one.version} (${one.license})\n${one.source}`,
@@ -110,6 +107,33 @@ export const withLicenses: Plugin = {
   },
 };
 
+/** Arma `sw.js`, el que guarda la app para abrirla sin internet, con la lista de todo lo publicado. */
+const withOfflineCopy: Plugin = {
+  name: "copia-sin-internet",
+  apply: "build",
+  async writeBundle({ dir = "" }) {
+    const version = createHash("sha256");
+    const files: string[] = [];
+    const all = readdirSync(dir, { recursive: true, encoding: "utf8" });
+    for (const name of all.filter((one) => path.extname(one) || one === "_headers").sort()) {
+      if (name === "sw.js") continue;
+      version.update(name).update(readFileSync(path.join(dir, name)));
+      // Las cabeceras no se piden, pero se guardan con cada archivo: si cambian, es otra versión.
+      if (name === "_headers") continue;
+      files.push(name === "index.html" ? "/" : `/${name.replaceAll(path.sep, "/")}`);
+    }
+    // La página queda primera.
+    files.sort();
+    const source = readFileSync(new URL("sw/sw.ts", import.meta.url), "utf8");
+    const { code } = await transformWithOxc(source, "sw.ts");
+    const known = { FILES: files, VERSION: version.digest("hex").slice(0, 16) };
+    const constants = Object.entries(known).map(
+      ([name, value]) => `const ${name} = ${JSON.stringify(value)};\n`,
+    );
+    writeFileSync(path.join(dir, "sw.js"), constants.join("") + code);
+  },
+};
+
 export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
@@ -117,35 +141,8 @@ export default defineConfig(({ mode }) => ({
     withLicenses,
     asPublished,
     mode === "android" && withPolicy,
-    VitePWA({
-      // La app de Android ya trae todo: no hay nada que guardar para cuando no haya internet.
-      disable: mode === "android",
-      // La versión nueva se guarda y espera a que se cierre la app. Nunca se recarga sola: podría
-      // ser en medio de una canción.
-      registerType: "prompt",
-      // La guarda `src/ui/offline.ts`, que además cuenta si se pudo.
-      injectRegister: false,
-      manifest: {
-        id: "/",
-        name: "WorshipFlow",
-        short_name: "WorshipFlow",
-        description: "Pistas, click y letra para tocar en vivo, también sin internet.",
-        lang: "es-AR",
-        display: "standalone",
-        background_color: "#101215",
-        theme_color: "#101215",
-        icons: [
-          { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
-          { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
-          { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
-        ],
-      },
-      workbox: {
-        globPatterns: ["**/*.{html,js,css,wasm,woff2,svg,png,txt}"],
-        // El lector de audio pesa casi 2 MB, y sin él no hay música.
-        maximumFileSizeToCacheInBytes: 8e6,
-      },
-    }),
+    // La app de Android ya trae todo: no hay nada que guardar para cuando no haya internet.
+    mode !== "android" && withOfflineCopy,
   ],
   resolve: { alias },
   server: { headers: development },

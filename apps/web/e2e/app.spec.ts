@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { heard, listen } from "./listen";
+import { publish } from "./publish";
 
 /** Celu chico con la barra del navegador, sin ella, celu común, acostado, tablet y notebook. */
 const SIZES = [
@@ -219,6 +220,76 @@ test("si se corta la primera descarga, se termina de guardar sola", async ({ pag
   await page.goto("/");
   await expect(page.getByText("Falta guardarla")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Ya funciona sin internet")).toBeVisible({ timeout: 30_000 });
+});
+
+test.describe("lo guardado para usar sin internet", () => {
+  test.skip(Boolean(process.env.E2E_URL), "Publica su propia copia");
+  const NEW = "Otra versión";
+
+  test("se renueva recién cuando se cierra la app", async ({ page, context }, info) => {
+    const app = await publish(info.outputPath("app"));
+    await page.goto(app.url);
+    await expect(page.getByText("Ya funciona sin internet")).toBeVisible({ timeout: 30_000 });
+    app.renew(NEW);
+    // El navegador busca si hay otra cada vez que se abre.
+    await page.reload();
+    const waiting = () =>
+      page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.waiting?.state);
+    await expect.poll(waiting, { timeout: 30_000 }).toBe("installed");
+    await page.reload();
+    await expect(page).toHaveTitle("WorshipFlow");
+
+    await page.close();
+    const next = await context.newPage();
+    await expect(async () => {
+      await next.goto("about:blank");
+      await next.goto(app.url);
+      await expect(next).toHaveTitle(NEW, { timeout: 1000 });
+    }).toPass();
+    await app.stop();
+    await next.reload();
+    await expect(next).toHaveTitle(NEW);
+    await expect(next.getByText("Modo pianista")).toBeVisible();
+  });
+
+  test("si se pierde una parte, se completa solo", async ({ page, context }, info) => {
+    page.removeAllListeners("console");
+    const app = await publish(info.outputPath("app"));
+    const saved = () =>
+      page.evaluate(async () => {
+        const [version = ""] = await caches.keys();
+        return (await (await caches.open(version)).keys()).length;
+      });
+    const lose = async (part: string) => {
+      await page.evaluate(async (part) => {
+        const [version = ""] = await caches.keys();
+        const cache = await caches.open(version);
+        for (const one of await cache.keys()) if (one.url.includes(part)) await cache.delete(one);
+      }, part);
+      // Tampoco está en la copia común del navegador.
+      await (await context.newCDPSession(page)).send("Network.clearBrowserCache");
+    };
+    await page.goto(app.url);
+    await expect(page.getByText("Ya funciona sin internet")).toBeVisible({ timeout: 30_000 });
+    const all = await saved();
+    await lose("/assets/media");
+    expect(await saved()).toBeLessThan(all);
+    await page.reload();
+    await expect.poll(saved, { timeout: 30_000 }).toBe(all);
+
+    // Peor: falta el código, y como se publicó otra versión, ya no está en internet.
+    await lose("/assets/index");
+    app.renew(NEW);
+    // Al recargar, un navegador viejo lo saca de la memoria de esa ventana.
+    await page.close();
+    const next = await context.newPage();
+    await next.goto(app.url);
+    await expect(next.getByText("Falta bajar una parte de la app")).toBeVisible();
+    await button(next, "Probar de nuevo").click();
+    await expect(next).toHaveTitle(NEW);
+    await expect(next.getByText("Ya funciona sin internet")).toBeVisible({ timeout: 30_000 });
+    await app.stop();
+  });
 });
 
 test("manda el click a la izquierda y la banda a la derecha", async ({ page }) => {
@@ -551,14 +622,16 @@ test.describe("si falta bajar una parte de la app", () => {
   test("lo dice, y con internet sigue sin recargar", async ({ page }) => {
     // El navegador anota en la consola cada descarga que falla.
     page.removeAllListeners("console");
-    const engine = "**/engine-*.wasm";
-    await page.route(engine, (route) => route.fulfill({ status: 404 }));
+    let missing = true;
+    await page.route("**/engine-*.wasm", (route) =>
+      missing ? route.fulfill({ status: 404 }) : route.continue(),
+    );
     await page.goto("/#pianista");
     await button(page, "Cargar la canción").click();
     await expect(page.getByText("Falta bajar una parte de la app")).toBeVisible({
       timeout: 60_000,
     });
-    await page.unroute(engine);
+    missing = false;
     await page.waitForTimeout(DOUBLE_TAP);
     await button(page, "Probar de nuevo").click();
     await expect(button(page, "Empezar")).toBeVisible({ timeout: 60_000 });

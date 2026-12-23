@@ -32,6 +32,10 @@
     window.removeEventListener("error", missing, true);
   }
 
+  function reload() {
+    location.reload();
+  }
+
   function missing(event) {
     if (event.target.tagName !== "SCRIPT" && event.target.rel !== "stylesheet") return;
     enough();
@@ -41,7 +45,16 @@
       "background:#fff;color:#101215";
     again.textContent = "Probar de nuevo";
     again.onclick = function () {
-      location.reload();
+      // Con internet se empieza de cero: lo guardado quedó incompleto, y lo que falta puede ser de una
+      // versión que ya no está publicada.
+      fetch("/sw.js", { cache: "no-store", signal: AbortSignal.timeout(5000) })
+        .then(function (found) {
+          return found.ok && navigator.serviceWorker.getRegistration();
+        })
+        .then(function (saved) {
+          return saved && saved.unregister();
+        })
+        .then(reload, reload);
     };
     say("Falta bajar una parte de la app. Conectate a internet y probá de nuevo.").appendChild(again);
   }

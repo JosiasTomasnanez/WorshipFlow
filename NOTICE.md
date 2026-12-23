@@ -26,7 +26,6 @@ La app lleva adentro la lista completa, con la versión y la licencia de cada pi
 | [flacenc](https://github.com/yotarok/flacenc-rs) | Guardar en FLAC | Apache-2.0 |
 | [React](https://react.dev) | Interfaz | MIT |
 | [Tailwind CSS](https://tailwindcss.com) | Estilos | MIT |
-| [Workbox](https://developer.chrome.com/docs/workbox) | Guardar la app para usarla sin internet | MIT |
 | [Lucide](https://lucide.dev) | Íconos | ISC |
 | [Geist y Geist Mono](https://github.com/vercel/geist-font) | Tipografías | OFL-1.1 |
 

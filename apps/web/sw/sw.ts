@@ -1,0 +1,73 @@
+/**
+ * Guarda la app entera para abrirla sin internet. El navegador lo corre aparte de la página, como
+ * `/sw.js`. Lo arma `vite.config.ts`, que le agrega la lista de archivos.
+ *
+ * Cada versión tiene su lugar, y reemplaza a la anterior recién cuando está entera y no queda ninguna
+ * ventana abierta: la app nunca cambia mientras se usa.
+ */
+
+/** Todo lo publicado, con la página primero. */
+declare const FILES: readonly string[];
+/** Cambia si cambia cualquiera de los archivos, o las cabeceras con las que llegan. */
+declare const VERSION: string;
+
+const worker = self as unknown as ServiceWorkerGlobalScope;
+const OURS = "app-";
+const CACHE = OURS + VERSION;
+
+worker.addEventListener("install", (event) => event.waitUntil(save()));
+worker.addEventListener("activate", (event) => event.waitUntil(forgetOthers()));
+
+// No se usa el camino corto, `addRoutes`. Según el código de Safari 27, al abrir la app desde su ícono no
+// encontraría lo guardado e iría derecho a internet, y además nunca buscaría versiones nuevas.
+worker.addEventListener("fetch", (event) => {
+  const { method, mode, url } = event.request;
+  const { origin, pathname } = new URL(url);
+  if (method !== "GET" || origin !== location.origin) return;
+  if (FILES.includes(pathname)) event.respondWith(read(pathname, event.request));
+  // Cualquier otra dirección también abre la app.
+  else if (mode === "navigate") event.respondWith(read("/", event.request));
+});
+
+// La app pregunta cada vez que se abre si está todo. Lo que falte se baja antes de contestar.
+worker.addEventListener("message", (event) => {
+  const answer = (whole: boolean) => event.ports[0]?.postMessage(whole);
+  event.waitUntil(
+    save().then(
+      () => answer(true),
+      () => answer(false),
+    ),
+  );
+});
+
+/**
+ * De a uno y con la página primero: si justo se publica otra versión, los que siguen ya no están y se
+ * empieza de nuevo con la otra lista, en vez de guardar una mezcla.
+ */
+async function save() {
+  const cache = await caches.open(CACHE);
+  for (const address of FILES) {
+    // Si antes se cortó, sigue desde ahí.
+    if (await cache.match(address)) continue;
+    // Derecho del servidor: la copia común del navegador puede traer las cabeceras de otra versión.
+    const file = await fetch(address, { cache: "reload" });
+    // Hay servidores que, cuando un archivo ya no está, contestan con la página.
+    const page = file.headers.get("content-type")?.startsWith("text/html") ?? false;
+    if (!file.ok || page !== (address === "/")) throw new Error(`no se pudo bajar ${address}`);
+    await cache.put(address, file);
+  }
+}
+
+async function forgetOthers() {
+  const names = await caches.keys();
+  // Si se está guardando una más nueva, la suya también está en la lista. Cuando le toque, limpia ella.
+  if (worker.registration.installing || worker.registration.waiting) return;
+  const others = names.filter((name) => name.startsWith(OURS) && name !== CACHE);
+  await Promise.all(others.map((name) => caches.delete(name)));
+}
+
+/** Lo guardado. Si al navegador se le perdió, quizás hay internet. */
+async function read(address: string, request: Request) {
+  const saved = await caches.match(address, { cacheName: CACHE, ignoreVary: true });
+  return saved ?? fetch(request);
+}
