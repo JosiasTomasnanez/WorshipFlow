@@ -56,6 +56,10 @@ dirección aparece al final del paso **Publicar**.
 Se abre la dirección una sola vez, con internet, y queda como una app más, con su ícono. No hace falta
 ninguna tienda.
 
+Sirve un equipo con el navegador de mediados de 2023 o más nuevo. En iPhone y iPad eso es iOS 16.4 en
+adelante. En Android, si algo se ve raro, actualizá **Chrome** y **Android System WebView** desde Play
+Store.
+
 | Equipo | Cómo |
 | ------ | ---- |
 | Android | En Chrome, tocá **Instalar en este equipo**. Si no aparece: el menú de tres puntos, **Agregar a la pantalla principal** e **Instalar** |
