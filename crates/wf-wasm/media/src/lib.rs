@@ -1,7 +1,9 @@
 //! Leer y guardar pistas desde un hilo aparte del navegador.
 //!
 //! Los archivos y la memoria compartida son del lado de JavaScript: acá llegan como números. Del
-//! otro lado está `apps/web/src/audio/media.ts`, y los dos se cambian juntos.
+//! otro lado está `apps/web/src/audio/media-host.ts`, y los dos se cambian juntos.
+
+mod intake;
 
 use std::cell::RefCell;
 use std::io;

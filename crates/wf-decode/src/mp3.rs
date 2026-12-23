@@ -82,6 +82,8 @@ pub(crate) struct Mp3Index {
     pub delay: u64,
     /// Cuadros reales de música, si el codificador lo anotó.
     pub frames: Option<u64>,
+    /// Termina antes de lo que dice su ficha, o con un cuadro por la mitad.
+    pub cut: bool,
 }
 
 impl Mp3Index {
@@ -106,6 +108,7 @@ impl Mp3Index {
         let audio_start = at;
         let expected = (source.len() - at) as usize / first.size.max(1);
         let mut offsets = Vec::with_capacity(expected + 16);
+        let mut cut = false;
         loop {
             match Header::parse(window.bytes(at, 4)?).filter(|header| header.same_stream(&first)) {
                 Some(header) if at + header.size as u64 <= source.len() => {
@@ -113,7 +116,10 @@ impl Mp3Index {
                     at += header.size as u64;
                 }
                 // El último cuadro está cortado: no se puede decodificar.
-                Some(_) => break,
+                Some(_) => {
+                    cut = true;
+                    break;
+                }
                 // Otra etiqueta en el medio, de dos archivos pegados: no es música perdida.
                 None if window.bytes(at, 3)? == b"ID3" => at = skip_id3(&mut window, at)?,
                 None => match sync(&mut window, at, source.len(), Some(&first))? {
@@ -133,6 +139,8 @@ impl Mp3Index {
             return Ok(None);
         }
 
+        let promised = info.as_ref().and_then(|tag| tag.frames).unwrap_or(0) as usize;
+        cut |= offsets.len() < promised;
         let (delay, frames) = match info.and_then(|tag| tag.lame) {
             Some((delay, padding)) => {
                 let total = offsets.len() as u64 * u64::from(first.samples);
@@ -148,6 +156,7 @@ impl Mp3Index {
             samples_per_frame: first.samples,
             delay,
             frames,
+            cut,
         }))
     }
 
@@ -200,14 +209,17 @@ impl Mp3Frames {
 
 /// Ficha que LAME y ffmpeg escriben en el primer cuadro.
 struct InfoTag {
+    /// Cuántos cuadros vienen después.
+    frames: Option<u32>,
     /// Muestras de relleno al principio y al final.
     lame: Option<(u64, u64)>,
 }
 
 impl InfoTag {
     fn parse(frame: &[u8], header: &Header) -> Option<Self> {
+        let number = |at: usize| Some(u32::from_be_bytes(frame.get(at..at + 4)?.try_into().ok()?));
         if frame.get(36..40) == Some(b"VBRI") {
-            return Some(Self { lame: None });
+            return Some(Self { frames: number(50), lame: None });
         }
         let at = 4 + match (header.mpeg1, header.channels) {
             (true, 1) => 17,
@@ -219,7 +231,7 @@ impl InfoTag {
             return None;
         }
         // Campos opcionales: cantidad de cuadros, bytes, tabla de posiciones y calidad.
-        let flags = u32::from_be_bytes(frame.get(at + 4..at + 8)?.try_into().ok()?);
+        let flags = number(at + 4)?;
         let extra = [(1, 4), (2, 4), (4, 100), (8, 4)];
         let lame_at = at
             + 8
@@ -231,7 +243,7 @@ impl InfoTag {
             let named = frame[lame_at..lame_at + 4].iter().all(u8::is_ascii_graphic);
             (named && delay + padding > 0).then_some((delay, padding))
         });
-        Some(Self { lame })
+        Some(Self { frames: number(at + 8).filter(|_| flags & 1 != 0), lame })
     }
 }
 

@@ -21,6 +21,13 @@ pub trait Sink {
     fn write_at(&mut self, offset: u64, data: &[u8]) -> io::Result<()>;
 }
 
+/// Para quedarse con el destino aunque se deje de escribir a la mitad.
+impl<S: Sink + ?Sized> Sink for &mut S {
+    fn write_at(&mut self, offset: u64, data: &[u8]) -> io::Result<()> {
+        (**self).write_at(offset, data)
+    }
+}
+
 impl Sink for Vec<u8> {
     fn write_at(&mut self, offset: u64, data: &[u8]) -> io::Result<()> {
         let start = offset as usize;

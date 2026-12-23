@@ -1,0 +1,20 @@
+[package]
+name = "wf-intake"
+description = "Recibe las pistas de una canción nueva: las revisa, las convierte y las reconoce"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+libretracks-analysis = { path = "../../vendor/libretracks/crates/libretracks-analysis" }
+libretracks-core = { path = "../../vendor/libretracks/crates/libretracks-core" }
+thiserror.workspace = true
+wf-decode = { path = "../wf-decode" }
+wf-encode = { path = "../wf-encode" }
+
+[dev-dependencies]
+wf-demo = { path = "../wf-demo" }
+hound = "3.5"

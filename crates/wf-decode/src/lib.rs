@@ -218,6 +218,11 @@ impl StemReader {
         }
     }
 
+    /// Si ya se sabe, sin leerlo entero, que le falta el final. Un MP3 cortado suena bien hasta ahí.
+    pub fn is_cut(&self) -> bool {
+        matches!(&self.packets, Packets::Mp3(frames) if frames.index.cut)
+    }
+
     /// Si hubo que poner silencio en lugar de un pedazo ilegible.
     pub fn damaged(&self) -> bool {
         self.damaged

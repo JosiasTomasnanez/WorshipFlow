@@ -6,6 +6,7 @@ members = [
     "crates/wf-encode",
     "crates/wf-engine",
     "crates/wf-feeder",
+    "crates/wf-intake",
     "crates/wf-wasm/engine",
     "crates/wf-wasm/media",
     "vendor/libretracks/crates/libretracks-core",
