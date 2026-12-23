@@ -81,8 +81,15 @@ class PhoneTest: XCTestCase {
         }
         // Uno que recién cambió no responde por medio segundo: podría ser el final de un doble toque.
         Thread.sleep(forTimeInterval: max(0, 0.8 + changed.timeIntervalSinceNow))
+        closeTip()
         button.tap()
         changed = Date()
+    }
+
+    /// Safari muestra consejos encima de la página cuando quiere, y el toque se lo llevarían ellos.
+    private func closeTip() {
+        let close = app.popovers.buttons.matching(NSPredicate(format: "label == 'Close'")).firstMatch
+        if close.exists { close.tap() }
     }
 
     /// Uno que además dice cuánto falta o desde dónde, como «Saltar ya».
