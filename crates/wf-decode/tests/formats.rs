@@ -311,6 +311,12 @@ fn truncated_files_end_early_without_failing() {
     let cut = ffmpeg(&original, "m4a", &["-movflags", "+faststart"]);
     let mut reader = open(cut[..cut.len() * 2 / 3].to_vec());
     assert!((read_all(&mut reader).len() as u64) < reader.info().frames.unwrap());
+
+    // Lo común es que el índice vaya al final: sin él no se puede ni empezar. Es un archivo dañado, no de
+    // un tipo desconocido, y a quien lo carga se le dice otra cosa.
+    let headless = ffmpeg(&original, "m4a", &[]);
+    let half = headless[..headless.len() / 2].to_vec();
+    assert!(matches!(StemReader::open(Arc::new(half)), Err(DecodeError::Damaged(_))));
 }
 
 #[test]

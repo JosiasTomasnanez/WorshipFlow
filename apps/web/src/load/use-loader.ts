@@ -33,11 +33,19 @@ export function useLoader() {
   const [state, setState] = useState<Loader>({ step: "choose" });
   const leaving = useRef<AbortController | null>(null);
 
-  const cancel = useCallback(() => leaving.current?.abort(), []);
-  useEffect(() => cancel, [cancel]);
+  const abandon = useCallback(() => {
+    leaving.current?.abort();
+    leaving.current = null;
+  }, []);
+  useEffect(() => abandon, [abandon]);
+  /** La limpieza lleva un par de segundos y sigue sola: si eligen otra, espera su turno. */
+  const cancel = () => {
+    abandon();
+    setState({ step: "choose" });
+  };
 
   const start = async (choosing: Promise<readonly Chosen[]>) => {
-    leaving.current?.abort();
+    abandon();
     const mine = new AbortController();
     leaving.current = mine;
     const { signal } = mine;

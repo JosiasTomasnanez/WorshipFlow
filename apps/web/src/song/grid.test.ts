@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  agreed,
   barAt,
   bars,
   mainTempo,
@@ -131,5 +132,46 @@ describe("marcar el tempo con el dedo", () => {
   it("con pocos golpes, o sin pulso, no dice nada", () => {
     expect(tapped(taps(84, 5), steady)).toBeNull();
     expect(tapped(Array(12).fill(3), steady)).toBeNull();
+  });
+});
+
+describe("marcar el tempo con el dedo", () => {
+  const hand = (start: number, bpm: number): Tempo => ({ ...steady, start, bpm });
+  /** Dónde queda el uno más cercano a lo que se marcó. */
+  const one = (tempos: readonly Tempo[] | null, near: number) =>
+    round(bars(tempos ?? [], barAt(tempos ?? [], near + 0.3), 1)[0])?.[0];
+
+  it("si lo medido va a ese pulso, vale lo medido, con el uno donde lo marcaron", () => {
+    expect(agreed(hand(2.05, 118.5), [steady])).toEqual([steady]);
+    // Lo marcó en el tercer golpe: ahí va el uno.
+    const moved = agreed(hand(2.95, 121), [steady]);
+    expect(moved?.map(({ bpm }) => bpm)).toEqual([120]);
+    expect(one(moved, 2.95)).toBe(3);
+  });
+
+  it("puede ir al doble o a la mitad", () => {
+    const half = agreed(hand(4.04, 60.5), [steady]);
+    expect(half?.map(pulse)).toEqual([60]);
+    expect(one(half, 4.04)).toBe(4);
+    const twice = agreed(hand(2.27, 238), [steady]);
+    expect(twice?.map(pulse)).toEqual([240]);
+    expect(one(twice, 2.27)).toBe(2.25);
+  });
+
+  it("si lo medido iba en los contratiempos, manda el dedo", () => {
+    const moved = agreed(hand(2.24, 120), [steady]);
+    expect(moved?.map(({ bpm }) => bpm)).toEqual([120]);
+    expect(one(moved, 2.24)).toBeCloseTo(2.24);
+  });
+
+  it("si es otro pulso, no hay nada que aprovechar", () => {
+    expect(agreed(hand(2, 90), [steady])).toBeNull();
+    expect(agreed(hand(2, 90), [])).toBeNull();
+  });
+
+  it("mira el tramo donde se marcó", () => {
+    const slower: Tempo = { ...steady, start: 22, bpm: 80 };
+    expect(agreed(hand(30, 80), [steady, slower])?.map(({ bpm }) => bpm)).toEqual([120, 80]);
+    expect(agreed(hand(4, 80), [steady, slower])).toBeNull();
   });
 });

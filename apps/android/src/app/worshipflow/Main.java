@@ -2,6 +2,8 @@ package app.worshipflow;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
@@ -12,6 +14,8 @@ import android.os.Bundle;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -19,7 +23,9 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 
 /**
  * La misma app web, adentro de un navegador propio. Todo sale de los archivos que trae el instalador:
@@ -28,6 +34,8 @@ import java.util.Collections;
 public final class Main extends Activity {
   /** Android reserva este nombre para archivos de la app: ninguna página de internet lo puede usar. */
   private static final String HOST = "appassets.androidplatform.net";
+  /** Con este número vuelven los archivos elegidos. */
+  private static final int CHOOSING = 1;
 
   private WebView web;
 
@@ -36,6 +44,9 @@ public final class Main extends Activity {
 
   /** Está sonando: «atrás» no hace nada. La página lo avisa desde otro hilo. */
   private volatile boolean held;
+
+  /** La página está esperando que elijan archivos. */
+  private ValueCallback<Uri[]> waiting;
 
   @Override
   protected void onCreate(Bundle state) {
@@ -50,6 +61,7 @@ public final class Main extends Activity {
     web.setBackgroundColor(getColor(R.color.background));
     web.setOverScrollMode(View.OVER_SCROLL_NEVER);
     web.setWebViewClient(new Pages());
+    web.setWebChromeClient(new Files());
     web.addJavascriptInterface(new Shell(), "shell");
     WebSettings settings = web.getSettings();
     settings.setJavaScriptEnabled(true);
@@ -70,6 +82,28 @@ public final class Main extends Activity {
     boolean home = screen == null || screen.isEmpty() || screen.equals("inicio");
     if (!home && web.canGoBack()) web.goBack();
     else moveTaskToBack(true);
+  }
+
+  @Override
+  protected void onActivityResult(int request, int result, Intent data) {
+    super.onActivityResult(request, result, data);
+    if (request == CHOOSING) chosen(data == null ? null : files(data));
+  }
+
+  /** Hay que contestar siempre, aunque no hayan elegido nada: si no, el botón no vuelve a andar. */
+  private void chosen(Uri[] files) {
+    if (waiting != null) waiting.onReceiveValue(files);
+    waiting = null;
+  }
+
+  private static Uri[] files(Intent data) {
+    List<Uri> all = new ArrayList<>();
+    ClipData several = data.getClipData();
+    if (several == null) all.add(data.getData());
+    else for (int n = 0; n < several.getItemCount(); n++) all.add(several.getItemAt(n).getUri());
+    // Otra app podría contestar con la dirección de un archivo de esta.
+    all.removeIf(file -> file == null || !ContentResolver.SCHEME_CONTENT.equals(file.getScheme()));
+    return all.toArray(new Uri[0]);
   }
 
   @Override
@@ -151,6 +185,27 @@ public final class Main extends Activity {
     @Override
     public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
       recreate();
+      return true;
+    }
+  }
+
+  /** El navegador de adentro no trae con qué elegir archivos: se usa lo del celular. */
+  private final class Files extends WebChromeClient {
+    @Override
+    public boolean onShowFileChooser(
+        WebView view, ValueCallback<Uri[]> page, FileChooserParams asked) {
+      chosen(null);
+      waiting = page;
+      // Sin filtro: cada celular le dice de otra forma a un ZIP o a un FLAC, y no se dejarían elegir.
+      Intent choose = new Intent(Intent.ACTION_GET_CONTENT)
+          .addCategory(Intent.CATEGORY_OPENABLE)
+          .setType("*/*")
+          .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+      try {
+        startActivityForResult(choose, CHOOSING);
+      } catch (ActivityNotFoundException none) {
+        chosen(null);
+      }
       return true;
     }
   }

@@ -1,9 +1,8 @@
 import type { Incoming } from "../audio/incoming";
-import { TEMPORARY } from "../audio/incoming";
 import { Media, MediaError } from "../audio/media";
-import { keepFiles, removeFile, removeOthers } from "../audio/storage";
+import { keepFiles, removeFile } from "../audio/storage";
 import type { Heard } from "../song/heard";
-import { addSong, sweep, trackFile } from "../song/library";
+import { addSong, LOADING, sweep, trackFile } from "../song/library";
 import { inTheBand, type LeftOut, pack, type Recording, type Track } from "../song/recording";
 import type { Bundle, Loose } from "./collect";
 import { compose, needsBand, switchedOn, told } from "./compose";
@@ -62,12 +61,11 @@ const GUIDES = new Set(["click", "guide"]);
  * algo sale mal no queda nada a medias.
  */
 export const loadSong = (bundle: Bundle, options: LoadOptions = {}): Promise<Recording> =>
-  navigator.locks.request("cargar", options.signal ? { signal: options.signal } : {}, () =>
+  navigator.locks.request(LOADING, options.signal ? { signal: options.signal } : {}, () =>
     load(bundle, options),
   );
 
 async function load(bundle: Bundle, { onProgress, signal }: LoadOptions): Promise<Recording> {
-  await removeOthers(TEMPORARY, () => false);
   await sweep();
   void keepFiles();
 
@@ -84,7 +82,9 @@ async function load(bundle: Bundle, { onProgress, signal }: LoadOptions): Promis
   try {
     const kinds = await kindsOf(team, paths, label.title);
     const { rate, bytes } = await team.run((media) => measure(media, bundle.tracks));
-    await checkRoom(bytes);
+    // Las que vienen comprimidas se abren de a una, en un archivo aparte.
+    const largest = Math.max(...bundle.tracks.map(({ source }) => source.unpacked ?? 0));
+    await checkRoom(bytes, largest);
 
     const sums = { band: new Sum(), harmony: new Sum(), click: new Sum(), guide: new Sum() };
     let together = false;
@@ -159,8 +159,7 @@ async function load(bundle: Bundle, { onProgress, signal }: LoadOptions): Promis
     return recording;
   } catch (error) {
     team.stop();
-    await removeOthers(trackFile(id, 0).replace(/0\.flac$/, ""), () => false);
-    await removeOthers(TEMPORARY, () => false);
+    await sweep();
     signal?.throwIfAborted();
     throw error;
   } finally {
@@ -303,10 +302,11 @@ async function measure(media: Media, tracks: readonly Loose[]) {
   return { rate, bytes: seconds * rate * 4 };
 }
 
-/** Es mejor saberlo ahora que después de esperar unos minutos. */
-async function checkRoom(bytes: number) {
+/** Es mejor saberlo ahora que después de esperar unos minutos. `bytes` es lo que ocupa sin comprimir. */
+async function checkRoom(bytes: number, aside: number) {
   const { quota, usage } = (await navigator.storage.estimate?.().catch(() => null)) ?? {};
   if (quota === undefined || usage === undefined) return;
-  const least = bytes * SMALLEST;
-  if (quota - usage < least) throw new NoRoom(Math.ceil((bytes * 0.5) / 1e6));
+  if (quota - usage < bytes * SMALLEST + aside) {
+    throw new NoRoom(Math.ceil((bytes * 0.5 + aside) / 1e6));
+  }
 }

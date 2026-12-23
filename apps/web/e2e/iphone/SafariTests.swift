@@ -28,8 +28,8 @@ class PhoneTest: XCTestCase {
         }
     }
 
-    func openInSafari(_ screen: String) {
-        let address = URL(string: "http://localhost:4173/#\(screen)")!
+    func openInSafari(_ screen: String, port: Int = 4173) {
+        let address = URL(string: "http://localhost:\(port)/#\(screen)")!
         safari.launch()
         safari.open(address)
         // La primera vez, Safari muestra carteles encima y al cerrarlos se puede perder la página.
@@ -215,6 +215,56 @@ final class Online: PhoneTest {
         photo("otro orden")
         // La intro va dos veces y la segunda empieza sola.
         see("vez 2 de 2")
+    }
+
+    /// Una canción propia: Safari la descomprime, la guarda, la escucha y la toca. Acá la página la elige sola.
+    func testOwnSong() {
+        openInSafari("cargar", port: 4174)
+        playOwnSong()
+        // Saltar lee otra parte de los mismos archivos.
+        tap("Parte 3")
+        let jump = button(startingWith: "Saltar ya")
+        XCTAssertTrue(jump.waitForExistence(timeout: 5), "no ofrece saltar ya")
+        jump.tap()
+        see("Compás 2 de 8")
+        photo("salto en la propia")
+    }
+
+    /// Como la cargaría una persona, con el explorador de archivos del iPhone.
+    func testChooseFile() {
+        openInSafari("cargar")
+        text("Elegir archivos").tap()
+        photo("elegir archivos")
+        let files = safari.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Choose File'")).firstMatch
+        if files.waitForExistence(timeout: 5) { files.tap() }
+        let song = safari.cells.matching(NSPredicate(format: "label BEGINSWITH 'Firme'")).firstMatch
+        let phone = safari.cells.matching(NSPredicate(format: "label BEGINSWITH 'On My'")).firstMatch
+        // Abre en lo último que se usó. El segundo toque a «Browse» vuelve a la lista de lugares.
+        for _ in 1...3 where !song.waitForExistence(timeout: 5) {
+            photo("explorador")
+            let next = phone.exists ? phone : safari.buttons["Browse"].firstMatch
+            if next.exists { next.tap() }
+        }
+        XCTAssertTrue(song.exists, "la canción no está para elegir")
+        song.tap()
+        let open = safari.buttons["Open"].firstMatch
+        if open.waitForExistence(timeout: 5) { open.tap() }
+        playOwnSong()
+    }
+
+    private func playOwnSong() {
+        let start = Date()
+        let title = page.textFields["Nombre de la canción"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 180), "no terminó de cargarla")
+        tell("Cargó una canción de 4 pistas en \(Int(Date().timeIntervalSince(start))) s")
+        XCTAssertEqual(title.value as? String, "Firme")
+        photo("cargada")
+        tap("Tocar", as: .link)
+        load()
+        tap("Empezar", within: 60)
+        see("Compás 3 de 4")
+        photo("tocando la propia")
     }
 
     /// La agrega a la pantalla de inicio, que es como se recomienda usarla.

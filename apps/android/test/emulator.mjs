@@ -5,8 +5,10 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { _android } from "@playwright/test";
+import { multitrack } from "../../web/e2e/multitrack.ts";
 
 const APP = "app.worshipflow";
+const PAGE = "https://appassets.androidplatform.net/";
 const PHOTOS = "test-results/android";
 /** Dos toques más seguidos que esto son uno solo. */
 const DOUBLE_TAP = 700;
@@ -95,6 +97,31 @@ async function open() {
   await connect();
 }
 
+/** Toca algo de otra app, buscándolo por lo que dice. */
+async function tap(text, patience = 15_000) {
+  const until = Date.now() + patience;
+  while (Date.now() < until) {
+    const screen = await shell(
+      "uiautomator dump /sdcard/pantalla.xml >/dev/null 2>&1; cat /sdcard/pantalla.xml",
+    );
+    const found = screen
+      .match(/<node [^>]*>/g)
+      ?.find((one) => one.includes(`text="${text}"`) || one.includes(`content-desc="${text}"`));
+    const edges = found
+      ?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)
+      ?.slice(1)
+      .map(Number);
+    if (edges) {
+      const [left, top, right, bottom] = edges;
+      await shell(`input tap ${(left + right) >> 1} ${(top + bottom) >> 1}`);
+      return true;
+    }
+    await wait(1000);
+  }
+  return false;
+}
+const inFront = () => shell("dumpsys activity activities | grep -m1 topResumedActivity");
+
 /** Los segundos de la canción que muestra la pantalla. */
 async function clock() {
   const text = await page
@@ -139,7 +166,7 @@ await step("Se instala y abre sola, sin internet", async () => {
 });
 
 await step("Probar este equipo", async () => {
-  await page.goto("https://appassets.androidplatform.net/#prueba");
+  await page.goto(`${PAGE}#prueba`);
   await button("Empezar la prueba").click();
   await page.getByText("Tocando 16 pistas a la vez").waitFor({ timeout: 240_000 });
   console.log(await busy());
@@ -153,14 +180,60 @@ await step("Probar este equipo", async () => {
   await photo("prueba");
   await button("Compartir el resultado").click();
   await wait(3000);
-  const top = await shell("dumpsys activity activities | grep -m1 topResumedActivity");
+  const top = await inFront();
   check("compartir abre el menú del celular", /Chooser|Resolver|intentresolver/i.test(top), top);
   await shell("input keyevent BACK");
   await wait(1500);
 });
 
+const song = await multitrack();
+const listed = () => page.getByRole("link", { name: /^Firme/ }).waitFor();
+
+await step("Cargar una canción del celular", async () => {
+  await device.push(song.buffer, `/sdcard/Download/${song.name}`);
+  await page.goto(`${PAGE}#cargar`);
+  const choose = page.getByText("Elegir archivos");
+  await choose.click();
+  await wait(3000);
+  check("se abre el explorador del celular", /documentsui/i.test(await inFront()), await inFront());
+  await photo("explorador");
+  // Salir sin elegir nada no puede dejar el botón muerto.
+  await shell("input keyevent BACK");
+  await wait(1500);
+  await choose.click();
+  if (!(await tap(song.name, 8000))) {
+    await tap("Show roots");
+    await tap("Downloads");
+    check("la canción está para elegir", await tap(song.name));
+  }
+  const from = Date.now();
+  const field = page.getByRole("textbox", { name: "Nombre de la canción" });
+  await field.waitFor({ timeout: 240_000 });
+  check("la reconoce", (await field.inputValue()) === "Firme", `${(Date.now() - from) / 1000} s`);
+  await photo("cargada");
+  await page.getByRole("link", { name: "Tocar" }).click();
+  await load();
+  await button("Empezar").click();
+  await page.getByText("Compás 3 de 4").waitFor();
+  check("suena", true);
+  await photo("tocando-propia");
+  await button("Pausa").click();
+  await wait(DOUBLE_TAP);
+  await button("Volver al inicio").click();
+  await listed();
+});
+
+await step("Poner otra versión encima no borra las canciones", async () => {
+  await device.close();
+  [device] = await _android.devices();
+  await device.installApk("apps/android/build/worshipflow.apk");
+  await open();
+  await listed();
+  check("sigue en la lista", true);
+});
+
 await step("Tocar", async () => {
-  await page.goto("https://appassets.androidplatform.net/#pianista");
+  await page.goto(`${PAGE}#pianista`);
   console.log(`  la canción se abrió en ${(await load()).toFixed(1)} s`);
   await page.evaluate(() => {
     globalThis.marca = "la de antes";
@@ -257,13 +330,13 @@ await step("Al salir no queda nada prendido", async () => {
   check("el aviso se fue", (await service()) === null);
   await shell("input keyevent BACK");
   await wait(1500);
-  const top = await shell("dumpsys activity activities | grep -m1 topResumedActivity");
+  const top = await inFront();
   check("«atrás» desde el inicio sale de la app", !top.includes(APP), top);
 });
 
 await step("Lo armado queda guardado", async () => {
   await open();
-  await page.goto("https://appassets.androidplatform.net/#pianista");
+  await page.goto(`${PAGE}#pianista`);
   await load();
   await button("Orden").click();
   await wait(DOUBLE_TAP);
@@ -290,7 +363,7 @@ await step("Lo armado queda guardado", async () => {
   [device] = await _android.devices();
   await shell(`am force-stop ${APP}`);
   await open();
-  await page.goto("https://appassets.androidplatform.net/#pianista");
+  await page.goto(`${PAGE}#pianista`);
   await page.getByText("Entrada").first().waitFor();
   check("el nombre nuevo sigue después de cerrarla", true);
   const seconds = await load();
@@ -298,7 +371,7 @@ await step("Lo armado queda guardado", async () => {
 });
 
 await step("Un enlace de afuera se abre afuera", async () => {
-  await page.goto("https://appassets.androidplatform.net/#acerca");
+  await page.goto(`${PAGE}#acerca`);
   const link = page
     .getByRole("link")
     .filter({ hasText: /LibreTracks/ })
@@ -306,7 +379,7 @@ await step("Un enlace de afuera se abre afuera", async () => {
   // La app queda atrás con el toque, y ya no contesta que lo recibió. Lo que vale es qué hay adelante.
   await link.click({ timeout: 10_000 }).catch(() => {});
   await wait(4000);
-  const top = await shell("dumpsys activity activities | grep -m1 topResumedActivity");
+  const top = await inFront();
   check("lo abre el navegador del celular", !top.includes(APP), top);
 });
 

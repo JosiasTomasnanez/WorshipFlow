@@ -95,17 +95,21 @@ impl StemReader {
             return Self::from_flac(source, Arc::new(index));
         }
         // El MP3 también se lee aparte porque necesita índice; el resto lo resuelve Symphonia.
-        let looks_like_container = {
-            let mut head = [0u8; 12];
-            source.read_at(0, &mut head)?;
-            matches!(&head[..4], b"RIFF" | b"RF64" | b"fLaC" | b"FORM") || &head[4..8] == b"ftyp"
-        };
-        if !looks_like_container {
+        let mut head = [0u8; 12];
+        source.read_at(0, &mut head)?;
+        let is_mp4 = &head[4..8] == b"ftyp";
+        if !is_mp4 && !matches!(&head[..4], b"RIFF" | b"RF64" | b"fLaC" | b"FORM") {
             if let Some(index) = Mp3Index::build(source.as_ref())? {
                 return Self::from_mp3(source, Arc::new(index));
             }
         }
-        Self::from_container(source)
+        Self::from_container(source.clone()).map_err(|error| match error {
+            // El índice de un M4A suele ir al final: si falta, es que la descarga se cortó.
+            DecodeError::Unsupported if is_mp4 && !mp4::has_index(source.as_ref()) => {
+                DecodeError::Damaged("le falta el final".into())
+            }
+            other => other,
+        })
     }
 
     /// Abre otro lector independiente del mismo archivo, sin repetir el trabajo pesado.

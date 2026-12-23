@@ -29,6 +29,8 @@ const FOLDER = "pistas";
 
 /** Cuánto se espera a que otro suelte un archivo, en milisegundos. */
 const PATIENCE = 2000;
+/** Para borrarlo se espera más: Chrome le da dos segundos a un hilo frenado para que termine. */
+const RELEASE = 4000;
 
 const PROBLEMS: Record<string, StorageProblem> = {
   NotFoundError: "missing",
@@ -37,6 +39,12 @@ const PROBLEMS: Record<string, StorageProblem> = {
 };
 
 const nameOf = (error: unknown) => (error instanceof DOMException ? error.name : "");
+
+/** Otro lo está usando. Safari avisa con el segundo nombre. */
+const isBusy = (error: unknown) =>
+  ["NoModificationAllowedError", "InvalidStateError"].includes(nameOf(error));
+
+const wait = (time: number) => new Promise((resolve) => setTimeout(resolve, time));
 
 /** Lo que dijo el navegador, en los términos de la app. */
 export const storageError = (error: unknown) =>
@@ -63,11 +71,9 @@ async function lock(handle: Lockable) {
     try {
       return await handle.createSyncAccessHandle();
     } catch (error) {
-      // Safari avisa con el segundo nombre.
-      const busy = ["NoModificationAllowedError", "InvalidStateError"].includes(nameOf(error));
-      if (!busy) throw error;
+      if (!isBusy(error)) throw error;
       if (performance.now() > until) throw new StorageError("busy", null, String(error));
-      await new Promise((resolve) => setTimeout(resolve, 40));
+      await wait(40);
     }
   }
 }
@@ -102,21 +108,26 @@ export async function isComplete(name: string): Promise<boolean> {
 
 /** Borra lo que empieza con `prefix`, salvo `keep`. Es limpieza: si no se puede, se sigue igual. */
 export async function removeOthers(prefix: string, keep: (name: string) => boolean) {
+  const until = performance.now() + RELEASE;
   try {
     const names: string[] = [];
     for await (const name of (await folder()).keys()) names.push(name);
     for (const name of names) {
-      if (name.startsWith(prefix) && !keep(name)) await removeFile(name);
+      if (name.startsWith(prefix) && !keep(name)) await removeFile(name, until);
     }
   } catch {
     // Quedará para la próxima vez.
   }
 }
 
-export async function removeFile(name: string): Promise<void> {
-  try {
-    await (await folder()).removeEntry(name);
-  } catch {
-    // Si no estaba, ya está.
+export async function removeFile(name: string, until = performance.now() + RELEASE): Promise<void> {
+  for (;;) {
+    try {
+      return await (await folder()).removeEntry(name);
+    } catch (error) {
+      // Si no estaba, ya está.
+      if (!isBusy(error) || performance.now() > until) return;
+      await wait(100);
+    }
   }
 }

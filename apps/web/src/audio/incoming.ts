@@ -17,16 +17,19 @@ const BLOCK = 1 << 20;
 /** Un archivo de la persona. No se copia entero a la memoria, porque puede ser enorme. */
 class Chosen implements OpenFile {
   readonly #blob: Blob;
+  readonly #size: number;
   readonly #reader = new FileReaderSync();
   #block = new Uint8Array(0);
   #from = 0;
 
-  constructor(blob: Blob) {
+  /** `size` es lo que ocupa entero, si lo que se tiene es solo el principio. */
+  constructor(blob: Blob, size = blob.size) {
     this.#blob = blob;
+    this.#size = size;
   }
 
   getSize() {
-    return this.#blob.size;
+    return this.#size;
   }
 
   read(to: Uint8Array, { at }: { at: number }): number {
@@ -76,7 +79,7 @@ export async function openIncoming(
       size += value.length;
     }
     reader.cancel().catch(() => {});
-    return new Chosen(new Blob(parts));
+    return new Chosen(new Blob(parts), unpacked);
   }
 
   // Para leer una pista hay que poder ir y venir por el archivo, así que primero se la descomprime.

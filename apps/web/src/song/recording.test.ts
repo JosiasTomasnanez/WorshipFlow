@@ -5,13 +5,18 @@ import {
   arrangementOf,
   drawing,
   levelsByBar,
+  named,
   POINTS,
   pack,
   playing,
   type Recording,
   rearranged,
+  renamed,
   retimed,
+  retracked,
   soundOf,
+  spanOf,
+  startOf,
   type Track,
   toSong,
   unpack,
@@ -222,6 +227,85 @@ describe("corregir el tempo de una canción", () => {
     expect(starts(moved)).toEqual([5, 13]);
     expect(moved.parts[0]?.bar).toBe(0);
     expect(() => toSong(moved)).not.toThrow();
+  });
+});
+
+describe("elegir qué pistas suenan", () => {
+  it("si se apaga la que entraba primero, la canción empieza donde entra la otra", () => {
+    const own = recording();
+    const without = own.tracks.map((one) => (one.id === "piano" ? { ...one, kind: "guide" } : one));
+    const later = retracked(own, without, outlines);
+    expect([later.first, later.bars, later.pickup]).toEqual([4, 6, 0]);
+    // El coro sigue empezando a los 12,5 segundos de los archivos.
+    expect(later.parts.map((_, part) => startOf(later, spanOf(later, part)[0]))).toEqual([
+      8.5, 12.5,
+    ]);
+    expect(later.wave).toHaveLength(6 * WAVE);
+    // Y al volver atrás queda como estaba.
+    expect(retracked(later, own.tracks, outlines)).toMatchObject({
+      first: own.first,
+      bars: own.bars,
+      pickup: own.pickup,
+      sound: own.sound,
+      wave: own.wave,
+    });
+  });
+});
+
+describe("ponerle nombre a las partes", () => {
+  /** La voz dice algo a los 3, a los 11 y a los 7 segundos: justo antes de los compases 0, 4 y 2. */
+  const spoken = [
+    { name: null, said: [3, 11].map((start) => ({ start, end: start + 1.2 })) },
+    { name: null, said: [{ start: 7, end: 8.2 }] },
+  ];
+  const guided = () => named(recording({ spoken, partsSource: "voice" }), 0, "Verso");
+  const parts = (own: Recording) => own.parts.map(({ bar, name }) => [bar, name]);
+
+  it("lo que dice la voz se llama igual todas las veces que lo dice", () => {
+    const own = guided();
+    expect(parts(own)).toEqual([
+      [0, "Verso"],
+      [2, "Parte B"],
+      [4, "Verso"],
+    ]);
+    expect(own.parts.map(({ kind }) => kind)).toEqual(["verse", "interlude", "verse"]);
+
+    const chorus = renamed(own, new Map([[1, "Coro"]]));
+    expect(chorus.partsSource).toBe("voice");
+    expect(chorus.spoken.map(({ name }) => name)).toEqual(["Verso", "Coro"]);
+    expect(parts(chorus)[1]).toEqual([2, "Coro"]);
+  });
+
+  it("dos veces lo mismo puede llevar dos nombres, y ahí mandan ustedes", () => {
+    const own = renamed(
+      guided(),
+      new Map([
+        [0, "Verso 1"],
+        [2, "Verso 2"],
+      ]),
+    );
+    expect(parts(own).map(([, name]) => name)).toEqual(["Verso 1", "Parte B", "Verso 2"]);
+    expect(own.partsSource).toBe("hand");
+    // Lo que se escuchó no se pierde.
+    expect(own.spoken).toEqual(guided().spoken);
+  });
+
+  it("si no anunciaba una parte, se va, y el orden vuelve a ser el de la grabación", () => {
+    const own = { ...guided(), order: [0, 1, 2, 1] };
+    expect(named(own, 1, "Puente").order).toEqual([0, 1, 2, 1]);
+    const fewer = named(own, 1, "");
+    expect(parts(fewer)).toEqual([
+      [0, "Verso"],
+      [4, "Verso"],
+    ]);
+    expect(fewer.order).toBeNull();
+  });
+
+  it("el mismo nombre no cambia nada", () => {
+    const own = recording({ partsSource: "ear" });
+    expect(renamed(own, new Map([[0, "Verso"]]))).toBe(own);
+    expect(renamed(own, new Map([[0, ""]]))).toBe(own);
+    expect(renamed(own, new Map([[0, "x".repeat(80)]])).parts[0]?.name).toHaveLength(24);
   });
 });
 

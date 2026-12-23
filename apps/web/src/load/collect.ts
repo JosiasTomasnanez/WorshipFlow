@@ -68,7 +68,8 @@ export async function collect(chosen: readonly Chosen[]): Promise<Collected> {
           if (depth > 0) await open(inner, await whole(source), depth - 1);
         } else if (OTHER_AUDIO.test(inner)) {
           refused.push({ name: last(inner), problem: "other" });
-        } else tracks.push({ path: inner, source });
+        } else if (isEmpty(source)) refused.push({ name: last(inner), problem: "cut" });
+        else tracks.push({ path: inner, source });
       }
       const piece = pieceOf(name);
       if (tracks.length > 0) add(piece ?? path, piece ?? name.replace(ZIP, ""), tracks);
@@ -84,8 +85,10 @@ export async function collect(chosen: readonly Chosen[]): Promise<Collected> {
     else if (kind === "packed" || kind === "other")
       refused.push({ name: last(path), problem: kind });
     else if (kind === "audio") {
+      const source = { blob: file, unpacked: null };
       const [folder = ""] = path.includes("/") ? path.split("/") : [];
-      add(`/${folder}`, folder, [{ path, source: { blob: file, unpacked: null } }]);
+      if (isEmpty(source)) refused.push({ name: last(path), problem: "cut" });
+      else add(`/${folder}`, folder, [{ path, source }]);
     }
   };
   for (const one of chosen) {
@@ -97,6 +100,8 @@ export async function collect(chosen: readonly Chosen[]): Promise<Collected> {
   }
   return { bundles: [...groups.values()].flatMap(songs).map(tidy), refused };
 }
+
+const isEmpty = ({ blob, unpacked }: Incoming) => (unpacked ?? blob.size) === 0;
 
 const isWanted = (path: string) =>
   !LITTER.test(path) && [AUDIO, OTHER_AUDIO, ZIP].some((kind) => kind.test(path));

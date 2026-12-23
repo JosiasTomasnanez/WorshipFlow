@@ -125,3 +125,33 @@ test("lo que no sirve se dice, y no queda guardado a medias", async ({ page }) =
   await expect(page.getByRole("heading", { name: "No se pudo cargar" })).toBeVisible();
   expect(await tracks(page)).toEqual([]);
 });
+
+test("una carga cancelada, o cortada al cerrar la app, no deja nada ocupando lugar", async ({
+  page,
+}) => {
+  await page.goto("/#cargar");
+  const files = page.getByLabel("Elegir archivos");
+  await files.setInputFiles(await multitrack());
+  await button(page, "Cancelar").click({ timeout: 20_000 });
+  // Se puede elegir otra en el momento, aunque todavía esté limpiando.
+  await files.setInputFiles(await multitrack());
+  await expect(page.getByRole("heading", { name: "Click" })).toBeVisible({ timeout: 60_000 });
+  expect(await tracks(page)).toHaveLength(4);
+
+  await page.goto("/#cargar");
+  await files.setInputFiles(await multitrack());
+  await expect.poll(async () => (await tracks(page)).length).toBeGreaterThan(4);
+  await page.reload();
+  await page.getByRole("link", { name: "Inicio" }).click();
+  await expect.poll(async () => (await tracks(page)).length, { timeout: 10_000 }).toBe(4);
+});
+
+test("si no entra, lo dice antes de empezar", async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.storage.estimate = async () => ({ quota: 500_000, usage: 0 });
+  });
+  await page.goto("/#cargar");
+  await page.getByLabel("Elegir archivos").setInputFiles(await multitrack());
+  await expect(page.getByText(/^No entra en este equipo/)).toBeVisible({ timeout: 20_000 });
+  expect(await tracks(page)).toEqual([]);
+});

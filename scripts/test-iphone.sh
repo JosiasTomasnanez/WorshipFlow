@@ -26,12 +26,24 @@ read -r id ios < <(xcrun simctl list devices available -j |
 echo "Usando $DEVICE con iOS $ios ($id)"
 xcrun simctl boot "$id" 2>/dev/null || true
 
+# Una canción para cargar, y una copia de la app que la elige sola.
+node --input-type=module -e '
+  import { writeFileSync } from "node:fs";
+  import { multitrack } from "./apps/web/e2e/multitrack.ts";
+  writeFileSync(process.argv[1], (await multitrack()).buffer);' "$OUT/cancion.zip"
+cp -R apps/web/dist "$OUT/copia"
+cp "$OUT/cancion.zip" "$OUT/cargar-sola.js" "$OUT/copia"
+sed 's#</body>#<script src="/cargar-sola.js"></script></body>#' apps/web/dist/index.html >"$OUT/copia/index.html"
+
 # Sin `npx` de por medio: así, al frenarlo, se apaga de verdad.
-node node_modules/vite/bin/vite.js preview apps/web --port 4173 --strictPort >"$OUT/servidor.txt" 2>&1 &
+serve() { exec node node_modules/vite/bin/vite.js preview apps/web --strictPort "$@"; }
+serve --port 4173 >"$OUT/servidor.txt" 2>&1 &
 server=$!
+serve --port 4174 --bypass-lock --outDir "$PWD/$OUT/copia" >"$OUT/servidor-copia.txt" 2>&1 &
+copy=$!
 
 finish() {
-  kill "$server" 2>/dev/null || true
+  kill "$server" "$copy" 2>/dev/null || true
   for result in "$OUT"/*.xcresult; do
     [ -e "$result" ] || continue
     xcrun xcresulttool export attachments --path "$result" --output-path "${result%.xcresult}" || true
@@ -51,6 +63,11 @@ run() {
 
 xcode build-for-testing -quiet
 xcrun simctl bootstatus "$id" -b >/dev/null
+# La misma canción, donde quedaría si la hubieran bajado.
+folder=$(xcrun simctl get_app_container "$id" com.apple.DocumentsApp groups |
+  awk '$1 == "group.com.apple.FileProvider.LocalStorage" { print $2 }')
+mkdir -p "$folder/File Provider Storage"
+cp "$OUT/cancion.zip" "$folder/File Provider Storage/Firme - Grupo de Prueba - D - 120bpm.zip"
 # Aunque falle una parte se prueba el resto: cada corrida cuesta.
 failed=0
 start=$(date +%s)

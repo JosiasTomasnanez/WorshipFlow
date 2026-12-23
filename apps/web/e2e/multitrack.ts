@@ -1,5 +1,5 @@
 /** Una canción inventada, con cada instrumento en su archivo como las que se compran. Se hace en el momento. */
-import { zipped } from "../src/load/zip.fixture";
+import { zipped } from "../src/load/zip.fixture.ts";
 
 const RATE = 44_100;
 const BPM = 120;

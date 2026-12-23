@@ -1,4 +1,5 @@
 /** Las canciones cargadas en este equipo. Las pistas van aparte, en archivos: están en `audio/storage.ts`. */
+import { TEMPORARY } from "../audio/incoming";
 import { removeOthers } from "../audio/storage";
 import type { Outlines, Recording } from "./recording";
 
@@ -127,8 +128,16 @@ export async function removeSong(id: string) {
   await removeOthers(`${FILES}${id}-`, () => false);
 }
 
-/** Borra las pistas que no son de ninguna canción: quedaron de una carga que se cortó. */
+/** Una sola carga a la vez, aunque la app esté abierta en dos ventanas: la otra espera. */
+export const LOADING = "cargar";
+
+/** Si no se está cargando nada, borra lo que haya quedado de una carga que se cortó. */
+export const tidy = () =>
+  navigator.locks.request(LOADING, { ifAvailable: true }, (free) => free && sweep());
+
+/** Borra las pistas que no son de ninguna canción. Solo se la llama teniendo el turno de `LOADING`. */
 export async function sweep() {
+  await removeOthers(TEMPORARY, () => false);
   // Si la lista no se puede leer, no se borra nada.
   const known = new Set((await allSongs()).flatMap(({ tracks }) => tracks.map(({ file }) => file)));
   await removeOthers(FILES, (file) => known.has(file));

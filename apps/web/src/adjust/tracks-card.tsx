@@ -1,8 +1,8 @@
 import { ChevronDown, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { GROUPS } from "../live/mix";
-import { LEFT } from "../load/reasons";
 import {
+  type LeftOut,
   type Outlines,
   POINTS,
   type Recording,
@@ -44,24 +44,24 @@ export function TracksCard({ recording, outlines, edit, listen }: TracksCardProp
   const { tracks, left } = recording;
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<string | null>(null);
-  const damaged = tracks.filter((track) => track.damaged);
-  const lost = left.filter(({ reason }) => reason !== "silent");
-  const silent = left.filter(({ reason }) => reason === "silent");
-  const count = tracks.length === 1 ? "1 pista" : `${tracks.length} pistas`;
   const names = (list: readonly { name: string }[]) => list.map(({ name }) => name).join(", ");
+  const without = (reason: LeftOut["reason"]) => names(left.filter((one) => one.reason === reason));
+  const holed = names(tracks.filter((track) => track.damaged));
+  const ruined = without("unreadable");
+  const strange = without("unsupported");
+  const silent = without("silent");
+  const trouble = [
+    holed && `Con un pedazo roto, que suena en silencio: ${holed}.`,
+    ruined && `Llegó rota y no quedó: ${ruined}.`,
+    (holed || ruined) && "Si la canción está en otro lado, cargala de nuevo desde ahí.",
+    strange && `De un tipo que no se puede leer: ${strange}.`,
+  ].filter(Boolean);
+  const count = tracks.length === 1 ? "1 pista" : `${tracks.length} pistas`;
   const track = tracks.find(({ id }) => id === chosen);
   return (
     <Card
       title="Pistas"
-      alert={
-        [
-          damaged.length > 0 &&
-            `Llegó con un pedazo roto, que suena en silencio: ${names(damaged)}. Si las tienen en otro lado, vuelvan a cargar la canción.`,
-          ...lost.map(({ name, reason }) => `No quedó ${name}: ${LEFT[reason]}.`),
-        ]
-          .filter(Boolean)
-          .join(" ") || undefined
-      }
+      alert={trouble.join(" ") || undefined}
       aside={<span className="text-soft">{count}</span>}
     >
       <Button
@@ -101,9 +101,7 @@ export function TracksCard({ recording, outlines, edit, listen }: TracksCardProp
           ))}
         </ul>
       )}
-      {open && silent.length > 0 && (
-        <Hint>{`Venían vacías y no se guardaron: ${names(silent)}.`}</Hint>
-      )}
+      {open && silent && <Hint>{`Venían vacías y no se guardaron: ${silent}.`}</Hint>}
       {track && (
         <TrackSheet
           track={track}

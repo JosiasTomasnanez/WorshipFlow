@@ -23,6 +23,10 @@ pub(crate) fn read_gapless(source: &dyn Source, sample_rate: u32) -> Option<Gapl
     itunes_gapless(&moov).or_else(|| edit_list_gapless(&moov, sample_rate))
 }
 
+pub(crate) fn has_index(source: &dyn Source) -> bool {
+    read_moov(source).is_some()
+}
+
 fn read_moov(source: &dyn Source) -> Option<Vec<u8>> {
     let mut offset = 0;
     while offset + 8 <= source.len() {

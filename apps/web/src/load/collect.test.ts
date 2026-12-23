@@ -76,12 +76,7 @@ describe("juntar las pistas de una canción", () => {
 
   it("abre un ZIP que está adentro de otro", async () => {
     const inner = await zipped([{ name: "Click.wav", content: "x" }]).arrayBuffer();
-    const text = Array.from(new Uint8Array(inner), (code) => String.fromCharCode(code)).join("");
-    // Como latin1: cada letra es un byte.
-    const bytes = Uint8Array.from(text, (letter) => letter.charCodeAt(0));
-    const outer = zipped([
-      { name: "Digno.zip", content: bytes as unknown as string, packed: true },
-    ]);
+    const outer = zipped([{ name: "Digno.zip", content: new Uint8Array(inner), packed: true }]);
     expect((await sorted({ path: "Todo.zip", file: outer })).songs).toEqual([
       ["Digno", "Click.wav"],
     ]);
@@ -105,6 +100,18 @@ describe("juntar las pistas de una canción", () => {
       "Bajo.ogg: other",
       "foto.jpg: other",
     ]);
+  });
+
+  it("un archivo sin nada adentro es una descarga que se cortó", async () => {
+    const zip = zipped([
+      { name: "Click.wav", content: "x" },
+      { name: "Bajo.wav", content: "" },
+    ]);
+    const empty = { path: "Piano.wav", file: new Blob([]) };
+    expect(await sorted({ path: "Digno.zip", file: zip }, empty)).toEqual({
+      songs: [["Digno", "Click.wav"]],
+      refused: ["Bajo.wav: cut", "Piano.wav: cut"],
+    });
   });
 
   it("una carpeta arrastrada es una canción", async () => {

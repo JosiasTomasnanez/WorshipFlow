@@ -92,7 +92,7 @@ jobs:
         # Con iOS 27, el que tiene casi todo el mundo. El anterior, solo donde es gratis.
         mac: ${{ fromJSON(github.event.repository.private && '["xcode-27"]' || '["xcode-27", "macos-26"]') }}
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -138,9 +138,6 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-        with:
-          # La versión del instalador es la cantidad de cambios.
-          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -159,6 +156,10 @@ jobs:
       - run: scripts/build-apk.sh
         env:
           VITE_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/tree/${{ github.sha }}
+      # La clave la ve solamente este paso.
+      - run: scripts/sign-apk.sh
+        env:
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
       - uses: actions/upload-artifact@v7
         with:
           name: android
