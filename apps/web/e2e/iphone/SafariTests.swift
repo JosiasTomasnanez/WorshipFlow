@@ -15,6 +15,8 @@ class PhoneTest: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = false
+        // Safari muestra consejos encima de la página cuando quiere, y el toque se lo llevan ellos.
+        safari.launchArguments = ["-com.apple.TipKit.HideAllTips", "1"]
     }
 
     override func tearDown() {
@@ -60,7 +62,7 @@ class PhoneTest: XCTestCase {
         see("Ya funciona sin internet", within: 60)
         photo("instalada")
         text("Modo pianista").tap()
-        tap("Cargar la canción")
+        load()
         tap("Empezar", within: 120)
         see("Compás 2 de 4")
         photo("instalada y tocando")
@@ -81,15 +83,19 @@ class PhoneTest: XCTestCase {
         }
         // Uno que recién cambió no responde por medio segundo: podría ser el final de un doble toque.
         Thread.sleep(forTimeInterval: max(0, 0.8 + changed.timeIntervalSinceNow))
-        closeTip()
         button.tap()
         changed = Date()
     }
 
-    /// Safari muestra consejos encima de la página cuando quiere, y el toque se lo llevarían ellos.
-    private func closeTip() {
+    /// Es el primer toque después de abrir, y a veces se lo lleva un cartel de Safari que recién aparece.
+    func load() {
+        let name = "Cargar la canción"
+        tap(name)
+        guard !page.buttons[name].firstMatch.waitForNonExistence(withTimeout: 5) else { return }
+        photo("un cartel se llevó el toque")
         let close = app.popovers.buttons.matching(NSPredicate(format: "label == 'Close'")).firstMatch
         if close.exists { close.tap() }
+        tap(name)
     }
 
     /// Uno que además dice cuánto falta o desde dónde, como «Saltar ya».
@@ -140,7 +146,7 @@ final class Online: PhoneTest {
     func testPianistMode() {
         openInSafari("pianista")
         photo("antes de cargar")
-        tap("Cargar la canción")
+        load()
         tap("Empezar", within: 120)
         see("Compás 2 de 4")
         photo("intro")
@@ -177,7 +183,7 @@ final class Online: PhoneTest {
     /// Otro orden abre de nuevo los mismos archivos y los lee salteados.
     func testArrangement() {
         openInSafari("pianista")
-        tap("Cargar la canción")
+        load()
         tap("Orden", within: 120)
         tap("Una vez más")
         photo("orden")
@@ -204,7 +210,9 @@ final class Online: PhoneTest {
     /// La agrega a la pantalla de inicio, que es como se recomienda usarla.
     func testInstalled() {
         openInSafari("inicio")
-        safari.buttons["MoreMenuButton"].firstMatch.tap()
+        // En iOS 26, «Share» está adentro de los tres puntitos.
+        let more = safari.buttons["MoreMenuButton"].firstMatch
+        if more.waitForExistence(timeout: 5) { more.tap() }
         photo("menú de Safari")
         choose("Share")
         photo("compartir")
@@ -237,35 +245,37 @@ final class Online: PhoneTest {
 
 /// Con el servidor apagado: si algo no quedó guardado, no abre.
 final class Offline: PhoneTest {
-    /// Tiene que abrir siempre, no casi siempre, y no es lo mismo volver a abrirla enseguida que al rato,
-    /// cuando el iPhone ya durmió lo que había quedado, o que con el iPhone recién prendido.
+    /// Tiene que abrir siempre, no casi siempre. Lo más difícil es cerrarla y abrirla después de haber
+    /// usado otra app: el iPhone ya durmió lo que había quedado atrás.
     func testInstalled() {
         // Quien de verdad corre las apps que vienen de Safari. Sigue ahí aunque se cierre la app.
         let runner = XCUIApplication(bundleIdentifier: "com.apple.SafariViewService")
-        let ways: [(name: String, pause: TimeInterval, cold: Bool)] = [
-            ("la primera", 0, false), ("enseguida", 0, false), ("al rato", 40, false),
-            ("enseguida", 0, false), ("al rato", 40, false), ("de cero", 0, true),
-            ("de cero", 0, true),
+        let useAnother = {
+            self.safari.activate()
+            Thread.sleep(forTimeInterval: 60)
+        }
+        let restart = {
+            self.webApp.terminate()
+            if runner.state != .notRunning { runner.terminate() }
+        }
+        let ways: [(name: String, before: () -> Void)] = [
+            ("la primera", {}), ("después de usar otra app", useAnother), ("enseguida", {}),
+            ("después de usar otra app", useAnother), ("de cero", restart),
+            ("después de usar otra app", useAnother),
         ]
         var missed: [String] = []
         for way in ways {
-            if way.cold {
-                webApp.terminate()
-                if runner.state != .notRunning { runner.terminate() }
-            }
-            Thread.sleep(forTimeInterval: way.pause)
+            way.before()
             let start = Date()
             var result = openInstalled() ? "sí" : ""
             if result.isEmpty {
                 photo("no abrió, \(way.name)")
-                // El script busca este renglón para guardar lo que anotó el iPhone en ese momento.
-                tell("No abrió: \(Int(start.timeIntervalSince1970))")
-                let late = text("Modo pianista").waitForExistence(timeout: 70)
-                let seconds = Int(Date().timeIntervalSince(start))
-                result = late ? "recién a los \(seconds) s" : "no, ni en \(seconds) s"
                 missed.append(way.name)
+                let late = text("Modo pianista").waitForExistence(timeout: 70)
+                result = late ? "recién ahora" : "no"
             }
-            tell("Instalada, sin internet. ¿Abrió \(way.name)? \(result)")
+            let seconds = Int(Date().timeIntervalSince(start))
+            tell("Instalada, sin internet. ¿Abrió \(way.name)? \(result), a los \(seconds) s")
         }
         XCTAssertEqual(missed, [], "no siempre abre sin internet")
         playInstalled()
@@ -273,7 +283,7 @@ final class Offline: PhoneTest {
 
     func testSafari() {
         openInSafari("pianista")
-        tap("Cargar la canción")
+        load()
         tap("Empezar", within: 60)
         see("Compás 2 de 4")
         photo("sin internet")

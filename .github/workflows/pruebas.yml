@@ -79,14 +79,19 @@ jobs:
           retention-days: 7
 
   iphone:
-    name: iPhone simulado
+    name: iPhone simulado (${{ matrix.mac }})
     needs: interfaz
     # Con el repositorio privado, una Mac gasta diez veces más minutos: corre solo si se pide. Con
     # el repositorio público es gratis y prueba todo lo que llega a main.
     if: >-
       contains(github.event.head_commit.message, '[iphone]') ||
       (github.ref == 'refs/heads/main' && !github.event.repository.private)
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        # Con iOS 27, el que tiene casi todo el mundo. El anterior, solo donde es gratis.
+        mac: ${{ fromJSON(github.event.repository.private && '["xcode-27"]' || '["xcode-27", "macos-26"]') }}
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -111,16 +116,13 @@ jobs:
             base64 -b 200 -i captura.jpg
             echo "::endgroup::"
           done
-          log=test-results/iphone/registro-iphone.gz
-          if [ -f "$log" ]; then
-            echo "::group::registro-iphone.gz"
-            base64 -b 200 -i "$log"
-            echo "::endgroup::"
-          fi
+          echo "::group::registro-iphone.gz"
+          base64 -b 200 -i test-results/iphone/registro-iphone.gz
+          echo "::endgroup::"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: iphone
+          name: iphone-${{ matrix.mac }}
           path: |
             test-results/iphone/con-servidor
             test-results/iphone/sin-servidor

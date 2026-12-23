@@ -12,10 +12,16 @@ rm -rf "$OUT" && mkdir -p "$OUT"
 
 cp apps/web/e2e/iphone/* "$OUT"
 xcodegen generate --quiet --spec "$OUT/project.yml"
-id=$(xcrun simctl list devices available -j |
-  jq -r --arg name "$DEVICE" '[.devices | to_entries | sort_by(.key)[] | select(.key | contains("iOS")) | .value[] | select(.name == $name)] | last | .udid')
-echo "Hay: $(ls /Applications | grep Xcode | tr '\n' ' ') $(xcrun simctl list runtimes | grep -o '^iOS [0-9.]*' | tr '\n' ' ')"
-echo "Usando $DEVICE ($id)"
+# El iOS más nuevo que este Xcode sabe manejar: puede haber otros más nuevos instalados.
+sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
+read -r id ios < <(xcrun simctl list devices available -j |
+  jq -r --arg name "$DEVICE" --arg sdk "$sdk" '
+    def numbers(mark): split(mark) | map(tonumber);
+    [.devices | to_entries[] | select(.key | contains(".iOS-"))
+      | (.key | sub(".*iOS-"; "") | numbers("-")) as $ios | select($ios <= ($sdk | numbers(".")))
+      | .value[] | select(.name == $name) | {$ios, udid}]
+    | sort_by(.ios) | last | "\(.udid) \(.ios | join("."))"')
+echo "Usando $DEVICE con iOS $ios ($id)"
 xcrun simctl boot "$id" 2>/dev/null || true
 
 # Sin `npx` de por medio: así, al frenarlo, se apaga de verdad.
@@ -53,13 +59,11 @@ if curl --silent --output /dev/null http://localhost:4173/; then
   echo "El servidor sigue prendido: la prueba sin internet no serviría." >&2
   exit 1
 fi
-run sin-servidor -only-testing:SafariTests/Offline | tee "$OUT/sin-servidor.txt" || failed=1
-# Si alguna vez no abrió, lo que anotó el iPhone desde un rato antes: es la única pista de la causa.
-missed=$(sed -n 's/^| No abrió: //p' "$OUT/sin-servidor.txt" | head -1)
-if [ -n "$missed" ]; then
-  xcrun simctl spawn "$id" log show --last $((($(date +%s) - missed) / 60 + 2))m --info --style compact \
-    --predicate 'subsystem == "com.apple.WebKit" OR ((process == "runningboardd" OR process == "SpringBoard") AND (eventMessage CONTAINS "WebKit" OR eventMessage CONTAINS "SafariViewService" OR eventMessage CONTAINS "webapp"))' |
-    cut -c1-400 | gzip >"$OUT/registro-iphone.gz" || true
-fi
+off=$(date +%s)
+run sin-servidor -only-testing:SafariTests/Offline || failed=1
+# Lo que anotó el iPhone mientras tanto: si alguna vez no abre, es la única pista de la causa.
+xcrun simctl spawn "$id" log show --last $((($(date +%s) - off) / 60 + 1))m --info --style compact \
+  --predicate 'subsystem == "com.apple.WebKit" AND category IN {"ServiceWorker", "Network", "Process", "ProcessSuspension"}' |
+  cut -c1-400 | gzip >"$OUT/registro-iphone.gz" || true
 [ "$failed" = 0 ] && echo "Pasó todo, también con el servidor apagado."
 exit "$failed"
