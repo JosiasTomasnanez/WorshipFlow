@@ -24,6 +24,7 @@ La app lleva adentro la lista completa, con la versión y la licencia de cada pi
 |---|---|---|
 | [Symphonia](https://github.com/pdeljanov/Symphonia) | Leer FLAC, MP3, M4A y WAV | MPL-2.0 |
 | [flacenc](https://github.com/yotarok/flacenc-rs) | Guardar en FLAC | Apache-2.0 |
+| [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch) | Cambiar el tono y el tempo | MIT |
 | [React](https://react.dev) | Interfaz | MIT |
 | [Tailwind CSS](https://tailwindcss.com) | Estilos | MIT |
 | [Lucide](https://lucide.dev) | Íconos | ISC |

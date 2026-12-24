@@ -24,7 +24,28 @@ export async function listen(page: Page) {
       return connect.call(this, to, ...rest);
     };
     AudioNode.prototype.connect = measured as typeof AudioNode.prototype.connect;
+    /** Cuánto suena una nota en un pedazo de sonido. Se apagan las puntas para que no ensucien a las de al lado. */
+    const strength = (samples: Float32Array, rate: number, hertz: number) => {
+      const turn = (2 * Math.PI * hertz) / rate;
+      let [across, up] = [0, 0];
+      for (const [n, sample] of samples.entries()) {
+        const faded = sample * (1 - Math.cos((2 * Math.PI * n) / samples.length));
+        across += faded * Math.cos(turn * n);
+        up += faded * Math.sin(turn * n);
+      }
+      return (2 * Math.hypot(across, up)) / samples.length;
+    };
     Object.assign(globalThis, {
+      strengths: (notes: number[]) =>
+        notes.map((hertz) =>
+          Math.max(
+            ...sides.flat().map((meter) => {
+              const samples = new Float32Array(32768);
+              meter.getFloatTimeDomainData(samples);
+              return strength(samples, meter.context.sampleRate, hertz);
+            }),
+          ),
+        ),
       heard: () =>
         [0, 1].map((side) =>
           Math.max(
@@ -37,6 +58,18 @@ export async function listen(page: Page) {
         ),
     });
   });
+}
+
+/** Cuál de estas notas suena más, de lo que se oyó en los últimos tres cuartos de segundo. Ninguna, si no hay nada. */
+export async function loudest<T extends string>(page: Page, notes: Record<T, number>) {
+  const names = Object.keys(notes) as T[];
+  const strengths = await page.evaluate(
+    (hertz) =>
+      (globalThis as unknown as { strengths: (hertz: number[]) => number[] }).strengths(hertz),
+    names.map((name) => notes[name]),
+  );
+  const most = Math.max(...strengths);
+  return most > 0.02 ? names[strengths.indexOf(most)] : undefined;
 }
 
 /** Lo más fuerte que sonó de cada lado en los últimos tres cuartos de segundo. */

@@ -1,6 +1,7 @@
 import { LONGEST } from "../song/arrangement";
 import { mainTempo, pulse, scaled, type Tempo, trim } from "../song/grid";
 import type { ClickAnalysis, Heard } from "../song/heard";
+import { usualName } from "../song/key";
 import {
   drawing,
   type LeftOut,
@@ -94,8 +95,9 @@ export function compose(ingredients: Ingredients): Recording {
     added,
     title: label.title,
     credits: label.credits,
-    key: label.key ?? key?.key ?? "",
-    otherKey: label.key || !key?.relativeDoubt ? null : key.alternative,
+    key: usualName(label.key ?? key?.key ?? ""),
+    otherKey:
+      label.key || !key?.relativeDoubt || !key.alternative ? null : usualName(key.alternative),
     sampleRate,
     sound,
     tracks,

@@ -1,5 +1,6 @@
 /** Lo que usan todas las pruebas de la app. */
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
+import { multitrack } from "./multitrack";
 
 export { expect };
 
@@ -35,6 +36,28 @@ export async function load(page: Page) {
   await expect(button(page, "Empezar")).toBeVisible({ timeout: 90_000 });
   await page.waitForTimeout(DOUBLE_TAP);
 }
+
+/** Elige una canción con ese nombre, y espera a que esté cargada. */
+export async function choose(page: Page, name: string) {
+  const file = await multitrack();
+  await page
+    .getByLabel("Elegir archivos")
+    .setInputFiles({ ...file, name: `${name} - Grupo de Prueba - D - 120bpm.zip` });
+  await expect(page.getByRole("textbox", { name: "Nombre de la canción" })).toHaveValue(name, {
+    timeout: 60_000,
+  });
+}
+
+/** Carga una canción propia con ese nombre y vuelve al inicio. */
+export async function own(page: Page, name: string) {
+  await page.goto("/#cargar");
+  await choose(page, name);
+  await page.goto("/#inicio");
+}
+
+/** Una de las tarjetas de «Ajustar». */
+export const card = (page: Page, title: string) =>
+  page.locator("section").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
 
 /** Las pistas guardadas en el equipo, y cuánto ocupa cada una. */
 export const saved = (page: Page) =>

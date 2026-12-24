@@ -147,5 +147,9 @@ export default defineConfig(({ mode }) => ({
   resolve: { alias },
   server: { headers: development },
   worker: { format: "es" },
-  build: { target: ["chrome111", "safari16.4", "firefox128"] },
+  build: {
+    target: ["chrome111", "safari16.4", "firefox128"],
+    // En KB. Se guarda entera para abrir sin internet: partirla no ahorra nada.
+    chunkSizeWarningLimit: 700,
+  },
 }));

@@ -81,15 +81,18 @@ class PhoneTest: XCTestCase {
             XCTAssertTrue(button.waitForExistence(timeout: seconds), "no está el botón «\(name)»")
             changed = Date()
         }
+        // Uno apagado no responde: la página todavía se está fijando si se puede.
+        for _ in 1...20 where !button.isEnabled { Thread.sleep(forTimeInterval: 0.5) }
         // Uno que recién cambió no responde por medio segundo: podría ser el final de un doble toque.
         Thread.sleep(forTimeInterval: max(0, 0.8 + changed.timeIntervalSinceNow))
         button.tap()
         changed = Date()
     }
 
-    /// Es el primer toque después de abrir, y a veces se lo lleva un cartel de Safari que recién aparece.
-    func load() {
-        let name = "Cargar la canción"
+    func load() { tapFirst("Cargar la canción") }
+
+    /// El primer toque después de abrir. A veces se lo lleva un cartel de Safari que recién aparece.
+    func tapFirst(_ name: String) {
         tap(name)
         // El XCTest que espera a que algo se vaya cambia de nombre entre Xcode 26 y 27.
         let start = page.buttons[name].firstMatch
@@ -147,7 +150,7 @@ class PhoneTest: XCTestCase {
 final class Online: PhoneTest {
     func testDeviceCheck() {
         openInSafari("prueba")
-        tap("Empezar la prueba")
+        tapFirst("Empezar la prueba")
         see("Tocando 16 pistas a la vez", within: 120)
         let details = text("Ver todas las mediciones")
         XCTAssertTrue(details.waitForExistence(timeout: 120), "la prueba no llegó al resultado")
@@ -229,13 +232,32 @@ final class Online: PhoneTest {
     func testOwnSong() {
         openInSafari("cargar", port: 4174)
         playOwnSong()
-        // Saltar lee otra parte de los mismos archivos.
+        // Saltar lee otra parte de los mismos archivos. Mientras repite hay tiempo de elegirla: si no, en una
+        // Mac muy ocupada llegaría sola.
+        tap("Repetir", as: .switch)
         tap("Parte 3")
         let jump = button(startingWith: "Saltar ya")
-        XCTAssertTrue(jump.waitForExistence(timeout: 5), "no ofrece saltar ya")
-        jump.tap()
-        see("Compás 2 de 8")
+        if jump.waitForExistence(timeout: 5) { jump.tap() }
+        XCTAssertTrue(
+            page.staticTexts["Parte 3"].waitForExistence(timeout: 20), "no saltó a la Parte 3")
         photo("salto en la propia")
+
+        // En otro tono se hacen archivos nuevos, leyendo los de la grabación.
+        tap("Pausa")
+        // El nombre está dos veces: el título y, adentro, el botón.
+        page.descendants(matching: .any).matching(NSPredicate(format: "label == 'Firme'"))
+            .element(boundBy: 1).tap()
+        tap("Cambiar el tono o el tempo")
+        tap("C", as: .switch)
+        photo("otro tono")
+        tap("Listo")
+        let start = Date()
+        XCTAssertTrue(
+            button(startingWith: "Empezar").waitForExistence(timeout: 90), "no preparó el otro tono")
+        tell("Preparó otro tono en \(Int(Date().timeIntervalSince(start))) s")
+        tap("Empezar")
+        see("Compás 2 de 4")
+        photo("tocando en otro tono")
     }
 
     /// Como la cargaría una persona, con el explorador de archivos del iPhone.

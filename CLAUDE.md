@@ -21,6 +21,7 @@ y no tiene que faltar, en `docs/comparacion.md`.
 | `crates/wf-decode`   | Lee pistas por partes y salta a la muestra exacta          |
 | `crates/wf-encode`   | Guarda pistas en FLAC con índice completo                  |
 | `crates/wf-intake`   | Recibe una canción nueva: la convierte si hace falta y reconoce pistas, tempo, tono y partes |
+| `crates/wf-stretch`  | Hace otra versión de una pista, en otro tono o a otro tempo |
 | `crates/wf-engine`   | Reloj, saltos, mezcla y click. Corre en el hilo de audio   |
 | `crates/wf-feeder`   | Llena los buffers del motor desde otro hilo, en el orden armado |
 | `crates/wf-demo`     | Himno de ejemplo: genera sus 16 pistas                     |
@@ -105,6 +106,8 @@ scripts/sign-apk.sh         # lo firma. Sin la clave en `ANDROID_KEY`, con una d
   siguiente.
 - **El orden lo arma el lector, no el motor.** `wf-feeder` lee la grabación salteada y une los cortes
   con un fundido que termina justo en el compás; el motor ve una canción común.
+- **La grabación no se cambia.** Otro tono u otro tempo son archivos aparte (`version-…`), que
+  `song/workshop.ts` deja listos antes y borra cuando no hacen falta. Mientras se toca, no trabaja.
 - **«Entra antes»** (`early`) adelanta el sonido, no el compás: la parte sigue empezando donde dice.
   Si no hay tiempo o no está listo, se entra en el compás. Nunca demora un salto.
 - Los archivos de prueba se generan en el momento, con código o con ffmpeg.

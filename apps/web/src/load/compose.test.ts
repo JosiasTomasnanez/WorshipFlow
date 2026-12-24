@@ -113,6 +113,10 @@ describe("armar la canción", () => {
     expect([said.key, said.otherKey]).toEqual(["Bm", null]);
     // Sin saberlo queda vacío: no se inventa uno.
     expect(song({ click: pulse() }).key).toBe("");
+    // Con el nombre que usa todo el mundo, que es el que está para elegir.
+    const sharp = { ...key, key: "D#", alternative: "Cm" };
+    expect(song({ click: pulse(), key: sharp }).key).toBe("Eb");
+    expect(song({ click: pulse() }, { label: { ...label, key: "A#m" } }).key).toBe("Bbm");
   });
 
   it("las partes salen de la voz guía, y sin ella de los instrumentos que entran", () => {

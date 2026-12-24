@@ -34,7 +34,7 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | Varios arreglos con nombre por canción | Etapa 2, y también uno propio por repertorio |
 | Crear, mover y renombrar las secciones | Ya está: **Partes**. Se corta compás por compás y se escucha cómo queda la unión |
 | Recortar el principio o el final, y apagar solo al terminar | Ya está: **Principio y final**, al revisar la canción. Lo busca sola y se corrige arrastrando las puntas. Si se la corta antes, termina con un golpe o se va de a poco |
-| Cambiar el tono y el tempo | Etapa 2, por repertorio |
+| Cambiar el tono y el tempo | Ya está: **Tono y tempo**. Queda para siempre o solo en un repertorio, y la app prepara las pistas antes, para no hacerlo tocando. La letra, los acordes y el pad cambian con ella |
 | Tap tempo | Ya está, al revisar la canción |
 | Sonido del click, subdivisiones y acentos | Ya está. El volumen también se cambia tocando, sin salir de la letra |
 | Partes de click o pad sin final, hasta que se las suelte | Ya está, y también con los dos juntos. Del pad solo se sale con una cuenta, para entrar todos a la vez |

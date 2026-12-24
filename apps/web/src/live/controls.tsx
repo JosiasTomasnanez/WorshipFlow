@@ -355,7 +355,7 @@ const Progress = ({ loading, className = "" }: { loading: Loading; className?: s
       className="absolute inset-0 origin-left bg-white/14 transition-transform duration-300"
       style={{ transform: `scaleX(${loading.done ?? 0})` }}
     />
-    <span className="relative">{loading.text}</span>
+    <span className="relative px-3 text-center leading-tight text-balance">{loading.text}</span>
   </div>
 );
 

@@ -219,6 +219,24 @@ await step("Cargar una canción del celular", async () => {
   await photo("tocando-propia");
   await button("Pausa").click();
   await wait(DOUBLE_TAP);
+});
+
+await step("Tocarla en otro tono", async () => {
+  await button("Firme").click();
+  await button("Cambiar el tono o el tempo").click();
+  await button("C").click();
+  await photo("elegir-tono");
+  await button("Listo").click();
+  const from = Date.now();
+  await button("Empezar").waitFor({ timeout: 240_000 });
+  console.log(`  preparó el otro tono en ${(Date.now() - from) / 1000} s`);
+  await wait(DOUBLE_TAP);
+  await button("Empezar").click();
+  await page.getByText("Compás 3 de 4").waitFor();
+  check("suena en otro tono", true);
+  await photo("otro-tono");
+  await button("Pausa").click();
+  await wait(DOUBLE_TAP);
   await button("Volver al inicio").click();
   await listed();
 });
@@ -332,6 +350,35 @@ await step("Al salir no queda nada prendido", async () => {
   await wait(1500);
   const top = await inFront();
   check("«atrás» desde el inicio sale de la app", !top.includes(APP), top);
+});
+
+await step("Un repertorio se arma y se toca de corrido", async () => {
+  await open();
+  await page.getByRole("link", { name: /^Armar un repertorio/ }).click();
+  await button("Agregar canciones").click();
+  await button(/^Firme/).click();
+  await button(/^En la cruz/).click();
+  await button("Agregar 2 canciones").click();
+  await page.getByLabel("Día").click();
+  check("el día abre el almanaque del celular", await tap("Cancel", 10_000));
+  const rows = page.getByRole("list", { name: "Repertorio" }).getByRole("listitem");
+  await rows.first().getByRole("button").last().click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Sigue sola/ })
+    .click();
+  await photo("repertorio");
+  await page.getByRole("link", { name: "Tocar" }).click();
+  await load();
+  // Desde la última parte, para no esperar toda la canción.
+  await button("Parte 4").click();
+  await button("Empezar").click();
+  const title = page.getByRole("heading", { level: 1 });
+  await title.filter({ hasText: "En la cruz" }).waitFor({ timeout: 120_000 });
+  await page.getByText("Compás 2 de 4").waitFor();
+  check("pasa sola a la que sigue", true);
+  await photo("repertorio-tocando");
+  await button("Pausa").click();
 });
 
 await step("Lo armado queda guardado", async () => {

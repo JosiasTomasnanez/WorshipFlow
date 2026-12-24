@@ -1,14 +1,11 @@
 import type { Page } from "@playwright/test";
-import { box, button, DOUBLE_TAP, expect, load, playing, saved, test } from "./help";
+import { box, button, card, DOUBLE_TAP, expect, load, playing, saved, test } from "./help";
 import { heard, listen } from "./listen";
 import { LYRICS, multitrack } from "./multitrack";
 
 /** Las pistas de canciones propias que hay en el equipo. */
 const tracks = async (page: Page) =>
   Object.keys(await saved(page).catch(() => ({}))).filter((name) => name.startsWith("cancion-"));
-
-const card = (page: Page, title: string) =>
-  page.locator("section").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
 
 test("se carga una canción, se le pone la letra y se toca sin internet", async ({
   page,
@@ -29,7 +26,7 @@ test("se carga una canción, se le pone la letra y se toca sin internet", async 
   await expect(page.getByRole("textbox", { name: "De quién es" })).toHaveValue("Grupo de Prueba");
   const click = card(page, "Click");
   await expect(click).toContainText("120golpes por minuto");
-  await expect(card(page, "Tono")).toContainText("Dmayor");
+  await expect(card(page, "Tono de la grabación")).toContainText("Dmayor");
   const parts = card(page, "Partes").getByRole("listitem");
   await expect(parts).toHaveText([
     "Parte 14 compases",

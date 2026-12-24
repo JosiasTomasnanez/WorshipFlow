@@ -1,25 +1,6 @@
 import type { Page } from "@playwright/test";
-import { box, button, DOUBLE_TAP, expect, load, playing, test } from "./help";
+import { box, button, choose, DOUBLE_TAP, expect, load, own, playing, test } from "./help";
 import { heard, listen } from "./listen";
-import { multitrack } from "./multitrack";
-
-/** Elige una canción con ese nombre, y espera a que esté cargada. */
-async function choose(page: Page, name: string) {
-  const file = await multitrack();
-  await page
-    .getByLabel("Elegir archivos")
-    .setInputFiles({ ...file, name: `${name} - Grupo de Prueba - D - 120bpm.zip` });
-  await expect(page.getByRole("textbox", { name: "Nombre de la canción" })).toHaveValue(name, {
-    timeout: 60_000,
-  });
-}
-
-/** Carga una canción propia con ese nombre y vuelve al inicio. */
-async function own(page: Page, name: string) {
-  await page.goto("/#cargar");
-  await choose(page, name);
-  await page.goto("/#inicio");
-}
 
 /** Las filas del repertorio que se está armando. */
 const rows = (page: Page) => page.getByRole("list", { name: "Repertorio" }).getByRole("listitem");

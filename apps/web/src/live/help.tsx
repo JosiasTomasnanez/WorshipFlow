@@ -20,6 +20,10 @@ export const LIST_HELP: readonly Help[] = [
     known: "AutoLink y Cue Next Song",
   },
   {
+    name: "En otro tono, solo ese día",
+    does: "Al armar el repertorio, tocá la canción y después «Tono y tempo». Las demás veces sigue en el tono de siempre.",
+  },
+  {
     name: "Otra canción",
     does: "Si piden una que no estaba, se suma desde abajo de la lista. Queda justo después de la que suena, y guardada en el repertorio.",
   },
@@ -45,6 +49,10 @@ export const LIVE_HELP: readonly Help[] = [
     name: "Partes sin final",
     does: "Click, pad o los dos, en el lugar del orden que elijas: para hablar, orar o tocar libre. Suenan hasta que toques «Siguiente ya». Del click se sale en el compás que viene; del pad solo, la app cuenta antes para que entren todos juntos.",
     known: "Infinite Click",
+  },
+  {
+    name: "Tono y tempo",
+    does: "Se elige con la música en pausa. La app prepara las pistas de nuevo, y la próxima vez ya están listas. La batería y el click no cambian de tono. Si otra pista quedó en el de antes, en «Ajustar» elegí qué instrumento es.",
   },
   {
     name: "Tocar una parte",
