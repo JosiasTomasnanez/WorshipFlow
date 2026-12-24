@@ -1,5 +1,6 @@
 /** Un repertorio: qué canciones van en una fecha, en qué orden y cómo se pasa de una a otra. */
 import type { Endless } from "./endless";
+import type { Manner } from "./manner";
 
 /** Cómo se pasa a la que sigue. */
 export type Pass = "wait" | "go" | "join" | "blend";
@@ -29,6 +30,8 @@ interface Common {
 /** Una canción de la lista. */
 export interface Planned extends Common {
   song: string;
+  /** En qué tono y a qué tempo va esta vez. Sin esto, como siempre. */
+  manner?: Manner | undefined;
 }
 
 /** Un momento sin canción: el pad mientras alguien ora, o el click para una que se toca sin pistas. */

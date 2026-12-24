@@ -21,6 +21,10 @@ declare module "@libretracks/chordNotation" {
   export function isChord(word: string): boolean;
   /** Lo que puede ir entre acordes sin ser uno: `|`, `%`, `x2`. */
   export function isChordLineFiller(word: string): boolean;
+  /** Si en ese tono las teclas negras se escriben con bemoles. */
+  export function keyPrefersFlats(key: string): boolean;
+  /** Lo que no es un acorde vuelve igual. */
+  export function transposeChord(chord: string, semitones: number, flats: boolean): string;
 }
 
 declare module "@libretracks/chartImport" {

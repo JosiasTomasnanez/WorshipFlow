@@ -3,7 +3,7 @@ import type { Section, Song } from "../song/demo";
 import { SOUNDING } from "../song/endless";
 import { beats } from "../ui/time";
 import { Lyrics } from "./chart";
-import { type Coming, facts, manner } from "./lineup";
+import { arrival, type Coming, facts } from "./lineup";
 import type { View } from "./look";
 
 interface NextUpProps {
@@ -116,7 +116,7 @@ export function ComingPreview({ coming, notation, brief = false }: ComingPreview
       className={`flex min-h-0 flex-col not-first:border-t not-first:border-line ${brief ? "shrink-0" : "flex-1"}`}
     >
       <Heading name={title} kind={failed ? "careful" : first.kind}>
-        {manner(coming)}
+        {arrival(coming)}
       </Heading>
       <div className="space-y-1.5 px-4 pt-2.5 pb-1.5 leading-snug tall:px-6 desk:px-6 desk:pt-4 desk:text-lg">
         <p className="font-mono text-[0.9375rem] text-soft desk:text-base">

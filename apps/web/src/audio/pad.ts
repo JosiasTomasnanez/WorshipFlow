@@ -1,8 +1,6 @@
 import { STEREO } from "./deck";
 import type { Route } from "./protocol";
 
-const NOTES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-
 /** Notas sobre la fundamental, en semitonos, con su volumen. Sin tercera: sirve en mayor y menor. */
 const VOICES: readonly [semitones: number, level: number][] = [
   [-12, 0.5],
@@ -12,14 +10,6 @@ const VOICES: readonly [semitones: number, level: number][] = [
   [14, 0.22],
   [19, 0.25],
 ];
-
-/** "F#m" y "Gb" dan la misma nota: 6. Si no se sabe el tono, ninguna: podría chocar con la canción. */
-export function tonic(key: string): number | null {
-  const [, note, accidental] = /^([A-G])([#b]?)/.exec(key) ?? [];
-  if (!note) return null;
-  const shift = accidental === "#" ? 1 : accidental === "b" ? -1 : 0;
-  return ((NOTES[note] ?? 0) + shift + 12) % 12;
-}
 
 /**
  * Colchón de sonido en el tono de la canción.

@@ -1,8 +1,9 @@
 import { explain } from "../audio/explain";
 import { MediaError } from "../audio/media";
+import { NoRoom } from "../audio/room";
 import type { LeftOut } from "../song/recording";
 import type { Refused } from "./collect";
-import { NoRoom, NothingToPlay } from "./load-song";
+import { NothingToPlay } from "./load-song";
 
 /** Qué pasó con un archivo que no se pudo usar, y qué se puede hacer. */
 export const REFUSED: Record<Refused["problem"], string> = {

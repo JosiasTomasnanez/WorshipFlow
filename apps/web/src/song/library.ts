@@ -3,6 +3,7 @@ import { TEMPORARY } from "../audio/incoming";
 import { removeOthers } from "../audio/storage";
 import type { Outlines, Recording } from "./recording";
 import { read, Shelf } from "./store";
+import { VERSIONS } from "./versions";
 
 const FILES = "cancion-";
 export const trackFile = (id: string, track: number) => `${FILES}${id}-${track}.flac`;
@@ -27,6 +28,7 @@ export const saveSong = (recording: Recording) => library.put(recording);
 /** Primero de la lista y después los archivos: si se corta en el medio, quedan sueltos y se limpian. */
 export async function removeSong(id: string) {
   await library.remove(id, { dibujos: (all) => all.delete(id) });
+  await removeOthers(`${VERSIONS}${FILES}${id}-`, () => false);
   await removeOthers(`${FILES}${id}-`, () => false);
 }
 

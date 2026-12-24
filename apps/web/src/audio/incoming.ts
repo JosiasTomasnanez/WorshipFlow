@@ -1,5 +1,5 @@
 import type { OpenFile } from "./media-host";
-import { openFile, removeFile, storageError } from "./storage";
+import { openFile, removeFile, storageError, storedFile } from "./storage";
 
 /** Una pista para cargar: un archivo elegido, o el pedazo de un ZIP donde está. */
 export interface Incoming {
@@ -14,7 +14,7 @@ declare const FileReaderSync: new () => { readAsArrayBuffer(blob: Blob): ArrayBu
 /** Cada lectura le cuesta al navegador un viaje a otro proceso: conviene traer de a bastante. */
 const BLOCK = 1 << 20;
 
-/** Un archivo de la persona. No se copia entero a la memoria, porque puede ser enorme. */
+/** Un archivo que solo se lee. No se copia entero a la memoria, porque puede ser enorme. */
 class Chosen implements OpenFile {
   readonly #blob: Blob;
   readonly #size: number;
@@ -50,12 +50,16 @@ class Chosen implements OpenFile {
   }
 
   write(): number {
-    throw new Error("los archivos de la persona no se tocan");
+    throw new Error("este archivo no se toca");
   }
 
   flush() {}
   close() {}
 }
+
+/** Una pista guardada, solo para leerla. Se puede aunque esté sonando. */
+export const openShared = async (name: string): Promise<OpenFile> =>
+  new Chosen(await storedFile(name));
 
 /** El comienzo de un archivo comprimido: alcanza para saber qué es. */
 const HEAD = 1 << 18;

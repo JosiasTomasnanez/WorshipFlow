@@ -1,0 +1,64 @@
+import { Media } from "./media";
+
+/** Más hilos que estos se estorban entre ellos, esperando al disco. */
+const MOST = 4;
+
+/** Varios hilos que se reparten las pistas. Se prenden cuando hacen falta, y se apagan todos juntos. */
+export class Team {
+  readonly #signal: AbortSignal | undefined;
+  readonly #size: number;
+  readonly #media: Media[] = [];
+  readonly #leave = () => this.stop();
+  #stopped = false;
+
+  /** Con `aside` trabaja uno solo, sin apuro: hay una canción sonando. */
+  constructor(signal?: AbortSignal, aside = false) {
+    this.#signal = signal;
+    // Queda libre uno para la pantalla.
+    const cores = navigator.hardwareConcurrency || 2;
+    this.#size = aside ? 1 : Math.min(MOST, Math.max(1, cores - 1));
+    signal?.addEventListener("abort", this.#leave, { once: true });
+  }
+
+  async #member(index: number): Promise<Media> {
+    this.#signal?.throwIfAborted();
+    const media = this.#media[index] ?? (await Media.start());
+    if (this.#stopped) {
+      // Se canceló mientras se prendía.
+      media.stop();
+      this.#signal?.throwIfAborted();
+      throw new Error("el trabajo se frenó");
+    }
+    this.#media[index] = media;
+    return media;
+  }
+
+  async run<T>(work: (media: Media) => Promise<T>): Promise<T> {
+    return work(await this.#member(0));
+  }
+
+  /** Reparte las tareas. Con el primer error que no tiene arreglo, frena a todos. */
+  async each<T>(tasks: readonly T[], work: (media: Media, task: T) => Promise<void>) {
+    const waiting = [...tasks];
+    const help = async (_: unknown, index: number) => {
+      const media = await this.#member(index);
+      // A un hilo frenado no se le puede pedir nada más: no contesta nunca.
+      while (!this.#stopped && waiting.length > 0) await work(media, waiting.shift() as T);
+    };
+    try {
+      await Promise.all(Array.from({ length: Math.min(tasks.length, this.#size) }, help));
+      this.#signal?.throwIfAborted();
+    } catch (error) {
+      this.stop();
+      // Los hilos frenados también fallan: lo que importa es que se lo pidieron.
+      this.#signal?.throwIfAborted();
+      throw error;
+    }
+  }
+
+  stop() {
+    this.#stopped = true;
+    this.#signal?.removeEventListener("abort", this.#leave);
+    for (const media of this.#media.splice(0)) media.stop();
+  }
+}

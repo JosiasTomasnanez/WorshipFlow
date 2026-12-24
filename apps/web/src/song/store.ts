@@ -93,6 +93,9 @@ export class Shelf<T extends { id: string }> {
   #latest: readonly T[] | null = null;
   /** Cuántas veces se escribió: con dos cambios a la vez, no se sabe cómo quedó la lista. */
   #writes = 0;
+  /** El último cambio que se pidió. El que sigue lo espera. */
+  #last: Promise<unknown> = Promise.resolve();
+  readonly #watchers: (() => void)[] = [];
 
   constructor(store: Store, sorted: (all: readonly T[]) => readonly T[]) {
     this.#store = store;
@@ -113,6 +116,21 @@ export class Shelf<T extends { id: string }> {
 
   async find(id: string): Promise<T | null> {
     return (await read<T | undefined>(this.#store, (all) => all.get(id))) ?? null;
+  }
+
+  /** Se entera de cada cosa que se guarde o se borre. */
+  watch(watcher: () => void) {
+    this.#watchers.push(watcher);
+  }
+
+  /** Cambia el que esté guardado en ese momento. Así, lo que se tocó en otro lado mientras tanto no se pierde. */
+  change(id: string, change: (now: T) => T): Promise<void> {
+    const next = this.#last.then(async () => {
+      const now = await this.find(id);
+      if (now) await this.put(change(now));
+    });
+    this.#last = next.catch(() => {});
+    return next;
   }
 
   /** Uno nuevo, o el mismo cambiado. `also` es lo que hay que guardar con él, en otro lado. */
@@ -146,5 +164,6 @@ export class Shelf<T extends { id: string }> {
     this.#latest = null;
     await write({ [this.#store]: change, ...also });
     this.#latest = before && turn === this.#writes ? this.#sorted(after(before)) : null;
+    for (const watcher of this.#watchers) watcher();
   }
 }

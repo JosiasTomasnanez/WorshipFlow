@@ -1,6 +1,8 @@
 import type { Incoming } from "../audio/incoming";
-import { Media, MediaError } from "../audio/media";
+import { type Media, MediaError } from "../audio/media";
+import { checkRoom } from "../audio/room";
 import { keepFiles, removeFile } from "../audio/storage";
+import { Team } from "../audio/team";
 import type { Heard } from "../song/heard";
 import { addSong, LOADING, sweep, trackFile } from "../song/library";
 import { bandOf, type LeftOut, pack, type Recording, type Track } from "../song/recording";
@@ -27,16 +29,6 @@ export interface LoadProgress {
 /** No quedó ninguna pista que sirva. */
 export class NothingToPlay extends Error {}
 
-/** Falta lugar, y se supo antes de empezar. Son megas. */
-export class NoRoom extends Error {
-  readonly needed: number;
-
-  constructor(needed: number) {
-    super(`hacen falta ${needed} MB`);
-    this.needed = needed;
-  }
-}
-
 interface LoadOptions {
   onProgress?(progress: LoadProgress): void;
   signal?: AbortSignal;
@@ -51,8 +43,9 @@ const reasonOf = ({ message, problem }: MediaError): LeftOut["reason"] => {
 };
 /** Con esto no se puede seguir con ninguna pista. */
 const STOPPERS = new Set<unknown>(["full", "blocked", "busy"]);
-/** Entre lo que ocupa una canción sin comprimir y lo que ocupa guardada, por lo bajo. */
+/** Entre lo que ocupa una canción sin comprimir y lo que ocupa guardada: por lo bajo, y casi siempre. */
 const SMALLEST = 0.2;
+const USUAL = 0.5;
 
 const GUIDES = new Set(["click", "guide"]);
 
@@ -86,7 +79,7 @@ async function load(bundle: Bundle, { onProgress, signal }: LoadOptions): Promis
     const { rate, bytes } = await team.run((media) => measure(media, bundle.tracks));
     // Las que vienen comprimidas se abren de a una, en un archivo aparte.
     const largest = Math.max(...bundle.tracks.map(({ source }) => source.unpacked ?? 0));
-    await checkRoom(bytes, largest);
+    await checkRoom(bytes * SMALLEST + largest, bytes * USUAL + largest);
 
     const sums = { band: new Sum(), harmony: new Sum(), click: new Sum(), guide: new Sum() };
     let together = false;
@@ -196,61 +189,6 @@ class Sum {
   }
 }
 
-/** Los hilos que leen las pistas. Se prenden a medida que hacen falta. */
-class Team {
-  readonly #signal: AbortSignal | undefined;
-  readonly #media: Media[] = [];
-  readonly #leave = () => this.stop();
-  #stopped = false;
-
-  constructor(signal: AbortSignal | undefined) {
-    this.#signal = signal;
-    signal?.addEventListener("abort", this.#leave, { once: true });
-  }
-
-  async #member(index: number): Promise<Media> {
-    const media = this.#media[index] ?? (await Media.start());
-    if (this.#stopped) {
-      // Se canceló mientras se prendía.
-      media.stop();
-      this.#signal?.throwIfAborted();
-      throw new Error("la carga se frenó");
-    }
-    this.#media[index] = media;
-    return media;
-  }
-
-  async run<T>(work: (media: Media) => Promise<T>): Promise<T> {
-    return work(await this.#member(0));
-  }
-
-  /** Reparte las tareas. Con el primer error que no tiene arreglo, frena a todos. */
-  async each(tasks: readonly number[], work: (media: Media, task: number) => Promise<void>) {
-    const waiting = [...tasks];
-    // Queda libre uno para la pantalla.
-    const cores = navigator.hardwareConcurrency || 2;
-    const size = Math.min(tasks.length, Math.max(1, cores - 1), 4);
-    const help = async (_: unknown, index: number) => {
-      const media = await this.#member(index);
-      // A un hilo frenado no se le puede pedir nada más: no contesta nunca.
-      while (!this.#stopped && waiting.length > 0) await work(media, waiting.shift() as number);
-    };
-    try {
-      await Promise.all(Array.from({ length: size }, help));
-      this.#signal?.throwIfAborted();
-    } catch (error) {
-      this.stop();
-      throw error;
-    }
-  }
-
-  stop() {
-    this.#stopped = true;
-    this.#signal?.removeEventListener("abort", this.#leave);
-    for (const media of this.#media.splice(0)) media.stop();
-  }
-}
-
 /** Las más pesadas primero: así ningún hilo se queda solo al final con la más larga. */
 const bySize = (tracks: readonly Loose[]) =>
   tracks
@@ -302,13 +240,4 @@ async function measure(media: Media, tracks: readonly Loose[]) {
     return { rate: info?.rate === 48_000 ? 48_000 : RATES[0], bytes: 0 };
   }
   return { rate, bytes: seconds * rate * 4 };
-}
-
-/** Es mejor saberlo ahora que después de esperar unos minutos. `bytes` es lo que ocupa sin comprimir. */
-async function checkRoom(bytes: number, aside: number) {
-  const { quota, usage } = (await navigator.storage.estimate?.().catch(() => null)) ?? {};
-  if (quota === undefined || usage === undefined) return;
-  if (quota - usage < bytes * SMALLEST + aside) {
-    throw new NoRoom(Math.ceil((bytes * 0.5 + aside) / 1e6));
-  }
 }

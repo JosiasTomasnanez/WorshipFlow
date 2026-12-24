@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { demoSong, type Song } from "../song/demo";
 import { momentSong } from "../song/moment";
 import type { Moment } from "../song/setlist";
-import { comingIn, facts, type Lineup, manner, type Row } from "./lineup";
+import { arrival, comingIn, facts, type Lineup, type Row } from "./lineup";
 
 const song = demoSong("short");
 const moment: Moment = { what: "both", key: "G", tempo: 72, beatsPerBar: 4, beatUnit: 4 };
@@ -34,7 +34,7 @@ describe("lo que viene en el repertorio", () => {
   it("dice cómo se va a pasar", () => {
     const said = (news: object) => {
       const coming = comingIn(lineup, ahead(1, news));
-      return coming && manner(coming);
+      return coming && arrival(coming);
     };
     expect(said({})).toBe("Después");
     expect(said({ pass: "go" })).toBe("Sigue sola");

@@ -36,16 +36,24 @@ while (pending.length > 0) {
   }
 }
 
-/** Entre varias a elección se toma MIT, que es la más corta. Los avisos van siempre. */
+const licensesIn = (folder, recursive) =>
+  readdirSync(folder, { withFileTypes: true, recursive })
+    .filter((entry) => entry.isFile() && /^(licen[sc]e|copying|notice)/i.test(entry.name))
+    .map(({ name, parentPath }) => path.join(parentPath, name));
+
+/**
+ * Entre varias a elección se toma MIT, que es la más corta. Los avisos van siempre, y también las licencias de
+ * lo que trae copiado adentro, que puede ser de otras personas.
+ */
 function textOf({ name, license, authors, manifest_path }) {
   const folder = path.dirname(manifest_path);
-  const files = readdirSync(folder, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && /^(licen[sc]e|copying|notice)/i.test(entry.name))
-    .map(({ name }) => name);
-  const mit = files.filter((file) => /mit/i.test(file));
+  const files = licensesIn(folder, false);
+  const mit = files.filter((file) => /mit/i.test(path.basename(file)));
   const chosen = license.includes("MIT") && mit.length > 0 ? mit : files;
+  const inside = licensesIn(folder, true).filter((file) => !files.includes(file));
   if (chosen.length > 0) {
-    return chosen.map((file) => readFileSync(path.join(folder, file), "utf8").trim()).join("\n\n");
+    const texts = [...chosen, ...inside].map((file) => readFileSync(file, "utf8").trim());
+    return [...new Set(texts)].join("\n\n");
   }
   if (!license.includes("MIT")) throw new Error(`${name} no trae su licencia (${license})`);
   return `Copyright (c) ${authors.join(", ") || `The ${name} developers`}\n\n${MIT}`;

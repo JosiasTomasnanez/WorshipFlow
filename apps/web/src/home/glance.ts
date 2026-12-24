@@ -1,6 +1,7 @@
 /** Lo que se ve de cada canción en la lista. */
 import type { SectionKind } from "../song/demo";
 import { mainTempo, pulse } from "../song/grid";
+import { AS_RECORDED, type Facts, factsIn, type Manner } from "../song/manner";
 import { NO_TEMPO, type Recording, spanOf, startOf, WAVE } from "../song/recording";
 import { isUnnamed } from "../song/suggest";
 
@@ -14,18 +15,18 @@ export interface Played {
 /** Una que no termina ocupa siempre lo mismo, y no tiene nada grabado para dibujar. */
 const ENDLESS = { kind: "endless", bars: 2, wave: [], seconds: 0 } as const;
 
-export interface Glance {
-  key: string;
-  tempo: number;
-  /** Lo que dura, con las partes en el orden que armaron. */
-  seconds: number;
+/** El tono, el tempo y lo que dura, como la tocan siempre y con las partes en el orden que armaron. */
+export interface Glance extends Facts {
+  /** Lo mismo, pero como se grabó. */
+  recorded: Facts;
+  manner: Manner;
   parts: readonly Played[];
   /** Lo que conviene mirar antes de tocarla. */
   unready: string | null;
 }
 
 export function glance(recording: Recording): Glance {
-  const { key, tempo, tempoSource, parts, order, wave } = recording;
+  const { key, tempo, tempoSource, parts, order, wave, manner = AS_RECORDED } = recording;
   const all = parts.map(({ kind }, part) => {
     const [from, to] = spanOf(recording, part);
     return {
@@ -38,10 +39,14 @@ export function glance(recording: Recording): Glance {
   const played = order
     ? order.flatMap((item) => (typeof item === "number" ? (all[item] ?? []) : ENDLESS))
     : all;
-  return {
+  const recorded = {
     key,
-    tempo: Math.round(pulse(mainTempo(tempo) ?? NO_TEMPO)),
+    tempo: pulse(mainTempo(tempo) ?? NO_TEMPO),
     seconds: played.reduce((sum, { seconds }) => sum + seconds, 0),
+  };
+  return {
+    ...factsIn(recorded, manner),
+    ...{ recorded, manner },
     parts: played,
     unready:
       tempoSource === "guess"

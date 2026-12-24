@@ -1,8 +1,8 @@
 import { Infinity as Endless } from "lucide-react";
-import { tonic } from "../audio/pad";
 import type { Notation } from "../song/chords";
 import type { Section, Song } from "../song/demo";
 import { padded, SOUNDING, type Endless as What } from "../song/endless";
+import { tonic } from "../song/key";
 import type { Coming } from "./lineup";
 import type { View } from "./look";
 import { ComingPreview, Preview } from "./next-up";

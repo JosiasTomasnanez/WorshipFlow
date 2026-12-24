@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
-import { tonic } from "../audio/pad";
 import { type Notation, spell } from "../song/chords";
 import { lasting, type Song } from "../song/demo";
+import { tonic } from "../song/key";
 import { Button } from "../ui/button";
 import { Segments } from "../ui/segments";
 import { Sheet } from "../ui/sheet";

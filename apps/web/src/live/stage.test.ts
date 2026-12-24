@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Deck, LEFT, RIGHT, STEREO } from "../audio/deck";
-import { type Pad, tonic } from "../audio/pad";
+import type { Pad } from "../audio/pad";
 import type { Status } from "../audio/protocol";
 import { arrange, type Item, recorded } from "../song/arrangement";
 import { demoSong } from "../song/demo";
+import { tonic } from "../song/key";
 import { PLAIN } from "./click";
 import { type Channel, change, freshMix, setClickApart } from "./mix";
 import { NO_PAD, type PadPlan } from "./pad-plan";

@@ -1,4 +1,4 @@
-//! Cargar una canción nueva.
+//! Cargar una canción nueva, y rehacerla en otro tono o a otro tempo.
 //!
 //! Los pedidos y las respuestas van como JSON, porque son pocos y con muchos datos distintos. El audio
 //! va aparte, en listas de números.
@@ -7,9 +7,10 @@ use std::cell::RefCell;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use wf_decode::{DecodeError, StemReader};
+use wf_decode::{DecodeError, Source, StemReader};
 use wf_intake::listen::{self, ClickAnalysis, GuideAnalysis, KeyAnalysis};
-use wf_intake::{keep, names, piece, small, Refused, FOR_GUIDES, FOR_MUSIC};
+use wf_intake::{keep, names, piece, small, FOR_GUIDES, FOR_MUSIC};
+use wf_stretch::{change, Cut, Has, Manner};
 
 use crate::File;
 
@@ -45,6 +46,19 @@ enum Request {
     /// que da notas en la 3. Las que no estén van vacías. `rate` es la frecuencia de la canción. Con
     /// `together` el click y la voz vienen juntos, en la 0.
     Listen { rate: u32, together: bool },
+    /// Dónde cortar los archivos, que son los que marcan el ritmo, para que vayan a otra velocidad.
+    Cuts { files: u32, speed: f64 },
+    /// Rehace el archivo 0 en otro tono y a otra velocidad, y lo guarda en el 1.
+    Change { semitones: f32, speed: f64, has: Recorded },
+}
+
+/// Qué hay grabado. El ritmo va con sus cortes: el cuadro nuevo, el de la grabación y el fundido.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum Recorded {
+    Notes,
+    Voices,
+    Rhythm(Vec<(u64, u64, u32)>),
 }
 
 #[derive(Serialize)]
@@ -63,6 +77,7 @@ enum Reply {
     /// Lo que se pidió quedó en su lista.
     Ready {},
     Listen(Box<Heard>),
+    Cuts(Vec<(u64, u64, u32)>),
     /// El archivo no sirve, o no se pudo leer o guardar.
     Problem(&'static str),
 }
@@ -122,6 +137,7 @@ fn answer(request: Request, lists: [Vec<f32>; LISTS]) -> Result<Reply, &'static 
     let smaller = |guides| if guides { FOR_GUIDES } else { FOR_MUSIC };
     let file = || Arc::new(File(0));
     let calculated = |second| LISTS_OF_NUMBERS.with_borrow_mut(|lists| lists[1] = second);
+    let mut told = |part| unsafe { progress(part) };
     Ok(match request {
         Request::Families { files, song } => {
             let files: Vec<&str> = files.iter().map(String::as_str).collect();
@@ -132,11 +148,10 @@ fn answer(request: Request, lists: [Vec<f32>; LISTS]) -> Result<Reply, &'static 
             Reply::Probe { rate: info.sample_rate, frames: info.frames }
         }
         Request::Keep { rate, guides } => {
-            let mut told = |part| unsafe { progress(part) };
             let kept = keep(file(), &mut File(1), rate, smaller(guides), &mut told);
             let kept = kept.map_err(|refused| match refused {
-                Refused::Read(error) => reading(error),
-                Refused::Write(_) => "unwritable",
+                wf_intake::Refused::Read(error) => reading(error),
+                wf_intake::Refused::Write(_) => "unwritable",
             })?;
             LISTS_OF_NUMBERS.set([kept.outline, kept.small, Vec::new(), Vec::new()]);
             Reply::Keep { frames: kept.frames, damaged: kept.damaged, peak: kept.peak }
@@ -163,6 +178,32 @@ fn answer(request: Request, lists: [Vec<f32>; LISTS]) -> Result<Reply, &'static 
                 tempo: (!band.is_empty()).then(|| listen::tempo(&band, slow)),
                 key: (!harmony.is_empty()).then(|| listen::key(&harmony, slow)),
             }))
+        }
+        Request::Cuts { files, speed } => {
+            let files = (0..files).map(|n| Arc::new(File(n)) as Arc<dyn Source>).collect();
+            let cuts = wf_stretch::listen(files, speed, &mut told);
+            Reply::Cuts(cuts.iter().map(|cut| (cut.at, cut.from, cut.fade)).collect())
+        }
+        Request::Change { semitones, speed, has } => {
+            let cuts: Vec<Cut> = match &has {
+                Recorded::Rhythm(cuts) => {
+                    cuts.iter().map(|&(at, from, fade)| Cut { at, from, fade }).collect()
+                }
+                _ => Vec::new(),
+            };
+            let has = match has {
+                Recorded::Notes => Has::Notes,
+                Recorded::Voices => Has::Voices,
+                Recorded::Rhythm(_) => Has::Rhythm(&cuts),
+            };
+            let manner = Manner { semitones, speed };
+            change(file(), &mut File(1), manner, has, &mut told).map_err(
+                |refused| match refused {
+                    wf_stretch::Refused::Read(error) => reading(error),
+                    wf_stretch::Refused::Write(_) => "unwritable",
+                },
+            )?;
+            Reply::Ready {}
         }
     })
 }

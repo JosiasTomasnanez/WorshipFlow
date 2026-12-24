@@ -4,7 +4,7 @@ import type { Notation } from "../song/chords";
 import { Button } from "../ui/button";
 import { Sheet } from "../ui/sheet";
 import { TouchButton } from "../ui/touch-button";
-import { type Coming, facts, HOOKED, type Lineup, manner } from "./lineup";
+import { arrival, type Coming, facts, HOOKED, type Lineup } from "./lineup";
 import type { Program } from "./program";
 
 interface ListSheetProps {
@@ -71,7 +71,7 @@ export function ListSheet(props: ListSheetProps) {
                         {here ? (
                           <Mark>{sounding ? "Suena" : "Ahora"}</Mark>
                         ) : (
-                          after && coming && <Mark tone>{manner(coming)}</Mark>
+                          after && coming && <Mark tone>{arrival(coming)}</Mark>
                         )}
                       </span>
                       <span

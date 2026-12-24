@@ -48,7 +48,13 @@ export class StemError extends Error {
   }
 }
 
-/** Lo que se le puede pedir al cargar una canción, y lo que contesta. */
+/** Un corte entre dos golpes: el cuadro nuevo, de qué cuadro de la grabación sale, y lo que dura la unión. */
+export type StretchCut = readonly [at: number, from: number, fade: number];
+
+/** Qué hay grabado, para cambiarlo sin que se note. El ritmo va con sus cortes. */
+export type Recorded = "notes" | "voices" | { rhythm: readonly StretchCut[] };
+
+/** Lo que se le puede pedir al cargar una canción o al rehacerla, y lo que contesta. */
 interface Intake {
   families: { ask: { files: readonly string[]; song: string | null }; reply: (string | null)[] };
   probe: { ask: object; reply: { rate: number; frames: number | null } };
@@ -59,6 +65,8 @@ interface Intake {
   small: { ask: { guides: boolean }; reply: null };
   piece: { ask: { from: number; frames: number }; reply: null };
   listen: { ask: { rate: number; together: boolean }; reply: Heard };
+  cuts: { ask: { files: number; speed: number }; reply: readonly StretchCut[] };
+  change: { ask: { semitones: number; speed: number; has: Recorded }; reply: null };
 }
 
 export class IntakeError extends Error {

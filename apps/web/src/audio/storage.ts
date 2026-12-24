@@ -96,11 +96,26 @@ export async function openFile(name: string, create: boolean): Promise<OpenFile>
 /** Le pide al navegador que no borre las pistas cuando falte lugar. Si no quiere, se sigue igual. */
 export const keepFiles = () => navigator.storage.persist().catch(() => false);
 
+/** Para leerlo sin adueñárselo: sirve aunque otro lo tenga abierto, como la canción que está sonando. */
+export async function storedFile(name: string): Promise<File> {
+  try {
+    return await (await (await folder()).getFileHandle(name)).getFile();
+  } catch (error) {
+    throw storageError(error);
+  }
+}
+
+/** Cuánto ocupa. Si no está, nada. */
+export const sizeOf = (name: string): Promise<number> =>
+  storedFile(name).then(
+    ({ size }) => size,
+    () => 0,
+  );
+
 /** La marca de FLAC se escribe recién al terminar: sin ella, el archivo quedó a medio hacer. */
 export async function isComplete(name: string): Promise<boolean> {
   try {
-    const handle = await (await folder()).getFileHandle(name);
-    return (await (await handle.getFile()).slice(0, 4).text()) === "fLaC";
+    return (await (await storedFile(name)).slice(0, 4).text()) === "fLaC";
   } catch {
     return false;
   }

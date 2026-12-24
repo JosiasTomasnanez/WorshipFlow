@@ -1,31 +1,42 @@
-import { tonic } from "../audio/pad";
 import { type Notation, spell } from "../song/chords";
-
-/** Como se los nombra en la iglesia, desde Do. */
-export const NOTES = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+import { isMinor, keysOf, tonic } from "../song/key";
 
 interface NoteGridProps {
   label: string;
   /** El tono elegido, o vacío. */
   value: string;
-  /** Lo que se le suma a cada nota: `m` si son tonos menores. */
-  mode?: string;
+  /** Si los que se ofrecen son menores. */
+  minor?: boolean;
+  /** Uno que conviene reconocer entre los doce, y cómo se llama. */
+  mark?: { key: string; name: string };
   notation: Notation;
   onChoose: (key: string) => void;
 }
 
 /** Los doce tonos, para elegir uno. */
-export const NoteGrid = ({ label, value, mode = "", notation, onChoose }: NoteGridProps) => (
+export const NoteGrid = ({
+  label,
+  value,
+  minor = false,
+  mark,
+  notation,
+  onChoose,
+}: NoteGridProps) => (
   <fieldset aria-label={label} className="grid grid-cols-4 gap-2 sm:grid-cols-3 flat:grid-cols-6">
-    {NOTES.map((note, index) => (
+    {keysOf(minor).map((key, note) => (
       <button
-        key={note}
+        key={key}
         type="button"
-        aria-pressed={tonic(value) === index}
-        onClick={() => onChoose(note + mode)}
-        className="key min-h-14 rounded-xl text-xl leading-none font-semibold tracking-tight aria-pressed:key-lit"
+        aria-pressed={isMinor(value) === minor && tonic(value) === note}
+        onClick={() => onChoose(key)}
+        className="group key flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-xl leading-none font-semibold tracking-tight aria-pressed:key-lit"
       >
-        {spell(note + mode, notation)}
+        {spell(key, notation)}
+        {mark && tonic(mark.key) === note && (
+          <span className="text-[0.6875rem] leading-none font-medium tracking-normal text-soft group-aria-pressed:text-inherit">
+            {mark.name}
+          </span>
+        )}
       </button>
     ))}
   </fieldset>

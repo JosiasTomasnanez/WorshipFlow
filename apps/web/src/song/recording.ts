@@ -11,6 +11,7 @@ import {
   type Tempo,
   trim,
 } from "./grid";
+import type { Manner } from "./manner";
 import { calledBy, partsByEar, partsByVoice, type Spoken } from "./suggest";
 
 /** Una pista guardada en el equipo. */
@@ -86,6 +87,8 @@ export interface Recording extends Span {
   wave: readonly number[];
   /** Lo que dice la voz guía. */
   spoken: readonly Spoken[];
+  /** En qué tono y a qué tempo la tocan siempre. Sin esto, como se grabó. */
+  manner?: Manner | undefined;
 }
 
 /** Pedacitos por compás del dibujo. */
@@ -167,7 +170,7 @@ export function toSong(recording: Recording): Song {
     title: recording.title,
     credits: recording.credits,
     key: recording.key,
-    tempo: Math.round(pulse(main) * 10) / 10,
+    tempo: pulse(main),
     beatsPerBar: main.beatsPerBar,
     beatUnit: main.beatUnit,
     stems: playing(recording).map(({ id, name, kind }) => ({ id, name, kind })),

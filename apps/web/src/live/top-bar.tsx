@@ -106,7 +106,7 @@ export function TopBar(props: TopBarProps) {
           {pulse && (
             <>
               <span className="desk:rounded-md desk:px-2 desk:py-1.5 desk:inset-ring desk:inset-ring-line">
-                {song.tempo.toLocaleString("es")}
+                {song.tempo.toLocaleString("es", { maximumFractionDigits: 1 })}
                 <span className="hidden @min-[16rem]:inline"> bpm</span>
               </span>
               <span className="hidden desk:inline desk:rounded-md desk:px-2 desk:py-1.5 desk:inset-ring desk:inset-ring-line">

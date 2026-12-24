@@ -1,8 +1,9 @@
 import type { Deck } from "../audio/deck";
-import { type Pad, tonic } from "../audio/pad";
+import type { Pad } from "../audio/pad";
 import type { Status } from "../audio/protocol";
 import type { Section, Song } from "../song/demo";
 import { padded } from "../song/endless";
+import { tonic } from "../song/key";
 import { DOUBLE_TAP } from "../ui/press";
 import { type Click, PLAIN, sameMarking } from "./click";
 import { type Intent, look, QUIET, sectionAt, type View } from "./look";

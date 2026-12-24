@@ -33,7 +33,7 @@ import { shareText } from "../ui/share";
 import { Sheet } from "../ui/sheet";
 import { minutes } from "../ui/time";
 import { useReorder } from "../ui/use-reorder";
-import { everySong, lastingAll, songCount } from "./about";
+import { aboutEntry, everySong, lastingAll, songCount } from "./about";
 import { EntryRow } from "./entry-row";
 import { EntrySheet } from "./entry-sheet";
 import { MomentSheet } from "./moment-sheet";
@@ -73,7 +73,7 @@ function Edit({ loaded, songs }: { loaded: Setlist; songs: readonly Recording[] 
   const [now] = useState(() => new Date());
   const every = useMemo(() => everySong(songs), [songs]);
   const { id, name, date, entries } = setlist;
-  const aboutOf = (entry: Entry) => ("song" in entry ? every.get(entry.song) : undefined);
+  const aboutOf = (entry: Entry) => aboutEntry(entry, every);
   const change = (entries: readonly Entry[]) => edit((now) => ({ ...now, entries }));
   const move = (from: number, to: number) =>
     edit((now) => ({ ...now, entries: moved(now.entries, from, to) }));

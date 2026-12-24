@@ -7,7 +7,7 @@ import { type FitOptions, useFit } from "../ui/use-fit";
 import { useProgress } from "../ui/use-progress";
 import { Wave } from "../ui/wave";
 import { foreseeLyrics } from "./foresee";
-import { type Coming, facts, manner } from "./lineup";
+import { arrival, type Coming, facts } from "./lineup";
 import { progress, type View } from "./look";
 
 interface ChartProps {
@@ -92,7 +92,7 @@ function ahead({ song, view, coming, notation }: PeekProps) {
   if (!coming) return { tone: "ending", when: "Después", name: "termina", first: "" };
   return {
     tone: coming.failed ? "careful" : coming.song.sections[0]?.kind,
-    when: manner(coming),
+    when: arrival(coming),
     name: coming.title,
     first: facts(coming, notation),
   };

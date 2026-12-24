@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { type Notation, spell } from "../song/chords";
+import { isMinor } from "../song/key";
 import type { Recording } from "../song/recording";
 import { Button } from "../ui/button";
 import { NoteGrid } from "../ui/note-grid";
@@ -7,8 +8,6 @@ import { Segments } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
 import { Card, Hint, SMALL } from "./card";
 import type { Edit } from "./use-recording";
-
-const isMinor = (key: string) => /^[A-G][#b]?m/.test(key);
 
 interface KeyCardProps {
   recording: Recording;
@@ -68,7 +67,7 @@ interface KeySheetProps {
 }
 
 function KeySheet({ value, notation, onChoose, onClose }: KeySheetProps) {
-  const [mode, setMode] = useState<"" | "m">(isMinor(value) ? "m" : "");
+  const [minor, setMinor] = useState(isMinor(value));
   return (
     <Sheet title="Tono de la canción" onClose={onClose}>
       {(close) => (
@@ -76,16 +75,16 @@ function KeySheet({ value, notation, onChoose, onClose }: KeySheetProps) {
           <Segments
             label="Mayor o menor"
             options={[
-              { value: "", name: "Mayor" },
-              { value: "m", name: "Menor" },
+              { value: "major", name: "Mayor" },
+              { value: "minor", name: "Menor" },
             ]}
-            value={mode}
-            onChange={setMode}
+            value={minor ? "minor" : "major"}
+            onChange={(mode) => setMinor(mode === "minor")}
           />
           <NoteGrid
             label="Tono"
-            value={isMinor(value) === (mode === "m") ? value : ""}
-            mode={mode}
+            value={value}
+            minor={minor}
             notation={notation}
             onChoose={(key) => {
               onChoose(key);

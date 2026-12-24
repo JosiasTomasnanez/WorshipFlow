@@ -1,7 +1,6 @@
-import { tonic } from "../audio/pad";
 import { type Notation, spell } from "../song/chords";
 import type { Song } from "../song/demo";
-import { NOTES } from "../ui/note-grid";
+import { keysOf, tonic } from "../song/key";
 import { TouchButton } from "../ui/touch-button";
 import { Free } from "./controls";
 import type { View } from "./look";
@@ -32,7 +31,7 @@ export function Pads({ song, view, stage, notation, mix, onMix }: PadsProps) {
         className="col-span-2 min-h-13 flat:col-span-1 flat:min-h-11 flat:text-[0.9375rem]! tight:min-h-11 tall:hidden desk:hidden"
       />
       <div className="grid min-h-0 min-w-0 auto-rows-fr grid-cols-3 gap-2 half:grid-cols-6 flat:grid-cols-6 flat:gap-1.5 tight:gap-1.5 desk:grid-cols-6 desk:gap-3">
-        {NOTES.map((name, note) => {
+        {keysOf(false).map((name, note) => {
           const on = view.pad === note;
           return (
             <TouchButton

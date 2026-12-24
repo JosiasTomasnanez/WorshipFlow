@@ -61,7 +61,7 @@ export const HOOKED: Record<Pass, string> = {
   blend: "Fundido",
 };
 
-export function manner({ pass, hurrying, failed }: Pick<Coming, "pass" | "hurrying" | "failed">) {
+export function arrival({ pass, hurrying, failed }: Pick<Coming, "pass" | "hurrying" | "failed">) {
   if (hurrying) return "Ya viene";
   if (failed) return "No se pudo preparar";
   return pass === "wait" ? "Después" : HOOKED[pass];

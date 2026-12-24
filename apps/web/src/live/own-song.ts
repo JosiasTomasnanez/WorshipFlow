@@ -1,9 +1,10 @@
 import { Explained } from "../audio/explain";
 import { MediaError } from "../audio/media";
-import { Player } from "../audio/player";
-import { keepFiles } from "../audio/storage";
-import { saveSong } from "../song/library";
-import { arrangementOf, playing, type Recording, rearranged, toSong } from "../song/recording";
+import { library } from "../song/library";
+import { AS_RECORDED, inManner, type Manner } from "../song/manner";
+import { arrangementOf, type Recording, rearranged, toSong } from "../song/recording";
+import { tracksOf } from "../song/tracks";
+import { loadTracks } from "./load-tracks";
 import type { LoadDeck } from "./opened";
 import type { Playable } from "./playable";
 
@@ -11,16 +12,18 @@ import type { Playable } from "./playable";
 const LOST = new Set(["damaged", "unreadable", "unsupported", "missing"]);
 
 /** Abre las pistas de una canción cargada. Si alguna no se puede leer, las demás suenan igual. */
-export const openTracks =
-  (recording: Pick<Recording, "tracks">): LoadDeck =>
-  async (context, { timeline }) => {
-    void keepFiles();
-    const files = playing(recording).map(({ file }) => file);
-    if (files.length === 0) {
+export function openTracks(
+  recording: Pick<Recording, "tracks">,
+  manner: Manner = AS_RECORDED,
+): LoadDeck {
+  const tracks = tracksOf(recording);
+  const load = loadTracks(tracks, manner);
+  return async (...how) => {
+    if (tracks.stems.length === 0) {
       throw new Explained("Están todas las pistas apagadas. Prendé alguna en «Ajustar».");
     }
     try {
-      return await Player.open({ context, timeline, files, anyway: true });
+      return await load(...how);
     } catch (error) {
       if (error instanceof MediaError && LOST.has(error.problem)) {
         throw new Explained(
@@ -30,22 +33,28 @@ export const openTracks =
       throw error;
     }
   };
+}
 
 /** Una canción cargada por ustedes, lista para tocar. */
-export function ownSong(recording: Recording): Playable {
-  let latest = recording;
+export function ownSong(
+  recording: Recording,
+  manner: Manner = recording.manner ?? AS_RECORDED,
+): Playable {
+  const { id } = recording;
+  const recorded = toSong(recording);
   return {
-    song: toSong(recording),
+    ...{ recorded, manner },
+    song: inManner(recorded, manner),
     saved: arrangementOf(recording),
-    save(arrangement) {
-      latest = rearranged(latest, arrangement);
-      return saveSong(latest).then(
-        () => true,
-        () => false,
-      );
-    },
-    load: openTracks(recording),
+    save: (arrangement) =>
+      library
+        .change(id, (now) => rearranged(now, arrangement))
+        .then(
+          () => true,
+          () => false,
+        ),
+    load: openTracks(recording, manner),
     remedy: "Para recuperarla, volvé a cargar la canción.",
-    adjust: `#ajustar/${recording.id}`,
+    adjust: `#ajustar/${id}`,
   };
 }

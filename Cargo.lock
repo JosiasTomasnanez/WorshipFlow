@@ -664,6 +664,7 @@ dependencies = [
  "wf-encode",
  "wf-feeder",
  "wf-intake",
+ "wf-stretch",
 ]
 
 [[package]]

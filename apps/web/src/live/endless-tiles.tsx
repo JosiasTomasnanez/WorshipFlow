@@ -1,7 +1,7 @@
 import { Infinity as Picture } from "lucide-react";
-import { tonic } from "../audio/pad";
 import type { Song } from "../song/demo";
 import { ENDLESS, type Endless, padded } from "../song/endless";
+import { tonic } from "../song/key";
 import { TouchButton } from "../ui/touch-button";
 
 interface EndlessTilesProps {

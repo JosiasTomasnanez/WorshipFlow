@@ -1,5 +1,12 @@
-import { type Incoming, openIncoming } from "./incoming";
-import { IntakeError, MediaHost, type MediaProblem, type OpenFile, StemError } from "./media-host";
+import { type Incoming, openIncoming, openShared } from "./incoming";
+import {
+  IntakeError,
+  MediaHost,
+  type MediaProblem,
+  type OpenFile,
+  type Recorded,
+  StemError,
+} from "./media-host";
 import { type SharedBuffers, WAKE, words } from "./protocol";
 import { Sender } from "./relay";
 import { openFile, StorageError, type StorageProblem, storageError } from "./storage";
@@ -27,7 +34,17 @@ export type MediaRequest =
   | { type: "keep"; source: Incoming; file: string; rate: number; guides: boolean }
   | { type: "small"; file: string; guides: boolean }
   | { type: "piece"; file: string; from: number; frames: number }
-  | { type: "listen"; rate: number; together: boolean; lists: readonly Float32Array[] };
+  | { type: "listen"; rate: number; together: boolean; lists: readonly Float32Array[] }
+  // Para rehacerla en otro tono o a otro tempo.
+  | { type: "cuts"; files: readonly string[]; speed: number }
+  | {
+      type: "change";
+      file: string;
+      to: string;
+      semitones: number;
+      speed: number;
+      has: Recorded;
+    };
 
 export type MediaReply =
   | { id: number; result: unknown }
@@ -136,6 +153,7 @@ async function using<T>(files: readonly OpenFile[], work: (host: MediaHost) => T
 }
 
 async function handle(request: MediaRequest, id: number): Promise<unknown> {
+  const onProgress = (part: number) => self.postMessage({ id, part } satisfies MediaReply);
   switch (request.type) {
     case "load":
       wasm = request.module;
@@ -198,7 +216,7 @@ async function handle(request: MediaRequest, id: number): Promise<unknown> {
         throw error;
       });
       return using([from, to as OpenFile], (host) => {
-        host.onProgress = (part) => self.postMessage({ id, part } satisfies MediaReply);
+        host.onProgress = onProgress;
         const kept = host.intake("keep", { rate, guides });
         to?.flush();
         return { ...kept, outline: host.list(0), small: host.list(1) };
@@ -217,6 +235,25 @@ async function handle(request: MediaRequest, id: number): Promise<unknown> {
     case "listen": {
       const { rate, together, lists } = request;
       return new MediaHost(wasm, []).intake("listen", { rate, together }, lists);
+    }
+    case "cuts": {
+      const { files: names, speed } = request;
+      // La que falte no marca nada, y las demás sí.
+      const files = await Promise.all(names.map((name) => openShared(name).catch(() => GONE)));
+      return using(files, (host) => {
+        host.onProgress = onProgress;
+        return host.intake("cuts", { files: files.length, speed });
+      });
+    }
+    case "change": {
+      const { file, to, semitones, speed, has } = request;
+      const from = await openShared(file);
+      const target = await openFile(to, true);
+      return using([from, target], (host) => {
+        host.onProgress = onProgress;
+        host.intake("change", { semitones, speed, has });
+        target.flush();
+      });
     }
   }
 }
