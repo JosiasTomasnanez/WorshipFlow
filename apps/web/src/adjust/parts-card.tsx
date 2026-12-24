@@ -1,9 +1,10 @@
-import { Scissors } from "lucide-react";
+import { MoveHorizontal, Scissors } from "lucide-react";
 import { useState } from "react";
 import { PartName } from "../live/part-name";
 import { kindOf } from "../song/arrangement";
 import {
   named,
+  type Outlines,
   type PartsSource,
   type Recording,
   renamed,
@@ -11,8 +12,10 @@ import {
   startOf,
 } from "../song/recording";
 import { calledBy, isUnnamed } from "../song/suggest";
-import { bars as countBars } from "../ui/time";
+import { Button } from "../ui/button";
+import { bars as countBars, minutes } from "../ui/time";
 import { Card, Hint, SMALL } from "./card";
+import { EndsSheet } from "./ends-sheet";
 import { Hear } from "./hear";
 import type { Listen } from "./use-listen";
 import type { Edit } from "./use-recording";
@@ -26,14 +29,18 @@ const SOURCES: Record<PartsSource, string> = {
 
 interface PartsCardProps {
   recording: Recording;
+  /** El dibujo de cada pista, o `null` si todavía no llegó. */
+  outlines: Outlines | null;
   edit: Edit;
   listen: Listen;
 }
 
-/** Las partes de la canción: cómo se llaman, y de ahí el color. */
-export function PartsCard({ recording, edit, listen }: PartsCardProps) {
+/** Las partes de la canción: cómo se llaman, y de ahí el color. Y desde dónde y hasta dónde va. */
+export function PartsCard({ recording, outlines, edit, listen }: PartsCardProps) {
   const { id, parts, partsSource, spoken } = recording;
   const [naming, setNaming] = useState<number | null>(null);
+  const [trimming, setTrimming] = useState(false);
+  const lasts = startOf(recording, recording.bars) - startOf(recording, 0);
   const byVoice = partsSource === "voice";
   const names = byVoice ? calledBy(spoken) : parts.map(({ name }) => name);
   const detail = (index: number) => {
@@ -96,6 +103,27 @@ export function PartsCard({ recording, edit, listen }: PartsCardProps) {
           );
         })}
       </ul>
+      <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
+        <span className="text-soft">{`Dura ${minutes(lasts)}`}</span>
+        <Button
+          icon={MoveHorizontal}
+          className={SMALL}
+          aria-haspopup="dialog"
+          disabled={!outlines}
+          onClick={() => setTrimming(true)}
+        >
+          Principio y final
+        </Button>
+      </div>
+      {trimming && outlines && (
+        <EndsSheet
+          recording={recording}
+          outlines={outlines}
+          edit={edit}
+          listen={listen}
+          onClose={() => setTrimming(false)}
+        />
+      )}
       {naming !== null && (
         <PartName
           name={isUnnamed(names[naming] ?? "") ? "" : (names[naming] ?? "")}

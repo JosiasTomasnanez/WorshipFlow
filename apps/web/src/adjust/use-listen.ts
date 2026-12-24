@@ -4,7 +4,7 @@ import { openTracks } from "../live/own-live";
 import { useStage } from "../live/use-stage";
 import type { Song } from "../song/demo";
 import { barAt } from "../song/grid";
-import { type Recording, type Track, toSong } from "../song/recording";
+import { cutShort, type Recording, type Track, toSong } from "../song/recording";
 import { useFrame } from "../ui/use-frame";
 
 export type Listen = ReturnType<typeof useListen>;
@@ -27,16 +27,23 @@ const needed = (tracks: readonly Track[], hearing: Hearing) =>
     return { ...track, on: true, kind: track.kind === "click" ? "other" : track.kind };
   });
 
+/** Con qué se la escucha como va a ir. Una pista o la voz pueden tener algo que quedó afuera. */
+const asPlayed = (hearing: Hearing) => hearing === "all" || hearing === "band";
+
 /** Los archivos enteros, también lo que después no se toca: la cuenta del principio y lo que sobra. */
-function everything(recording: Recording, tracks: readonly Track[]): Song {
-  const { tempo, sound } = recording;
+function everything(recording: Recording, tracks: readonly Track[], hearing: Hearing): Song {
+  const { tempo, sound, ends } = recording;
   const first = barAt(tempo, 0);
+  // Si la terminaron antes, así se oye cómo quedó ese final.
+  const short = asPlayed(hearing) && cutShort(recording);
+  const after = short ? recording.first + recording.bars : barAt(tempo, sound.fades) + 1;
   return toSong({
     ...recording,
     tracks,
     first,
-    bars: barAt(tempo, sound.fades) - first + 1,
+    bars: after - first,
     pickup: 0,
+    ends: short ? ends : undefined,
     parts: [{ bar: 0, name: "Entera", kind: "interlude", early: 0 }],
     lines: [],
     chords: [],
@@ -67,14 +74,15 @@ function mixFor(song: Song, tracks: readonly Track[], hearing: Hearing): Mix {
  * iba: así se nota enseguida si quedó mejor.
  */
 export function useListen(recording: Recording) {
-  const { tempo, sound, sampleRate } = recording;
+  const { tempo, sound, sampleRate, ends, first, bars } = recording;
   const [hearing, setHearing] = useState<Hearing>("all");
   const tracks = useMemo(() => needed(recording.tracks, hearing), [recording.tracks, hearing]);
   const files = tracks.flatMap(({ on, file, kind }) => (on ? `${file} ${kind}` : [])).join();
+  const ending = asPlayed(hearing) && cutShort(recording) && [first + bars, ends?.slowly];
   // El nombre, el tono o la letra no se oyen: por ellos no se corta.
-  const same = JSON.stringify([files, tempo, sound]);
+  const same = JSON.stringify([files, tempo, sound, ending]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: alcanza con mirar lo que se oye.
-  const song = useMemo(() => everything(recording, tracks), [same]);
+  const song = useMemo(() => everything(recording, tracks, hearing), [same]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: solo importa qué archivos son.
   const load = useMemo(() => openTracks({ tracks }), [files]);
   const mix = useMemo(
@@ -106,6 +114,11 @@ export function useListen(recording: Recording) {
     stage?.stopNow();
     setAsked(null);
   };
+  /** La próxima vez, desde el principio. */
+  const rewind = () => {
+    if (on) stop();
+    at.current = sound.start;
+  };
   /** Tiene que salir de un toque: si no, el navegador no deja que suene. */
   const play = (what: Hearing, name: string, from: number, to = Number.POSITIVE_INFINITY) => {
     at.current = Math.max(base, from);
@@ -123,9 +136,8 @@ export function useListen(recording: Recording) {
       at.current = base + stage.position() / sampleRate;
       if (at.current >= until.current) stop();
     } else if (started.current && !asleep) {
-      // Llegó al final: la próxima vez, desde el principio.
-      setAsked(null);
-      at.current = sound.start;
+      // Llegó al final.
+      rewind();
     }
   });
 
@@ -144,5 +156,6 @@ export function useListen(recording: Recording) {
       play("voice", name, start - AIR, end + AIR),
     alone: (track: string, seconds: number, name: string) => play({ track }, name, seconds),
     stop,
+    rewind,
   };
 }

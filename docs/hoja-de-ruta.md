@@ -21,7 +21,7 @@ Mientras tanto se avanza con la etapa que sigue.
 
 ## Etapa 1: reproductor completo, sin nube
 
-Ya está:
+Ya está todo hecho. Falta probarlo con canciones y equipos de verdad:
 
 - **Cargar canciones propias** desde un ZIP, una carpeta o los archivos sueltos. Reconoce sola los
   instrumentos, el tempo, el compás, el tono y las partes.
@@ -41,11 +41,10 @@ Ya está:
 - Qué hace el pad en cada canción: acompañarla entera, quedar sonando al terminar o esperar a que lo prendan.
 - En el celu, la primera línea de la letra que sigue.
 - Medidores de volumen grandes, que marcan el pico y muestran los dos lados.
-
-Falta:
-
-- Recortar a mano el principio y el final. Hoy los busca sola.
-- Una pista de referencia que no sale por los parlantes.
+- El principio y el final se encuentran solos, y se corrigen arrastrando las puntas. Si se corta antes de
+  que termine la banda, se elige si cierra con un golpe o se va de a poco.
+- Si la canción trae también la grabación original, queda en la mezcla para sacarse una duda. No se suma a
+  la banda, y sale por donde sale el click.
 
 **Lista cuando:** suena una hora seguida con saltos y sin cortes en el equipo más flojo, y cargar una canción lleva menos de 5 minutos.
 

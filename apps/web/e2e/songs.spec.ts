@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { button, DOUBLE_TAP, expect, load, playing, saved, test } from "./help";
+import { box, button, DOUBLE_TAP, expect, load, playing, saved, test } from "./help";
 import { heard, listen } from "./listen";
 import { LYRICS, multitrack } from "./multitrack";
 
@@ -111,6 +111,55 @@ test("se corta y se ordena una canción propia, y al borrarla no queda nada", as
   await button(page, "Borrar").click();
   await expect(page.getByRole("link", { name: /Modo pianista/ })).toBeVisible();
   expect(await tracks(page)).toEqual([]);
+});
+
+test("se elige dónde empieza y dónde termina, y la original la oyen solo los músicos", async ({
+  page,
+}) => {
+  await listen(page);
+  await page.goto("/#cargar");
+  await page.getByLabel("Elegir archivos").setInputFiles(await multitrack({ original: true }));
+  // La original suena desde la cuenta, pero la canción empieza donde entra la banda.
+  const parts = card(page, "Partes");
+  await expect(parts).toContainText("Dura 0:48", { timeout: 60_000 });
+
+  await button(page, "Principio y final").click();
+  const sheet = page.getByRole("dialog", { name: "Principio y final" });
+  await expect(sheet).toContainText("Empieza en0:02");
+  for (let bar = 0; bar < 4; bar++) await button(page, "Empezar un compás después").click();
+  await expect(sheet).toContainText("Empieza en0:10");
+  // La otra punta, con el dedo: cuatro de los veinticinco compases para atrás.
+  const strip = sheet.locator(".cursor-ew-resize > div");
+  const { x, y, width, height } = await box(strip);
+  await page.mouse.move(x + width + 6, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x + width + 6 - (4 * width) / 25, y + height / 2, { steps: 4 });
+  await expect(sheet).toContainText("Termina en0:42");
+  await page.mouse.up();
+  await expect(sheet.getByRole("status")).toHaveText("Dura 0:32. Queda afuera: Parte 1, Parte 4.");
+  // Se la oye llegar, y se va sola en cinco segundos: lo que seguía grabado no aparece.
+  await button(page, "De a poco").click();
+  await button(page, "Escuchar cómo termina").click();
+  await expect.poll(async () => (await heard(page)).left, { timeout: 20_000 }).toBeGreaterThan(0.1);
+  await expect(button(page, "Escuchar cómo termina")).toBeVisible({ timeout: 12_000 });
+  await button(page, "Listo").click();
+  await expect(parts.getByRole("listitem")).toHaveText(["Parte 28 compases", "Parte 38 compases"]);
+  await page.reload();
+  await expect(parts).toContainText("Dura 0:32");
+
+  await page.getByRole("link", { name: "Tocar" }).click();
+  await load(page);
+  await button(page, "Empezar").click();
+  await expect(playing(page)).toContainText("Parte 2");
+  await expect(page.getByText("Compás 1 de 8")).toBeVisible({ timeout: 10_000 });
+  await button(page, "Mezcla").click();
+  await button(page, "Click a la izquierda, banda a la derecha").click();
+  await expect.poll(async () => (await heard(page)).right).toBeGreaterThan(0.1);
+  await button(page, "Oír Original").click();
+  await expect.poll(async () => (await heard(page)).right).toBeLessThan(0.01);
+  expect((await heard(page)).left).toBeGreaterThan(0.4);
+  await button(page, /^Solo: Original/).click();
+  await expect.poll(async () => (await heard(page)).right).toBeGreaterThan(0.1);
 });
 
 test("lo que no sirve se dice, y no queda guardado a medias", async ({ page }) => {

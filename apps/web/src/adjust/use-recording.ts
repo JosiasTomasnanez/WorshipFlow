@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { forgetUnfinished } from "../song/arrangement";
 import { outlinesOf, saveSong } from "../song/library";
 import type { Outlines, Recording } from "../song/recording";
 
@@ -23,6 +24,11 @@ export function useRecording(loaded: Recording) {
       const next = change(latest.current, outlines ?? []);
       // Lo que quedó escribiéndose cuando se la borró no la puede traer de vuelta.
       if (next === latest.current || removed.current) return;
+      const { first, bars, tempo } = latest.current;
+      // Lo que quedó a medio armar hablaba de otros compases.
+      if (next.first !== first || next.bars !== bars || next.tempo !== tempo) {
+        forgetUnfinished(next.id);
+      }
       latest.current = next;
       setRecording(next);
       saveSong(next).then(

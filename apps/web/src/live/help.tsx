@@ -98,6 +98,11 @@ export const MIX_HELP: readonly Help[] = [
     known: "Solo",
   },
   {
+    name: "Original",
+    does: "Aparece si la canción trae también la grabación entera. No suena con la banda. Con «Oír» la escuchan sola, junto con el click, para sacarse una duda en el ensayo.",
+    known: "Reference",
+  },
+  {
     name: "Master",
     does: "El volumen de todo junto. Con el click aparte baja lo que oye la gente, y el click les sigue llegando igual a los músicos.",
   },

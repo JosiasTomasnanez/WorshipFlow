@@ -176,7 +176,7 @@ export function arrange(song: Song, { parts, order }: Arrangement): Song {
     next = end;
   }
   const final = sections.at(-1) as Section;
-  // El final grabado se deja sonar como es. Si se termina en otra parte, el golpe que viene después
+  // Si se termina en la última parte, el final es el que ya tenía. En otra, el golpe que viene después
   // suena y se va apagando en un compás: cortada justo ahí parecería un error.
   const whole = order.at(-1) === source.sections.length - 1;
   const rest = whole ? timeline.length - next : (final.end - final.start) / final.bars;
@@ -191,7 +191,7 @@ export function arrange(song: Song, { parts, order }: Arrangement): Song {
       sections: [...entries, { start: at, early: 0 }],
       cuts,
       fades,
-      fadeFrom: whole ? length : at,
+      fadeFrom: whole ? length - (timeline.length - timeline.fadeFrom) : at,
     },
   };
 }

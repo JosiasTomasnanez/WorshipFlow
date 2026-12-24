@@ -3,7 +3,7 @@ import { Media, MediaError } from "../audio/media";
 import { keepFiles, removeFile } from "../audio/storage";
 import type { Heard } from "../song/heard";
 import { addSong, LOADING, sweep, trackFile } from "../song/library";
-import { inTheBand, type LeftOut, pack, type Recording, type Track } from "../song/recording";
+import { bandOf, type LeftOut, pack, type Recording, type Track } from "../song/recording";
 import type { Bundle, Loose } from "./collect";
 import { compose, needsBand, switchedOn, told } from "./compose";
 import { trackNames } from "./names";
@@ -81,6 +81,8 @@ async function load(bundle: Bundle, { onProgress, signal }: LoadOptions): Promis
   const team = new Team(signal);
   try {
     const kinds = await kindsOf(team, paths, label.title);
+    const inBand = bandOf(kinds.map((kind) => ({ kind })));
+    const played = (kind: string) => inBand({ kind }) && !GUIDES.has(kind);
     const { rate, bytes } = await team.run((media) => measure(media, bundle.tracks));
     // Las que vienen comprimidas se abren de a una, en un archivo aparte.
     const largest = Math.max(...bundle.tracks.map(({ source }) => source.unpacked ?? 0));
@@ -120,8 +122,8 @@ async function load(bundle: Bundle, { onProgress, signal }: LoadOptions): Promis
           sums.guide.add(small);
           together ||= hasClick(path);
         }
-        if (inTheBand({ kind })) sums.band.add(small);
-        if (inTheBand({ kind }) && kind !== "drums") sums.harmony.add(small);
+        if (played(kind)) sums.band.add(small);
+        if (played(kind) && kind !== "drums") sums.harmony.add(small);
         change({ part: 1, outline });
       } catch (error) {
         if (!(error instanceof MediaError) || STOPPERS.has(error.problem)) throw error;

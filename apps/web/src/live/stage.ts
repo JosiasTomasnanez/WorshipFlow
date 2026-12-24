@@ -72,8 +72,10 @@ export class Stage {
     this.#click = click;
     this.#plan = plan;
     this.#mark();
-    song.stems.forEach((stem, index) => {
-      if (isGuide(stem.kind)) deck.setGuide(index);
+    // La original tampoco es parte de la banda: al bajarla no se va.
+    const originals = mix.tracks.flatMap(({ original, stems }) => (original ? stems : []));
+    song.stems.forEach(({ kind }, index) => {
+      if (isGuide(kind) || originals.includes(index)) deck.setGuide(index);
     });
     this.setMix(mix);
   }

@@ -129,15 +129,9 @@ describe("armar la canción", () => {
   });
 });
 
-describe("qué pistas suenan de entrada", () => {
-  const on = (...kinds: string[]) =>
-    switchedOn(kinds.map((kind) => track(kind, kind))).map((one) => one.on);
-
-  it("el click lo hace la app, y la canción entera sonaría dos veces", () => {
-    expect(on("click", "guide", "drums", "reference")).toEqual([false, true, true, false]);
-  });
-
-  it("si la canción entera es lo único que hay, suena", () => {
-    expect(on("click", "reference")).toEqual([false, true]);
+describe("qué pistas se abren para tocar", () => {
+  it("todas menos el click, que lo hace la app", () => {
+    const tracks = ["click", "guide", "drums", "reference"].map((kind) => track(kind, kind));
+    expect(switchedOn(tracks).map(({ on }) => on)).toEqual([false, true, true, true]);
   });
 });

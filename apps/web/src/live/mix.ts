@@ -15,6 +15,8 @@ export interface Channel {
   solo: boolean;
   /** Las pistas que mueve, por su lugar en la canción. */
   stems: readonly number[];
+  /** La grabación original, para sacarse una duda. No se suma a la banda: solo se la oye sola. */
+  original?: boolean;
 }
 
 export interface Mix {
@@ -43,7 +45,7 @@ export const GROUPS: Record<string, string> = {
   voices: "Coros",
   other: "Otros",
   /** La canción entera en un solo archivo. */
-  reference: "Canción",
+  reference: "Original",
 };
 
 /** Las que orientan a los músicos. No las calla el "solo" de otra ni bajar la banda. */
@@ -66,6 +68,9 @@ export function freshMix(song: Song): Mix {
   const stems = song.stems
     .map((stem, index) => ({ ...stem, index, kind: kindOf(stem) }))
     .filter((_, index) => song.stems[index]?.kind !== "click");
+  // Si es lo único que trajeron, la original es lo que se toca.
+  const band = stems.some(({ kind }) => kind !== "reference" && !isGuide(kind));
+  const original = (kind: string) => (band && kind === "reference" ? { original: true } : {});
   const families = Object.entries(GROUPS).map(([kind, name]) => ({
     kind,
     name,
@@ -78,16 +83,20 @@ export function freshMix(song: Song): Mix {
       channel("pad", "Pad", [], OWN_LEVEL),
       ...families
         .filter(({ own }) => own.length > 0)
-        .map(({ kind, name, own }) =>
-          channel(
+        .map(({ kind, name, own }) => ({
+          ...channel(
             kind,
             name,
             own.map((stem) => stem.index),
           ),
-        ),
+          ...original(kind),
+        })),
     ],
-    tracks: families.flatMap(({ own }) =>
-      own.map((stem) => channel(`stem:${stem.id}`, stem.name, [stem.index])),
+    tracks: families.flatMap(({ kind, own }) =>
+      own.map((stem) => ({
+        ...channel(`stem:${stem.id}`, stem.name, [stem.index]),
+        ...original(kind),
+      })),
     ),
   };
 }
@@ -111,7 +120,10 @@ export function resetLevels(mix: Mix, song: Song): Mix {
 
 /** Hay algo que no se va a oír: conviene saberlo antes de tocar. */
 export const isHushed = ({ master, groups, tracks }: Mix) =>
-  master === 0 || [...groups, ...tracks].some((one) => one.muted || one.solo || one.level === 0);
+  master === 0 ||
+  [...groups, ...tracks].some(
+    (one) => one.solo || (!one.original && (one.muted || one.level === 0)),
+  );
 
 /** Qué le toca a cada cosa que suena, una vez sumado todo lo que la afecta. */
 export interface Levels {
@@ -148,11 +160,13 @@ export function levels(mix: Mix, stems: number, rescue = false): Levels {
   for (const track of tracks) {
     const [stem] = track.stems as [number];
     const group = groups.find((other) => other.stems.includes(stem)) as Channel;
-    const chosen = track.solo || group.solo || isGuide(group.id);
-    const silent = track.muted || group.muted || (alone && !chosen);
+    const solo = track.solo || group.solo;
+    const left = track.original || (alone && !isGuide(group.id));
+    const silent = track.muted || group.muted || (left && !solo);
     result.stems[stem] = {
       gain: silent ? 0 : loudness(track.level) * loudness(group.level),
-      route: track.route,
+      // La original es para los músicos: va por donde ellos oyen el click.
+      route: track.original ? result.click.route : track.route,
     };
   }
   return result;
@@ -218,8 +232,10 @@ export const arrange = (mix: Mix, route: (id: string) => Route): Mix =>
 
 export const isArranged = (mix: Mix, route: (id: string) => Route) => {
   const wanted = arrange(mix, route);
-  return [...mix.groups, ...mix.tracks].every((one, index) =>
-    sameRoute(one.route, ([...wanted.groups, ...wanted.tracks][index] as Channel).route),
+  return [...mix.groups, ...mix.tracks].every(
+    (one, index) =>
+      one.original ||
+      sameRoute(one.route, ([...wanted.groups, ...wanted.tracks][index] as Channel).route),
   );
 };
 
@@ -233,7 +249,10 @@ export const setClickApart = (mix: Mix, on: boolean) => arrange(mix, on ? APART 
 export function guidesApart({ groups, tracks }: Mix): boolean {
   const guide = groups.find(({ id }) => id === "guide");
   // Cada pista, y lo que no tiene ninguna: el click y el pad.
-  const all = [...groups.filter(({ stems }) => stems.length === 0), ...tracks];
+  const all = [
+    ...groups.filter(({ stems }) => stems.length === 0),
+    ...tracks.filter(({ original }) => !original),
+  ];
   const guides = all.filter(
     ({ id, stems }) => isGuide(id) || guide?.stems.includes(stems[0] as number),
   );
@@ -285,13 +304,13 @@ const pack = ({ left, right }: Route) => [left, right];
 export function saveMix(song: Song, { master, groups, tracks }: Mix) {
   const all = channelsOf(KEY);
   const own: Saved = {};
-  for (const { id, level, muted, route, stems } of groups) {
+  for (const { id, level, muted, route, stems, original } of groups) {
     const members = tracks.filter((track) => stems.includes(track.stems[0] as number));
     const together = members.every((track) => sameRoute(track.route, route));
     const before = all[id];
     // Si en esta canción van repartidas, para las demás la familia sigue como estaba.
     const side = together ? pack(route) : isRecord(before) ? before.route : undefined;
-    all[id] = COMMON.has(id) ? { level, muted, route: side } : { route: side };
+    if (!original) all[id] = COMMON.has(id) ? { level, muted, route: side } : { route: side };
     if (!COMMON.has(id)) own[id] = { level, muted };
     for (const track of members) {
       const { level, muted, route } = track;
@@ -315,9 +334,16 @@ export function savedMix(song: Song): Mix {
     }),
     route: side ?? one.route,
   });
-  const groups = mix.groups.map((group) =>
-    restore(group, (COMMON.has(group.id) ? all : own)[group.id], sideOf(all[group.id])),
-  );
+  /** Una familia que no había aparecido en ninguna canción sale por donde salen las demás. */
+  const usual = (id: string): Route | undefined => {
+    const known = Object.keys(all).filter((other) => isGuide(other) === isGuide(id));
+    const [first, ...rest] = known.flatMap((other) => sideOf(all[other]) ?? []);
+    return first && rest.every((side) => sameRoute(side, first)) ? first : undefined;
+  };
+  const groups = mix.groups.map((group) => {
+    const { id } = group;
+    return restore(group, (COMMON.has(id) ? all : own)[id], sideOf(all[id]) ?? usual(id));
+  });
   const tracks = mix.tracks.map((track) => {
     const family = groups.find((group) => group.stems.includes(track.stems[0] as number));
     return restore(track, own[track.id], sideOf(own[track.id]) ?? family?.route);

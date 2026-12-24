@@ -70,9 +70,13 @@ const FILES: Record<string, Voice> = {
       : 0,
 };
 
+/** La canción entera en un solo archivo, que a veces viene de más. Suena de punta a punta. */
+const ORIGINAL: Voice = (since) => 0.5 * tone(700, since);
+
 /** El ZIP, con el nombre que les ponen quienes las venden. */
-export async function multitrack() {
-  const items = Object.entries(FILES).map(([name, voice]) => ({
+export async function multitrack({ original = false } = {}) {
+  const files = original ? { ...FILES, "Original.wav": ORIGINAL } : FILES;
+  const items = Object.entries(files).map(([name, voice]) => ({
     name: `Firme/${name}`,
     content: wav(voice),
   }));

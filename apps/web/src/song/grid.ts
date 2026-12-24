@@ -74,6 +74,13 @@ export function barAt(tempos: readonly Tempo[], seconds: number): number {
   }
 }
 
+/** El compás que empieza más cerca de un momento. Justo por la mitad, el de antes. */
+export function nearestBar(tempos: readonly Tempo[], seconds: number): number {
+  const bar = barAt(tempos, seconds);
+  const [here = [], next = []] = bars(tempos, bar, 2);
+  return seconds - (here[0] as number) <= (next[0] as number) - seconds ? bar : bar + 1;
+}
+
 /** Qué compases se tocan. */
 export interface Span {
   first: number;
@@ -85,7 +92,7 @@ export interface Span {
 /** Lo que empieza a sonar apenas antes del uno ya es de ese compás. */
 export const EARLY = 0.08;
 /** Y lo que queda sonando apenas después, del anterior. */
-const LATE = 0.2;
+export const LATE = 0.2;
 
 /** De una grabación que suena entre dos momentos, los compases que valen la pena. */
 export function trim(tempos: readonly Tempo[], start: number, end: number): Span {

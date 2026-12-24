@@ -84,7 +84,7 @@ function Adjust({ loaded }: { loaded: Recording }) {
           </div>
         </div>
         <div className="contents lg:flex lg:min-w-0 lg:flex-1 lg:flex-col lg:gap-5">
-          <PartsCard {...shared} />
+          <PartsCard {...shared} outlines={outlines} />
           <LyricsCard {...shared} />
         </div>
       </div>

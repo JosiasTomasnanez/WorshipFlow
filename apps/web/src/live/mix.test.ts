@@ -198,6 +198,57 @@ describe("lo que no se oye", () => {
   });
 });
 
+describe("la grabación original", () => {
+  const whole = { id: "mezcla", name: "Full Mix", kind: "reference" };
+  const both = freshMix({ ...song, stems: [...song.stems, whole] });
+  const output = (mix: Mix) => levels(mix, count + 1).stems[count];
+  const listening = change(both, "stem:mezcla", { solo: true });
+
+  it("no se suma a la banda: sonaría todo dos veces", () => {
+    expect(both.groups.at(-1)).toMatchObject({ name: "Original", original: true });
+    expect(output(both)?.gain).toBe(0);
+    // Con otra sola, tampoco. Y no es algo callado que convenga avisar.
+    expect(output(change(both, "bass", { solo: true }))?.gain).toBe(0);
+    expect(isHushed(change(both, "reference", { level: 0 }))).toBe(false);
+  });
+
+  it("se la oye sola, con el click", () => {
+    for (const mix of [listening, change(both, "reference", { solo: true })]) {
+      const { stems, click, pad } = levels(mix, count + 1);
+      expect(stems.flatMap(({ gain }, stem) => (gain > 0 ? [stem] : []))).toEqual([count]);
+      expect([click.gain > 0, pad.gain]).toEqual([true, 0]);
+      expect(isHushed(mix)).toBe(true);
+    }
+  });
+
+  it("sale por donde sale el click: la iglesia no la oye", () => {
+    expect(output(listening)?.route).toEqual(STEREO);
+    const apart = setClickApart(listening, true);
+    expect(output(apart)?.route).toEqual(LEFT);
+    expect(isClickApart(apart)).toBe(true);
+    // Repartido a mano es lo mismo, aunque ella no tenga un lado que elegir.
+    const byHand = song.stems
+      .filter(({ kind }) => kind !== "click")
+      .map(({ id }) => `stem:${id}`)
+      .concat("pad")
+      .reduce((mix, id) => change(mix, id, { route: RIGHT }), listening);
+    const split = change(byHand, "click", { route: LEFT });
+    expect([isClickApart(split), guidesApart(split)]).toEqual([true, true]);
+    expect(output(split)?.route).toEqual(LEFT);
+  });
+
+  it("si es lo único que trajeron, es lo que se toca", () => {
+    const guide = { id: "voz", name: "Voz", kind: "guide" };
+    const mix = freshMix({ ...song, stems: [guide, whole] });
+    expect(mix.groups.some(({ original }) => original)).toBe(false);
+    expect(levels(mix, 2).stems.map(({ gain }) => gain)).toEqual([1, 1]);
+    expect(levels(setClickApart(mix, true), 2).stems.map(({ route }) => route)).toEqual([
+      LEFT,
+      RIGHT,
+    ]);
+  });
+});
+
 describe("los volúmenes de fábrica", () => {
   it("vuelven sin tocar los lados, que dependen de cómo está conectado el equipo", () => {
     const apart = setClickApart(fresh, true);
@@ -299,6 +350,27 @@ describe("la mezcla guardada", () => {
     expect(savedMix(song)).toEqual(split);
     const { groups, tracks } = savedMix({ ...song, id: "Otra" });
     expect([groups, tracks]).toEqual([right.groups, right.tracks]);
+  });
+
+  it("una familia que no había aparecido sale por donde salen las demás", () => {
+    const more = {
+      ...song,
+      id: "Otra",
+      stems: [
+        ...song.stems,
+        { id: "sax", name: "Saxo", kind: "winds" },
+        { id: "voz", name: "Voz", kind: "guide" },
+        { id: "mezcla", name: "Full Mix", kind: "reference" },
+      ],
+    };
+    const route = (id: string) => find(savedMix(more), id).route;
+    expect(route("winds")).toEqual(STEREO);
+    saveMix(song, setClickApart(fresh, true));
+    expect([route("winds"), route("stem:sax"), route("guide")]).toEqual([RIGHT, RIGHT, LEFT]);
+    expect(isClickApart(savedMix(more))).toBe(true);
+    // Con la banda repartida no se sabe: por los dos, así no falta en ninguno.
+    saveMix(song, change(setClickApart(fresh, true), "bass", { route: LEFT }));
+    expect(route("winds")).toEqual(STEREO);
   });
 
   it("si no hay nada o no se entiende, es la de fábrica", () => {

@@ -3,7 +3,6 @@ import { mainTempo, pulse, scaled, type Tempo, trim } from "../song/grid";
 import type { ClickAnalysis, Heard } from "../song/heard";
 import {
   drawing,
-  inTheBand,
   type LeftOut,
   NO_TEMPO,
   type Outlines,
@@ -110,11 +109,6 @@ export function compose(ingredients: Ingredients): Recording {
   };
 }
 
-/** Si suena de entrada. El click ya lo hace la app, y la canción entera sonaría dos veces. */
-export function switchedOn(tracks: readonly Omit<Track, "on">[]): Track[] {
-  const band = tracks.some(inTheBand);
-  return tracks.map((track) => ({
-    ...track,
-    on: track.kind !== "click" && (track.kind !== "reference" || !band),
-  }));
-}
+/** Las que se abren para tocar. El click no: ya lo hace la app. */
+export const switchedOn = (tracks: readonly Omit<Track, "on">[]): Track[] =>
+  tracks.map((track) => ({ ...track, on: track.kind !== "click" }));

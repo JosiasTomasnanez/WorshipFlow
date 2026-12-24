@@ -1,6 +1,16 @@
 import { type Arrangement, type Item, kindOf, LONGEST_NAME, type Part, recut } from "./arrangement";
 import type { Line, Song } from "./demo";
-import { barAt, bars, EARLY, mainTempo, pulse, type Span, type Tempo, trim } from "./grid";
+import {
+  barAt,
+  bars,
+  EARLY,
+  mainTempo,
+  nearestBar,
+  pulse,
+  type Span,
+  type Tempo,
+  trim,
+} from "./grid";
 import { calledBy, partsByEar, partsByVoice, type Spoken } from "./suggest";
 
 /** Una pista guardada en el equipo. */
@@ -12,7 +22,7 @@ export interface Track {
   name: string;
   /** Su familia: con cuáles va junta en la mezcla. */
   kind: string;
-  /** Suena. El click que trae la canción y la mezcla de referencia no: se oirían de más. */
+  /** Se la abre para tocar. El click que trae la canción no: lo hace la app. */
   on: boolean;
   /** Llegó cortada o con un pedazo roto. */
   damaged: boolean;
@@ -33,6 +43,19 @@ export type TempoSource = "click" | "music" | "guess" | "hand";
 /** De dónde salieron las partes: de la voz guía, de los instrumentos que entran y salen, o de ustedes. */
 export type PartsSource = "voice" | "ear" | "hand";
 
+/**
+ * Dónde empieza y dónde termina, si lo eligieron ustedes. En segundos de los archivos: así queda en su
+ * lugar aunque después se corrija el tempo.
+ */
+export interface Ends {
+  /** Donde empieza el primer compás. Sin él, donde entra la banda. */
+  start?: number | undefined;
+  /** Donde termina el último. Sin él, donde termina la banda. */
+  end?: number | undefined;
+  /** Si la banda seguía, se la apaga de a poco en vez de dejar sonar un golpe. */
+  slowly?: boolean | undefined;
+}
+
 /** Una canción cargada por ustedes, como queda guardada en este equipo. */
 export interface Recording extends Span {
   id: string;
@@ -46,6 +69,7 @@ export interface Recording extends Span {
   sampleRate: number;
   /** Entre qué segundos de los archivos suena la banda, y hasta cuándo queda algo sonando. */
   sound: { start: number; end: number; fades: number };
+  ends?: Ends | undefined;
   tracks: readonly Track[];
   left: readonly LeftOut[];
   tempo: readonly Tempo[];
@@ -76,8 +100,43 @@ export const NO_TEMPO: Tempo = { start: 0, bpm: 75, beatsPerBar: 4, beatUnit: 4,
 const NOT_THE_BAND = new Set(["click", "guide", "reference"]);
 export const inTheBand = ({ kind }: Pick<Track, "kind">) => !NOT_THE_BAND.has(kind);
 
+/** Cuáles hacen de banda. Sin instrumentos sueltos, la canción entera; y si tampoco está, lo que haya. */
+export function bandOf(tracks: readonly Pick<Track, "kind">[]): typeof inTheBand {
+  if (tracks.some(inTheBand)) return inTheBand;
+  const whole = ({ kind }: Pick<Track, "kind">) => kind === "reference";
+  return tracks.some(whole) ? whole : () => true;
+}
+
 export const playing = ({ tracks }: Pick<Recording, "tracks">) =>
   tracks.filter((track) => track.on);
+
+/** Los compases que se tocan: donde suena la banda, salvo que hayan elegido ustedes. */
+export function playedSpan(
+  tempo: readonly Tempo[],
+  sound: Recording["sound"],
+  { start, end }: Ends = {},
+): Span {
+  const found = trim(tempo, sound.start, sound.end);
+  const first = start === undefined ? found.first : nearestBar(tempo, start);
+  // Por la mitad de un compás, mejor que sobre: el final no se pierde.
+  const after = end === undefined ? found.first + found.bars : nearestBar(tempo, end + EARLY);
+  return {
+    first,
+    bars: Math.max(1, after - first),
+    // El envión es el de la banda cuando entra. Desde otro compás ya venía sonando, o todavía no.
+    pickup: first === found.first ? found.pickup : 0,
+  };
+}
+
+/** Eligieron terminar antes que la banda: hay que apagar lo que sigue. */
+export function cutShort(recording: Pick<Recording, "tempo" | "sound" | "ends" | keyof Span>) {
+  const { tempo, sound, ends, first, bars } = recording;
+  const found = trim(tempo, sound.start, sound.end);
+  return ends?.end !== undefined && first + bars < found.first + found.bars;
+}
+
+/** Los segundos en que se apaga de a poco. Los mismos que «Terminar», al tocar. */
+const SLOWLY = 5;
 
 /** Lo que se toca, con todo en cuadros y contando desde donde empieza a sonar. */
 export function toSong(recording: Recording): Song {
@@ -97,7 +156,11 @@ export function toSong(recording: Recording): Song {
   ];
   const start = frame(rest[0]?.[0] as number);
   const end = frame(after[0] as number);
-  const length = Math.max(end, frame(sound.fades));
+  // Cortada en el medio, el golpe que venía después suena y se va: justo ahí parecería un error.
+  const lastBar = end - frame(rest.at(-1)?.[0] as number);
+  const fading = recording.ends?.slowly ? SLOWLY * sampleRate : lastBar;
+  const cut = cutShort(recording);
+  const length = cut ? end + fading : Math.max(end, frame(sound.fades));
   const main = mainTempo(tempo) ?? NO_TEMPO;
   const whole: Song = {
     id: recording.id,
@@ -130,7 +193,7 @@ export function toSong(recording: Recording): Song {
         { start: end, early: 0 },
       ],
       cuts: [{ at: 0, from: base }],
-      fadeFrom: length,
+      fadeFrom: cut ? end : length,
     },
   };
   return recut(whole, withPickup(recording));
@@ -154,7 +217,7 @@ const GONE = -66;
 /** Entre qué segundos suena la banda. Cada pista se compara con lo más fuerte de ella misma. */
 export function soundOf(tracks: readonly Track[], outlines: Outlines): Recording["sound"] {
   let [start, end, fades] = [Number.POSITIVE_INFINITY, 0, 0];
-  const band = tracks.some(inTheBand) ? inTheBand : () => true;
+  const band = bandOf(tracks);
   for (const [index, track] of tracks.entries()) {
     const outline = outlines[index] ?? new Uint8Array();
     if (!band(track)) continue;
@@ -177,9 +240,10 @@ export function drawing(
   tempo: readonly Tempo[],
   span: Span,
 ): number[] {
+  const band = bandOf(playing({ tracks }));
   const heard = outlines.filter((_, index) => {
     const track = tracks[index];
-    return track?.on && (inTheBand(track) || !tracks.some((one) => one.on && inTheBand(one)));
+    return track?.on && band(track);
   });
   const starts = bars(tempo, span.first, span.bars + 1).map((beats) => beats[0] as number);
   const levels = starts.slice(1).flatMap((end, bar) => {
@@ -211,8 +275,9 @@ export function levelsByBar(
   span: Span,
 ): number[][] {
   const starts = bars(tempo, span.first, span.bars + 1).map((beats) => beats[0] as number);
+  const band = bandOf(tracks);
   return outlines
-    .filter((_, index) => tracks[index] && inTheBand(tracks[index]))
+    .filter((_, index) => tracks[index] && band(tracks[index]))
     .map((outline) => {
       const power = starts.slice(1).map((end, bar) => {
         const from = Math.max(0, Math.round((starts[bar] as number) * POINTS));
@@ -249,16 +314,11 @@ export function retimed(
   tempo: readonly Tempo[],
   outlines: Outlines,
 ): Recording {
-  const span = trim(tempo, recording.sound.start, recording.sound.end);
+  const span = playedSpan(tempo, recording.sound, recording.ends);
   const starts = bars(recording.tempo, recording.first, recording.bars).map((beats) => beats[0]);
-  const moved = (bar: number) => {
-    const time = starts[bar] ?? 0;
-    const near = barAt(tempo, time);
-    const [here = [], next = []] = bars(tempo, near, 2);
-    // Justo por la mitad, el de antes: es peor perder el comienzo que oír un poco de lo anterior.
-    const closer = time - (here[0] as number) <= (next[0] as number) - time ? near : near + 1;
-    return Math.min(span.bars - 1, Math.max(0, closer - span.first));
-  };
+  // Justo por la mitad va el de antes: es peor perder el comienzo que oír un poco de lo anterior.
+  const moved = (bar: number) =>
+    Math.min(span.bars - 1, Math.max(0, nearestBar(tempo, starts[bar] ?? 0) - span.first));
   const beatsPerBar = mainTempo(tempo)?.beatsPerBar ?? 4;
   const cuts = recording.parts
     .map((part, index) => ({

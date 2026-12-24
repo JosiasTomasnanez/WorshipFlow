@@ -63,14 +63,15 @@ export function partsByVoice(
   { first, bars: total }: Span,
 ): Part[] {
   const names = calledBy(spoken);
+  const phrases = spoken
+    .flatMap(({ said }, which) => said.map((phrase) => ({ ...phrase, called: names[which] })))
+    .filter(({ called }) => called)
+    .sort((one, other) => one.start - other.start);
   const found = new Map<number, string>();
-  for (const [which, { said }] of spoken.entries()) {
-    const called = names[which];
-    if (!called) continue;
-    for (const phrase of said) {
-      const bar = Math.max(0, announcedBar(tempo, phrase) - first);
-      if (bar < total) found.set(bar, called);
-    }
+  for (const { called = "", ...phrase } of phrases) {
+    // De lo que se anunció antes de donde empieza la canción, la primera parte es lo último.
+    const bar = Math.max(0, announcedBar(tempo, phrase) - first);
+    if (bar < total) found.set(bar, called);
   }
   if (!found.has(0)) found.set(0, "Intro");
   return [...found]

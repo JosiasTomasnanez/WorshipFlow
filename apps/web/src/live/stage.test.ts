@@ -1072,6 +1072,13 @@ describe("la mezcla", () => {
     expect(deck.setMaster).toHaveBeenCalledWith(1, 1);
   });
 
+  it("la grabación original tampoco baja con la banda", () => {
+    const stems = [...song.stems, { id: "mezcla", name: "Full Mix", kind: "reference" }];
+    const both = { ...song, stems };
+    new Stage(both, deck as unknown as Deck, pad as unknown as Pad, freshMix(both));
+    expect(deck.setGuide.mock.calls).toEqual([[0], [song.stems.length]]);
+  });
+
   it("con el click aparte, el volumen general baja solo la banda", () => {
     stage.setMix({ ...mix, master: 0.5 });
     expect(deck.setMaster).toHaveBeenLastCalledWith(0.25, 0.25);

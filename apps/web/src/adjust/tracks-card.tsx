@@ -2,6 +2,7 @@ import { ChevronDown, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { GROUPS } from "../live/mix";
 import {
+  inTheBand,
   type LeftOut,
   type Outlines,
   POINTS,
@@ -39,7 +40,7 @@ interface TracksCardProps {
   listen: Listen;
 }
 
-/** Las pistas: qué instrumento es cada una, y si suena. */
+/** Las pistas: qué instrumento es cada una, y si se la usa. */
 export function TracksCard({ recording, outlines, edit, listen }: TracksCardProps) {
   const { tracks, left } = recording;
   const [open, setOpen] = useState(false);
@@ -105,6 +106,7 @@ export function TracksCard({ recording, outlines, edit, listen }: TracksCardProp
       {track && (
         <TrackSheet
           track={track}
+          aside={track.kind === "reference" && tracks.some(inTheBand)}
           ready={outlines !== null}
           listen={listen}
           from={entrance(outlines?.[tracks.indexOf(track)])}
@@ -132,6 +134,8 @@ export function TracksCard({ recording, outlines, edit, listen }: TracksCardProp
 
 interface TrackSheetProps {
   track: Track;
+  /** Es la canción entera, y también están los instrumentos por separado. */
+  aside: boolean;
   ready: boolean;
   listen: Listen;
   /** Desde qué segundo escucharla. */
@@ -141,7 +145,8 @@ interface TrackSheetProps {
   onClose: () => void;
 }
 
-function TrackSheet({ track, ready, listen, from, onName, onChange, onClose }: TrackSheetProps) {
+function TrackSheet(props: TrackSheetProps) {
+  const { track, aside, ready, listen, from, onName, onChange, onClose } = props;
   const { id, name, kind, on } = track;
   const click = kind === "click";
   return (
@@ -172,10 +177,7 @@ function TrackSheet({ track, ready, listen, from, onName, onChange, onClose }: T
                   key={family}
                   type="button"
                   aria-pressed={family === kind}
-                  // El click lo hace la app, y la canción entera sonaría dos veces.
-                  onClick={() =>
-                    onChange({ kind: family, on: family !== "click" && family !== "reference" })
-                  }
+                  onClick={() => onChange({ kind: family, on: family !== "click" })}
                   className="key min-h-12 rounded-xl px-1.5 leading-tight font-semibold tracking-tight aria-pressed:key-lit max-[380px]:text-sm"
                 >
                   {title}
@@ -188,12 +190,20 @@ function TrackSheet({ track, ready, listen, from, onName, onChange, onClose }: T
               No suena al tocar: el click lo hace la app, así sigue marcando aunque salten.
             </Hint>
           ) : (
-            <Switch
-              label="Suena al tocar"
-              on={on}
-              disabled={!ready}
-              onChange={(on) => onChange({ on })}
-            />
+            <div className="space-y-2">
+              <Switch
+                label={aside ? "Tenerla a mano al tocar" : "Suena al tocar"}
+                on={on}
+                disabled={!ready}
+                onChange={(on) => onChange({ on })}
+              />
+              {aside && (
+                <Hint>
+                  No se suma a la banda. Para sacarse una duda, la oyen sola con «Oír», en la
+                  mezcla.
+                </Hint>
+              )}
+            </div>
           )}
           <Button main onClick={close} className="w-full">
             Listo

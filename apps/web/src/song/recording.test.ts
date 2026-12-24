@@ -3,6 +3,7 @@ import { arrange, recorded, savedArrangement } from "./arrangement";
 import { bars, scaled, type Tempo, trim, turned } from "./grid";
 import {
   arrangementOf,
+  bandOf,
   drawing,
   levelsByBar,
   named,
@@ -139,6 +140,22 @@ describe("una canción cargada", () => {
     const late = { ...tempo, start: 1.5 };
     const own = recording({ tempo: [late], first: -1, pickup: 0 });
     expect(toSong(own).timeline.cuts).toEqual([{ at: 0, from: -0.5 * RATE }]);
+  });
+
+  it("la grabación original no cuenta como la banda, salvo que sea lo único que hay", () => {
+    const [whole, click] = [track("mezcla", "reference"), track("click", "click", false)];
+    const outlines = [outline(30, [0.5, 28, 0.5]), outline(30, [2, 24, 0.3])];
+    const span = { first: 0, bars: 12, pickup: 0 };
+    expect(bandOf([whole, click])(whole)).toBe(true);
+    expect(soundOf([click, whole], outlines).start).toBe(2);
+    expect(levelsByBar([click, whole], outlines, [tempo], span)).toHaveLength(1);
+
+    const both = [whole, track("piano", "keys")];
+    expect(both.map(bandOf(both))).toEqual([false, true]);
+    expect(soundOf(both, outlines).start).toBe(2);
+    expect(drawing(both, outlines, [tempo], span)).toEqual(
+      drawing(both.slice(1), outlines.slice(1), [tempo], span),
+    );
   });
 
   it("si solo hay una pista, suena esa", () => {

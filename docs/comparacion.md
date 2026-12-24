@@ -33,7 +33,7 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | Arreglos: qué partes van, en qué orden y cuántas veces | Ya está: **Orden** |
 | Varios arreglos con nombre por canción | Etapa 2, y también uno propio por repertorio |
 | Crear, mover y renombrar las secciones | Ya está: **Partes**. Se corta compás por compás y se escucha cómo queda la unión |
-| Recortar el principio o el final, y apagar solo al terminar | Hoy busca sola dónde empieza y dónde termina la música. Etapa 1: elegirlo a mano |
+| Recortar el principio o el final, y apagar solo al terminar | Ya está: **Principio y final**, al revisar la canción. Lo busca sola y se corrige arrastrando las puntas. Si se la corta antes, termina con un golpe o se va de a poco |
 | Cambiar el tono y el tempo | Etapa 2, por repertorio |
 | Tap tempo | Ya está, al revisar la canción |
 | Sonido del click, subdivisiones y acentos | Ya está. El volumen también se cambia tocando, sin salir de la letra |
@@ -48,7 +48,7 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | Volumen, silencio y solo por pista, y volumen general | Ya está, en la vista **Mezcla**, por grupos o por pista |
 | AutoPan: click de un lado y banda del otro | Ya está: **Click aparte**. Además, cada canal elige su lado, y el volumen general baja solo la banda |
 | Mezcla guardada por canción | Ya está. De qué lado sale cada cosa, el click y el pad valen para todas |
-| Pista de referencia, que no sale por los parlantes | Etapa 1 |
+| Pista de referencia, que no sale por los parlantes | Ya está: **Original**. No se suma a la banda: se la oye sola, y sale por donde sale el click |
 | Hasta 16 salidas separadas | Etapa 5: con la versión instalable |
 
 ## Repertorio y equipo
@@ -89,6 +89,7 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 [tono y tempo](https://helpcenter.multitracks.com/en/articles/4520655-how-to-change-the-key-and-tempo-of-a-song-in-playback) ·
 [automatizaciones](https://helpcenter.multitracks.com/en/articles/7225305-how-to-automations-in-playback) ·
 [salidas](https://helpcenter.multitracks.com/en/articles/4439220-how-to-bus-routing-in-playback) ·
+[pista de referencia](https://helpcenter.multitracks.com/en/articles/12734272-reference-track-in-the-playback-app) ·
 [AutoPan](https://helpcenter.multitracks.com/en/articles/4498599-how-to-autopan-in-playback) ·
 [repertorios](https://helpcenter.multitracks.com/en/articles/5189112-playback-setlists) ·
 [momentos espontáneos](https://helpcenter.multitracks.com/en/articles/6860565-how-can-i-use-playback-for-spontaneous-worship) ·

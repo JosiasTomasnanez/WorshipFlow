@@ -164,7 +164,7 @@ interface ChannelStripProps {
 
 /** Un canal de la mezcla. También lo usa la vista de los pads, para el suyo. */
 export function ChannelStrip({ channel, stage, mix, onChange }: ChannelStripProps) {
-  const { id, name, level, route, muted, solo } = channel;
+  const { id, name, level, route, muted, solo, original } = channel;
   const set = (changes: Partial<Channel>) => onChange(change(mix, id, changes));
   const on = sides(channel);
   const sounds = useMemo(() => {
@@ -180,41 +180,61 @@ export function ChannelStrip({ channel, stage, mix, onChange }: ChannelStripProp
       level={(side) => stage?.level(channel, side) ?? 0}
       dim={sounds === "none"}
       className="bg-raised/70"
+      // Sale por donde sale el click: no hay lado que elegir.
       top={
-        <>
-          <Lamp
-            label={`${name} a la izquierda`}
-            on={on.left}
-            onTap={() => set({ route: toggleSide(route, "left") })}
-          >
-            I
-          </Lamp>
-          <Lamp
-            label={`${name} a la derecha`}
-            on={on.right}
-            onTap={() => set({ route: toggleSide(route, "right") })}
-          >
-            D
-          </Lamp>
-        </>
+        original ? null : (
+          <>
+            <Lamp
+              label={`${name} a la izquierda`}
+              on={on.left}
+              onTap={() => set({ route: toggleSide(route, "left") })}
+            >
+              I
+            </Lamp>
+            <Lamp
+              label={`${name} a la derecha`}
+              on={on.right}
+              onTap={() => set({ route: toggleSide(route, "right") })}
+            >
+              D
+            </Lamp>
+          </>
+        )
       }
       bottom={
-        <>
+        original ? (
           <Lamp
-            label={
-              sounds === "some" ? `Silenciar ${name}: ya hay algo callado` : `Silenciar ${name}`
-            }
-            tone="no"
-            on={muted}
-            partly={sounds === "some"}
-            onTap={() => set({ muted: !muted })}
+            wide
+            label={`Oír ${name}`}
+            tone="careful"
+            on={solo}
+            onTap={() => set({ solo: !solo })}
           >
-            M
+            Oír
           </Lamp>
-          <Lamp label={`${name} solo`} tone="careful" on={solo} onTap={() => set({ solo: !solo })}>
-            S
-          </Lamp>
-        </>
+        ) : (
+          <>
+            <Lamp
+              label={
+                sounds === "some" ? `Silenciar ${name}: ya hay algo callado` : `Silenciar ${name}`
+              }
+              tone="no"
+              on={muted}
+              partly={sounds === "some"}
+              onTap={() => set({ muted: !muted })}
+            >
+              M
+            </Lamp>
+            <Lamp
+              label={`${name} solo`}
+              tone="careful"
+              on={solo}
+              onTap={() => set({ solo: !solo })}
+            >
+              S
+            </Lamp>
+          </>
+        )
       }
     />
   );
@@ -249,7 +269,7 @@ function Strip(props: StripProps) {
     >
       <div className={`${LAMPS} beside:row-start-1`}>{top}</div>
       <div
-        className={`relative flex min-h-0 transition-opacity beside:col-start-1 beside:row-span-2 beside:row-start-1 ${top ? "" : "beside:col-end-3"} ${dim ? "opacity-35" : ""}`}
+        className={`relative flex min-h-0 transition-opacity beside:col-start-1 beside:row-span-2 beside:row-start-1 ${top || bottom ? "" : "beside:col-end-3"} ${dim ? "opacity-35" : ""}`}
       >
         <Fader label={name} value={value} max={LOUDEST} home={home} onChange={onLevel} />
         {/* Cada lado de la salida, a su lado de la perilla. */}
@@ -277,6 +297,8 @@ interface LampProps {
   tone?: string;
   /** Prendido a medias: le pasa a una parte de lo que maneja. */
   partly?: boolean;
+  /** Ocupa el lugar de dos. */
+  wide?: boolean;
   children: string;
 }
 
@@ -284,14 +306,14 @@ interface LampProps {
  * Un botoncito que se enciende. Los de los lados, apenas: están casi siempre prendidos. Se toca también
  * un poco afuera, hasta la mitad de lo que hay entre uno y otro.
  */
-const Lamp = ({ label, on, onTap, tone, partly, children }: LampProps) => (
+const Lamp = ({ label, on, onTap, tone, partly, wide, children }: LampProps) => (
   <TouchButton
     means={`${label} ${on}`}
     data-tone={tone}
     aria-label={label}
     aria-pressed={on}
     onTap={onTap}
-    className={`relative rounded-lg bg-white/6 text-xs font-bold text-soft/90 transition-colors before:absolute before:-inset-x-0.75 before:-inset-y-1.5 desk:text-sm beside:before:-inset-x-1.5 beside:before:-inset-y-0.75 ${tone ? "aria-pressed:bg-bright aria-pressed:text-dark" : "aria-pressed:bg-white/22 aria-pressed:text-ink"} ${partly && !on ? "text-bright! inset-ring-2 inset-ring-bright/70" : ""}`}
+    className={`relative rounded-lg bg-white/6 text-xs font-bold text-soft/90 transition-colors before:absolute before:-inset-x-0.75 before:-inset-y-1.5 desk:text-sm beside:before:-inset-x-1.5 beside:before:-inset-y-0.75 ${tone ? "aria-pressed:bg-bright aria-pressed:text-dark" : "aria-pressed:bg-white/22 aria-pressed:text-ink"} ${partly && !on ? "text-bright! inset-ring-2 inset-ring-bright/70" : ""} ${wide ? "col-span-full" : ""}`}
   >
     {children}
   </TouchButton>
