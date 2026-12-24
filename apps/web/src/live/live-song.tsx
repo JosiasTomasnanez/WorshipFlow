@@ -1,5 +1,4 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import type { Status } from "../audio/protocol";
 import { formsOf } from "../home/glance";
 import { OrderSheet } from "../setlist/order-sheet";
 import { turn } from "../song/arrangement";
@@ -18,7 +17,7 @@ import { Counter } from "./counter";
 import { EndlessPanel } from "./endless-panel";
 import { keyFor, shortcutFor, songFor } from "./keys";
 import { type Around, comingIn, type Lineup } from "./lineup";
-import { look, QUIET, type View } from "./look";
+import { look, QUIET, STILL, type View } from "./look";
 import { isHushed, nudgeClick, resetLevels } from "./mix";
 import { Mixer } from "./mixer";
 import { NextUp } from "./next-up";
@@ -32,20 +31,6 @@ import { type Panel, TopBar } from "./top-bar";
 import type { Desk } from "./use-desk";
 import { type Occasion, useOrders } from "./use-orders";
 import { useStage } from "./use-stage";
-
-const STILL: Status = {
-  phase: "stopped",
-  position: 0,
-  entry: 0,
-  ready: false,
-  pending: null,
-  queued: null,
-  looping: null,
-  ending: false,
-  lowered: false,
-  dropouts: 0,
-  time: 0,
-};
 
 /** Otra vez la misma tecla vuelve a la letra. */
 const PANEL_KEYS: Record<string, Panel> = { m: "mix", p: "pads" };

@@ -4,12 +4,12 @@ import type { Notation } from "../song/chords";
 import { Button } from "../ui/button";
 import { Sheet } from "../ui/sheet";
 import { TouchButton } from "../ui/touch-button";
+import type { ListHands } from "./hands";
 import { arrival, type Coming, facts, HOOKED, type Lineup } from "./lineup";
-import type { Program } from "./program";
 
 interface ListSheetProps {
   lineup: Lineup;
-  program: Program;
+  program: ListHands;
   coming: Coming | null;
   notation: Notation;
   /** Para pasar a los datos de la canción. */
@@ -124,7 +124,7 @@ export function ListSheet(props: ListSheetProps) {
 }
 
 /** Sin esperar a que termine la que suena. */
-function PassNow({ coming, program }: { coming: Coming; program: Program }) {
+function PassNow({ coming, program }: { coming: Coming; program: ListHands }) {
   const { hurrying, song, title } = coming;
   const Icon = hurrying ? X : SkipForward;
   return (

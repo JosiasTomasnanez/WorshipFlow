@@ -1,0 +1,82 @@
+/** Lo que viaja por el wifi entre el equipo que dirige y los demás. */
+import type { Lineup } from "../live/lineup";
+import type { Source } from "../live/look";
+import type { Program } from "../live/program";
+import type { Song } from "../song/demo";
+import { type Facts, readTap, type Tap } from "./taps";
+
+/** Por dónde va la canción, y a qué hora. Con eso cada pantalla sigue sola. */
+export interface Now extends Omit<Source, "time"> {
+  type: "now";
+  /** De cuál es: el número con el que se la mandó. */
+  song: number;
+  /** En milisegundos del reloj compartido. */
+  at: number;
+}
+
+/** Lo que manda el que dirige. */
+export type Down =
+  | Now
+  /** La que está en escena, ya con su orden, su tono y su tempo. `null` si no hay ninguna abierta. */
+  | { type: "song"; number: number; song: Song | null; order?: string | undefined }
+  /** El repertorio del que es parte, si se toca uno. */
+  | { type: "list"; lineup: Lineup | null }
+  | Turn
+  /** Lo que puede hacer ese equipo, y si pidió algo que todavía no le contestaron. */
+  | { type: "you"; may: boolean; wishes: boolean };
+
+/** Cuál es de la lista, y qué viene después. */
+export interface Turn
+  extends Pick<
+    Program,
+    "at" | "next" | "previous" | "pass" | "hurrying" | "trouble" | "running" | "sounding"
+  > {
+  type: "turn";
+  /** Está abierta: se puede tocar. */
+  ready: boolean;
+}
+
+/** Lo que mandan los demás. */
+export type Up =
+  | { type: "hello"; token: string; name: string; device: string }
+  /** Quiere manejar, o ya no. */
+  | { type: "wish"; on: boolean }
+  /** Cuándo lo tocó, en qué canción, y qué estaba viendo. */
+  | { type: "tap"; at: number; song: number; saw: Facts; tap: Tap };
+
+/** Un nombre más largo que esto no entra en la lista. */
+export const LONGEST_NAME = 24;
+
+const text = (value: unknown, longest: number) =>
+  typeof value === "string" ? value.trim().slice(0, longest) : "";
+
+/** Lo que llega de afuera puede ser cualquier cosa: lo que no se entiende, no se hace. */
+export function readUp(message: string): Up | null {
+  try {
+    const { type, ...rest } = JSON.parse(message) ?? {};
+    if (type === "hello") {
+      const token = text(rest.token, 64);
+      const name = text(rest.name, LONGEST_NAME);
+      return token ? { type, token, name, device: text(rest.device, LONGEST_NAME) } : null;
+    }
+    if (type === "wish") return { type, on: rest.on === true };
+    const tap = readTap(rest.tap);
+    if (type !== "tap" || !tap || !rest.saw) return null;
+    return { type, at: Number(rest.at), song: Number(rest.song), saw: rest.saw, tap };
+  } catch {
+    return null;
+  }
+}
+
+/** Una canción de la lista, sin lo que solo hace falta para seguirla mientras suena. */
+const light = (song: Song): Song => ({
+  ...song,
+  stems: [],
+  sections: song.sections.map((section) => ({ ...section, wave: [] })),
+  timeline: { ...song.timeline, beats: [], sections: [], cuts: [], fades: [] },
+});
+
+export const lightList = (lineup: Lineup): Lineup => ({
+  ...lineup,
+  rows: lineup.rows.map((row) => ({ ...row, song: row.song && light(row.song) })),
+});

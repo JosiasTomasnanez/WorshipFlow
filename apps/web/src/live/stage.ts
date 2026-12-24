@@ -6,7 +6,7 @@ import { padded } from "../song/endless";
 import { tonic } from "../song/key";
 import { DOUBLE_TAP } from "../ui/press";
 import { type Click, PLAIN, sameMarking } from "./click";
-import { type Intent, look, QUIET, sectionAt, type View } from "./look";
+import { type Intent, look, QUIET, type Source, sectionAt, type View } from "./look";
 import {
   type Channel,
   isGuide,
@@ -65,6 +65,8 @@ export class Stage {
   beyond: ((endless: boolean) => boolean) | null = null;
   /** Se pidió algo que cambia por dónde sigue la canción, o que deje de sonar (`stops`). */
   onAct: ((stops: boolean) => void) | null = null;
+  /** De dónde salió lo último que se mostró. */
+  shown: Source | null = null;
   readonly #deck: Deck;
   #pad: Hand;
   #intent: Intent = QUIET;
@@ -138,7 +140,8 @@ export class Stage {
       unreadable: this.#deck.unreadable,
       counted: this.#entrance.beats,
     };
-    const view = this.#look(status, intent, now);
+    this.shown = this.#source(status, intent, now);
+    const view = look(this.song, this.shown.status, this.shown.heard, intent);
     if (intent.asleep && !this.#intent.asleep && status.phase !== "stopped") {
       // La banda siguió sola: cuando el sonido vuelva, que no vuelva la pista por cualquier lado.
       this.#halt = "here";
@@ -191,8 +194,9 @@ export class Stage {
     if (alone || pad.auto) this.#setLoud(alone);
   }
 
-  #look(status: Status, intent: Intent, now: number): View {
+  #source(status: Status, intent: Intent, now: number): Source {
     const { entry, beats, asked } = this.#entrance;
+    const time = this.#deck.heardTime();
     const entered = status.phase === "playing" && !status.ending && status.entry === entry;
     if (status.phase !== "countIn" && !entered && now - asked < ANSWER) {
       // El motor todavía no empezó a contar. La pantalla no lo espera: ya se sabe por dónde se entra.
@@ -200,9 +204,11 @@ export class Stage {
       const counts = beats > 0;
       const phase = counts ? "countIn" : "playing";
       const soon: Status = { ...status, phase, position, entry, ending: false };
-      return look(this.song, soon, counts ? position - 1 : position, intent);
+      const heard = counts ? position - 1 : position;
+      return { status: soon, heard, intent, still: true, time };
     }
-    return look(this.song, status, this.#deck.heardPosition(), intent);
+    const still = status.phase === "stopped" || intent.asleep;
+    return { status, heard: this.#deck.heardPosition(time), intent, still, time };
   }
 
   /** Cuadro que se está oyendo. */

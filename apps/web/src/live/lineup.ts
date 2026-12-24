@@ -4,6 +4,7 @@ import { lasting, type Song } from "../song/demo";
 import { momentText } from "../song/moment";
 import type { Moment, Pass } from "../song/setlist";
 import { minutes } from "../ui/time";
+import type { ListHands } from "./hands";
 import type { Program } from "./program";
 
 export interface Row {
@@ -31,7 +32,7 @@ export interface Lineup {
 /** Lo que una canción necesita saber del repertorio del que es parte. */
 export interface Around {
   lineup: Lineup;
-  program: Program;
+  program: ListHands;
   coming: Coming | null;
   /** Abre la lista. */
   onList: () => void;

@@ -63,6 +63,7 @@ const deck = {
   tryClick: vi.fn(),
   returnBand: vi.fn(),
   status: () => current,
+  heardTime: () => current.time,
   heardPosition: () => current.position,
   outputLevel: (side: number) => [0.2, 0.3][side],
   clickLevel: (side: number) => [0.1, 0.05][side],

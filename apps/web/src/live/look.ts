@@ -56,6 +56,17 @@ export interface Intent {
   counted: number;
 }
 
+/** De dónde sale lo que se muestra. Con esto, otra pantalla puede mostrar lo mismo. */
+export interface Source {
+  status: Status;
+  heard: number;
+  intent: Intent;
+  /** No avanza: está parada, o el motor todavía no contestó lo último que se le pidió. */
+  still: boolean;
+  /** Qué instante se estaba oyendo, en segundos del reloj de audio. */
+  time: number;
+}
+
 export const QUIET: Intent = {
   pad: null,
   soon: false,
@@ -65,6 +76,21 @@ export const QUIET: Intent = {
   asleep: false,
   unreadable: [],
   counted: 0,
+};
+
+/** Como está una canción que todavía no se abrió: parada en el principio. */
+export const STILL: Status = {
+  phase: "stopped",
+  position: 0,
+  entry: 0,
+  ready: false,
+  pending: null,
+  queued: null,
+  looping: null,
+  ending: false,
+  lowered: false,
+  dropouts: 0,
+  time: 0,
 };
 
 export function sectionAt(song: Song, position: number): number {

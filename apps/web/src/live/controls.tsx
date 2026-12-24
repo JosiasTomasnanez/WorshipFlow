@@ -22,17 +22,17 @@ import { PASS_ICONS } from "../setlist/pass-sheet";
 import type { Song } from "../song/demo";
 import { isMoment } from "../song/moment";
 import { Segments } from "../ui/segments";
+import type { SongHands } from "./hands";
 import { type Around, type Coming, HOOKED } from "./lineup";
 import { LiveButton } from "./live-button";
 import type { View } from "./look";
 import { isClickApart, type Mix, setClickApart } from "./mix";
 import type { Loading } from "./opened";
-import type { Stage } from "./stage";
 
 interface ControlsProps {
   song: Song;
   view: View;
-  stage: Stage | null;
+  stage: SongHands | null;
   loading: Loading | null;
   problem: string | null;
   open: () => void;
@@ -58,7 +58,7 @@ export function Controls({ song, view, stage, onArrange, around, ...opening }: C
 }
 
 interface ActionsProps extends Pick<ControlsProps, "song" | "view" | "around"> {
-  stage: Stage;
+  stage: SongHands;
 }
 
 function Playing({ song, view, stage, around }: ActionsProps) {
@@ -172,7 +172,7 @@ function Playing({ song, view, stage, around }: ActionsProps) {
 }
 
 interface FreeProps extends Pick<ActionsProps, "song" | "view"> {
-  stage: Stage | null;
+  stage: SongHands | null;
   wide?: boolean;
   className?: string;
 }
@@ -219,7 +219,7 @@ function PadOnly({ song, view, stage }: Omit<ActionsProps, "around">) {
   );
 }
 
-const Ending = ({ stage }: { stage: Stage }) => (
+const Ending = ({ stage }: { stage: SongHands }) => (
   <Row>
     <Main name="Seguir tocando" onPress={() => stage.keepPlaying()} />
     <LiveButton icon={Square} name="Parar ya" onPress={() => stage.stopNow()} />
@@ -240,7 +240,7 @@ const Rescue = ({ song, view, stage, around }: ActionsProps) => (
 );
 
 /** Entró una llamada, o el equipo decidió que no suene nada más. */
-const Asleep = ({ stage }: { stage: Stage }) => (
+const Asleep = ({ stage }: { stage: SongHands }) => (
   <Row>
     {/* Espera al clic: es lo que el navegador acepta para volver a sonar. */}
     <Main name="Volver a sonar" detail="el equipo frenó el sonido" onTap={() => stage.wake()} />

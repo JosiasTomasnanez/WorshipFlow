@@ -1,12 +1,12 @@
+import type { SongHands } from "./hands";
 import type { Program } from "./program";
-import type { Stage } from "./stage";
 
 interface Shortcut {
   keys: readonly string[];
   /** Cómo se escribe en la ayuda. */
   label: string;
   does: string;
-  action: (stage: Stage) => void;
+  action: (stage: SongHands) => void;
 }
 
 /**

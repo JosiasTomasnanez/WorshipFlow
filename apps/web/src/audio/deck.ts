@@ -153,11 +153,11 @@ export abstract class Deck {
     return currentTime - (outputLatency || baseLatency || 0);
   }
 
-  /** Cuadro que se está oyendo ahora. */
-  heardPosition(): number {
+  /** Cuadro que se oye en ese instante del reloj de audio. Sin decir cuál, ahora. */
+  heardPosition(at = this.heardTime()): number {
     const { phase, position, time } = this.status();
     if (phase === "stopped") return position;
-    return position - Math.max(0, time - this.heardTime()) * this.timeline.sampleRate;
+    return position - Math.max(0, time - at) * this.timeline.sampleRate;
   }
 
   /** Cuánto manda una pista a un lado, sin contar el volumen general. */
