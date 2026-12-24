@@ -110,15 +110,15 @@ class PhoneTest: XCTestCase {
     func load() { tapFirst("Cargar la canción") }
 
     /// El primer toque después de abrir. A veces se lo lleva un cartel de Safari que recién aparece.
-    func tapFirst(_ name: String) {
-        tap(name)
+    func tapFirst(_ name: String, as kind: XCUIElement.ElementType = .button) {
+        tap(name, as: kind)
         // El XCTest que espera a que algo se vaya cambia de nombre entre Xcode 26 y 27.
-        let start = page.buttons[name].firstMatch
+        let start = page.descendants(matching: kind)[name].firstMatch
         for _ in 1...10 where start.exists { Thread.sleep(forTimeInterval: 0.5) }
         guard start.exists else { return }
         photo("un cartel se llevó el toque")
         dismiss(app.popovers.buttons.matching(NSPredicate(format: "label == 'Close'")).firstMatch)
-        tap(name)
+        tap(name, as: kind)
     }
 
     /// Cierra un cartel de Safari, si sigue ahí: algunos se van solos.
@@ -312,7 +312,7 @@ final class Online: PhoneTest {
         tell("Cargó una canción de 4 pistas en \(Int(Date().timeIntervalSince(start))) s")
         XCTAssertEqual(title.value as? String, "Firme")
         photo("cargada")
-        tap("Tocar", as: .link)
+        tapFirst("Tocar", as: .link)
         load()
         tap("Empezar", within: 60)
         see("Compás 3 de 4")
