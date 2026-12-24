@@ -55,9 +55,10 @@ xcode() {
   xcodebuild "$1" -project "$OUT/Safari.xcodeproj" -scheme Host \
     -destination "platform=iOS Simulator,id=$id" -derivedDataPath "$OUT/build" "${@:2}"
 }
-# De todo lo que escribe Xcode interesan el resultado y las mediciones, que empiezan con una barra.
+# De todo lo que escribe Xcode interesan el resultado y las mediciones, que empiezan con una barra. A una
+# prueba que se cuelga la corta a los diez minutos: si no, se llevaría el tiempo y el registro de todas.
 run() {
-  xcode test-without-building -resultBundlePath "$OUT/$1.xcresult" "${@:2}" |
+  xcode test-without-building -test-timeouts-enabled YES -resultBundlePath "$OUT/$1.xcresult" "${@:2}" |
     grep -E "^\| |^Test Case .*(passed|failed)|error:|\*\* TEST"
 }
 

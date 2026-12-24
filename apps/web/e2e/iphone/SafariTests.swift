@@ -59,7 +59,7 @@ class PhoneTest: XCTestCase {
     /// Además toca el principio de la canción.
     func playInstalled() {
         XCTAssertTrue(openInstalled(), "no abrió la app instalada")
-        see("Ya funciona sin internet", within: 60)
+        seeEventually("Ya funciona sin internet", within: 240)
         photo("instalada")
         text("Modo pianista").tap()
         load()
@@ -115,6 +115,14 @@ class PhoneTest: XCTestCase {
 
     func see(_ words: String, within seconds: TimeInterval = 20) {
         XCTAssertTrue(text(words).waitForExistence(timeout: seconds), "no apareció «\(words)»")
+    }
+
+    /// Para lo que se hace por atrás, con lo que le sobra al equipo. Preguntarle todo el tiempo al iPhone qué
+    /// está mostrando no se lo dejaría: en una Mac muy ocupada, guardar la app llegó a tardar minutos.
+    func seeEventually(_ words: String, within seconds: TimeInterval) {
+        let limit = Date().addingTimeInterval(seconds)
+        while !text(words).exists, Date() < limit { Thread.sleep(forTimeInterval: 5) }
+        see(words, within: 1)
     }
 
     func text(_ words: String) -> XCUIElement {
@@ -255,7 +263,9 @@ final class Online: PhoneTest {
 
     private func playOwnSong() {
         let start = Date()
-        let title = page.textFields["Nombre de la canción"].firstMatch
+        // Como el renglón crece con el nombre, para el iPhone no es un `textField`.
+        let title = page.descendants(matching: .any)
+            .matching(NSPredicate(format: "placeholderValue == 'Nombre de la canción'")).firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 180), "no terminó de cargarla")
         tell("Cargó una canción de 4 pistas en \(Int(Date().timeIntervalSince(start))) s")
         XCTAssertEqual(title.value as? String, "Firme")
