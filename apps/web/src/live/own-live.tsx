@@ -1,7 +1,10 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { NoSong } from "../no-song";
+import { library } from "../song/library";
+import { AS_RECORDED, isRecorded, type Manner } from "../song/manner";
 import type { Recording } from "../song/recording";
 import { useSong } from "../song/use-saved";
+import { useHeldWorkshop } from "../song/workshop";
 import { LiveScreen } from "./live-screen";
 import { ownSong } from "./own-song";
 
@@ -24,6 +27,14 @@ function Own({ id, arrangeOnly = false }: OwnProps) {
 }
 
 function Ready({ recording, arrangeOnly }: { recording: Recording; arrangeOnly: boolean }) {
-  const playable = useMemo(() => ownSong(recording), [recording]);
-  return <LiveScreen {...playable} home arrangeOnly={arrangeOnly} />;
+  useHeldWorkshop();
+  const [manner, setManner] = useState(recording.manner ?? AS_RECORDED);
+  const playable = useMemo(() => ownSong(recording, manner), [recording, manner]);
+  const choose = (manner: Manner) => {
+    setManner(manner);
+    const kept = isRecorded(manner) ? undefined : manner;
+    // Aunque no se pueda guardar, ahora se toca igual.
+    library.change(recording.id, (now) => ({ ...now, manner: kept })).catch(() => {});
+  };
+  return <LiveScreen {...playable} home arrangeOnly={arrangeOnly} onManner={choose} />;
 }

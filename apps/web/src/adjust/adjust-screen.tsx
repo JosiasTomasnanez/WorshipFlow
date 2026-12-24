@@ -10,6 +10,7 @@ import { removeSong } from "../song/library";
 import { type Recording, UNTITLED } from "../song/recording";
 import { using } from "../song/setlist";
 import { useSetlists, useSong } from "../song/use-saved";
+import { useHeldWorkshop } from "../song/workshop";
 import { Button } from "../ui/button";
 import { Page } from "../ui/page";
 import { Sheet } from "../ui/sheet";
@@ -18,6 +19,7 @@ import { Field } from "./field";
 import { KeyCard } from "./key-card";
 import { ListenBar } from "./listen-bar";
 import { LyricsCard } from "./lyrics-card";
+import { MannerCard } from "./manner-card";
 import { PartsCard } from "./parts-card";
 import { TracksCard } from "./tracks-card";
 import { useListen } from "./use-listen";
@@ -43,6 +45,7 @@ interface AdjustProps extends Pick<AdjustScreenProps, "from"> {
 function Adjust({ loaded, from }: AdjustProps) {
   const { recording, outlines, unsaved, edit, forget } = useRecording(loaded);
   const listen = useListen(recording);
+  useHeldWorkshop(listen.on);
   const [notation] = useState(savedNotation);
   const [removing, setRemoving] = useState(false);
   const setlists = useSetlists() ?? [];
@@ -95,6 +98,7 @@ function Adjust({ loaded, from }: AdjustProps) {
         <div className="contents lg:flex lg:min-w-0 lg:flex-1 lg:flex-col lg:gap-5">
           <ClickCard {...shared} ready={outlines !== null} />
           <KeyCard {...shared} />
+          <MannerCard {...shared} />
           <div className="order-last lg:order-none">
             <TracksCard {...shared} outlines={outlines} />
           </div>

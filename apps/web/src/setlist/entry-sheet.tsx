@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, SlidersHorizontal, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Music2, SlidersHorizontal, Trash2 } from "lucide-react";
 import { SMALL } from "../adjust/card";
 import { type Notation, spell } from "../song/chords";
 import { HYMN } from "../song/demo";
@@ -20,6 +20,8 @@ interface EntrySheetProps {
   place: number;
   count: number;
   onChange: (entry: Entry) => void;
+  /** Elegir en qué tono y a qué tempo va. */
+  onManner: () => void;
   onMove: (to: number) => void;
   onRemove: () => void;
   onClose: () => void;
@@ -28,7 +30,7 @@ interface EntrySheetProps {
 /** Lo que se puede cambiar de un renglón del repertorio. */
 export function EntrySheet(props: EntrySheetProps) {
   const { entry, about, notation, setlist, place, count } = props;
-  const { onChange, onMove, onRemove, onClose } = props;
+  const { onChange, onManner, onMove, onRemove, onClose } = props;
   const moment = "moment" in entry;
   const key = about && spell(about.key, notation);
   const detail = about
@@ -78,6 +80,16 @@ export function EntrySheet(props: EntrySheetProps) {
             >
               Bajar
             </Button>
+            {about && !moment && (
+              <Button
+                icon={Music2}
+                className={`${SMALL} col-span-2`}
+                aria-haspopup="dialog"
+                onClick={onManner}
+              >
+                Tono y tempo
+              </Button>
+            )}
             {about && !moment && entry.song !== HYMN && (
               <a
                 href={`#ajustar/${entry.song}/repertorio/${setlist}`}

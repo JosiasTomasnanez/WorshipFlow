@@ -43,7 +43,7 @@ export function everySong(songs: readonly Recording[]): ReadonlyMap<string, Abou
 export function aboutEntry(entry: Entry, songs: ReadonlyMap<string, About>): About | undefined {
   const about = "song" in entry ? songs.get(entry.song) : undefined;
   if (!about || !("song" in entry) || !entry.manner) return about;
-  return { ...about, ...factsIn(about.recorded, entry.manner) };
+  return { ...about, ...factsIn(about.recorded, entry.manner), manner: entry.manner };
 }
 
 /** Lo que dura todo lo que está en este equipo. Un momento dura lo que quieran: no se cuenta. */

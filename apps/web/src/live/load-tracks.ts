@@ -1,10 +1,8 @@
-import { Explained } from "../audio/explain";
 import { MediaError } from "../audio/media";
 import type { Problem } from "../audio/media.worker";
 import { Player, settled } from "../audio/player";
-import { NoRoom } from "../audio/room";
 import { keepFiles, removeFile } from "../audio/storage";
-import { isRecorded, type Manner } from "../song/manner";
+import type { Manner } from "../song/manner";
 import { canRemake, prepareTracks, type Tracks } from "../song/tracks";
 import type { LoadDeck } from "./opened";
 
@@ -15,18 +13,6 @@ async function remove(files: readonly string[]) {
   // Mientras alguien lo tenga abierto no se puede borrar.
   if (files.length > 0) await settled();
   for (const file of files) await removeFile(file);
-}
-
-/** Lo que no entra es la versión en otro tono: como se grabó se puede tocar igual. */
-export function unprepared(error: unknown): unknown {
-  const way = "Borrá algo, o tocala como se grabó.";
-  if (error instanceof NoRoom) {
-    return new Explained(`Para tocarla así hacen falta unos ${error.needed} MB libres. ${way}`);
-  }
-  if (error instanceof MediaError && error.problem === "full") {
-    return new Explained(`Se llenó este equipo antes de terminar de prepararla. ${way}`);
-  }
-  return error;
 }
 
 /**
@@ -46,11 +32,8 @@ export function loadTracks(tracks: Tracks, manner: Manner): LoadDeck {
     const remade = new Set<string>();
     let anyway = false;
     for (;;) {
-      const { files, incomplete } = await prepareTracks(tracks, manner, {
-        ...{ onProgress, signal, aside },
-      }).catch((error) => {
-        throw isRecorded(manner) ? error : unprepared(error);
-      });
+      const how = { onProgress, signal, aside };
+      const { files, incomplete } = await prepareTracks(tracks, manner, how);
       anyway ||= incomplete || !files.some(remakeable);
       try {
         const player = await Player.open({ context, timeline, files, anyway });

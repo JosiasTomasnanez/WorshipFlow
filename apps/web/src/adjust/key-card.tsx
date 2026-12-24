@@ -15,16 +15,16 @@ interface KeyCardProps {
   edit: Edit;
 }
 
-/** El tono: con él suena el pad, y se muestra al tocar. */
+/** El tono en que se grabó. De él salen los acordes y el pad, y en cuál queda si la llevan a otro. */
 export function KeyCard({ recording: { key, otherKey }, notation, edit }: KeyCardProps) {
   const [choosing, setChoosing] = useState(false);
   return (
     <Card
-      title="Tono"
+      title="Tono de la grabación"
       alert={key ? undefined : "No se encontró. Elegilo así el pad acompaña a la canción."}
       aside={
         <Button className={SMALL} main={!key} onClick={() => setChoosing(true)}>
-          {key ? "Cambiar" : "Elegir"}
+          {key ? "Corregir" : "Elegir"}
         </Button>
       }
     >

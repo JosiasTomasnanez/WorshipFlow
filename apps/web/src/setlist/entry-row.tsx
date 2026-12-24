@@ -1,7 +1,9 @@
 import { ChevronRight, GripVertical } from "lucide-react";
 import { type Notation, spell } from "../song/chords";
 import { momentText } from "../song/moment";
-import { type Entry, PASSES } from "../song/setlist";
+import { type Entry, PASSES, type Planned } from "../song/setlist";
+import { useMaking } from "../song/workshop";
+import { makingText } from "../ui/making";
 import { minutes } from "../ui/time";
 import type { useReorder } from "../ui/use-reorder";
 import type { About } from "./about";
@@ -37,12 +39,19 @@ function Facts({ entry, about, notation }: FactsProps) {
   if (!about) return <span className="text-bright">No está en este equipo</span>;
   const { key, tempo, seconds } = about;
   return (
-    <span className="font-mono text-[0.8125rem]">
-      {key && <b className="mr-2 font-semibold text-ink">{spell(key, notation)}</b>}
-      {`${tempo} · ${minutes(seconds)}`}
-    </span>
+    <>
+      <span className="mr-2.5 font-mono text-[0.8125rem]">
+        {key && <b className="mr-2 font-semibold text-ink">{spell(key, notation)}</b>}
+        {`${tempo} · ${minutes(seconds)}`}
+      </span>
+      <Preparing song={entry.song} manner={about.manner} />
+    </>
   );
 }
+
+/** Si va en otro tono o a otro tempo, cómo va eso. */
+const Preparing = ({ song, manner }: Pick<Planned, "song"> & Pick<About, "manner">) =>
+  makingText(useMaking(song, manner));
 
 interface EntryRowProps extends FactsProps {
   index: number;

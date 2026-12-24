@@ -1,13 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { arranged } from "../song/arrangement";
 import { HYMN } from "../song/demo";
+import type { Manner } from "../song/manner";
 import type { Recording } from "../song/recording";
 import { between, type Entry, type Moment, planned } from "../song/setlist";
 import { playablesIn } from "./acts";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem() {}, removeItem() {} });
 
-const recording = (id: string, sampleRate: number): Recording => ({
+const recording = (id: string, sampleRate: number, manner?: Manner): Recording => ({
+  manner,
   ...{ id, added: 1, title: id, credits: "", key: "D", otherKey: null, sampleRate },
   ...{ sound: { start: 0, end: 16, fades: 16 }, left: [], pickup: 0, first: 0, bars: 8 },
   tracks: [{ id: "0", file: "x", name: "Piano", kind: "keys", on: true, damaged: false }],
@@ -39,6 +41,34 @@ describe("lo que se toca de un repertorio", () => {
   it("la que va dos veces es la misma: si van seguidas, no se abre de nuevo", () => {
     const [first, , again] = slots(planned("uno", ""), planned("dos", ""), planned("uno", ""));
     expect(again).toBe(first);
+  });
+
+  it("cada una va en su tono, y si ahí no eligieron otro, en el de siempre", () => {
+    const [LOWER, FASTER] = [
+      { shift: -2, speed: 1 },
+      { shift: 0, speed: 1.1 },
+    ];
+    const songs = [recording("uno", 44_100, LOWER)];
+    const entry = planned("uno", "");
+    const [usual, faster, recorded, hymn] = playablesIn(songs)([
+      entry,
+      { ...entry, manner: FASTER },
+      { ...entry, manner: { shift: 0, speed: 1 } },
+      { ...planned(HYMN, ""), manner: LOWER },
+    ]);
+    const heard = [usual, faster, recorded, hymn].map((one) => one && [one.song.key, one.manner]);
+    expect(heard).toEqual([
+      ["C", LOWER],
+      ["D", FASTER],
+      ["D", { shift: 0, speed: 1 }],
+      ["C", LOWER],
+    ]);
+    expect(faster?.song.tempo).toBeCloseTo(132);
+    // Para volver a la grabación hay que saber cómo era.
+    for (const one of [usual, faster])
+      expect(one?.recorded).toMatchObject({ key: "D", tempo: 120 });
+    // Son la misma canción: la mezcla y el orden valen para todas.
+    expect(faster?.song.id).toBe(usual?.song.id);
   });
 
   it("si agregan una en el medio, las demás siguen siendo las mismas", () => {

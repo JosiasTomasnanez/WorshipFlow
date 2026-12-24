@@ -51,6 +51,13 @@ describe("lo que se ve de cada canción", () => {
     expect(parts[2]?.wave).toHaveLength(4 * WAVE);
   });
 
+  it("en otro tono y a otro tempo, como la tocan, sin olvidar cómo era", () => {
+    const lower = glance({ ...song, manner: { shift: -3, speed: 1.2 } });
+    expect([lower.key, lower.tempo, lower.seconds]).toEqual(["G", 144, 20]);
+    expect(lower.recorded).toEqual({ key: "Bb", tempo: 120, seconds: 24 });
+    expect(lower.parts).toEqual(glance(song).parts);
+  });
+
   it("con otro orden, dura lo que va a durar", () => {
     const { seconds, parts } = glance({ ...song, order: [2, 1, 2, 2] });
     expect(seconds).toBe(8 + 12 + 8 + 8);

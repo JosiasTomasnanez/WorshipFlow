@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import { type Notation, spell } from "../song/chords";
 import { lasting, type Song } from "../song/demo";
 import { tonic } from "../song/key";
+import { described, type Manner } from "../song/manner";
 import { Button } from "../ui/button";
 import { Segments } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
@@ -31,6 +32,9 @@ interface SongSheetProps {
   quiet: boolean;
   /** Cambiar las partes y el orden. */
   onArrange: () => void;
+  /** En qué tono y a qué tempo va, y cómo elegir otro. */
+  manner?: Manner | undefined;
+  onManner?: (() => void) | undefined;
   /** Corregir una canción cargada por ustedes. */
   onAdjust?: (() => void) | undefined;
   click: Click;
@@ -48,7 +52,8 @@ interface SongSheetProps {
 
 /** Los datos de la canción y cómo se maneja todo. No hace falta para tocar. */
 export function SongSheet(props: SongSheetProps) {
-  const { song, moment, tabs, arranged, quiet, onArrange, onAdjust, click, onClickChange } = props;
+  const { song, moment, tabs, arranged, quiet, onArrange, manner, onManner, onAdjust } = props;
+  const { click, onClickChange } = props;
   const { padPlan, onPadPlan, loaded, notation, onNotation, onReset, onClose } = props;
   const [reset, setReset] = useState(false);
   const lost = tonic(song.key) === null;
@@ -72,6 +77,17 @@ export function SongSheet(props: SongSheetProps) {
                 className="w-full min-h-12! text-base!"
               >
                 {quiet ? "Cambiar el orden o las partes" : "Se cambia con la música en pausa"}
+              </Button>
+            </Part>
+          )}
+
+          {manner && onManner && (
+            <Part title="Tono y tempo">
+              <p className="mb-3 text-soft">
+                {`${song.key && `En ${spell(song.key, notation)}, `}a ${Math.round(song.tempo)}: ${described(manner)}.`}
+              </p>
+              <Button disabled={!quiet} onClick={onManner} className="w-full min-h-12! text-base!">
+                {quiet ? "Cambiar el tono o el tempo" : "Se cambia con la música en pausa"}
               </Button>
             </Part>
           )}
@@ -103,7 +119,7 @@ export function SongSheet(props: SongSheetProps) {
           )}
 
           {onAdjust && (
-            <Part title="Tempo, tono, letra y pistas">
+            <Part title="Click, letra y pistas">
               <Button disabled={!quiet} onClick={onAdjust} className="w-full min-h-12! text-base!">
                 {quiet ? "Corregir la canción" : "Se corrige con la música en pausa"}
               </Button>

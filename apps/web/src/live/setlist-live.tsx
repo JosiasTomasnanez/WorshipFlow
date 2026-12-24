@@ -3,14 +3,16 @@ import { everySong } from "../setlist/about";
 import { PickSheet } from "../setlist/pick-sheet";
 import { NoSetlist } from "../setlist/setlist-screen";
 import { type Arrangement, arranged } from "../song/arrangement";
+import { type Manner, sameManner } from "../song/manner";
 import { isMoment } from "../song/moment";
 import type { Recording } from "../song/recording";
 import { type Entry, headline, MOST, planned, type Setlist } from "../song/setlist";
 import { keepPlace, placeIn, setlists } from "../song/setlists";
 import { useSetlist, useSongs } from "../song/use-saved";
+import { useHeldWorkshop } from "../song/workshop";
 import { Page, Title } from "../ui/page";
 import { Segments } from "../ui/segments";
-import { type FindPlayables, playablesIn } from "./acts";
+import { type FindPlayables, playablesIn, usualManner } from "./acts";
 import { comingIn, type Lineup, type Row } from "./lineup";
 import { ListSheet } from "./list-sheet";
 import { LiveSong } from "./live-song";
@@ -67,6 +69,7 @@ interface PlayingProps extends Pick<ReadyProps, "songs"> {
 }
 
 function Playing({ loaded, songs, find }: PlayingProps) {
+  useHeldWorkshop();
   const [setlist, setSetlist] = useState(loaded);
   const { id, entries } = setlist;
   /** Las que se armaron de otra manera acá mismo. */
@@ -106,9 +109,23 @@ function Playing({ loaded, songs, find }: PlayingProps) {
     // Con todo parado se pasa a ella, y ahí la lista ya no hace falta.
     if (!program.sounding) desk.setTab(null);
     program.pick(place);
+    change(next);
+  };
+  const change = (next: Setlist) => {
     setSetlist(next);
     // Aunque no se pueda guardar, ahora se toca igual.
     setlists.put(next).catch(() => {});
+  };
+
+  const entry = entries[at];
+  const usual = entry && "song" in entry ? usualManner(songs, entry.song) : undefined;
+  /** Vale solo para esta vez: otro domingo puede cantar otra persona. */
+  const choose = (manner: Manner) => {
+    const kept = usual && sameManner(manner, usual) ? undefined : manner;
+    change({
+      ...setlist,
+      entries: entries.map((one, index) => (index === at ? { ...one, manner: kept } : one)),
+    });
   };
 
   const [now] = useState(() => new Date());
@@ -146,6 +163,8 @@ function Playing({ loaded, songs, find }: PlayingProps) {
         onArranged={(arrangement) =>
           setChanged((now) => new Map([...now, [playable.song.id, arrangement]]))
         }
+        usual={usual}
+        onManner={usual && choose}
         tabs={tabs}
         home
       />

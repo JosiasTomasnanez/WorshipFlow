@@ -12,7 +12,7 @@ export interface Playable {
   song: Song;
   /** En qué tono y a qué tempo va, y cómo es la grabación. Un momento sin canción no los tiene. */
   manner?: Manner | undefined;
-  recorded?: Song | undefined;
+  recorded?: Pick<Song, "key" | "tempo"> | undefined;
   /** Cómo la armaron la última vez. */
   saved: Arrangement;
   save: SaveArrangement;

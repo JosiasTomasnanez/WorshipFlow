@@ -2,9 +2,11 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import type { Status } from "../audio/protocol";
 import { type Arrangement, arranged, sameArrangement, turn } from "../song/arrangement";
 import type { Section, Song } from "../song/demo";
+import type { Manner } from "../song/manner";
 import { momentText } from "../song/moment";
 import { Button } from "../ui/button";
 import { Guard } from "../ui/guard";
+import { MannerSheet } from "../ui/manner-sheet";
 import { useFrame } from "../ui/use-frame";
 import { Arranger } from "./arranger";
 import { Chart, Peek } from "./chart";
@@ -53,6 +55,10 @@ interface LiveSongProps extends Playable {
   lineup?: Lineup;
   /** Quedó armada de otra manera. */
   onArranged?: (arrangement: Arrangement) => void;
+  /** Eligieron otro tono o tempo. Sin esto no se puede. */
+  onManner?: ((manner: Manner) => void) | undefined;
+  /** En un repertorio, cómo va siempre esta canción. */
+  usual?: Manner | undefined;
   /** Los botones para pasar de los datos de la canción a la lista. */
   tabs?: ReactNode;
   note?: string | undefined;
@@ -64,14 +70,17 @@ interface LiveSongProps extends Playable {
 
 /** La canción que está en escena: se lee de lejos y se maneja con un toque, sin dejar de tocar. */
 export function LiveSong(props: LiveSongProps) {
-  const { song: recorded, saved, save, load, remedy, adjust, program, desk } = props;
+  const { song: whole, saved, save, load, remedy, adjust, program, desk } = props;
+  const { recorded, manner, usual, onManner } = props;
   const { lineup, onArranged, tabs, note, home, arrangeOnly = false } = props;
   const [arrangement, setArrangement] = useState<Arrangement>(saved);
-  const usual = arranged(recorded, arrangement);
+  const settled = arranged(whole, arrangement);
   const [arranging, setArranging] = useState(arrangeOnly);
+  /** Eligiendo el tono y el tempo. */
+  const [choosing, setChoosing] = useState(false);
   /** Mientras se la arma, la versión que se está escuchando. */
   const [trial, setTrial] = useState<Song | null>(null);
-  const song = trial ?? usual;
+  const song = trial ?? settled;
   const { stage, loading, problem, open, ...own } = useStage(song, load, { program });
   const { mix, setMix, click, setClick, padPlan, setPadPlan } = own;
   // Si ya venía sonando, lo primero que se pinta es por dónde va.
@@ -156,7 +165,7 @@ export function LiveSong(props: LiveSongProps) {
         >
           {arranging ? (
             <Arranger
-              song={recorded}
+              song={whole}
               saved={arrangement}
               save={save}
               first={arrangeOnly ? "parts" : "order"}
@@ -284,9 +293,17 @@ export function LiveSong(props: LiveSongProps) {
             song={song}
             moment={moment && momentText(moment, notation)}
             tabs={tabs}
-            arranged={song !== recorded}
+            arranged={song !== whole}
             quiet={quiet}
             onArrange={() => setArranging(true)}
+            manner={manner}
+            onManner={
+              onManner &&
+              (() => {
+                setTab(null);
+                setChoosing(true);
+              })
+            }
             onAdjust={adjust ? () => leave(adjust) : undefined}
             click={click}
             onClickChange={setClick}
@@ -297,6 +314,17 @@ export function LiveSong(props: LiveSongProps) {
             onNotation={setNotation}
             onReset={() => setMix(resetLevels(mix, song))}
             onClose={() => setTab(null)}
+          />
+        )}
+        {choosing && onManner && recorded && manner && (
+          <MannerSheet
+            detail={lineup ? "Solo en este repertorio." : "Queda así cada vez que la toquen."}
+            recorded={recorded}
+            value={manner}
+            usual={usual}
+            notation={notation}
+            onDone={onManner}
+            onClose={() => setChoosing(false)}
           />
         )}
       </Guard>

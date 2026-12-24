@@ -1,4 +1,7 @@
 /** De dónde salen las pistas de cada canción, y qué hay que hacer antes de tocarla. */
+import { Explained } from "../audio/explain";
+import { MediaError } from "../audio/media";
+import { NoRoom } from "../audio/room";
 import { removeFile } from "../audio/storage";
 import { demoSong } from "./demo";
 import { isRecorded, type Manner } from "./manner";
@@ -47,6 +50,18 @@ const making = ({ shift, speed }: Manner) =>
       ? "Preparando el nuevo tono"
       : "Preparando el nuevo tono y tempo";
 
+/** Lo que no entra es la versión en otro tono: como se grabó se puede tocar igual. */
+function unprepared(error: unknown): unknown {
+  const way = "Borrá algo, o tocala como se grabó.";
+  if (error instanceof NoRoom) {
+    return new Explained(`Para tocarla así hacen falta unos ${error.needed} MB libres. ${way}`);
+  }
+  if (error instanceof MediaError && error.problem === "full") {
+    return new Explained(`Se llenó este equipo antes de terminar de prepararla. ${way}`);
+  }
+  return error;
+}
+
 /**
  * Deja en el equipo todo lo que hace falta para tocarla así. Devuelve los archivos que se tocan, y si hay
  * alguno que no se pudo hacer porque la pista de la grabación no se puede leer.
@@ -66,6 +81,8 @@ export async function prepareTracks(
     const { files, spoiled } = await makeVersions(stems, manner, {
       ...options,
       onProgress: (done) => onProgress?.({ text: making(manner), done }),
+    }).catch((error) => {
+      throw unprepared(error);
     });
     // Si la pista arruinada la hace la app, se la hace de nuevo. Si no, se toca sin ella.
     if (!record || again || spoiled.length === 0) return { files, incomplete: spoiled.length > 0 };

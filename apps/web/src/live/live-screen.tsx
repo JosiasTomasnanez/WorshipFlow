@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { Manner } from "../song/manner";
 import { LiveSong } from "./live-song";
 import type { Playable } from "./playable";
 import { Program } from "./program";
@@ -10,6 +11,8 @@ interface LiveScreenProps extends Playable {
   home?: boolean;
   /** Se entró solo para armar las partes y el orden: al terminar, se vuelve a la pantalla de antes. */
   arrangeOnly?: boolean;
+  /** Eligieron otro tono o tempo. */
+  onManner?: (manner: Manner) => void;
 }
 
 /** El modo pianista con una canción suelta. */

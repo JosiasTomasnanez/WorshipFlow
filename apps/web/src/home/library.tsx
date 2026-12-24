@@ -6,6 +6,8 @@ import { NEW } from "../setlist/use-setlist-edit";
 import { savedNotation, spell } from "../song/chords";
 import type { Recording } from "../song/recording";
 import { inOrder, isPast, type Setlist } from "../song/setlist";
+import { useMaking } from "../song/workshop";
+import { makingText } from "../ui/making";
 import { SearchBox } from "../ui/search-box";
 import { minutes } from "../ui/time";
 import { finds, glance, MANY } from "./glance";
@@ -135,7 +137,8 @@ function Setlists({ songs, setlists }: LibraryProps) {
 
 function Row({ song }: { song: Recording }) {
   const { id, title, credits } = song;
-  const { key, tempo, seconds, parts, unready } = useMemo(() => glance(song), [song]);
+  const { key, tempo, seconds, parts, unready, manner } = useMemo(() => glance(song), [song]);
+  const making = makingText(useMaking(id, manner));
   const [notation] = useState(savedNotation);
   return (
     <li className="flex overflow-hidden rounded-2xl bg-deep inset-ring inset-ring-line">
@@ -156,7 +159,7 @@ function Row({ song }: { song: Recording }) {
               {unready}
             </span>
           ) : (
-            <span className="truncate">{credits}</span>
+            <span className="truncate">{making ?? credits}</span>
           )}
         </span>
         <Strip parts={parts} className="mt-2.5 h-8" />

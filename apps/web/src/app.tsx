@@ -1,4 +1,4 @@
-import { type ComponentType, useSyncExternalStore } from "react";
+import { type ComponentType, useEffect, useSyncExternalStore } from "react";
 import { About } from "./about";
 import { AdjustScreen } from "./adjust/adjust-screen";
 import { CheckScreen } from "./check/check-screen";
@@ -9,6 +9,7 @@ import { SetlistLive } from "./live/setlist-live";
 import { LoadScreen } from "./load/load-screen";
 import { SetlistScreen } from "./setlist/setlist-screen";
 import { SetlistsScreen } from "./setlist/setlists-screen";
+import { workshop } from "./song/workshop";
 
 interface ScreenProps {
   /** De cuál es. */
@@ -40,6 +41,8 @@ export function App() {
   const hash = useSyncExternalStore(subscribe, () => location.hash);
   const [name = "", id = "", ...from] = hash.slice(1).split("/");
   const Screen = SCREENS[name] ?? Home;
+  // Puede haber quedado algo por la mitad la última vez.
+  useEffect(workshop.refresh, []);
   // Con otra canción u otro repertorio es otra pantalla: de la anterior no puede quedar nada.
   return <Screen key={hash} id={id} from={from.join("/")} />;
 }

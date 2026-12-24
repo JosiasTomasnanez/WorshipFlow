@@ -94,12 +94,13 @@ const TONES = [
   "tres tonos",
 ];
 
-/** Dicho como lo diría un músico: «un tono más abajo y más lenta que la grabación». */
-export function described({ shift, speed }: Manner): string {
+/** Dicho como lo diría un músico: «Un tono más abajo y más lenta que la grabación». */
+export function described({ shift, speed }: Manner, begins = false): string {
   const tone = shift === 0 ? "" : `${TONES[Math.abs(shift)]} más ${shift > 0 ? "arriba" : "abajo"}`;
   const pace = speed === 1 ? "" : `más ${speed > 1 ? "rápida" : "lenta"}`;
   const words = [tone, pace].filter(Boolean).join(" y ");
-  return words ? `${words} que la grabación` : "como se grabó";
+  const text = words ? `${words} que la grabación` : "como se grabó";
+  return begins ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 
 const KEY = "tono";

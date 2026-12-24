@@ -2,9 +2,10 @@
 import { Player } from "../audio/player";
 import { recorded } from "../song/arrangement";
 import { HYMN } from "../song/demo";
+import { AS_RECORDED, type Manner, savedManner } from "../song/manner";
 import { momentSong } from "../song/moment";
 import type { Recording } from "../song/recording";
-import type { Between, Entry } from "../song/setlist";
+import type { Between, Entry, Planned } from "../song/setlist";
 import { theHymn } from "./hymn";
 import type { LoadDeck } from "./opened";
 import { ownSong } from "./own-song";
@@ -22,6 +23,10 @@ function momentAlone(entry: Between, sampleRate: number): Playable {
   return { song, saved: recorded(song), save: () => true, load: loadNothing, remedy: "" };
 }
 
+/** En qué tono y a qué tempo va una canción cuando nadie pide otra cosa. */
+export const usualManner = (songs: readonly Recording[], id: string): Manner =>
+  (id === HYMN ? savedManner(HYMN) : songs.find((song) => song.id === id)?.manner) ?? AS_RECORDED;
+
 /** Lo que hay para tocar en cada lugar. `null` si es una canción que no está en este equipo. */
 export type FindPlayables = (entries: readonly Entry[]) => readonly (Playable | null)[];
 
@@ -32,16 +37,17 @@ export type FindPlayables = (entries: readonly Entry[]) => readonly (Playable | 
 export function playablesIn(songs: readonly Recording[]): FindPlayables {
   const known = new Map<string, Playable | null>();
   const moments = new Map<string, Playable>();
-  const find = (id: string) => {
-    const before = known.get(id);
+  const find = ({ song: id, manner = usualManner(songs, id) }: Planned) => {
+    const version = `${id} ${manner.shift} ${manner.speed}`;
+    const before = known.get(version);
     if (before !== undefined) return before;
     const recording = songs.find((song) => song.id === id);
-    const found = id === HYMN ? theHymn() : recording ? ownSong(recording) : null;
-    known.set(id, found);
+    const found = id === HYMN ? theHymn(manner) : recording ? ownSong(recording, manner) : null;
+    known.set(version, found);
     return found;
   };
   return (entries) => {
-    const list = entries.map((entry) => ("song" in entry ? find(entry.song) : null));
+    const list = entries.map((entry) => ("song" in entry ? find(entry) : null));
     const rates = list.map((playable) => playable?.song.timeline.sampleRate);
     // Como la canción de al lado: así salen las dos por la misma salida de audio.
     const near = (at: number) =>

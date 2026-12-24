@@ -1,9 +1,22 @@
 import { useState } from "react";
+import { HYMN } from "../song/demo";
+import { saveManner } from "../song/manner";
+import { useHeldWorkshop } from "../song/workshop";
 import { theHymn } from "./hymn";
 import { LiveScreen } from "./live-screen";
 
 /** El modo pianista con el himno de ejemplo. */
 export function DemoLive() {
-  const [hymn] = useState(theHymn);
-  return <LiveScreen {...hymn} home />;
+  useHeldWorkshop();
+  const [hymn, setHymn] = useState(() => theHymn());
+  return (
+    <LiveScreen
+      {...hymn}
+      home
+      onManner={(manner) => {
+        saveManner(HYMN, manner);
+        setHymn(theHymn(manner));
+      }}
+    />
+  );
 }

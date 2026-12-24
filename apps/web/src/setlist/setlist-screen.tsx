@@ -11,6 +11,7 @@ import {
 import { type ReactNode, useMemo, useState } from "react";
 import { Field } from "../adjust/field";
 import { savedNotation } from "../song/chords";
+import { AS_RECORDED, sameManner } from "../song/manner";
 import { momentText } from "../song/moment";
 import type { Recording } from "../song/recording";
 import {
@@ -28,6 +29,7 @@ import {
 import { removeSetlist, setlists } from "../song/setlists";
 import { useSetlist, useSongs } from "../song/use-saved";
 import { Button } from "../ui/button";
+import { MannerSheet } from "../ui/manner-sheet";
 import { PANEL, Page, Title } from "../ui/page";
 import { shareText } from "../ui/share";
 import { Sheet } from "../ui/sheet";
@@ -63,7 +65,9 @@ export const NoSetlist = () => (
 
 /** El panel que está abierto, y sobre qué renglón. */
 type Open =
-  { panel: "pick" | "moment" | "remove" } | { panel: "entry" | "pass"; entry: string } | null;
+  | { panel: "pick" | "moment" | "remove" }
+  | { panel: "entry" | "manner" | "pass"; entry: string }
+  | null;
 
 function Edit({ loaded, songs }: { loaded: Setlist; songs: readonly Recording[] }) {
   const { setlist, unsaved, edit, forget } = useSetlistEdit(loaded);
@@ -81,6 +85,7 @@ function Edit({ loaded, songs }: { loaded: Setlist; songs: readonly Recording[] 
 
   const at = open && "entry" in open ? entries.findIndex((entry) => entry.id === open.entry) : -1;
   const opened = entries[at];
+  const about = opened && aboutOf(opened);
   const close = () => setOpen(null);
   const put = (entry: Entry) =>
     edit((now) => ({
@@ -244,20 +249,36 @@ function Edit({ loaded, songs }: { loaded: Setlist; songs: readonly Recording[] 
       {open?.panel === "entry" && opened && (
         <EntrySheet
           entry={opened}
-          about={aboutOf(opened)}
+          about={about}
           notation={notation}
           setlist={id}
           place={at}
           count={entries.length}
           onChange={put}
+          onManner={() => setOpen({ panel: "manner", entry: opened.id })}
           onMove={(to) => move(at, to)}
           onRemove={() => change(entries.filter((entry) => entry !== opened))}
           onClose={close}
         />
       )}
+      {open?.panel === "manner" && about && "song" in opened && (
+        <MannerSheet
+          detail={`«${about.title}», solo en este repertorio.`}
+          recorded={about.recorded}
+          value={about.manner}
+          usual={every.get(opened.song)?.manner ?? AS_RECORDED}
+          notation={notation}
+          onDone={(manner) => {
+            // Si es como siempre no se anota: así, si un día cambian eso, acá cambia también.
+            const usual = every.get(opened.song)?.manner ?? AS_RECORDED;
+            put({ ...opened, manner: sameManner(manner, usual) ? undefined : manner });
+          }}
+          onClose={close}
+        />
+      )}
       {open?.panel === "pass" && opened && (
         <PassSheet
-          title={aboutOf(opened)?.title ?? opened.title}
+          title={about?.title ?? opened.title}
           value={opened.pass}
           onChoose={(pass) => put({ ...opened, pass })}
           onClose={close}

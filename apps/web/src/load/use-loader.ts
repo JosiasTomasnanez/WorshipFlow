@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Recording } from "../song/recording";
 import { include } from "../song/setlists";
+import { useHeldWorkshop } from "../song/workshop";
 import { type Bundle, type Chosen, collect, type Refused } from "./collect";
 import { told } from "./compose";
 import { type LoadProgress, loadSong } from "./load-song";
@@ -33,6 +34,7 @@ const titleOf = ({ name, tracks }: Bundle) =>
 export function useLoader(setlist: string) {
   const [state, setState] = useState<Loader>({ step: "choose" });
   const leaving = useRef<AbortController | null>(null);
+  useHeldWorkshop(state.step === "opening" || state.step === "loading");
 
   const abandon = useCallback(() => {
     leaving.current?.abort();
