@@ -38,7 +38,7 @@ export function Library({ songs, setlists }: LibraryProps) {
     <main className="screen-pad mx-auto flex min-h-dvh max-w-6xl flex-col gap-5 sm:gap-7 flat:gap-4">
       <header className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-[2rem] leading-none font-bold tracking-[-0.045em] sm:text-5xl flat:text-3xl">
+          <h1 className="text-[2rem] leading-none font-bold tracking-[-0.045em] max-[360px]:text-2xl sm:text-5xl flat:text-3xl">
             WorshipFlow
           </h1>
           <SavedOffline />

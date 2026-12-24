@@ -1,4 +1,5 @@
 import { ListMusic, PencilLine } from "lucide-react";
+import { Fragment } from "react";
 import { headline, type Setlist } from "../song/setlist";
 import { minutes } from "../ui/time";
 import { type About, lastingAll, songCount } from "./about";
@@ -11,6 +12,9 @@ interface SetlistRowProps {
   full?: boolean;
 }
 
+/** Lo que entra en un renglón de cualquier celular. Pasa entero al que sigue, y no la mitad. */
+const SHORT = 24;
+
 /** Un repertorio en una lista: se toca y queda listo para empezar. */
 export function SetlistRow({ setlist, songs, now, full = false }: SetlistRowProps) {
   const { id, entries } = setlist;
@@ -18,6 +22,9 @@ export function SetlistRow({ setlist, songs, now, full = false }: SetlistRowProp
   const empty = entries.length === 0;
   const lasts = minutes(lastingAll(entries, songs));
   const facts = [detail, ...(empty ? ["Todavía sin canciones"] : [songCount(entries), lasts])];
+  const names = entries.map(
+    (entry) => ("song" in entry && songs.get(entry.song)?.title) || entry.title,
+  );
   return (
     <li className="flex overflow-hidden rounded-2xl bg-deep inset-ring inset-ring-line">
       <a
@@ -32,12 +39,16 @@ export function SetlistRow({ setlist, songs, now, full = false }: SetlistRowProp
         </span>
         {full && !empty && (
           <span className="mt-2 line-clamp-3 text-[0.9375rem] leading-snug">
-            {entries.map((entry, index) => (
-              <span key={entry.id} className="mr-3">
-                {/* Con un espacio que no se corta, el número no queda solo al final de un renglón. */}
-                <span className="font-mono text-[0.8125rem] text-soft">{`${index + 1}\u00a0`}</span>
-                {("song" in entry && songs.get(entry.song)?.title) || entry.title}
-              </span>
+            {names.map((name, index) => (
+              <Fragment key={entries[index]?.id}>
+                <span className={`mr-2 ${name.length > SHORT ? "" : "whitespace-nowrap"}`}>
+                  {/* Con un espacio que no se corta, el número no queda solo al final de un renglón. */}
+                  <span className="font-mono text-[0.8125rem] text-soft">
+                    {`${index + 1}\u00a0`}
+                  </span>
+                  {name}
+                </span>{" "}
+              </Fragment>
             ))}
           </span>
         )}
