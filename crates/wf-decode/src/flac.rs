@@ -16,6 +16,8 @@ use crate::Block;
 
 const STREAM_INFO_LEN: usize = 34;
 const SEEK_POINT_LEN: usize = 18;
+/// Con esta marca anota `wf-encode` cuánto más fuerte hay que leer un archivo.
+const LOUDER: &[u8; 4] = b"wflo";
 /// Ningún bloque válido pesa más que esto: 8 canales de 32 bits con el bloque más largo.
 const MAX_BLOCK_BYTES: u64 = 65_535 * 8 * 4 + 4096;
 
@@ -24,6 +26,9 @@ pub(crate) struct FlacIndex {
     pub sample_rate: u32,
     pub channels: u16,
     pub frames: u64,
+    /// Por cuánto multiplicar lo que se lee: las pistas rehechas en otro tono tienen picos que no entran
+    /// en un archivo, y se guardan más bajas.
+    pub louder: f32,
     stream_info: Box<[u8]>,
     /// Primer cuadro y posición en el archivo de cada bloque. El último marca el final.
     edges: Vec<(u64, u64)>,
@@ -40,6 +45,7 @@ impl FlacIndex {
 
         let mut stream_info = None;
         let mut points = Vec::new();
+        let mut louder = 1.0;
         let mut at = 4;
         loop {
             let mut header = [0u8; 4];
@@ -50,6 +56,11 @@ impl FlacIndex {
             at += 4;
             match header[0] & 0x7f {
                 0 if len == STREAM_INFO_LEN => stream_info = Some(read_block(source, at, len)?),
+                2 if len == LOUDER.len() + 1 => {
+                    if let Some([times]) = read_block(source, at, len)?.strip_prefix(LOUDER) {
+                        louder = f32::from((*times).max(1));
+                    }
+                }
                 3 => points = read_block(source, at, len)?,
                 _ => {}
             }
@@ -58,7 +69,8 @@ impl FlacIndex {
                 break;
             }
         }
-        Ok(stream_info.and_then(|info| Self::build(info, &points, at, source.len())))
+        let index = stream_info.and_then(|info| Self::build(info, &points, at, source.len()));
+        Ok(index.map(|index| Self { louder, ..index }))
     }
 
     fn build(stream_info: Vec<u8>, points: &[u8], audio_start: u64, end: u64) -> Option<Self> {
@@ -96,6 +108,7 @@ impl FlacIndex {
             sample_rate,
             channels: ((packed >> 41) & 7) as u16 + 1,
             frames,
+            louder: 1.0,
             stream_info: stream_info.into_boxed_slice(),
             edges,
         })

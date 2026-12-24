@@ -309,6 +309,11 @@ impl StemReader {
             Ok(buffer) => {
                 frames = buffer.frames() as u64;
                 to_stereo(&buffer, &mut self.scratch, &mut self.pending);
+                if let Packets::Flac(FlacBlocks { index, .. }) = &self.packets {
+                    if index.louder != 1.0 {
+                        self.pending.iter_mut().for_each(|sample| *sample *= index.louder);
+                    }
+                }
             }
             // En vivo no sirve de nada frenar por un pedazo ilegible.
             Err(_) => audible = false,

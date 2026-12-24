@@ -70,6 +70,19 @@ fn nothing_is_lost() {
     }
 }
 
+#[test]
+fn peaks_that_do_not_fit_come_back_whole() {
+    let samples: Vec<f32> = signal(50_000, 16_384.0).iter().map(|sample| sample * 2.0).collect();
+    assert!(samples.iter().any(|sample| *sample > 1.3));
+    let writer = FlacWriter::new(Vec::new(), 44_100, 2, 16, 50_000).unwrap();
+    let mut writer = writer.with_room(2);
+    writer.write(&samples).unwrap();
+    let (mut reader, decoded) = decode(writer.finish().unwrap());
+    assert!(reader.is_whole());
+    assert!(decoded == samples);
+    assert_seeks_are_exact(&mut reader, &samples, "con lugar para los picos");
+}
+
 /// Posición de la tabla de saltos en los archivos de este módulo.
 const SEEK_TABLE: usize = 4 + 4 + 34 + 4;
 

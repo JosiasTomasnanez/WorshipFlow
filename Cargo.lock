@@ -3,6 +3,17 @@
 version = 4
 
 [[package]]
+name = "audio-stretch"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5b9fab2b161fa3a85779c713d61c137f24e9af9d30e61e72dc110601ae423248"
+dependencies = [
+ "num-complex",
+ "num-traits",
+ "rustfft",
+]
+
+[[package]]
 name = "autocfg"
 version = "1.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -620,6 +631,19 @@ dependencies = [
  "wf-decode",
  "wf-demo",
  "wf-encode",
+ "wf-stretch",
+]
+
+[[package]]
+name = "wf-stretch"
+version = "0.1.0"
+dependencies = [
+ "audio-stretch",
+ "rustfft",
+ "thiserror",
+ "wf-decode",
+ "wf-encode",
+ "wf-engine",
 ]
 
 [[package]]

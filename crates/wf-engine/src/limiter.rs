@@ -1,6 +1,3 @@
-/// Lo más alto que puede salir: un decibel menos que el máximo digital. Entre muestra y muestra la
-/// onda sube un poco más, y sin ese margen los conversores baratos distorsionan.
-const CEILING: f32 = 0.891;
 const LOOKAHEAD_SECONDS: f32 = 0.0015;
 const RELEASE_SECONDS: f32 = 0.12;
 /// Ninguna suma de pistas llega acá. Un archivo dañado sí, y con números tan grandes la cuenta pierde
@@ -12,7 +9,9 @@ const ABSURD: f32 = 64.0;
 /// Mira un instante hacia adelante y baja el volumen antes de que llegue el pico, sin deformarlo.
 /// Mientras nada se pasa, la señal sale intacta. Hay uno por canal: con el click de un lado y la
 /// música del otro, un golpe del click no puede hacer bajar la música.
-pub(crate) struct Limiter {
+pub struct Limiter {
+    /// Lo más alto que puede salir.
+    ceiling: f32,
     /// Audio que espera su turno.
     delay: Box<[f32]>,
     /// Ganancias recientes, para promediarlas y que el volumen no cambie de golpe.
@@ -29,9 +28,10 @@ pub(crate) struct Limiter {
 }
 
 impl Limiter {
-    pub fn new(sample_rate: u32) -> Self {
+    pub fn new(sample_rate: u32, ceiling: f32) -> Self {
         let window = ((sample_rate as f32 * LOOKAHEAD_SECONDS) as usize).max(1);
         Self {
+            ceiling,
             delay: vec![0.0; window].into(),
             recent: vec![1.0; window].into(),
             sum: window as f64,
@@ -55,7 +55,7 @@ impl Limiter {
         for sample in channel {
             // Un número inválido dejaría el canal mudo para siempre.
             let input = if sample.is_finite() { sample.clamp(-ABSURD, ABSURD) } else { 0.0 };
-            let needed = self.hold((CEILING / input.abs()).min(1.0));
+            let needed = self.hold((self.ceiling / input.abs()).min(1.0));
             // Baja en el acto y se recupera de a poco.
             self.gain = needed.min(self.gain + (needed - self.gain) * self.release);
 
@@ -88,6 +88,8 @@ impl Limiter {
 mod tests {
     use super::*;
 
+    const CEILING: f32 = 0.891;
+
     fn noise(count: usize, scale: f32) -> Vec<f32> {
         let mut state = 7_u32;
         (0..count)
@@ -102,7 +104,7 @@ mod tests {
 
     #[test]
     fn quiet_audio_comes_out_untouched() {
-        let mut limiter = Limiter::new(44_100);
+        let mut limiter = Limiter::new(44_100, CEILING);
         let input = noise(10_000, CEILING - 0.001);
         let mut output = input.clone();
         output.chunks_mut(128).for_each(|block| limiter.process(block));
@@ -113,7 +115,7 @@ mod tests {
     #[test]
     fn nothing_goes_over_the_ceiling() {
         for scale in [1.0, 1.5, 4.0, 100.0, 1e30] {
-            let mut limiter = Limiter::new(48_000);
+            let mut limiter = Limiter::new(48_000, CEILING);
             let mut audio = noise(50_000, scale);
             // Picos sueltos, que son los más difíciles de atajar.
             audio.iter_mut().step_by(977).for_each(|sample| *sample = -20.0);
@@ -125,7 +127,7 @@ mod tests {
 
     #[test]
     fn the_volume_recovers_after_a_peak() {
-        let mut limiter = Limiter::new(44_100);
+        let mut limiter = Limiter::new(44_100, CEILING);
         let mut audio = vec![0.5; 44_100];
         audio[100] = 3.0;
         limiter.process(&mut audio);
@@ -138,7 +140,7 @@ mod tests {
 
     #[test]
     fn invalid_numbers_do_not_silence_the_channel() {
-        let mut limiter = Limiter::new(44_100);
+        let mut limiter = Limiter::new(44_100, CEILING);
         let mut audio = vec![0.25; 2000];
         audio[10] = f32::NAN;
         audio[11] = f32::INFINITY;

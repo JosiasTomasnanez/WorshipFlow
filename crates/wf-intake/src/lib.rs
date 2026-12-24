@@ -7,15 +7,13 @@
 
 pub mod listen;
 pub mod names;
-mod resample;
 
 use std::io;
 use std::sync::Arc;
 
 use wf_decode::{DecodeError, Source, StemReader};
 use wf_encode::{FlacWriter, Sink};
-
-use crate::resample::{Resampler, FINE, ROUGH};
+use wf_stretch::resample::{Resampler, FINE, ROUGH};
 
 /// Puntos por segundo del dibujo de una pista.
 pub const OUTLINE_PER_SECOND: u32 = 20;

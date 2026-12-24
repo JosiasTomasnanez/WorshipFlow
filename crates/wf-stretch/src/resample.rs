@@ -6,9 +6,9 @@
 use std::f64::consts::PI;
 
 /// Cuadros que se miran a cada lado para que no se note: se conserva todo hasta los 19 kHz.
-pub(crate) const FINE: usize = 48;
+pub const FINE: usize = 48;
 /// Alcanza para reconocer un tempo o un tono.
-pub(crate) const ROUGH: usize = 8;
+pub const ROUGH: usize = 8;
 
 /// Se corta un poco antes del límite de la frecuencia nueva: lo que lo pasa volvería como ruido.
 const ROLLOFF: f64 = 0.948;
@@ -17,7 +17,7 @@ const BETA: f64 = 8.0;
 /// Las cuentas van de a ocho, que es como las hace más rápido un celular.
 const LANES: usize = 8;
 
-pub(crate) struct Resampler {
+pub struct Resampler {
     up: u64,
     down: u64,
     taps: usize,
@@ -32,7 +32,7 @@ pub(crate) struct Resampler {
 }
 
 impl Resampler {
-    pub(crate) fn new(from: u32, to: u32, channels: usize, reach: usize) -> Self {
+    pub fn new(from: u32, to: u32, channels: usize, reach: usize) -> Self {
         let common = gcd(from, to).max(1);
         let (up, down) = (u64::from(to / common), u64::from(from / common));
         // Al bajar la frecuencia hay que mirar más lejos.
@@ -59,7 +59,7 @@ impl Resampler {
     }
 
     /// Recibe audio entrelazado y agrega a `out` lo que ya se puede calcular.
-    pub(crate) fn push(&mut self, samples: &[f32], out: &mut Vec<f32>) {
+    pub fn push(&mut self, samples: &[f32], out: &mut Vec<f32>) {
         let channels = self.recent.len();
         for (channel, lane) in self.recent.iter_mut().enumerate() {
             lane.extend(samples.iter().skip(channel).step_by(channels));
@@ -69,7 +69,7 @@ impl Resampler {
     }
 
     /// Lo que quedaba por salir, con silencio después del último cuadro.
-    pub(crate) fn finish(&mut self, out: &mut Vec<f32>) {
+    pub fn finish(&mut self, out: &mut Vec<f32>) {
         for lane in &mut self.recent {
             lane.resize(lane.len() + self.taps, 0.0);
         }

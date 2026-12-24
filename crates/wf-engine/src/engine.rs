@@ -7,6 +7,9 @@ pub const DECKS: usize = 2;
 /// Cuadros que tiene que tener listos un plato para empezar a sonar.
 pub const READY_FRAMES: u64 = 4096;
 const MAX_BLOCK: usize = 128;
+/// Lo más alto que puede salir: un decibel menos que el máximo digital. Entre muestra y muestra la
+/// onda sube un poco más, y sin ese margen los conversores baratos distorsionan.
+const CEILING: f32 = 0.891;
 
 /// Lo que el motor recibe del hilo que lee los archivos.
 pub trait Feed {
@@ -211,7 +214,7 @@ impl Engine {
             guides: vec![false; song.stems].into(),
             click: Click::new(sample_rate),
             click_strip: Strip::new(outputs),
-            limiters: (0..outputs).map(|_| Limiter::new(sample_rate)).collect(),
+            limiters: (0..outputs).map(|_| Limiter::new(sample_rate, CEILING)).collect(),
             levels: vec![0.0; outputs].into(),
             curve,
             playing: vec![0.0; samples].into(),

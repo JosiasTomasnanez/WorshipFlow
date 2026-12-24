@@ -15,6 +15,8 @@ use flacenc::source::{Context, Fill, FrameBuf};
 const BLOCK: usize = 4096;
 const STREAM_INFO_LEN: usize = 34;
 const SEEK_POINT_LEN: usize = 18;
+/// Con esta marca se anota cuánto más fuerte hay que leer un archivo. La conoce `wf-decode`.
+const LOUDER: &[u8; 4] = b"wflo";
 
 /// Dónde se escribe. En el navegador es un archivo de OPFS; en las pruebas, un `Vec<u8>`.
 pub trait Sink {
@@ -46,6 +48,7 @@ pub struct FlacWriter<S: Sink> {
     sample_rate: u32,
     channels: usize,
     bits: u32,
+    room: u8,
     /// Muestras que todavía no completan un bloque.
     pending: Vec<i32>,
     block: FrameBuf,
@@ -78,6 +81,7 @@ impl<S: Sink> FlacWriter<S> {
             sample_rate,
             channels,
             bits,
+            room: 1,
             pending: Vec::with_capacity(BLOCK * channels * 2),
             block: FrameBuf::with_size(channels, BLOCK).map_err(invalid)?,
             digest: Context::new(bits as usize, channels),
@@ -94,10 +98,17 @@ impl<S: Sink> FlacWriter<S> {
         Ok(writer)
     }
 
+    /// Para una pista con picos hasta `times` veces más altos que el máximo de un archivo. Se la guarda
+    /// así de más baja y queda anotado, para que al leerla vuelva a su volumen.
+    pub fn with_room(self, times: u8) -> Self {
+        Self { room: times.max(1), ..self }
+    }
+
     /// Agrega audio entrelazado, entre -1 y 1. Lo que se pase se recorta.
     pub fn write(&mut self, samples: &[f32]) -> io::Result<()> {
-        let scale = (1_i64 << (self.bits - 1)) as f32;
-        let (low, high) = (-scale, scale - 1.0);
+        let full = (1_i64 << (self.bits - 1)) as f32;
+        let (low, high) = (-full, full - 1.0);
+        let scale = full / f32::from(self.room);
         for chunk in samples.chunks(BLOCK * self.channels) {
             self.pending.extend(
                 chunk.iter().map(|sample| (sample * scale).round().clamp(low, high) as i32),
@@ -147,7 +158,8 @@ impl<S: Sink> FlacWriter<S> {
     }
 
     fn audio_start(&self) -> u64 {
-        (4 + 4 + STREAM_INFO_LEN + 4 + SEEK_POINT_LEN * self.index_capacity) as u64
+        let note = if self.room > 1 { 4 + LOUDER.len() + 1 } else { 0 };
+        (4 + 4 + STREAM_INFO_LEN + note + 4 + SEEK_POINT_LEN * self.index_capacity) as u64
     }
 
     /// Escribe la cabecera en el lugar que quedó reservado al principio.
@@ -167,6 +179,12 @@ impl<S: Sink> FlacWriter<S> {
             | (self.frames & 0xf_ffff_ffff);
         out.extend_from_slice(&packed.to_be_bytes());
         out.extend_from_slice(&self.digest.md5_digest());
+
+        if self.room > 1 {
+            out.extend_from_slice(&block_header(2, LOUDER.len() + 1, false));
+            out.extend_from_slice(LOUDER);
+            out.push(self.room);
+        }
 
         out.extend_from_slice(&block_header(3, SEEK_POINT_LEN * self.index_capacity, true));
         for n in 0..self.index_capacity {

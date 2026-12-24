@@ -14,6 +14,7 @@ libretracks-core = { path = "../../vendor/libretracks/crates/libretracks-core" }
 thiserror.workspace = true
 wf-decode = { path = "../wf-decode" }
 wf-encode = { path = "../wf-encode" }
+wf-stretch = { path = "../wf-stretch" }
 
 [dev-dependencies]
 wf-demo = { path = "../wf-demo" }
