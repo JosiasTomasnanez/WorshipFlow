@@ -15,6 +15,8 @@ export class MediaError extends Error {
   }
 }
 
+const STOPPED = "cerrado";
+
 let compiled: Promise<WebAssembly.Module> | null = null;
 
 /** El módulo se compila una sola vez y lo comparten todos los hilos. */
@@ -40,6 +42,7 @@ export class Media {
     }
   >();
   #next = 0;
+  #stopped = false;
 
   private constructor() {
     this.#worker.onmessage = ({ data }: MessageEvent<MediaReply | MediaNews>) => {
@@ -84,6 +87,8 @@ export class Media {
     onProgress?: (part: number) => void,
   ): Promise<T> {
     return new Promise<T>((resolve, reject) => {
+      // Un hilo frenado no contesta nunca, y el que pregunta se quedaría esperando.
+      if (this.#stopped) return reject(new MediaError("unknown", null, STOPPED));
       const id = this.#next++;
       this.#waiting.set(id, { resolve: (result) => resolve(result as T), reject, onProgress });
       this.#worker.postMessage({ ...request, id }, handOver);
@@ -91,8 +96,9 @@ export class Media {
   }
 
   stop() {
+    this.#stopped = true;
     this.#worker.terminate();
-    this.#abandon("cerrado");
+    this.#abandon(STOPPED);
   }
 
   #abandon(detail: string) {

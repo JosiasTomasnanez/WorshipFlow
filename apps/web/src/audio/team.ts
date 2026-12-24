@@ -42,7 +42,7 @@ export class Team {
     const waiting = [...tasks];
     const help = async (_: unknown, index: number) => {
       const media = await this.#member(index);
-      // A un hilo frenado no se le puede pedir nada más: no contesta nunca.
+      // Con los hilos frenados, las que faltan parecerían pistas que no se pueden leer.
       while (!this.#stopped && waiting.length > 0) await work(media, waiting.shift() as T);
     };
     try {

@@ -176,11 +176,24 @@ test("lo que no sirve se dice, y no queda guardado a medias", async ({ page }) =
 test("una carga cancelada, o cortada al cerrar la app, no deja nada ocupando lugar", async ({
   page,
 }) => {
+  // Mirar qué es cada pista lleva un instante. Para poder cancelar justo ahí, la primera queda sin contestar.
+  await page.addInitScript(() => {
+    const { postMessage } = Worker.prototype;
+    Worker.prototype.postMessage = function (message, ...more) {
+      if (message.type !== "probe" || document.title === "mirando")
+        return Reflect.apply(postMessage, this, [message, ...more]);
+      document.title = "mirando";
+    };
+  });
   await page.goto("/#cargar");
   const files = page.getByLabel("Elegir archivos");
   await files.setInputFiles(await multitrack());
-  await button(page, "Cancelar").click({ timeout: 20_000 });
+  await expect(page).toHaveTitle("mirando", { timeout: 20_000 });
+  await button(page, "Cancelar").click();
   // Se puede elegir otra en el momento, aunque todavía esté limpiando.
+  await files.setInputFiles(await multitrack());
+  await expect(page.getByText(/^Preparando/)).toBeVisible({ timeout: 20_000 });
+  await button(page, "Cancelar").click();
   await files.setInputFiles(await multitrack());
   await expect(page.getByRole("heading", { name: "Click" })).toBeVisible({ timeout: 60_000 });
   expect(await tracks(page)).toHaveLength(4);
