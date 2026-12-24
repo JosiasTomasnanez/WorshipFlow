@@ -6,7 +6,7 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
 use common::{frame_number, noise, song, Dice, Rig, BAR, BEAT, RATE, SECTION};
-use wf_engine::{Beat, Engine, Phase, Rest, Route, Section, Song, When};
+use wf_engine::{Beat, Engine, Marking, Phase, Rest, Route, Section, Song, Sound, When};
 
 thread_local! {
     static WATCHING: Cell<bool> = const { Cell::new(false) };
@@ -38,7 +38,7 @@ static WATCHER: Watcher = Watcher;
 fn random_order(engine: &mut Engine, dice: &mut Dice, length: i64) {
     let place = i64::from(dice.roll(length.max(1) as u32 + 1000)) - 500;
     let when = [When::Now, When::Beat, When::Bar, When::SectionEnd][dice.roll(4) as usize];
-    match dice.roll(16) {
+    match dice.roll(19) {
         0..=3 => engine.jump(place, when),
         4 | 5 => engine.play(dice.roll(9)),
         6 => engine.stop(dice.roll(20_000), Rest::Start),
@@ -53,16 +53,26 @@ fn random_order(engine: &mut Engine, dice: &mut Dice, length: i64) {
         12 => engine.lower_band(dice.roll(2) == 0, dice.roll(20_000)),
         13 => engine.set_guide(dice.roll(20) as usize, dice.roll(2) == 0),
         14 => engine.enter(place, dice.roll(9), dice.roll(2) == 0),
-        _ => engine.set_master(dice.roll(125) as f32 / 100.0),
+        15 => engine.return_band(),
+        17 => engine.try_click(),
+        16 => engine.set_marking(Marking {
+            sound: Sound::ALL[dice.roll(4) as usize],
+            accent: dice.roll(2) == 0,
+            every: dice.roll(8),
+            split: dice.roll(8),
+        }),
+        _ => engine.set_master(dice.roll(125) as f32 / 100.0, dice.roll(125) as f32 / 100.0),
     }
 }
 
-/// Dieciséis compases con partes que se adelantan al compás.
+/// Dieciséis compases con partes que se adelantan al compás, una que se repite sola y una sin click.
 fn eager(stems: usize) -> Song {
     let mut song = song(stems, 16);
     for (section, beats) in song.sections.iter_mut().zip([0, 2, 1, 4]) {
         section.early = beats * BEAT;
     }
+    (song.sections[2].hold, song.sections[2].again) = (true, 2 * SECTION + BAR);
+    song.sections[3].quiet = true;
     song
 }
 
@@ -101,7 +111,13 @@ fn random_orders_never_break_the_engine() {
                 .map(|_| Beat { frame: mark(&mut dice), downbeat: dice.roll(4) == 0 })
                 .collect(),
             sections: (0..dice.roll(6))
-                .map(|_| Section { start: mark(&mut dice), early: mark(&mut dice) / 4 })
+                .map(|_| Section {
+                    start: mark(&mut dice),
+                    early: mark(&mut dice) / 4,
+                    again: mark(&mut dice),
+                    hold: dice.roll(3) == 0,
+                    quiet: dice.roll(3) == 0,
+                })
                 .collect(),
         };
         let mut rig = Rig::new(broken, mirrored);

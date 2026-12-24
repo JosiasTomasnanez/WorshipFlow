@@ -13,6 +13,7 @@ import {
   readStatus,
   SEQUENCE,
   type SharedBuffers,
+  SOUNDS,
   STATUS,
   STATUS_WORDS,
   type Timeline,
@@ -52,11 +53,17 @@ interface EngineExports extends WebAssembly.Exports {
   cancel_jump(): void;
   set_loop(section: number): void;
   lower_band(lowered: number, fade: number): void;
+  return_band(): void;
   set_guide(stem: number, guide: number): void;
-  set_master(gain: number): void;
+  set_master(band: number, guides: number): void;
   set_stem(stem: number, gain: number, left: number, right: number): void;
   set_click(gain: number, left: number, right: number): void;
+  set_marking(sound: number, accent: number, every: number, split: number): void;
+  try_click(): void;
 }
+
+/** Lo que queda como se lo dejó. Hay que reponerlo si se levanta otro motor. */
+const SETTINGS: ReadonlySet<Command["type"]> = new Set(["click", "marking", "master"]);
 
 /** Hoy todos los navegadores piden de a 128 cuadros, pero la norma permite que cambie. */
 const MAX_FRAMES = 2048;
@@ -106,9 +113,7 @@ export class EngineHost {
 
   run(command: Command) {
     if ("stem" in command) this.#mixer.set(`${command.type} ${command.stem}`, command);
-    if (command.type === "click" || command.type === "master") {
-      this.#mixer.set(command.type, command);
-    }
+    if (SETTINGS.has(command.type)) this.#mixer.set(command.type, command);
     if (this.dead) return;
     try {
       this.#apply(command);
@@ -197,12 +202,20 @@ export class EngineHost {
       }
       case "click":
         return engine.set_click(command.gain, command.route.left, command.route.right);
+      case "marking": {
+        const { sound, accent, every, split } = command.marking;
+        return engine.set_marking(SOUNDS.indexOf(sound), Number(accent), every, split);
+      }
+      case "tryClick":
+        return engine.try_click();
       case "master":
-        return engine.set_master(command.gain);
+        return engine.set_master(command.band, command.guides);
       case "guide":
         return engine.set_guide(command.stem, 1);
       case "band":
         return engine.lower_band(Number(command.lowered), command.fade);
+      case "returnBand":
+        return engine.return_band();
     }
   }
 

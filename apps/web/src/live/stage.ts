@@ -293,9 +293,13 @@ export class Stage {
 
   /** Qué tan fuerte está saliendo un canal, para el medidor. */
   level({ id, stems }: Channel): number {
-    if (id === "click") return this.#deck.clickLevel();
     if (id === "pad") return this.#pad.level();
-    return Math.max(...stems.map((stem) => this.#deck.stemLevel(stem)));
+    const deck = this.#deck;
+    const loudest = (side: number) =>
+      id === "click"
+        ? deck.clickLevel(side)
+        : Math.max(...stems.map((stem) => deck.stemLevel(stem, side)));
+    return Math.max(loudest(0), loudest(1));
   }
 
   /** Lo mismo para cada lado de la salida. El pad va por su cuenta, y puede salir de uno solo. */

@@ -25,6 +25,8 @@ impl Cut {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Order {
     pub(crate) cuts: Vec<Cut>,
+    /// Donde lo que venía sonando se va apagando, para seguir con otra cosa.
+    fades: Vec<Range<i64>>,
     ending: Range<i64>,
 }
 
@@ -41,22 +43,23 @@ pub(crate) enum Piece {
 impl Default for Order {
     /// Como se grabó.
     fn default() -> Self {
-        Self::new(Vec::new(), i64::MAX..i64::MAX)
+        Self::new(Vec::new(), Vec::new(), i64::MAX..i64::MAX)
     }
 }
 
 impl Order {
-    /// En `ending` la canción se va apagando, y después queda en silencio. Los cortes imposibles se
-    /// descartan: una canción mal armada puede sonar rara, pero no puede dejar de sonar. Un `from` antes
-    /// de cero no es un error: el primer compás empieza antes que los archivos, y ahí hay silencio.
-    pub fn new(mut cuts: Vec<Cut>, ending: Range<i64>) -> Self {
+    /// En cada tramo de `fades` la canción se va apagando. En `ending` también, y después queda en
+    /// silencio. Los cortes imposibles se descartan: una canción mal armada puede sonar rara, pero no
+    /// puede dejar de sonar. Un `from` antes de cero no es un error: antes de que empiecen los archivos hay
+    /// silencio, y con eso se arma una parte donde la banda no toca.
+    pub fn new(mut cuts: Vec<Cut>, fades: Vec<Range<i64>>, ending: Range<i64>) -> Self {
         cuts.retain(|cut| cut.at >= 0);
         cuts.sort_by_key(|cut| cut.at);
         cuts.dedup_by_key(|cut| cut.at);
         if cuts.first().is_none_or(|first| first.at > 0) {
             cuts.insert(0, Cut { at: 0, from: 0 });
         }
-        Self { cuts, ending }
+        Self { cuts, fades, ending }
     }
 
     /// Qué suena en `at`, y hasta qué cuadro.
@@ -81,17 +84,21 @@ impl Order {
         (self.cuts[cut].at - fade).max(earliest)
     }
 
-    /// Baja el volumen de `out`, que empieza en `from`, si ya se está terminando.
+    /// Baja el volumen de `out`, que empieza en `from`, donde se está apagando.
     pub(crate) fn fade_out(&self, from: i64, out: &mut [f32]) {
-        let Range { start, end } = self.ending;
-        let length = end.saturating_sub(start).max(1) as f32;
-        let skip = start.saturating_sub(from).clamp(0, out.len() as i64 / 2) as usize;
-        for (n, frame) in out.chunks_exact_mut(2).enumerate().skip(skip) {
-            let left = end.saturating_sub(from + n as i64).max(0) as f32 / length;
-            // Se va rápido y termina suave, como un acorde que se deja sonar.
-            let gain = left.min(1.0).powi(3);
-            frame[0] *= gain;
-            frame[1] *= gain;
+        let frames = out.len() as i64 / 2;
+        let place = |at: i64| at.saturating_sub(from).clamp(0, frames) as usize;
+        let fades = self.fades.iter().map(|fade| (fade, place(fade.end)));
+        for (Range { start, end }, until) in fades.chain([(&self.ending, frames as usize)]) {
+            let length = end.saturating_sub(*start).max(1) as f32;
+            let frames = out.chunks_exact_mut(2).enumerate().take(until);
+            for (n, frame) in frames.skip(place(*start)) {
+                let left = end.saturating_sub(from + n as i64).max(0) as f32 / length;
+                // Se va rápido y termina suave, como un acorde que se deja sonar.
+                let gain = left.min(1.0).powi(3);
+                frame[0] *= gain;
+                frame[1] *= gain;
+            }
         }
     }
 }

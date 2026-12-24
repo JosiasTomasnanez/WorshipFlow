@@ -1,9 +1,11 @@
 import {
   type Command,
+  type Marking,
   meters,
   type Route,
   readStatus,
   type SharedBuffers,
+  SIDES,
   type Status,
   type Timeline,
   type When,
@@ -82,13 +84,19 @@ export abstract class Deck {
     this.send({ type: "band", lowered, fade: frames });
   }
 
+  /** Si está baja, vuelve justo cuando empiece otra parte: la que sigue, o a la que se salte. */
+  returnBand() {
+    this.send({ type: "returnBand" });
+  }
+
   /** Marca una pista como guía: sigue sonando con la banda baja. */
   setGuide(stem: number) {
     this.send({ type: "guide", stem });
   }
 
-  setMaster(gain: number) {
-    this.send({ type: "master", gain });
+  /** El volumen general de la banda, y el del click y las guías. */
+  setMaster(band: number, guides = band) {
+    this.send({ type: "master", band, guides });
   }
 
   setStem(stem: number, gain: number, route = STEREO) {
@@ -97,6 +105,16 @@ export abstract class Deck {
 
   setClick(gain: number, route = STEREO) {
     this.send({ type: "click", gain, route });
+  }
+
+  /** Cómo suena el click y qué golpes marca. Se puede cambiar sonando. */
+  setMarking(marking: Marking) {
+    this.send({ type: "marking", marking });
+  }
+
+  /** Con todo parado, hace oír un compás de click. No mueve la canción. */
+  tryClick() {
+    this.send({ type: "tryClick" });
   }
 
   status(): Status {
@@ -116,15 +134,16 @@ export abstract class Deck {
     return position - Math.max(0, delay) * this.timeline.sampleRate;
   }
 
-  stemLevel(stem: number): number {
-    return this.#meters[stem] ?? 0;
+  /** Cuánto manda una pista a un lado, sin contar el volumen general. */
+  stemLevel(stem: number, side: number): number {
+    return this.#meters[stem * SIDES + side] ?? 0;
   }
 
-  clickLevel(): number {
-    return this.#meters[this.stems] ?? 0;
+  clickLevel(side: number): number {
+    return this.stemLevel(this.stems, side);
   }
 
   outputLevel(channel: number): number {
-    return this.#meters[this.stems + 1 + channel] ?? 0;
+    return this.stemLevel(this.stems + 1, channel);
   }
 }

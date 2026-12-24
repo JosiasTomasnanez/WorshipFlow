@@ -28,7 +28,6 @@ impl Route {
 pub(crate) struct Strip {
     gains: Box<[Gain]>,
     ramp_left: usize,
-    level: f32,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -36,12 +35,13 @@ struct Gain {
     now: [f32; 2],
     target: [f32; 2],
     step: [f32; 2],
+    /// Lo que está saliendo por ese canal, para el medidor.
+    level: f32,
 }
 
 impl Strip {
     pub fn new(outputs: usize) -> Self {
-        let mut strip =
-            Self { gains: vec![Gain::default(); outputs].into(), ramp_left: 0, level: 0.0 };
+        let mut strip = Self { gains: vec![Gain::default(); outputs].into(), ramp_left: 0 };
         strip.set(1.0, Route::STEREO, 0);
         strip
     }
@@ -89,15 +89,18 @@ impl Strip {
     }
 
     fn measure(&mut self, input: &[f32]) {
-        let peak = input.iter().fold(0.0_f32, |peak, sample| peak.max(sample.abs()));
-        let gain =
-            self.gains.iter().flat_map(|slot| slot.now).fold(0.0_f32, |gain, now| gain.max(now));
-        self.level = decay(self.level, input.len() / 2).max(peak * gain);
+        let [left, right] = input.chunks_exact(2).fold([0.0_f32; 2], |[left, right], frame| {
+            [left.max(frame[0].abs()), right.max(frame[1].abs())]
+        });
+        for slot in &mut self.gains {
+            let peak = left * slot.now[0] + right * slot.now[1];
+            slot.level = decay(slot.level, input.len() / 2).max(peak);
+        }
     }
 
-    /// Nivel para el medidor: sube de golpe y baja de a poco.
-    pub fn level(&self) -> f32 {
-        self.level
+    /// Nivel para el medidor de un canal de salida: sube de golpe y baja de a poco.
+    pub fn level(&self, output: usize) -> f32 {
+        self.gains.get(output).map_or(0.0, |slot| slot.level)
     }
 }
 
@@ -217,12 +220,28 @@ mod tests {
     fn the_meter_rises_at_once_and_falls_slowly() {
         let mut strip = Strip::new(2);
         mix_once(&mut strip, &[0.5; 256], 2);
-        assert_eq!(strip.level(), 0.5);
+        assert_eq!(strip.level(0), 0.5);
         mix_once(&mut strip, &[0.0; 256], 2);
-        assert!(strip.level() > 0.4);
+        assert!(strip.level(0) > 0.4);
         for _ in 0..1000 {
             mix_once(&mut strip, &[0.0; 256], 2);
         }
-        assert_eq!(strip.level(), 0.0);
+        assert_eq!(strip.level(0), 0.0);
+    }
+
+    #[test]
+    fn the_meter_tells_each_side_apart() {
+        for (route, expected) in
+            [(Route::STEREO, [0.4, 0.2]), (Route::LEFT, [0.3, 0.0]), (Route::RIGHT, [0.0, 0.3])]
+        {
+            let mut strip = Strip::new(2);
+            strip.set(1.0, route, 0);
+            mix_once(&mut strip, &[0.4, -0.2], 2);
+            for (side, level) in expected.into_iter().enumerate() {
+                assert!((strip.level(side) - level).abs() < 1e-7, "{route:?} lado {side}");
+            }
+        }
+        // Una salida que no hay no mide nada.
+        assert_eq!(Strip::new(1).level(1), 0.0);
     }
 }

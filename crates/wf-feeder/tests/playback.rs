@@ -32,7 +32,7 @@ fn sixteen_files_stay_in_sync_through_random_jumps() {
             jumps += 1;
         }
         worst = worst.max(peak(&stage.block(1)));
-        loudest = loudest.max(stage.engine.stem_level(3));
+        loudest = loudest.max(stage.engine.stem_level(3, 0));
     }
     assert_eq!(jumps, 200);
     assert_eq!(stage.engine.status().dropouts, 0);

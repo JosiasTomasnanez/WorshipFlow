@@ -19,10 +19,13 @@ import {
   encodeMarks,
   encodeOrder,
   LOWEST_MARGIN,
+  type Marking,
   meters,
   type Route,
   readStatus,
   type SharedBuffers,
+  SIDES,
+  SOUNDS,
   type Status,
   words,
 } from "./protocol";
@@ -267,7 +270,7 @@ describe("la canción armada en otro orden", () => {
   const moved = arrange(song, { parts: eager, order: [0, 2, 1, 2] });
   const [, chorus, verse] = moved.sections.map((section) => section.start) as number[];
   /** Despacio, para que el limitador no cambie nada. */
-  const quiet: Command = { type: "master", gain: 0.3 };
+  const quiet: Command = { type: "master", band: 0.3, guides: 0.3 };
   const from = (rig: Rig, target: number) => {
     rig.run(quiet, { type: "jump", target, when: "now" }, { type: "play" });
     return rig.record(60).slice(RUN_UP + 200);
@@ -310,13 +313,14 @@ describe("la canción armada en otro orden", () => {
 
   it("las marcas van al cuadro más cercano sin perder cuál es el primer golpe", () => {
     const beats = [0, 1000.5, 2000.6].map((frame, n) => ({ frame, downbeat: n < 2 }));
-    const sections = [{ start: 1000.5, early: 99.7 }];
+    const sections = [
+      { start: 1000.5, early: 99.7 },
+      { start: 2000.6, early: 0, again: 2500.2, hold: true, quiet: true },
+    ];
     expect([...encodeMarks({ ...song.timeline, beats, sections })]).toEqual([
-      1,
-      1001 * 2 + 1,
-      2001 * 2,
-      1001,
-      100,
+      ...[1, 1001 * 2 + 1, 2001 * 2],
+      ...[1001, 100, 1001, 0],
+      ...[2001, 0, 2500, 3],
     ]);
   });
 });
@@ -327,12 +331,63 @@ describe("los volúmenes de todo", () => {
   it("la perilla general mueve las pistas y el click por igual", () => {
     const [loud, soft] = [0.4, 0.1].map((gain) => {
       const rig = new Rig(demo);
-      rig.run({ type: "master", gain }, { type: "click", gain: 0.5, route: STEREO }, ...start);
+      rig.run({ type: "master", band: gain, guides: gain });
+      rig.run({ type: "click", gain: 0.5, route: STEREO }, ...start);
       rig.blocks(20);
       return rig.blocks(300)[0];
     }) as [number, number];
     expect(loud).toBeGreaterThan(0.1);
     expect(soft / loud).toBeCloseTo(0.25, 2);
+  });
+
+  it("la banda se puede bajar sin tocar el click ni la guía", () => {
+    const rig = new Rig(demo);
+    const right: Route = { left: 1, right: 1 };
+    for (const [stem] of song.stems.entries()) {
+      rig.run({ type: "stem", stem, gain: stem === click ? 1 : 0.5, route: right });
+    }
+    rig.run({ type: "stem", stem: click as number, gain: 1, route: LEFT });
+    rig.run({ type: "guide", stem: click as number }, { type: "click", gain: 0, route: LEFT });
+    rig.run(...start);
+    rig.blocks(20);
+    const [guide, band] = rig.blocks(300);
+    rig.run({ type: "jump", target: CHORUS, when: "now" });
+    rig.run({ type: "master", band: 0.1, guides: 1 });
+    rig.blocks(20);
+    const after = rig.blocks(300);
+    expect(after[0]).toBeCloseTo(guide, 2);
+    expect(after[1] / band).toBeCloseTo(0.1, 1);
+  });
+
+  it("cada medidor dice por qué lado sale", () => {
+    const rig = new Rig(demo);
+    for (const [stem] of song.stems.entries()) {
+      rig.run({ type: "stem", stem, gain: stem === bass ? 1 : 0, route: LEFT });
+    }
+    rig.run({ type: "click", gain: 0.5, route: { left: 1, right: 1 } }, ...start);
+    rig.blocks(200);
+    const levels = meters(rig.buffers);
+    const both = (from: number) => [levels[from] as number, levels[from + 1] as number];
+    const [low, none] = both((bass as number) * SIDES) as [number, number];
+    expect(low).toBeGreaterThan(0.02);
+    expect(none).toBe(0);
+    expect(both((kick as number) * SIDES)).toEqual([0, 0]);
+    expect(both(demo.length * SIDES)[0]).toBe(0);
+    const [left] = both((demo.length + 1) * SIDES) as [number, number];
+    expect(left).toBeCloseTo(low, 1);
+  });
+
+  it("la banda baja vuelve sola, justo cuando empieza otra parte", () => {
+    const rig = new Rig(demo);
+    rig.run({ type: "stem", stem: click as number, gain: 0, route: STEREO });
+    rig.run({ type: "jump", target: CHORUS - 3 * BEAT, when: "now" }, { type: "play" });
+    rig.blocks(20);
+    rig.run({ type: "band", lowered: true, fade: 0 }, { type: "returnBand" });
+    rig.blocks(20);
+    while (rig.status().position < CHORUS - 1000) expect(rig.blocks(1)).toEqual([0, 0]);
+    rig.blocks(40);
+    expect(rig.status().lowered).toBe(false);
+    expect(Math.min(...rig.blocks(100))).toBeGreaterThan(0.1);
   });
 
   it("al bajar la banda queda la guía, y la canción no pierde el lugar", () => {
@@ -353,6 +408,62 @@ describe("los volúmenes de todo", () => {
     rig.run({ type: "band", lowered: false, fade: 1000 });
     rig.blocks(20);
     expect(rig.blocks(300)[1]).toBeGreaterThan(0.1);
+  });
+});
+
+describe("el click", () => {
+  const plain: Marking = { sound: "beep", accent: true, every: 1, split: 1 };
+  const mark = (changes: Partial<Marking>): Command => ({
+    type: "marking",
+    marking: { ...plain, ...changes },
+  });
+  /** Solo el click, por la izquierda. */
+  const clicking = () => {
+    const rig = new Rig(demo);
+    for (const [stem] of song.stems.entries()) {
+      rig.run({ type: "stem", stem, gain: 0, route: STEREO });
+    }
+    rig.run({ type: "click", gain: 1, route: LEFT });
+    rig.blocks(20);
+    return rig;
+  };
+  /** Los golpes que se oyen: después de un silencio, lo primero que suena. */
+  const strokes = (heard: readonly number[]) => {
+    let [count, quiet] = [0, 0];
+    for (const sample of heard) {
+      if (sample !== 0 && quiet > 400) count++;
+      quiet = sample === 0 ? quiet + 1 : 0;
+    }
+    return count;
+  };
+  const BAR = Math.ceil((4 * BEAT) / BLOCK);
+
+  it("con todo parado se puede oír cómo quedó, con cada sonido, y la canción no se mueve", () => {
+    const heard = SOUNDS.map((sound) => {
+      const rig = clicking();
+      rig.run({ type: "jump", target: VERSE, when: "now" }, mark({ sound }));
+      rig.blocks(20);
+      const before = rig.record(5);
+      rig.run({ type: "tryClick" });
+      const bar = [...before, ...rig.record(2 * BAR)];
+      expect(rig.status()).toMatchObject({ phase: "stopped", position: VERSE });
+      expect(strokes(bar)).toBe(4);
+      return bar.reduce((loudest, sample) => Math.max(loudest, sample), 0);
+    });
+    expect(Math.min(...heard)).toBeGreaterThan(0.2);
+    expect(new Set(heard).size).toBe(SOUNDS.length);
+  });
+
+  it("se cambia sonando, y otro motor lo sigue haciendo igual", () => {
+    const rig = clicking();
+    rig.run({ type: "jump", target: VERSE, when: "now" }, { type: "play" });
+    rig.blocks(40);
+    expect(strokes(rig.record(BAR))).toBe(4);
+    rig.run(mark({ split: 3, sound: "wood" }));
+    expect(strokes(rig.record(BAR))).toBe(12);
+    crash(rig);
+    rig.blocks(30);
+    expect(strokes(rig.record(BAR))).toBe(12);
   });
 });
 
@@ -439,7 +550,7 @@ describe("sin memoria compartida", () => {
     expect(late).toBeGreaterThanOrEqual(0);
     expect(late).toBeLessThan(0.03);
     expect(now.position - position).toBeCloseTo(late * song.timeline.sampleRate, 0);
-    expect(meters(rig.buffers)[demo.length + 1]).toBeGreaterThan(0.05);
+    expect(meters(rig.buffers)[(demo.length + 1) * SIDES]).toBeGreaterThan(0.05);
   });
 
   it("cuenta lo menos que hubo guardado, y vuelve a empezar cuando se lo consulta", () => {
@@ -593,7 +704,8 @@ describe("cuando algo falla", () => {
 
   it("si la banda estaba baja, no vuelve de golpe", () => {
     const rig = new Rig(demo);
-    rig.run({ type: "guide", stem: click as number }, { type: "master", gain: 0.5 });
+    rig.run({ type: "guide", stem: click as number });
+    rig.run({ type: "master", band: 0.5, guides: 0.5 });
     rig.run({ type: "stem", stem: click as number, gain: 0, route: STEREO });
     rig.run({ type: "jump", target: CHORUS, when: "now" }, { type: "play" });
     rig.run({ type: "band", lowered: true, fade: 0 });

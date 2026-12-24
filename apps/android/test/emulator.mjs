@@ -325,7 +325,7 @@ await step("Al salir no queda nada prendido", async () => {
   await button("Pausa").click();
   await wait(DOUBLE_TAP);
   await button("Volver al inicio").click();
-  await page.getByRole("link", { name: /Modo pianista/ }).waitFor();
+  await listed();
   await wait(2000);
   check("el aviso se fue", (await service()) === null);
   await shell("input keyevent BACK");

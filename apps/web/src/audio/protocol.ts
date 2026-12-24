@@ -43,6 +43,9 @@ export interface SharedBuffers {
 /** Lo que ocupa el audio de tantas pistas. Con 16 son unos 33 MB. */
 export const audioBytes = (stems: number) => DECKS * stems * CAPACITY * 2 * 4;
 
+/** Izquierda y derecha: los medidores van por separado. */
+export const SIDES = 2;
+
 /**
  * Sin hilos aparte alcanza con memoria común: `Memory` permite elegirla. `audio` puede venir de otra
  * canción: el motor solo lee lo que el lector avisó que ya escribió.
@@ -53,7 +56,7 @@ export function allocate(
   Memory: new (bytes: number) => ArrayBufferLike = SharedArrayBuffer,
   audio: ArrayBufferLike = new Memory(audioBytes(stems)),
 ): SharedBuffers {
-  const levels = stems + 1 + outputs;
+  const levels = (stems + 1) * SIDES + outputs;
   const control = new Memory(LEVELS_BYTES + levels * 4);
   Atomics.store(new Int32Array(control), LOWEST_MARGIN, CAPACITY);
   return { control, audio, stems, outputs };
@@ -171,10 +174,31 @@ export type Command =
   | { type: "loop"; section: number | null }
   | { type: "stem"; stem: number; gain: number; route: Route }
   | { type: "click"; gain: number; route: Route }
-  | { type: "master"; gain: number }
+  | { type: "marking"; marking: Marking }
+  /** Con todo parado, un compás de click para oír cómo quedó. */
+  | { type: "tryClick" }
+  /** El volumen general de la banda, y el de lo que orienta a los músicos. */
+  | { type: "master"; band: number; guides: number }
   /** Una guía sigue sonando con la banda baja, igual que el click. */
   | { type: "guide"; stem: number }
-  | { type: "band"; lowered: boolean; fade: number };
+  | { type: "band"; lowered: boolean; fade: number }
+  /** La banda está baja, y tiene que volver justo cuando empiece otra parte. */
+  | { type: "returnBand" };
+
+/** Cómo suena el click. El orden es el que espera el motor. */
+export const SOUNDS = ["beep", "wood", "cowbell", "sticks"] as const;
+export type Sound = (typeof SOUNDS)[number];
+
+/** Qué golpes marca el click, y cómo. */
+export interface Marking {
+  sound: Sound;
+  /** El primero de cada compás suena distinto. */
+  accent: boolean;
+  /** Suena uno de cada tantos golpes. En la cuenta, todos. */
+  every: number;
+  /** En cuántas partes se divide cada golpe. */
+  split: number;
+}
 
 export interface Beat {
   frame: number;
@@ -185,6 +209,12 @@ export interface Beat {
 export interface Entry {
   start: number;
   early: number;
+  /** A dónde vuelve cuando se repite, si no es a donde empieza. */
+  again?: number;
+  /** Se repite sola hasta que la suelten. */
+  hold?: boolean;
+  /** Va sin click, salvo el compás de antes de salir. */
+  quiet?: boolean;
 }
 
 /** Desde el cuadro `at`, la canción suena como lo que está grabado desde `from`. */
@@ -201,13 +231,20 @@ export interface Timeline {
   sections: readonly Entry[];
   /** De qué lugar de lo grabado sale cada tramo. Tal como se grabó, es uno solo. */
   cuts: readonly Cut[];
+  /** Entre qué cuadros se va apagando lo que venía sonando, para seguir con otra cosa. */
+  fades?: readonly { from: number; to: number }[];
   /** Desde acá se va apagando hasta el final, si la grabación no termina ahí. */
   fadeFrom: number;
 }
 
-/** En qué orden se toca lo grabado, como lo lee `open` del lado de Rust. */
-export function encodeOrder({ cuts, fadeFrom, length }: Timeline): Int32Array {
-  return Int32Array.from([fadeFrom, length, ...cuts.flatMap(({ at, from }) => [at, from])]);
+/** En qué orden se toca lo grabado, como lo lee `open` del lado de Rust: de a pares. */
+export function encodeOrder({ cuts, fades = [], fadeFrom, length }: Timeline): Int32Array {
+  return Int32Array.from([
+    ...[fadeFrom, length],
+    ...[fades.length, 0],
+    ...fades.flatMap(({ from, to }) => [from, to]),
+    ...cuts.flatMap(({ at, from }) => [at, from]),
+  ]);
 }
 
 /**
@@ -217,6 +254,11 @@ export function encodeOrder({ cuts, fadeFrom, length }: Timeline): Int32Array {
 export function encodeMarks({ beats, sections }: Timeline): Int32Array {
   return Int32Array.from([
     ...beats.map(({ frame, downbeat }) => Math.round(frame) * 2 + Number(downbeat)),
-    ...sections.flatMap(({ start, early }) => [Math.round(start), Math.round(early)]),
+    ...sections.flatMap(({ start, early, again = start, hold = false, quiet = false }) => [
+      Math.round(start),
+      Math.round(early),
+      Math.round(again),
+      Number(hold) + 2 * Number(quiet),
+    ]),
   ]);
 }

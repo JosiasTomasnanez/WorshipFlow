@@ -89,8 +89,8 @@ thread_local! {
     static DEMO: RefCell<Option<Demo>> = const { RefCell::new(None) };
 }
 
-/// Reserva lugar para escribir en qué orden se toca, antes de llamar a [`open`]: primero entre qué
-/// cuadros se va apagando, y después los cortes, con sus dos cuadros cada uno.
+/// Reserva lugar para escribir en qué orden se toca, antes de llamar a [`open`]. Van de a pares: entre qué
+/// cuadros se termina de apagar, cuántos apagones más hay (y un cero), dónde es cada uno, y los cortes.
 #[no_mangle]
 pub extern "C" fn order(count: u32) -> *mut i32 {
     ORDER.with_borrow_mut(|order| {
@@ -101,9 +101,13 @@ pub extern "C" fn order(count: u32) -> *mut i32 {
 
 fn chosen_order() -> Order {
     let numbers: Vec<i64> = ORDER.take().into_iter().map(i64::from).collect();
-    let [start, end, cuts @ ..] = numbers.as_slice() else { return Order::default() };
-    let cuts = cuts.chunks_exact(2).map(|cut| Cut { at: cut[0], from: cut[1] }).collect();
-    Order::new(cuts, *start..*end)
+    let mut pairs = numbers.chunks_exact(2).map(|pair| (pair[0], pair[1]));
+    let (Some((start, end)), Some((count, _))) = (pairs.next(), pairs.next()) else {
+        return Order::default();
+    };
+    let fades = pairs.by_ref().take(count.max(0) as usize).map(|(start, end)| start..end).collect();
+    let cuts = pairs.map(|(at, from)| Cut { at, from }).collect();
+    Order::new(cuts, fades, start..end)
 }
 
 /// Abre las pistas `0..count`. Devuelve 0 si salió bien; si no, el número de la primera que falló

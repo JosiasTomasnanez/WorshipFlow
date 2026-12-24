@@ -5,7 +5,7 @@
 
 use std::cell::RefCell;
 
-use wf_engine::{Beat, Engine, Feed, Phase, Rest, Route, Section, Song, When};
+use wf_engine::{Beat, Engine, Feed, Marking, Phase, Rest, Route, Section, Song, Sound, When};
 
 #[link(wasm_import_module = "feed")]
 extern "C" {
@@ -41,6 +41,8 @@ impl Feed for Shared {
 
 /// Lugares de [`Player::status`], en el mismo orden que en `protocol.ts`.
 const STATUS_WORDS: usize = 12;
+/// Izquierda y derecha: lo que muestra el medidor de cada pista.
+const SIDES: usize = 2;
 const NONE: i32 = -1;
 
 struct Player {
@@ -62,8 +64,9 @@ fn with<T: Default>(action: impl FnOnce(&mut Player) -> T) -> T {
 }
 
 /// Reserva lugar para escribir las marcas de la canción antes de llamar a [`load`]: primero los
-/// golpes (el cuadro por dos, más uno si es el primero del compás) y después, de a pares, dónde
-/// empieza cada sección y cuánto se adelanta.
+/// golpes (el cuadro por dos, más uno si es el primero del compás) y después, de a cuatro números, cada
+/// sección: dónde empieza, cuánto se adelanta, adónde vuelve al repetirse, y dos avisos sumados (uno si se
+/// repite sola, dos si va sin click).
 #[no_mangle]
 pub extern "C" fn marks(count: u32) -> *mut i32 {
     MARKS.with_borrow_mut(|marks| {
@@ -91,8 +94,14 @@ pub extern "C" fn load(
             .map(|mark| Beat { frame: i64::from(mark >> 1), downbeat: mark & 1 == 1 })
             .collect(),
         sections: sections
-            .chunks_exact(2)
-            .map(|section| Section { start: section[0].into(), early: section[1].into() })
+            .chunks_exact(4)
+            .map(|section| Section {
+                start: section[0].into(),
+                early: section[1].into(),
+                again: section[2].into(),
+                hold: section[3] & 1 != 0,
+                quiet: section[3] & 2 != 0,
+            })
             .collect(),
     };
     let (stems, outputs) = (stems as usize, (outputs as usize).max(1));
@@ -102,7 +111,7 @@ pub extern "C" fn load(
         outputs,
         out: vec![0.0; outputs * max_frames as usize],
         status: [0; STATUS_WORDS],
-        levels: vec![0.0; stems + 1 + outputs],
+        levels: vec![0.0; (stems + 1) * SIDES + outputs],
     }));
 }
 
@@ -144,18 +153,23 @@ pub extern "C" fn status() -> *const i32 {
     })
 }
 
-/// Niveles para los medidores: cada pista, el click y cada canal de salida.
+/// Niveles para los medidores: los dos lados de cada pista, los del click y cada canal de salida.
 #[no_mangle]
 pub extern "C" fn levels() -> *const f32 {
     PLAYER.with_borrow_mut(|player| {
         let Some(player) = player else { return std::ptr::null() };
         let stems = player.shared.stems;
-        for (index, level) in player.levels.iter_mut().enumerate() {
-            *level = match index.checked_sub(stems) {
-                None => player.engine.stem_level(index),
-                Some(0) => player.engine.click_level(),
-                Some(output) => player.engine.output_level(output - 1),
+        let (strips, outputs) = player.levels.split_at_mut((stems + 1) * SIDES);
+        for (index, level) in strips.iter_mut().enumerate() {
+            let (stem, side) = (index / SIDES, index % SIDES);
+            *level = if stem < stems {
+                player.engine.stem_level(stem, side)
+            } else {
+                player.engine.click_level(side)
             };
+        }
+        for (output, level) in outputs.iter_mut().enumerate() {
+            *level = player.engine.output_level(output);
         }
         player.levels.as_ptr()
     })
@@ -209,14 +223,21 @@ pub extern "C" fn lower_band(lowered: u32, fade: u32) {
     with(|player| player.engine.lower_band(lowered != 0, fade));
 }
 
+/// La banda, si está baja, vuelve justo cuando empieza otra parte.
+#[no_mangle]
+pub extern "C" fn return_band() {
+    with(|player| player.engine.return_band());
+}
+
 #[no_mangle]
 pub extern "C" fn set_guide(stem: u32, guide: u32) {
     with(|player| player.engine.set_guide(stem as usize, guide != 0));
 }
 
+/// El volumen general de la banda, y el del click con las guías.
 #[no_mangle]
-pub extern "C" fn set_master(gain: f32) {
-    with(|player| player.engine.set_master(safe(gain)));
+pub extern "C" fn set_master(room: f32, ears: f32) {
+    with(|player| player.engine.set_master(safe(room), safe(ears)));
 }
 
 #[no_mangle]
@@ -227,6 +248,24 @@ pub extern "C" fn set_stem(stem: u32, gain: f32, left: u32, right: u32) {
 #[no_mangle]
 pub extern "C" fn set_click(gain: f32, left: u32, right: u32) {
     with(|player| player.engine.set_click(safe(gain), route(left, right)));
+}
+
+/// `sound` es el lugar en [`Sound::ALL`], y `every` y `split`, los de [`Marking`].
+#[no_mangle]
+pub extern "C" fn set_marking(sound: u32, accent: u32, every: u32, split: u32) {
+    let marking = Marking {
+        sound: Sound::ALL.get(sound as usize).copied().unwrap_or_default(),
+        accent: accent != 0,
+        every: every.clamp(1, 16),
+        split: split.clamp(1, 8),
+    };
+    with(|player| player.engine.set_marking(marking));
+}
+
+/// Con todo parado, un compás de click para oír cómo quedó.
+#[no_mangle]
+pub extern "C" fn try_click() {
+    with(|player| player.engine.try_click());
 }
 
 fn route(left: u32, right: u32) -> Route {

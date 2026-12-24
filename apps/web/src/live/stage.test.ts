@@ -53,11 +53,15 @@ const deck = {
   setMaster: vi.fn(),
   setStem: vi.fn(),
   setClick: vi.fn(),
+  setMarking: vi.fn(),
+  tryClick: vi.fn(),
+  returnBand: vi.fn(),
   status: () => current,
   heardPosition: () => current.position,
   outputLevel: (side: number) => [0.2, 0.3][side],
-  clickLevel: () => 0.1,
-  stemLevel: (stem: number) => stem / 100,
+  clickLevel: (side: number) => [0.1, 0.05][side],
+  /** Las pares suenan más de un lado y las impares del otro. */
+  stemLevel: (stem: number, side: number) => (stem % 2 === side ? stem / 100 : 0),
 };
 /** Recuerda la nota, igual que el de verdad. */
 const pad = {

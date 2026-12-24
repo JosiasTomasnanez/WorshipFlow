@@ -13,6 +13,7 @@ mod limiter;
 mod mixer;
 mod song;
 
+pub use click::{Marking, Sound};
 pub use engine::{Engine, Feed, Pending, Phase, Rest, Status, DECKS, READY_FRAMES};
 pub use mixer::Route;
 pub use song::{Beat, Section, Song, When};

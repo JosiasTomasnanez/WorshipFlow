@@ -1,5 +1,7 @@
 use std::ops::Range;
 
+use crate::click::{Marking, Stroke};
+
 /// Un golpe del pulso.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Beat {
@@ -15,12 +17,19 @@ pub struct Section {
     /// Cuántos cuadros antes ya se la oye, si la voz se adelanta al compás. Eso está grabado sobre
     /// el final de la parte de antes.
     pub early: i64,
+    /// Adónde vuelve al repetirse. Es el principio, salvo que empiece con lo último de la de antes,
+    /// que se está apagando: eso va una sola vez.
+    pub again: i64,
+    /// Se repite sola, hasta que alguien la suelte.
+    pub hold: bool,
+    /// Va sin click. El compás de antes de salir se cuenta igual, para que nadie entre de sorpresa.
+    pub quiet: bool,
 }
 
 impl Section {
-    /// Una parte que empieza justo en el compás.
+    /// Una parte común, que empieza justo en el compás.
     pub fn at(start: i64) -> Self {
-        Self { start, early: 0 }
+        Self { start, early: 0, again: start, hold: false, quiet: false }
     }
 }
 
@@ -51,6 +60,13 @@ pub(crate) struct Pulse {
     pub per_bar: i64,
 }
 
+impl Pulse {
+    /// Cuadros que pasaron desde el último golpe, si faltan `lead` para llegar a uno.
+    pub fn gone(self, lead: i64) -> i64 {
+        (-lead).rem_euclid(self.interval)
+    }
+}
+
 impl Song {
     /// Ordena las marcas y saca las repetidas o de más. Una canción mal marcada puede sonar rara,
     /// pero no puede detener el motor.
@@ -63,8 +79,13 @@ impl Song {
         self.sections.retain(|section| (0..length).contains(&section.start));
         self.sections.sort_by_key(|section| section.start);
         self.sections.dedup_by_key(|section| section.start);
-        for section in &mut self.sections {
+        for index in 0..self.sections.len() {
+            let range = self.section_range(index);
+            let section = &mut self.sections[index];
             section.early = section.early.clamp(0, section.start);
+            if range.is_none_or(|range| !range.contains(&section.again)) {
+                section.again = section.start;
+            }
         }
         self
     }
@@ -116,6 +137,34 @@ impl Song {
         Some(frame.min(self.length)).filter(|frame| *frame >= earliest)
     }
 
+    /// El próximo golpe del click, desde `from` en adelante.
+    pub(crate) fn stroke_from(&self, from: i64, marking: Marking) -> Option<(i64, Stroke)> {
+        let next = self.beats.partition_point(|beat| beat.frame < from);
+        let mut marked = (next..self.beats.len()).filter(|at| self.is_marked(*at, marking.every));
+        // Primero lo que falte del golpe que ya empezó.
+        let started = next.checked_sub(1).filter(|at| self.is_marked(*at, marking.every));
+        let between = started.and_then(|at| {
+            let start = self.beats[at].frame;
+            let mut middles = marking.middles(self.pulse_at(start)?.interval);
+            middles.find(|middle| start + middle >= from).map(|middle| start + middle)
+        });
+        between.map(|frame| (frame, Stroke::Between)).or_else(|| {
+            let beat = self.beats[marked.next()?];
+            Some((beat.frame, if beat.downbeat { Stroke::First } else { Stroke::Beat }))
+        })
+    }
+
+    /// Si a ese golpe le toca sonar cuando va uno de cada `every`, contando desde el primero del compás.
+    fn is_marked(&self, at: usize, every: u32) -> bool {
+        let place = || {
+            let downbeat = |beat: &Beat| beat.downbeat;
+            let before = self.beats[..=at].iter().rev().position(downbeat);
+            // Lo que va antes del primer compás se cuenta para atrás desde ahí.
+            before.or_else(|| self.beats[at..].iter().position(downbeat)).unwrap_or(at)
+        };
+        every <= 1 || place() % every as usize == 0
+    }
+
     pub(crate) fn pulse_at(&self, position: i64) -> Option<Pulse> {
         let last = self.beats.len().checked_sub(2)?;
         let near = self.beats.partition_point(|beat| beat.frame < position).min(last);
@@ -164,6 +213,72 @@ mod tests {
         let song = song.tidy();
         assert_eq!([0, 800, 1600].map(|start| song.early(start)), [0, 200, 0]);
         assert_eq!([-1, 799, 801, 9999].map(|start| song.early(start)), [0; 4]);
+    }
+
+    #[test]
+    fn a_part_only_repeats_from_inside_itself() {
+        let mut song = song();
+        song.sections[0].again = 400;
+        song.sections[1].again = 799;
+        song.sections[2].again = 2400;
+        assert_eq!(
+            song.tidy().sections.iter().map(|one| one.again).collect::<Vec<_>>(),
+            [400, 800, 1600]
+        );
+    }
+
+    /// Los golpes que suenan entre dos cuadros: `!` el primero del compás, `o` los demás, `.` los del medio.
+    fn strokes(song: &Song, mut from: i64, to: i64, marking: Marking) -> Vec<(i64, char)> {
+        let mut found = Vec::new();
+        while let Some((frame, stroke)) = song.stroke_from(from, marking).filter(|(at, _)| *at < to)
+        {
+            let sign = match stroke {
+                Stroke::First => '!',
+                Stroke::Beat => 'o',
+                Stroke::Between => '.',
+            };
+            found.push((frame, sign));
+            from = frame + 1;
+        }
+        found
+    }
+
+    #[test]
+    fn the_click_marks_every_beat_or_what_was_asked() {
+        let song = song();
+        let with = |every, split| Marking { every, split, ..Marking::default() };
+        assert_eq!(
+            strokes(&song, 400, 800, with(1, 1)),
+            [(400, '!'), (500, 'o'), (600, 'o'), (700, 'o')]
+        );
+        assert_eq!(strokes(&song, 400, 800, with(2, 1)), [(400, '!'), (600, 'o')]);
+        assert_eq!(strokes(&song, 401, 800, with(4, 1)), []);
+        assert_eq!(
+            strokes(&song, 400, 600, with(1, 3)),
+            [(400, '!'), (433, '.'), (466, '.'), (500, 'o'), (533, '.'), (566, '.')]
+        );
+        // Entrando por el medio de un golpe, lo que falta de ese también suena.
+        assert_eq!(strokes(&song, 440, 520, with(1, 4)), [(450, '.'), (475, '.'), (500, 'o')]);
+        // El último golpe no tiene otro atrás con el que medirse.
+        assert_eq!(strokes(&song, 2300, 9999, with(1, 2)), [(2300, 'o'), (2350, '.')]);
+    }
+
+    #[test]
+    fn the_strong_beats_are_counted_from_the_bar() {
+        let mut song = song();
+        // Seis por ocho, con dos golpes sueltos antes del primer compás.
+        let beat = |n: i64| Beat { frame: n * 50, downbeat: n % 6 == 2 };
+        song.beats = (0..20).map(beat).collect();
+        let marking = Marking { every: 3, ..Marking::default() };
+        assert_eq!(
+            strokes(&song, 0, 700, marking),
+            [(100, '!'), (250, 'o'), (400, '!'), (550, 'o')]
+        );
+        // Sin compases marcados se cuenta desde el principio.
+        song.beats.iter_mut().for_each(|beat| beat.downbeat = false);
+        assert_eq!(strokes(&song, 0, 400, marking), [(0, 'o'), (150, 'o'), (300, 'o')]);
+        song.beats.clear();
+        assert_eq!(strokes(&song, 0, 400, marking), []);
     }
 
     #[test]

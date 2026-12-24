@@ -82,7 +82,9 @@ export function CheckScreen() {
           <StemMeters
             stems={song.stems}
             level={(stem) =>
-              step === "preparing" ? Number(stem < done) : (player.current?.stemLevel(stem) ?? 0)
+              step === "preparing"
+                ? Number(stem < done)
+                : Math.max(...[0, 1].map((side) => player.current?.stemLevel(stem, side) ?? 0))
             }
           />
         </div>

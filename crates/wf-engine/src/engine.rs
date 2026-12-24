@@ -1,4 +1,4 @@
-use crate::click::Click;
+use crate::click::{Click, Marking, Stroke};
 use crate::limiter::Limiter;
 use crate::mixer::{decay, Ramp, Route, Strip};
 use crate::song::{Pulse, Song, When};
@@ -128,7 +128,12 @@ pub struct Engine {
     entry: i64,
     /// Se entró contando.
     counted: bool,
-    next_beat: usize,
+    /// El próximo golpe del click, mientras suena la canción.
+    stroke: Option<(i64, Stroke)>,
+    /// Con todo parado, el tramo de click que se está oyendo de prueba: por dónde va y hasta dónde.
+    trial: Option<(i64, i64)>,
+    /// La parte en la que ya se está. Al entrar en otra puede empezar a repetirse, o volver la banda.
+    inside: Option<usize>,
     decks: [Deck; DECKS],
     current: usize,
     /// Lo que se prepara en el otro plato.
@@ -146,10 +151,13 @@ pub struct Engine {
 
     /// Baja todo para terminar.
     ending: Ramp,
-    /// La perilla general.
-    master: Ramp,
+    /// La perilla general, para la banda y para lo que solo oyen los músicos.
+    room: Ramp,
+    ears: Ramp,
     /// Baja la banda sin detener la canción.
     band: Ramp,
+    /// La banda está baja, y vuelve sola en la parte que sigue.
+    returning: bool,
     strips: Box<[Strip]>,
     /// Las pistas que orientan a los músicos, que siguen sonando con la banda baja.
     guides: Box<[bool]>,
@@ -161,6 +169,8 @@ pub struct Engine {
     curve: Box<[f32]>,
     playing: Box<[f32]>,
     incoming: Box<[f32]>,
+    /// El click y las guías, por canal de salida, antes de sumarse a la banda.
+    apart: Box<[f32]>,
 }
 
 impl Engine {
@@ -179,7 +189,9 @@ impl Engine {
             position: 0,
             entry: 0,
             counted: false,
-            next_beat: 0,
+            stroke: None,
+            trial: None,
+            inside: None,
             decks: [Deck::default(); DECKS],
             current: 0,
             next: None,
@@ -191,8 +203,10 @@ impl Engine {
             ready: false,
             dropouts: 0,
             ending: Ramp::at(1.0),
-            master: Ramp::at(1.0),
+            room: Ramp::at(1.0),
+            ears: Ramp::at(1.0),
             band: Ramp::at(1.0),
+            returning: false,
             strips: (0..song.stems).map(|_| Strip::new(outputs)).collect(),
             guides: vec![false; song.stems].into(),
             click: Click::new(sample_rate),
@@ -202,6 +216,7 @@ impl Engine {
             curve,
             playing: vec![0.0; samples].into(),
             incoming: vec![0.0; samples].into(),
+            apart: vec![0.0; outputs * MAX_BLOCK].into(),
             song,
         };
         engine.arm(0, Start::Held, When::Now, false);
@@ -210,8 +225,8 @@ impl Engine {
 
     // Órdenes
 
-    /// Empieza desde donde está parada, con `count_in` golpes de cuenta previa. Si se estaba
-    /// terminando, sigue como si nada.
+    /// Empieza desde donde está parada, con `count_in` golpes de cuenta previa. Sin cuenta entra en
+    /// cuanto puede, con lo que se adelante de esa parte. Si se estaba terminando, sigue como si nada.
     pub fn play(&mut self, count_in: u32) {
         if self.keep_going() || self.phase != Phase::Stopped || self.fading {
             return;
@@ -244,8 +259,10 @@ impl Engine {
         self.jump(target, When::Now);
         if keep {
             (self.looping, self.queued) = (looping, queued);
+            // Si es una que se repite sola y ya la habían soltado, sigue suelta.
+            self.inside = self.song.section_at(self.entry);
         } else {
-            self.band = Ramp::at(1.0);
+            (self.band, self.returning) = (Ramp::at(1.0), false);
         }
         self.play(count_in);
     }
@@ -275,12 +292,12 @@ impl Engine {
         let target = target.clamp(0, self.last());
         if self.phase != Phase::Playing {
             // Con algo sonando recién se olvida al llegar, por si el salto se cancela.
-            (self.looping, self.queued) = (None, None);
+            (self.looping, self.queued, self.inside) = (None, None, None);
         }
         if let Some(Rest::Enter { target: entry, .. }) = &mut self.rest {
             // Está por contar: igual que durante la cuenta, solo cambia por dónde se entra.
             *entry = target;
-            (self.looping, self.queued) = (None, None);
+            (self.looping, self.queued, self.inside) = (None, None, None);
             return;
         }
         self.keep_going();
@@ -330,6 +347,12 @@ impl Engine {
     pub fn lower_band(&mut self, lowered: bool, fade: u32) {
         let target = if lowered { 0.0 } else { 1.0 };
         self.band.go(target, (fade as usize).max(self.curve.len()));
+        self.returning = false;
+    }
+
+    /// Si la banda está baja, la hace volver justo cuando empieza otra parte.
+    pub fn return_band(&mut self) {
+        self.returning = self.band.target() == 0.0;
     }
 
     /// Una guía sigue sonando aunque se baje la banda.
@@ -339,9 +362,27 @@ impl Engine {
         }
     }
 
-    /// El volumen de todo.
-    pub fn set_master(&mut self, gain: f32) {
-        self.master.go(gain, self.curve.len());
+    /// El volumen general: `room` es el de la banda y `ears` el del click y las guías, que pueden salir
+    /// por otro lado y no tienen por qué bajar cuando baja la banda.
+    pub fn set_master(&mut self, room: f32, ears: f32) {
+        self.room.go(room, self.curve.len());
+        self.ears.go(ears, self.curve.len());
+    }
+
+    /// Con qué suena el click, y qué golpes marca.
+    pub fn set_marking(&mut self, marking: Marking) {
+        self.click.marking = marking;
+        self.stroke = self.song.stroke_from(self.position, marking);
+        self.trial = None;
+    }
+
+    /// Con todo parado, hace sonar un compás de click, para oír cómo quedó. No mueve nada.
+    pub fn try_click(&mut self) {
+        let from = self.place();
+        if let Some(pulse) = self.song.pulse_at(from).filter(|_| self.is_still()) {
+            self.trial = Some((from, from + pulse.interval * pulse.per_bar - self.fade()));
+            self.stroke = self.song.stroke_from(from - self.fade() / 2, self.click.marking);
+        }
     }
 
     pub fn set_stem(&mut self, stem: usize, gain: f32, route: Route) {
@@ -384,12 +425,13 @@ impl Engine {
         }
     }
 
-    pub fn stem_level(&self, stem: usize) -> f32 {
-        self.strips.get(stem).map_or(0.0, Strip::level)
+    /// Lo que una pista está mandando a un canal de salida, sin contar la perilla general.
+    pub fn stem_level(&self, stem: usize, output: usize) -> f32 {
+        self.strips.get(stem).map_or(0.0, |strip| strip.level(output))
     }
 
-    pub fn click_level(&self) -> f32 {
-        self.click_strip.level()
+    pub fn click_level(&self, output: usize) -> f32 {
+        self.click_strip.level(output)
     }
 
     pub fn output_level(&self, output: usize) -> f32 {
@@ -439,6 +481,7 @@ impl Engine {
         if self.phase == Phase::Playing && !self.fading && self.position >= self.song.length {
             self.end();
         }
+        self.look_around();
         self.arm_loop();
         for (index, deck) in self.decks.iter_mut().enumerate() {
             if !deck.requested && deck.generation > 0 {
@@ -458,12 +501,22 @@ impl Engine {
         }
         if let (Phase::CountIn, Some(Next { start: Start::In(lead), .. })) = (self.phase, self.next)
         {
-            frames = frames.min((lead - 1) % self.pulse.interval + 1);
+            let gone = self.pulse.gone(lead);
+            let middle = self.click.marking.middles(self.pulse.interval).find(|at| *at > gone);
+            frames = frames.min(middle.unwrap_or(self.pulse.interval) - gone);
         }
         if self.phase == Phase::Playing {
-            let beat = self.song.beats.get(self.next_beat).map(|beat| beat.frame - self.position);
-            let left = beat.filter(|left| *left > 0).unwrap_or(i64::MAX);
+            let stroke = self.stroke.map(|(frame, _)| frame - self.position);
+            let left = stroke.filter(|left| *left > 0).unwrap_or(i64::MAX);
             frames = frames.min(left).min(self.song.length - self.position);
+            if self.returning {
+                let left = self.leaving().map(|left| left - self.fade());
+                frames = frames.min(left.filter(|left| *left > 0).unwrap_or(i64::MAX));
+            }
+        }
+        if let Some((at, end)) = self.trial {
+            let stroke = self.stroke.map_or(end, |(frame, _)| frame);
+            frames = frames.min(stroke.clamp(at + 1, end.max(at + 1)) - at);
         }
         if self.rest.is_some() {
             frames = frames.min(self.ending.left() as i64);
@@ -519,9 +572,15 @@ impl Engine {
         let mut gains = [1.0; MAX_BLOCK];
         let gains = &mut gains[..frames];
         let lowering = self.band.fill(gains);
+        let apart = &mut self.apart[..self.outputs * frames];
+        apart.fill(0.0);
         let stems = playing.chunks_exact_mut(frames * 2).zip(&self.guides);
         for (strip, (input, guide)) in self.strips.iter_mut().zip(stems) {
-            if lowering && !guide {
+            if *guide {
+                strip.mix(input, apart, frames, 0);
+                continue;
+            }
+            if lowering {
                 for (frame, gain) in input.chunks_exact_mut(2).zip(&*gains) {
                     // Al cuadrado se oye parejo: si no, casi todo el cambio pasa al final.
                     frame[0] *= gain * gain;
@@ -532,19 +591,27 @@ impl Engine {
         }
         let click = &mut self.incoming[..frames * 2];
         self.click.read(click);
-        self.click_strip.mix(click, out, stride, at);
-        for volume in [&mut self.master, &mut self.ending] {
-            if volume.fill(gains) {
-                for channel in out.chunks_exact_mut(stride) {
-                    for (sample, gain) in channel[at..at + frames].iter_mut().zip(&*gains) {
-                        *sample *= gain;
-                    }
-                }
+        self.click_strip.mix(click, apart, frames, 0);
+
+        let room = self.room.fill(gains).then_some(&*gains);
+        turn(out, stride, at, frames, room);
+        let mut others = [1.0; MAX_BLOCK];
+        let others = &mut others[..frames];
+        let ears = self.ears.fill(others).then_some(&*others);
+        turn(apart, frames, 0, frames, ears);
+        for (channel, extra) in out.chunks_exact_mut(stride).zip(apart.chunks_exact(frames)) {
+            for (sample, extra) in channel[at..at + frames].iter_mut().zip(extra) {
+                *sample += extra;
             }
         }
+        let ending = self.ending.fill(others).then_some(&*others);
+        turn(out, stride, at, frames, ending);
 
         if self.phase == Phase::Playing {
             self.position += frames as i64;
+        }
+        if let Some((at, _)) = &mut self.trial {
+            *at += frames as i64;
         }
         if let Some(Next { start: Start::In(lead), .. }) = &mut self.next {
             *lead -= frames as i64;
@@ -562,7 +629,9 @@ impl Engine {
             Start::In(lead) => Some(self.song.early(target))
                 .filter(|early| lead - early >= self.fade())
                 .unwrap_or(0),
-            Start::Ready => 0,
+            // Con algo sonando, "ya" es ya. Si está todo parado no hay apuro.
+            Start::Ready if self.phase == Phase::Playing => 0,
+            Start::Ready => self.song.early(target),
         };
         let prepared = self.next.is_some_and(|next| next.target == target);
         self.next = Some(Next { target, early, start, when, looped });
@@ -580,15 +649,36 @@ impl Engine {
         self.ready = false;
     }
 
+    /// Se entera de que empezó otra parte.
+    fn look_around(&mut self) {
+        if self.phase != Phase::Playing || self.fading {
+            return;
+        }
+        let here = self.song.section_at(self.place());
+        if self.inside != here {
+            self.inside = here;
+            if here.is_some_and(|section| self.song.sections[section].hold) {
+                self.looping = here;
+            }
+            if self.returning {
+                self.raise_band();
+            }
+        }
+        // Empieza a subir un poco antes: así el primer golpe ya suena entero. Si se va con un salto,
+        // sube con su fundido.
+        let ending = self.next.is_none() && self.leaving().is_some_and(|left| left <= self.fade());
+        if self.returning && ending {
+            self.raise_band();
+        }
+    }
+
     fn arm_loop(&mut self) {
         if self.phase != Phase::Playing || self.next.is_some() {
             return;
         }
-        let range = self.looping.and_then(|section| self.song.section_range(section));
-        if let Some(range) = range.filter(|range| range.contains(&self.place())) {
-            let start = self.start_from(self.position + self.fade(), When::SectionEnd);
-            self.arm(range.start, start, When::SectionEnd, true);
-        }
+        let Some(section) = self.looping.filter(|section| self.is_inside(*section)) else { return };
+        let start = self.start_from(self.position + self.fade(), When::SectionEnd);
+        self.arm(self.song.sections[section].again, start, When::SectionEnd, true);
     }
 
     /// Abre el fundido hacia el otro plato si es el momento y ya está listo.
@@ -611,6 +701,9 @@ impl Engine {
         let start = match next.start {
             _ if self.ready => {
                 self.fading = true;
+                if self.returning && !next.looped {
+                    self.raise_band();
+                }
                 Start::In(self.fade() + next.early)
             }
             // Llegó el momento y el audio no está. Todavía puede entrar en el compás, sin lo que se
@@ -639,7 +732,7 @@ impl Engine {
         let Some(next) = self.next.take() else { return };
         if self.phase == Phase::Playing && !next.looped {
             // Se eligió otra cosa: lo que se repetía quedó atrás.
-            self.looping = None;
+            (self.looping, self.inside) = (None, None);
         }
         self.fading = false;
         self.current = 1 - self.current;
@@ -648,8 +741,7 @@ impl Engine {
         self.entry = next.target;
         self.position = next.target - next.early;
         // Si el golpe quedó marcado apenas antes de la sección, igual tiene que sonar.
-        let from = self.position - self.fade() / 2;
-        self.next_beat = self.song.beats.partition_point(|beat| beat.frame < from);
+        self.stroke = self.song.stroke_from(self.position - self.fade() / 2, self.click.marking);
         if let Some((target, when)) = self.queued.take() {
             self.jump(target, when);
         }
@@ -686,7 +778,7 @@ impl Engine {
             self.queued = self.queued.or(self.asked());
             self.band = Ramp::at(self.band.target());
         } else {
-            self.band = Ramp::at(1.0);
+            (self.band, self.returning, self.inside) = (Ramp::at(1.0), false, None);
         }
         if self.ending.target() == 0.0 {
             // Al volver el volumen se oiría lo que quedaba del golpe. En la cuenta, en cambio, no se
@@ -706,20 +798,35 @@ impl Engine {
 
     /// Dispara el click si en este cuadro hay un golpe.
     fn tick(&mut self) {
+        // Al empezar a tocar, lo que se estaba probando se termina.
+        self.trial = self.trial.filter(|(at, end)| at < end && self.is_still());
+        if let Some((at, _)) = self.trial {
+            if let Some((frame, stroke)) = self.stroke.filter(|(frame, _)| *frame <= at) {
+                self.click.trigger(stroke);
+                self.stroke = self.song.stroke_from(frame + 1, self.click.marking);
+            }
+        }
         match (self.phase, self.next) {
+            // En la cuenta van todos los golpes, aunque después suene uno de cada tantos: si no, no se
+            // sabría a qué velocidad entrar.
             (Phase::CountIn, Some(Next { start: Start::In(lead), .. })) => {
-                if lead % self.pulse.interval == 0 {
-                    self.click.trigger(lead / self.pulse.interval % self.pulse.per_bar == 0);
+                let Pulse { interval, per_bar } = self.pulse;
+                let gone = self.pulse.gone(lead);
+                if gone == 0 {
+                    let first = lead / interval % per_bar == 0;
+                    self.click.trigger(if first { Stroke::First } else { Stroke::Beat });
+                } else if self.click.marking.middles(interval).any(|at| at == gone) {
+                    self.click.trigger(Stroke::Between);
                 }
             }
             // Durante el fundido manda el plato que entra, y su golpe suena al llegar.
             (Phase::Playing, _) if !self.fading => {
-                while let Some(beat) = self.song.beats.get(self.next_beat) {
-                    if beat.frame > self.position {
-                        break;
+                while let Some((frame, stroke)) = self.stroke.filter(|(at, _)| *at <= self.position)
+                {
+                    if !self.is_hushed() {
+                        self.click.trigger(stroke);
                     }
-                    self.click.trigger(beat.downbeat);
-                    self.next_beat += 1;
+                    self.stroke = self.song.stroke_from(frame + 1, self.click.marking);
                 }
             }
             _ => {}
@@ -731,6 +838,44 @@ impl Engine {
             Some(frame) => Start::In(frame - self.position),
             None => Start::Ready,
         }
+    }
+
+    /// No suena nada, ni está por sonar.
+    fn is_still(&self) -> bool {
+        self.phase == Phase::Stopped && !self.fading
+    }
+
+    /// Una parte sin click se queda callada hasta el último compás antes de salir.
+    fn is_hushed(&self) -> bool {
+        let place = self.place();
+        let quiet =
+            self.song.section_at(place).is_some_and(|section| self.song.sections[section].quiet);
+        quiet
+            && self.leaving().zip(self.song.pulse_at(self.position)).is_none_or(|(left, pulse)| {
+                // El margen es por los tempos que no caen en cuadros enteros.
+                left > pulse.interval * pulse.per_bar + self.fade()
+            })
+    }
+
+    /// Cuadros que faltan para dejar la parte en la que se está. Nada si se queda dando vueltas.
+    fn leaving(&self) -> Option<i64> {
+        match self.next {
+            Some(next) if next.looped => None,
+            Some(next) => next.takeover(),
+            None => {
+                let range = self.song.section_range(self.song.section_at(self.place())?)?;
+                Some(range.end - self.position)
+            }
+        }
+    }
+
+    fn is_inside(&self, section: usize) -> bool {
+        self.song.section_range(section).is_some_and(|range| range.contains(&self.place()))
+    }
+
+    fn raise_band(&mut self) {
+        self.band.go(1.0, self.curve.len());
+        self.returning = false;
     }
 
     /// El salto que alguien pidió y todavía no se hizo.
@@ -761,6 +906,16 @@ impl Engine {
 
     fn fade(&self) -> i64 {
         self.curve.len() as i64
+    }
+}
+
+/// Le aplica un volumen, cuadro por cuadro, a un tramo de cada canal.
+fn turn(out: &mut [f32], stride: usize, at: usize, frames: usize, gains: Option<&[f32]>) {
+    let Some(gains) = gains else { return };
+    for channel in out.chunks_exact_mut(stride) {
+        for (sample, gain) in channel[at..at + frames].iter_mut().zip(gains) {
+            *sample *= gain;
+        }
     }
 }
 
