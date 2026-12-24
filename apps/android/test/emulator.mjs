@@ -384,7 +384,7 @@ await step("Un repertorio se arma y se toca de corrido", async () => {
   await wait(DOUBLE_TAP);
   // Con una canción por la mitad, la app no se va a otra pantalla si no se lo piden con la flecha.
   await button("Volver al inicio").click();
-  await page.getByRole("link", { name: /Modo pianista/ }).waitFor();
+  await listed();
 });
 
 await step("Lo armado queda guardado", async () => {
