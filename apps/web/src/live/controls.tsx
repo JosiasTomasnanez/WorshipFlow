@@ -61,6 +61,9 @@ function Playing({ song, view, stage }: ActionsProps) {
   const jumping = queued && !once ? queued : null;
   const target = song.sections[jumping?.section ?? following ?? -1];
   const beats = jumping?.beats ?? null;
+  // Una parte sin final ya da vueltas sola, y no tiene banda: lo único que hace falta es cómo seguir.
+  const endless = song.sections[section]?.endless !== undefined;
+  const last = endless && !target;
 
   return (
     <div className="grid min-h-0 auto-rows-fr grid-cols-4 gap-2 [grid-area:controls] flat:grid-cols-2 tight:gap-1.5 tall:grid-cols-5 desk:grid-cols-9 desk:gap-3">
@@ -69,6 +72,7 @@ function Playing({ song, view, stage }: ActionsProps) {
         name={repeating ? "Repitiendo" : "Repetir"}
         lit={repeating}
         aria-pressed={repeating}
+        disabled={endless}
         onPress={() => stage.toggleRepeat()}
       />
       {jumping ? (
@@ -79,17 +83,25 @@ function Playing({ song, view, stage }: ActionsProps) {
           name="Una vez más"
           lit={once}
           aria-pressed={once}
-          disabled={mode === "countIn"}
+          disabled={mode === "countIn" || endless}
           onPress={() => stage.again()}
         />
       )}
       <LiveButton
         wide
-        icon={SkipForward}
+        icon={last ? Square : SkipForward}
         // Dice cosas distintas, pero siempre es ir para adelante. Dos toques los cuida `stage`.
         means="adelante"
-        name={!jumping ? "Siguiente ya" : jumping.soon ? `Salta en ${beats ?? "…"}` : "Saltar ya"}
-        detail={target?.name}
+        name={
+          last
+            ? "Terminar"
+            : !jumping
+              ? "Siguiente ya"
+              : jumping.soon
+                ? `Salta en ${beats ?? "…"}`
+                : "Saltar ya"
+        }
+        detail={last ? "de a poco" : target?.name}
         tail={
           beats &&
           !jumping?.soon && (
@@ -102,8 +114,8 @@ function Playing({ song, view, stage }: ActionsProps) {
           )
         }
         tone={target?.kind}
-        lit={jumping !== null}
-        disabled={!target || mode === "countIn"}
+        lit={jumping !== null || endless}
+        disabled={(!target && !last) || mode === "countIn"}
         className="col-span-2 tall:col-span-3"
         onPress={() => stage.advance()}
       />
@@ -112,6 +124,7 @@ function Playing({ song, view, stage }: ActionsProps) {
         name={lowered ? "Subir la banda" : "Bajar la banda"}
         lit={lowered}
         aria-pressed={lowered}
+        disabled={endless && !lowered}
         onPress={() => stage.toggleBand()}
       />
       <Free song={song} view={view} stage={stage} className="hidden tall:flex desk:flex" />
@@ -136,7 +149,8 @@ interface FreeProps extends Pick<ActionsProps, "song" | "view"> {
 /** Un momento libre, de un solo toque. En un celu no entra con los demás: va en la vista de los pads. */
 export function Free({ song, view, stage, wide = false, className }: FreeProps) {
   const { mode, ending, section, following, queued, free } = view;
-  const running = (mode === "playing" || mode === "countIn") && !ending;
+  const endless = song.sections[section]?.endless !== undefined;
+  const running = (mode === "playing" || mode === "countIn") && !ending && !endless;
   // Después de la última la banda vuelve con esa misma, que empieza de nuevo.
   const back = song.sections[queued?.section ?? following ?? section];
   const [name, detail] = {

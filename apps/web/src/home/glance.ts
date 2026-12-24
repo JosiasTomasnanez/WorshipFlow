@@ -11,6 +11,9 @@ export interface Played {
   wave: readonly number[];
 }
 
+/** Una que no termina ocupa siempre lo mismo, y no tiene nada grabado para dibujar. */
+const ENDLESS = { kind: "endless", bars: 2, wave: [], seconds: 0 } as const;
+
 interface Glance {
   key: string;
   tempo: number;
@@ -32,7 +35,9 @@ export function glance(recording: Recording): Glance {
       seconds: startOf(recording, to) - startOf(recording, from),
     };
   });
-  const played = order ? order.flatMap((part) => all[part] ?? []) : all;
+  const played = order
+    ? order.flatMap((item) => (typeof item === "number" ? (all[item] ?? []) : ENDLESS))
+    : all;
   return {
     key,
     tempo: Math.round(pulse(mainTempo(tempo) ?? NO_TEMPO)),

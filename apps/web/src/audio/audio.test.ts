@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { arrange, recorded } from "../song/arrangement";
 import { demoSong } from "../song/demo";
+import { passing } from "../song/endless";
 import { EngineHost } from "./engine-host";
 import { IntakeError, MediaHost, type OpenFile, StemError } from "./media-host";
 import {
@@ -322,6 +323,84 @@ describe("la canción armada en otro orden", () => {
       ...[1001, 100, 1001, 2 ** 31 - 1, 0],
       ...[2001, 0, 2500, 2901, 3],
     ]);
+  });
+});
+
+describe("una parte sin final", () => {
+  const { parts } = recorded(song);
+  const HELD = 1;
+  const built = arrange(song, { parts, order: [1, "click", 2] });
+  const [, held, next] = built.sections.map((section) => section.start) as number[];
+  const { again, until } = built.timeline.sections[HELD] as { again: number; until: number };
+  const open = (gain = 0) => {
+    const rig = new Rig(demo, built);
+    // Un poco antes de que termine lo grabado.
+    rig.run({ type: "jump", target: (held as number) - 2 * BEAT, when: "now" }, { type: "play" });
+    if (gain > 0) rig.run({ type: "click", gain, route: STEREO });
+    return rig;
+  };
+  const reach = (rig: Rig, done: (status: Status) => boolean) => {
+    const heard: number[] = [];
+    for (let n = 0; !done(rig.status()); n++) {
+      expect(n, "no llegó nunca").toBeLessThan(20_000);
+      heard.push(Math.max(...rig.blocks(1)));
+    }
+    return heard;
+  };
+
+  it("el final de la anterior se apaga, y después da vueltas en silencio", () => {
+    const rig = open();
+    reach(rig, ({ position }) => position > (held as number));
+    // El golpe que cae justo en el compás se oye.
+    expect(Math.max(...rig.blocks(60))).toBeGreaterThan(0.05);
+    reach(rig, ({ position }) => position > again + BLOCK);
+    expect(rig.status()).toMatchObject({ looping: HELD, dropouts: 0 });
+    // Tres vueltas enteras.
+    const turns = Math.ceil((3 * (until - again)) / BLOCK);
+    expect(Math.max(...rig.blocks(turns))).toBeLessThan(1e-6);
+    expect(rig.status()).toMatchObject({ phase: "playing", looping: HELD, dropouts: 0 });
+    expect(rig.status().position).toBeLessThan(until);
+  });
+
+  it("el click no se pierde en ninguna vuelta", () => {
+    const rig = open(0.5);
+    reach(rig, ({ position }) => position > again + 2 * BLOCK);
+    const beats = 40;
+    const heard = rig.record(Math.ceil((beats * BEAT) / BLOCK));
+    // Dónde arranca cada golpe: después de un rato callado.
+    const hits: number[] = [];
+    let quiet = 0;
+    for (const [frame, sample] of heard.entries()) {
+      if (Math.abs(sample) > 0.01) {
+        if (quiet > BEAT / 4) hits.push(frame);
+        quiet = 0;
+      } else quiet++;
+    }
+    expect(hits.length).toBeGreaterThanOrEqual(beats - 1);
+    const gaps = hits.slice(1).map((frame, n) => frame - (hits[n] as number));
+    expect(gaps.every((gap) => Math.abs(gap - BEAT) < 40)).toBe(true);
+  });
+
+  it("al pedir la que sigue, entra en el compás que viene, como está grabada", () => {
+    const rig = open();
+    reach(rig, ({ position }) => position > again + 9 * BEAT);
+    rig.run({ type: "jump", target: next as number, when: "bar" });
+    reach(rig, ({ entry }) => entry === next);
+    expect(rig.status()).toMatchObject({ phase: "playing", looping: null, dropouts: 0 });
+    reach(rig, ({ position }) => position > (next as number) + 1000);
+    expect(Math.max(...rig.blocks(200))).toBeGreaterThan(0.1);
+    // Y volver a ella es volver a quedarse.
+    rig.run({ type: "jump", target: again, when: "bar" });
+    reach(rig, ({ entry }) => entry === again);
+    rig.blocks(Math.ceil((1.5 * (until - again)) / BLOCK));
+    expect(rig.status()).toMatchObject({ looping: HELD, dropouts: 0 });
+  });
+
+  it("para escuchar cómo queda, se sigue de largo", () => {
+    const rig = new Rig(demo, passing(built));
+    rig.run({ type: "jump", target: until - 2 * BEAT, when: "now" }, { type: "play" });
+    reach(rig, ({ position }) => position > (next as number) + 1000);
+    expect(rig.status()).toMatchObject({ phase: "playing", looping: null, dropouts: 0 });
   });
 });
 

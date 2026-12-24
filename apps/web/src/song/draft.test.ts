@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrange, LONGEST, LONGEST_NAME, type Part, recorded } from "./arrangement";
+import { arrange, type Item, LONGEST, LONGEST_NAME, type Part, recorded } from "./arrangement";
 import { demoSong } from "./demo";
 import { add, again, cut, type Draft, drop, earlier, join, move, partAt, rename } from "./draft";
 
@@ -9,13 +9,14 @@ const [INTRO, VERSE, CHORUS] = [0, 1, 2];
 const names = (draft: Draft) => draft.parts.map((part) => part.name);
 /** Lo que se va a oír, compás por compás de la grabación. */
 const heard = ({ parts, order }: Draft) =>
-  order.flatMap((part) => {
+  order.flatMap((part): Item[] => {
+    if (typeof part !== "number") return [part];
     const { bar } = parts[part] as Part;
     return Array.from({ length: (parts[part + 1]?.bar ?? 50) - bar }, (_, n) => bar + n);
   });
 
 describe("armar el orden", () => {
-  const draft = (order: number[], chosen: number): Draft => ({ ...start, order, chosen });
+  const draft = (order: Item[], chosen: number): Draft => ({ ...start, order, chosen });
 
   it("tocando partes se van sumando en ese orden", () => {
     const built = [INTRO, VERSE, CHORUS, CHORUS].reduce(add, draft([], -1));
@@ -37,6 +38,14 @@ describe("armar el orden", () => {
   it("se corre de a un lugar", () => {
     expect(move(draft([5, 6, 7], 1), 1)).toEqual(draft([5, 7, 6], 2));
     expect(move(draft([5, 6, 7], 1), -1)).toEqual(draft([6, 5, 7], 0));
+  });
+
+  it("las que no tienen final se suman y se corren igual, y no se repiten", () => {
+    const talk = add(draft([INTRO, VERSE], 0), "both");
+    expect([talk.order, talk.chosen]).toEqual([[INTRO, "both", VERSE], 1]);
+    expect(move(talk, 1).order).toEqual([INTRO, VERSE, "both"]);
+    expect(drop(talk).order).toEqual([INTRO, VERSE]);
+    expect(again(talk)).toBe(talk);
   });
 
   it("lo que no se puede hacer devuelve lo mismo", () => {
@@ -63,6 +72,14 @@ describe("cortar a mano", () => {
     expect(heard(after)).toEqual(heard(before));
     // Sigue elegida la misma.
     expect(after.chosen).toBe(6);
+  });
+
+  it("cortar y unir no toca las que no están grabadas", () => {
+    const before: Draft = { ...start, order: ["pad", VERSE, "click", CHORUS], chosen: 2, bar: 8 };
+    const after = cut(before);
+    expect(after.order).toEqual(["pad", VERSE, VERSE + 1, "click", CHORUS + 1]);
+    expect(after.order[after.chosen]).toBe("click");
+    expect(join(after)).toEqual(before);
   });
 
   it("quitar el corte lo deja como estaba", () => {

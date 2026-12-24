@@ -367,6 +367,83 @@ test("se arma otro orden, queda guardado y va pasando solo", async ({ page }) =>
   expect((await heard(page)).left).toBeGreaterThan(0.05);
 });
 
+test("las partes sin final esperan, y el pad que va solo se prende y se apaga", async ({
+  page,
+}) => {
+  await listen(page);
+  await page.goto("/#pianista");
+  await load(page);
+  await button(page, "Orden").click();
+  const order = page.getByRole("group", { name: "Así va a ir" }).getByRole("button");
+  await button(page, "Click").click();
+  await order.filter({ hasText: "Verso 1" }).click();
+  await button(page, "Pad").click();
+  await order.filter({ hasText: "Final" }).click();
+  await button(page, "Click y pad").click();
+  await button(page, "Listo").click();
+  await expect(button(page, "Empezar")).toBeVisible({ timeout: 30_000 });
+
+  // Al volver otro día sigue igual.
+  await page.reload();
+  await load(page);
+  const map = page.getByRole("group", { name: "Partes de la canción" });
+  const form = ["Intro", "Click", "Verso 1", "Pad", "Coro", "Interludio", "Verso 2", "Coro"];
+  await expect(map.getByRole("button")).toHaveText([...form, "Coro", "Final", "Click y pad"]);
+  await button(page, "Mezcla").click();
+  await button(page, "Click a la izquierda, banda a la derecha").click();
+  await button(page, "Letra").click();
+
+  const sides = async () => {
+    const { left, right } = await heard(page);
+    return { click: left > 0.02, music: right > 0.02 };
+  };
+  await map.getByRole("button", { name: "Click", exact: true }).click();
+  await button(page, "Empezar desde Click").click();
+  await expect(playing(page)).toContainText("Click");
+  await expect.poll(sides).toEqual({ click: true, music: false });
+  // Lo que explica cómo seguir se lee entero en cualquier pantalla.
+  const { width, height } = page.viewportSize() ?? { width: 412, height: 839 };
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    for (const text of ["Suena el click", "Hasta que toques «Siguiente ya».", "Sin final"]) {
+      await expect(page.getByText(text)).toBeInViewport({ ratio: 1 });
+    }
+    expect(await cut(page)).toEqual([]);
+  }
+  await page.setViewportSize({ width, height });
+  // Dura cuatro compases y vuelve a empezar: después de cinco sigue ahí.
+  await page.waitForTimeout(14_500);
+  await expect(playing(page)).toContainText("Click");
+  expect(await sides()).toEqual({ click: true, music: false });
+  await button(page, "Siguiente ya Verso 1").click();
+  await expect(playing(page)).toContainText("Verso 1", { timeout: 6000 });
+  await expect.poll(sides).toEqual({ click: true, music: true });
+
+  await map.getByRole("button", { name: "Pad", exact: true }).click();
+  await button(page, /^Saltar ya Pad/).click();
+  const pad = page.getByText("Suena el pad", { exact: true });
+  await expect(pad).toBeVisible({ timeout: 6000 });
+  await expect.poll(sides, { timeout: 10_000 }).toEqual({ click: false, music: true });
+  await button(page, /^Pads/).click();
+  await expect(button(page, "Pad en D")).toHaveAttribute("aria-pressed", "true");
+  await page.waitForTimeout(DOUBLE_TAP);
+  // Sin click no hay de dónde agarrarse: para entrar todos juntos, cuenta antes. Y el pad se va solo.
+  await button(page, "Siguiente ya Coro").click();
+  await expect(page.getByText(/^Entra en [1-4]$/)).toBeVisible();
+  await expect(button(page, "Pad en D")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByText("Compás 1 de 8")).toBeVisible({ timeout: 6000 });
+
+  // La última no pasa a ninguna: se termina de a poco.
+  await map.getByRole("button", { name: "Click y pad" }).click();
+  await button(page, /^Saltar ya Click y pad/).click();
+  await button(page, "Letra").click();
+  await expect(page.getByText("Suenan el click y el pad")).toBeVisible({ timeout: 6000 });
+  await page.waitForTimeout(DOUBLE_TAP);
+  await button(page, "Terminar de a poco").click();
+  await expect(button(page, "Empezar")).toBeVisible({ timeout: 15_000 });
+  await expect.poll(sides).toEqual({ click: false, music: false });
+});
+
 test("se corta una parte a mano y al tocar se puede ir ahí", async ({ page }) => {
   await listen(page);
   await page.goto("/#pianista");

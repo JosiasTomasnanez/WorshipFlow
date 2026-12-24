@@ -1,4 +1,4 @@
-import { type Arrangement, kindOf, LONGEST_NAME, type Part, recut } from "./arrangement";
+import { type Arrangement, type Item, kindOf, LONGEST_NAME, type Part, recut } from "./arrangement";
 import type { Line, Song } from "./demo";
 import { barAt, bars, EARLY, mainTempo, pulse, type Span, type Tempo, trim } from "./grid";
 import { calledBy, partsByEar, partsByVoice, type Spoken } from "./suggest";
@@ -53,7 +53,7 @@ export interface Recording extends Span {
   parts: readonly Part[];
   partsSource: PartsSource;
   /** En qué orden se tocan, o `null` si va como se grabó. */
-  order: readonly number[] | null;
+  order: readonly Item[] | null;
   /** La letra, con el compás donde empieza cada renglón, contando desde el primero que se toca. */
   lines: readonly Line[];
   /** Los acordes de cada compás, si se saben. */

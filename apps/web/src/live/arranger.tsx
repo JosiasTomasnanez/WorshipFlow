@@ -42,9 +42,11 @@ import {
   partAt,
   rename,
 } from "../song/draft";
+import { passing } from "../song/endless";
 import { Tabs } from "../ui/tabs";
 import { beats, minutes } from "../ui/time";
 import { TouchButton } from "../ui/touch-button";
+import { EndlessTiles } from "./endless-tiles";
 import { LiveButton } from "./live-button";
 import type { View } from "./look";
 import { PartName } from "./part-name";
@@ -123,8 +125,10 @@ export function Arranger(props: ArrangerProps) {
     [song, parts, order],
   );
 
+  // Al escuchar, de las partes sin final se sigue solo: es para oír cómo se llega y cómo se sale.
+  const through = useMemo(() => passing(built), [built]);
   // Para buscar los cortes se escucha la grabación entera, que no cambia al cortar.
-  const heard = tab === "order" ? built : song;
+  const heard = tab === "order" ? through : song;
   const sounding = stage?.song === heard && view.mode === "playing" ? stage : null;
   const bar =
     sounding && tab === "parts" ? (original.parts[view.section]?.bar ?? 0) + view.bar : draft.bar;
@@ -312,6 +316,10 @@ export function Arranger(props: ArrangerProps) {
               onPick={order.length < LONGEST ? (index) => edit(add(draft, index)) : undefined}
             />
           </div>
+          <EndlessTiles
+            song={song}
+            onPick={order.length < LONGEST ? (what) => edit(add(draft, what)) : undefined}
+          />
         </Panel>
       ) : (
         <Panel

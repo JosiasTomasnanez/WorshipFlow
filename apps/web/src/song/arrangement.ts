@@ -1,6 +1,7 @@
 import type { Beat, Cut, Entry } from "../audio/protocol";
 import { recall, remember } from "../ui/memory";
 import type { Line, Section, SectionKind, Song } from "./demo";
+import { type Endless, endlessPart, isEndless } from "./endless";
 
 /** Una parte de lo grabado. Llega hasta donde empieza la siguiente. */
 export interface Part {
@@ -12,11 +13,14 @@ export interface Part {
   early: number;
 }
 
+/** Lo que puede ir en el orden: una parte de lo grabado, por su lugar, o una sin final. */
+export type Item = number | Endless;
+
 /** Cómo va una canción: por dónde se cortó la grabación y en qué orden se tocan las partes. */
 export interface Arrangement {
   parts: readonly Part[];
   /** Qué partes van, una atrás de la otra. La misma puede ir varias veces. */
-  order: readonly number[];
+  order: readonly Item[];
 }
 
 /** Más partes que estas no entran en el mapa de un celu chico. */
@@ -126,11 +130,37 @@ export function arrange(song: Song, { parts, order }: Arrangement): Song {
   const entries: Entry[] = [];
   const beats: Beat[] = [];
   const cuts: Cut[] = [];
+  const fades: { from: number; to: number }[] = [];
+  const recordedAt = (place: number) => {
+    const item = order[place];
+    return typeof item === "number" ? source.sections[item] : undefined;
+  };
   // Si la primera parte se adelanta, ese pedacito va antes y se oye sobre la cuenta.
-  let at = pickup(source, source.sections[order[0] as number] as Section);
+  let at = pickup(source, recordedAt(0));
   let next = Number.NaN;
-  for (const part of order) {
-    const section = source.sections[part] as Section;
+  let last: Section | undefined;
+  for (const [place, item] of order.entries()) {
+    const section = recordedAt(place);
+    if (!section) {
+      const coming = order.slice(place).findIndex((one) => typeof one === "number");
+      const stretch = endlessPart(source, item as Endless, {
+        at,
+        ringing: recordedAt(place - 1) ?? null,
+        tempo: last
+          ? { section: last, last: true }
+          : { section: recordedAt(place + coming) ?? (source.sections[0] as Section), last: false },
+        lead: pickup(source, recordedAt(place + 1)),
+      });
+      sections.push(stretch.section);
+      entries.push(stretch.entry);
+      beats.push(...stretch.beats);
+      cuts.push(stretch.cut);
+      if (stretch.fade) fades.push(stretch.fade);
+      at = stretch.section.end;
+      next = Number.NaN;
+      continue;
+    }
+    last = section;
     // En cuadros enteros: con muchos tempos las marcas caen entre dos, y el error se iría sumando.
     const [start, end] = [Math.round(section.start), Math.round(section.end)];
     const early = sections.length > 0 ? pickup(source, section, sections.at(-1)) : at;
@@ -145,11 +175,11 @@ export function arrange(song: Song, { parts, order }: Arrangement): Song {
     at += end - start;
     next = end;
   }
-  const last = sections.at(-1) as Section;
+  const final = sections.at(-1) as Section;
   // El final grabado se deja sonar como es. Si se termina en otra parte, el golpe que viene después
   // suena y se va apagando en un compás: cortada justo ahí parecería un error.
   const whole = order.at(-1) === source.sections.length - 1;
-  const rest = whole ? timeline.length - next : (last.end - last.start) / last.bars;
+  const rest = whole ? timeline.length - next : (final.end - final.start) / final.bars;
   const length = Math.round(at + rest);
   return {
     ...source,
@@ -160,6 +190,7 @@ export function arrange(song: Song, { parts, order }: Arrangement): Song {
       beats,
       sections: [...entries, { start: at, early: 0 }],
       cuts,
+      fades,
       fadeFrom: whole ? length : at,
     },
   };
@@ -169,8 +200,9 @@ export function arrange(song: Song, { parts, order }: Arrangement): Song {
  * Cuántos cuadros antes de su compás se oye ya una parte: sobre el final de la de antes o, si es la
  * primera, sobre la cuenta.
  */
-function pickup({ timeline }: Song, { start, early }: Section, before?: Section): number {
-  if (early === 0) return 0;
+function pickup({ timeline }: Song, section?: Section, before?: Section): number {
+  if (!section?.early) return 0;
+  const { start, early } = section;
   const [first] = timeline.beats.filter((beat) => beat.frame < start).slice(-early);
   const frames = Math.round(start) - Math.round(first?.frame ?? start);
   // Una parte más corta que eso no se llegaría a oír.
@@ -179,6 +211,7 @@ function pickup({ timeline }: Song, { start, early }: Section, before?: Section)
 
 /** Cuando una parte va varias veces seguidas, cuál es esta y cuántas son. */
 export function turn(sections: readonly Section[], index: number): [at: number, of: number] | null {
+  if (sections[index]?.endless) return null;
   const name = sections[index]?.name;
   let [first, last] = [index, index];
   while (sections[first - 1]?.name === name) first--;
@@ -233,6 +266,6 @@ function valid(song: Song, saved: Partial<Arrangement>): saved is Arrangement {
         typeof part.kind === "string" &&
         whole(part.early, song.beatsPerBar + 1),
     ) &&
-    order.every((part) => whole(part, parts.length))
+    order.every((item) => isEndless(item) || whole(item, parts.length))
   );
 }

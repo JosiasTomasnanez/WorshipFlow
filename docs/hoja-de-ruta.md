@@ -34,19 +34,18 @@ Ya está:
 - Las canciones y lo que se arma con ellas se guardan en el momento, en el equipo. Cada una con su mezcla,
   su orden y sus partes.
 - En el APK de Android se eligen archivos del celu, y una versión nueva se instala encima sin perder nada.
+- Click a gusto: sonido, subdivisiones, acentos y cuántos compases de cuenta previa. Mientras se toca, más
+  fuerte o más bajo con dos botones, sin que lo baje el volumen general.
+- **Espontáneo:** un solo toque repite la parte, baja la banda y prende el pad.
+- Partes de click, de pad o de los dos sin final, que duran hasta que se las suelta.
+- Qué hace el pad en cada canción: acompañarla entera, quedar sonando al terminar o esperar a que lo prendan.
+- En el celu, la primera línea de la letra que sigue.
+- Medidores de volumen grandes, que marcan el pico y muestran los dos lados.
 
 Falta:
 
 - Recortar a mano el principio y el final. Hoy los busca sola.
-- Click a gusto: sonido, subdivisiones, acentos y cuántos compases de cuenta previa.
-- Partes de click o de pad sin final, que duran hasta que se las suelta.
-- Qué hace el pad en cada canción: si arranca solo y dónde se calla.
 - Una pista de referencia que no sale por los parlantes.
-- Más a mano mientras se toca:
-  - click más fuerte o más bajo con dos botones, sin entrar a la mezcla, y que no lo baje el volumen general;
-  - **Espontáneo:** un solo toque repite la parte, baja la banda y prende el pad;
-  - en el celu, la primera línea de la letra que sigue.
-- Medidores de volumen más grandes, que marquen el pico y muestren los dos lados.
 
 **Lista cuando:** suena una hora seguida con saltos y sin cortes en el equipo más flojo, y cargar una canción lleva menos de 5 minutos.
 

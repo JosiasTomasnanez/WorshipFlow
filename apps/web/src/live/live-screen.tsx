@@ -14,6 +14,7 @@ import { Arranger, type SaveArrangement } from "./arranger";
 import { Chart, Peek } from "./chart";
 import { Controls } from "./controls";
 import { Counter } from "./counter";
+import { EndlessPanel } from "./endless-panel";
 import { keyFor, shortcutFor } from "./keys";
 import { look, QUIET, type View } from "./look";
 import { isHushed, nudgeClick, resetLevels } from "./mix";
@@ -73,7 +74,8 @@ export function LiveScreen(props: LiveScreenProps) {
   /** Mientras se la arma, la versión que se está escuchando. */
   const [trial, setTrial] = useState<Song | null>(null);
   const song = trial ?? arranged;
-  const { stage, mix, setMix, click, setClick, loading, problem, open } = useStage(song, load);
+  const { stage, loading, problem, open, ...own } = useStage(song, load);
+  const { mix, setMix, click, setClick, padPlan, setPadPlan } = own;
   const [seen, setSeen] = useState<{ song: Song; view: View } | null>(null);
   // Lo último que se vio de otra versión no sirve para esta.
   const view = useMemo(
@@ -202,17 +204,22 @@ export function LiveScreen(props: LiveScreenProps) {
                   mix={mix}
                   onMix={setMix}
                 />
-                {panel === "chart" && (
-                  <Chart
-                    key={section.start}
-                    section={section}
-                    notation={notation}
-                    line={place ? view.line : undefined}
-                    bar={place ? view.bar : undefined}
-                    position={() => stage?.position() ?? 0}
-                  />
+                {panel === "chart" && section.endless && (
+                  <EndlessPanel song={song} view={view} notation={notation} />
                 )}
-                {panel === "chart" && <Peek song={song} view={view} />}
+                {panel === "chart" && !section.endless && (
+                  <>
+                    <Chart
+                      key={section.start}
+                      section={section}
+                      notation={notation}
+                      line={place ? view.line : undefined}
+                      bar={place ? view.bar : undefined}
+                      position={() => stage?.position() ?? 0}
+                    />
+                    <Peek song={song} view={view} />
+                  </>
+                )}
                 {panel === "mix" && (
                   <Mixer
                     mix={mix}
@@ -258,6 +265,8 @@ export function LiveScreen(props: LiveScreenProps) {
             onAdjust={adjust ? () => leave(adjust) : undefined}
             click={click}
             onClickChange={setClick}
+            padPlan={padPlan}
+            onPadPlan={setPadPlan}
             loaded={stage !== null}
             notation={notation}
             onNotation={(next) => {

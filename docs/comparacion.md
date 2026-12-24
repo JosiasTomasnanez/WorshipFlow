@@ -37,8 +37,8 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | Cambiar el tono y el tempo | Etapa 2, por repertorio |
 | Tap tempo | Ya está, al revisar la canción |
 | Sonido del click, subdivisiones y acentos | Ya está. El volumen también se cambia tocando, sin salir de la letra |
-| Partes de click o pad sin final, hasta que se las suelte | Etapa 1 |
-| Cómo se comporta el pad en cada canción | Etapa 1 |
+| Partes de click o pad sin final, hasta que se las suelte | Ya está, y también con los dos juntos. Del pad solo se sale con una cuenta, para entrar todos a la vez |
+| Cómo se comporta el pad en cada canción | Ya está. Puede acompañar toda la canción o quedar sonando al terminar |
 | Voz guía que anuncia lo que viene, también si cambia el orden | Etapa 3 |
 
 ## Mezcla y salidas

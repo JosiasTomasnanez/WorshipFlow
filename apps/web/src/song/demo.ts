@@ -1,13 +1,14 @@
 import sheet from "../../../../crates/wf-demo/song.json";
 import outline from "../../../../crates/wf-demo/wave.json";
 import type { Beat, Timeline } from "../audio/protocol";
+import type { Endless } from "./endless";
 
 /** Tienen que ser las mismas que en `crates/wf-demo/src/lib.rs`. */
 const SAMPLE_RATE = 44_100;
 const OUTLINE_PER_BAR = 16;
 
 export type SectionKind =
-  "intro" | "verse" | "prechorus" | "chorus" | "bridge" | "interlude" | "ending";
+  "intro" | "verse" | "prechorus" | "chorus" | "bridge" | "interlude" | "ending" | "endless";
 
 export interface Line {
   /** Con los acordes entre corchetes. */
@@ -19,6 +20,8 @@ export interface Line {
 export interface Section {
   name: string;
   kind: SectionKind;
+  /** No está grabada: suena esto hasta que alguien pase a otra. */
+  endless?: Endless;
   /** Primer y último cuadro (sin incluirlo). */
   start: number;
   end: number;
@@ -54,11 +57,10 @@ export interface Song {
   timeline: Timeline;
 }
 
-/** Cuántos segundos dura, desde el primer compás hasta el último. */
-export function lasting({ sections, timeline }: Song): number {
-  const [first, last] = [sections[0], sections.at(-1)];
-  return first && last ? (last.end - first.start) / timeline.sampleRate : 0;
-}
+/** Cuántos segundos duran las partes grabadas, de la primera a la última. Lo que no termina no se cuenta. */
+export const lasting = ({ sections, timeline }: Pick<Song, "sections" | "timeline">): number =>
+  sections.reduce((sum, { endless, start, end }) => sum + (endless ? 0 : end - start), 0) /
+  timeline.sampleRate;
 
 /** El himno de ejemplo. La versión corta dura un minuto. */
 export function demoSong(form: "full" | "short"): Song {

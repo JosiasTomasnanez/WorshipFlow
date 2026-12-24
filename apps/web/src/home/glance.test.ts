@@ -57,6 +57,17 @@ describe("lo que se ve de cada canción", () => {
     expect(parts.map(({ kind }) => kind)).toEqual(["chorus", "verse", "chorus", "chorus"]);
   });
 
+  it("las partes sin final se ven, y no suman tiempo", () => {
+    const { seconds, parts } = glance({ ...song, order: ["pad", 1, "click", 2] });
+    expect(seconds).toBe(12 + 8);
+    expect(parts.map(({ kind, wave }) => [kind, wave.length])).toEqual([
+      ["endless", 0],
+      ["verse", 6 * WAVE],
+      ["endless", 0],
+      ["chorus", 4 * WAVE],
+    ]);
+  });
+
   it("dice lo que falta: primero el tempo, que sin él no hay click", () => {
     const unnamed = [...song.parts.slice(0, 2), part(8, "Parte C", "interlude")];
     expect(glance({ ...song, parts: unnamed }).unready).toBe("Partes sin nombre");

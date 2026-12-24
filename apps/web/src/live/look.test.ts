@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Status } from "../audio/protocol";
+import { arrange, recorded } from "../song/arrangement";
 import { demoSong } from "../song/demo";
 import { type Intent, look, progress, QUIET } from "./look";
 
@@ -169,5 +170,36 @@ describe("lo recorrido", () => {
   it("va de 0 a 1, y afuera no hay nada", () => {
     expect([100, 150, 199].map((position) => progress(100, 200, position))).toEqual([0, 0.5, 0.99]);
     expect([0, 99, 200, 900].map((position) => progress(100, 200, position))).toEqual([0, 0, 0, 0]);
+  });
+});
+
+describe("en una parte sin final", () => {
+  const { parts } = recorded(song);
+  const other = arrange(song, { parts, order: [VERSE, "click", "pad", CHORUS] });
+  const [CLICK, PAD, NEXT] = [1, 2, 3];
+  const from = (section: number) => other.sections[section]?.start as number;
+  const see = (position: number, changes: Partial<Status> = {}) =>
+    look(other, { ...calm, position, ...changes }, position, QUIET);
+
+  it("da vueltas sola, y no por eso está repitiendo", () => {
+    const view = see(from(CLICK) + BAR * 2 + BEAT, { looping: CLICK });
+    expect(view).toMatchObject({ section: CLICK, beat: 1, line: -1, next: PAD, repeating: false });
+  });
+
+  it("solo con el pad no hay pulso que mostrar", () => {
+    expect(see(from(PAD) + BAR + BEAT, { looping: PAD })).toMatchObject({ section: PAD, beat: -1 });
+  });
+
+  it("el tiempo de la canción se queda quieto", () => {
+    const seconds = (at: number) => see(at).seconds;
+    const verse = Math.floor((8 * BAR) / 44_100);
+    expect(seconds(from(CLICK))).toBe(verse);
+    expect(seconds(from(CLICK) + BAR * 4)).toBe(verse);
+    expect(seconds(from(NEXT))).toBe(verse);
+    expect(seconds(from(NEXT) + 44_100 * 3)).toBe(Math.floor((8 * BAR) / 44_100 + 3));
+  });
+
+  it("parada en el medio no está en pausa: se empieza de nuevo por ella", () => {
+    expect(see(from(PAD) + BAR * 2, { phase: "stopped" }).mode).toBe("waiting");
   });
 });

@@ -2,9 +2,10 @@ import type { Deck } from "../audio/deck";
 import { type Pad, tonic } from "../audio/pad";
 import type { Status } from "../audio/protocol";
 import type { Section, Song } from "../song/demo";
+import { padded } from "../song/endless";
 import { DOUBLE_TAP } from "../ui/press";
 import { type Click, PLAIN, sameMarking } from "./click";
-import { type Intent, look, QUIET, type View } from "./look";
+import { type Intent, look, QUIET, sectionAt, type View } from "./look";
 import {
   type Channel,
   isGuide,
@@ -14,6 +15,7 @@ import {
   type Output,
   sameRoute,
 } from "./mix";
+import { NO_PAD, type PadPlan } from "./pad-plan";
 import { barStart, beatFrames } from "./pulse";
 
 /** Segundos que tarda la banda en apagarse para dejar solo el pad. */
@@ -51,13 +53,24 @@ export class Stage {
   #free: { since: number; padded: boolean } | null = null;
   /** El pad suena aunque la mezcla lo calle. */
   #loud = false;
+  #plan: PadPlan;
+  /** Apagaron a mano el pad que va solo: no vuelve hasta la próxima vez. */
+  #refused = false;
+  /** Parte sin final con pad en la que se está, y si la canción ya está por terminar. */
+  #padPart = -1;
+  #closing = false;
+  /** Se la está escuchando para ver cómo queda, y no tocando. */
+  #trial = false;
+  /** La última vez que se le pidió al motor empezar o parar. */
+  #ordered = Number.NEGATIVE_INFINITY;
 
-  constructor(song: Song, deck: Deck, pad: Pad, mix: Mix, click = PLAIN) {
+  constructor(song: Song, deck: Deck, pad: Pad, mix: Mix, click = PLAIN, plan = NO_PAD) {
     this.song = song;
     this.#deck = deck;
     this.#pad = pad;
     this.#mix = mix;
     this.#click = click;
+    this.#plan = plan;
     this.#mark();
     song.stems.forEach((stem, index) => {
       if (isGuide(stem.kind)) deck.setGuide(index);
@@ -91,13 +104,48 @@ export class Stage {
       this.#seen.section = view.section;
       this.#seen.since = view.mode === "playing" ? now : Number.NEGATIVE_INFINITY;
     }
+    this.#follow(view, now);
     return view;
+  }
+
+  /**
+   * El pad que va solo: el que acompaña toda la canción, el de las partes que lo llevan y el que queda al
+   * terminar. Lo que se hace a mano manda siempre.
+   */
+  #follow({ mode, ending, section }: View, now: number) {
+    const part = this.#section(section);
+    const going = (mode === "playing" || mode === "countIn") && !ending;
+    const inside = mode === "playing" && going && padded(part);
+    if (inside && section !== this.#padPart) this.#refused = false;
+    this.#padPart = inside ? section : -1;
+    const note = tonic(this.song.key);
+    // Lo que se ve todavía puede ser de antes del último pedido.
+    if (note === null || now - this.#ordered < ANSWER) return;
+
+    const last = this.#section(this.song.sections.length - 1);
+    const over = ending || (mode === "playing" && this.position() >= last.end);
+    const closing = this.#plan.after && !this.#trial && over;
+    const pad = this.#pad;
+    if (inside || closing || (going && this.#plan.along)) {
+      if (pad.note === null && !this.#refused) {
+        pad.play(note, closing ? FINISH_FADE : undefined);
+        pad.auto = true;
+      }
+    } else if (pad.auto) {
+      // Terminó: desde acá es como si lo hubieran dejado prendido.
+      if (this.#closing && !going) pad.auto = false;
+      else pad.stop(PAD_FADE);
+    }
+    this.#closing = closing;
+    // Donde es lo único que suena se oye siempre, aunque en la mezcla esté callado.
+    const alone = inside && part.endless === "pad";
+    if (alone || pad.auto) this.#setLoud(alone);
   }
 
   #look(status: Status, intent: Intent, now: number): View {
     const { entry, beats, asked } = this.#entrance;
-    const still = status.phase === "stopped" || status.ending;
-    if (still && now - asked < ANSWER) {
+    const entered = status.phase === "playing" && !status.ending && status.entry === entry;
+    if (status.phase !== "countIn" && !entered && now - asked < ANSWER) {
       // El motor todavía no empezó a contar. La pantalla no lo espera: ya se sabe por dónde se entra.
       const position = entry - beats * beatFrames(this.song, entry);
       const counts = beats > 0;
@@ -123,7 +171,7 @@ export class Stage {
   /** Arranca desde el principio de la parte elegida, con su cuenta. */
   start() {
     const { section, repeating } = this.view();
-    this.#enter(this.#section(section).start);
+    this.#enter(this.#way(section));
     // Si se perdieron en una parte que se repetía, al volver se sigue repitiendo.
     if (repeating) this.#deck.repeat(section);
   }
@@ -136,6 +184,7 @@ export class Stage {
 
   /** Suena desde ahí sin cuenta, para oír cómo queda algo. */
   listen(position: number) {
+    this.#trial = true;
     this.#deck.jump(position, "now");
     // Puede haber quedado baja de cuando se estaba tocando.
     this.#deck.lowerBand(false, 0);
@@ -155,7 +204,7 @@ export class Stage {
   }
 
   rewind() {
-    if (this.#stopped()) this.#deck.jump(this.#section(0).start, "now");
+    if (this.#stopped()) this.#deck.jump(this.#way(0), "now");
   }
 
   /**
@@ -164,13 +213,17 @@ export class Stage {
    */
   goTo(section: number) {
     const { mode, ending, section: here, queued } = this.view();
-    const { start } = this.#section(section);
-    if (mode === "padOnly") return section === here ? this.start() : this.#enter(start);
+    const way = this.#way(section);
+    if (mode === "padOnly") return section === here ? this.start() : this.#enter(way);
     // En la cuenta sigue corriendo, y entra por la parte nueva.
-    if (mode !== "playing") return this.#deck.jump(start, "now");
+    if (mode !== "playing") return this.#deck.jump(way, "now");
     // Rozar el mapa mientras se apaga no puede traer a la banda de vuelta.
     if (ending) return;
     const again = queued?.section === section;
+    if (this.#section(here).endless) {
+      if (section !== here && !again) this.#leave(section);
+      return;
+    }
     const double = performance.now() - this.#asked < DOUBLE_TAP;
     if (section === here) {
       if (!double) this.again();
@@ -186,10 +239,20 @@ export class Stage {
     const view = this.view();
     const { mode, ending, section, following, queued } = view;
     if (mode === "playing") {
-      if (ending) return this.keepPlaying();
-      const target = queued && queued.section !== section ? queued.section : following;
+      // El segundo toque de un doble no se arrepiente de lo que pidió el primero.
+      if (ending)
+        return performance.now() - this.#asked < DOUBLE_TAP ? undefined : this.keepPlaying();
+      const chosen = queued !== null && queued.section !== section;
+      const target = chosen ? queued.section : following;
       const already = queued?.soon && queued.section === target;
-      if (target !== null && !already && !this.#late(view)) this.#jump(target, true);
+      // Si ya eligió una parte, sabe en cuál está: ese toque no viene de antes.
+      if (already || (!chosen && this.#late(view))) return;
+      if (target !== null) return this.#onward(section, target);
+      // Si la última no tiene final, para adelante es terminar.
+      if (this.#section(section).endless) {
+        this.#asked = performance.now();
+        this.finish();
+      }
     } else if (mode === "paused") this.resume();
     // Terminó recién: el toque era para la última parte, no para empezar de nuevo.
     else if (mode === "waiting" && performance.now() - this.#seen.playing < LATE) return;
@@ -200,17 +263,28 @@ export class Stage {
   step(by: 1 | -1) {
     const view = this.view();
     const { mode, ending, section } = view;
-    const target = this.song.sections[section + by];
-    if (!target || ending || this.#late(view)) return;
-    if (mode === "playing") this.#jump(section + by, true);
-    else this.#deck.jump(target.start, "now");
+    if (!this.song.sections[section + by] || ending || this.#late(view)) return;
+    if (mode === "playing") this.#onward(section, section + by);
+    else this.#deck.jump(this.#way(section + by), "now");
+  }
+
+  /** Va a otra parte en el próximo compás. */
+  #onward(here: number, target: number) {
+    if (this.#section(here).endless) this.#leave(target);
+    else this.#jump(target, true);
+  }
+
+  /** De una sin final se sale enseguida. Si iba sin click nadie sabe dónde cae el compás: se cuenta. */
+  #leave(target: number) {
+    if (this.#section(this.#seen.section).endless === "pad") this.#enter(this.#way(target));
+    else this.#jump(target, true);
   }
 
   /** Una vez más: al terminar, la parte vuelve a empezar y después sigue de largo. */
   again() {
     const view = this.view();
     const { mode, ending, section, queued } = view;
-    if (mode !== "playing" || ending) return;
+    if (mode !== "playing" || ending || this.#section(section).endless) return;
     if (queued?.section === section) this.cancelJump();
     else if (!this.#late(view)) this.#jump(section, false);
   }
@@ -224,15 +298,17 @@ export class Stage {
     const view = this.view();
     const { mode, ending, repeating, section, queued } = view;
     if ((mode !== "playing" && mode !== "countIn") || ending) return;
-    if (!repeating && this.#late(view)) return;
+    if (this.#section(section).endless || (!repeating && this.#late(view))) return;
     if (queued) this.cancelJump();
     this.#deck.repeat(repeating ? null : section);
   }
 
   /** La banda se va de a poco y queda el click, para seguir tocando sin las pistas. O vuelve. */
   toggleBand() {
-    const { mode, ending, lowered } = this.view();
+    const { mode, ending, lowered, section } = this.view();
     if ((mode !== "playing" && mode !== "countIn") || ending) return;
+    // En una sin final no hay banda para bajar.
+    if (this.#section(section).endless && !lowered) return;
     this.#deck.lowerBand(!lowered, lowered ? BAND_UP : BAND_DOWN);
   }
 
@@ -245,9 +321,12 @@ export class Stage {
     const view = this.view();
     const { mode, ending, section, following, repeating, queued, free, pad } = view;
     if ((mode !== "playing" && mode !== "countIn") || ending) return;
+    if (this.#section(section).endless) return;
     if (free === "in") {
-      // Después de la última no viene nada: la banda vuelve cuando esa parte empieza de nuevo.
+      // Después de la última no viene nada: la banda vuelve cuando esa parte empieza de nuevo. Y a una sin
+      // final se va directo: lo que queda sonando de esta volvería de golpe.
       if (following === null) this.#jump(section, false);
+      else if (this.#section(following).endless) this.#jump(following, false);
       else this.#deck.repeat(null);
       return;
     }
@@ -257,15 +336,19 @@ export class Stage {
     if (free) return;
     const note = tonic(this.song.key);
     const padded = pad === null && note !== null;
-    if (padded) this.#pad.play(note, BAND_DOWN);
+    if (padded) {
+      // Vuelve a hacer lo que dice la mezcla, si antes hubo un rescate.
+      this.#setLoud(false);
+      this.#pad.play(note, BAND_DOWN);
+    }
     this.#deck.lowerBand(true, BAND_DOWN);
     this.#deck.returnBand();
     this.#free = { since: performance.now(), padded };
   }
 
-  /** Si mientras tanto eligieron otro pad a mano, ese queda. */
+  /** Si mientras tanto eligieron otro pad a mano, ese queda. Si no, se va o sigue según lo que venga. */
   #endFree() {
-    if (this.#free?.padded && !this.#pad.held) this.#pad.stop(PAD_FADE);
+    if (this.#free?.padded && !this.#pad.held) this.#pad.auto = true;
     this.#free = null;
   }
 
@@ -284,6 +367,7 @@ export class Stage {
       this.#pad.held &&= this.#pad.note !== null;
       this.#pad.play(note);
     }
+    this.#pad.auto = false;
     if (this.#stopped()) return;
     this.#stop(RESCUE_FADE, false);
     this.#intent = { ...this.#intent, rescued: true };
@@ -297,10 +381,21 @@ export class Stage {
     this.#pad.play(note);
   }
 
-  silencePad(fade = PAD_FADE) {
+  silencePad() {
+    this.#refused = true;
+    this.#hush(PAD_FADE);
+  }
+
+  #hush(fade: number) {
     this.#pad.stop(fade);
     this.#pad.held = false;
     this.#intent = { ...this.#intent, rescued: false };
+  }
+
+  /** Qué hace el pad solo en esta canción. Si ya está sonando, se nota enseguida. */
+  setPadPlan(plan: PadPlan) {
+    this.#plan = plan;
+    this.#refused = false;
   }
 
   finish() {
@@ -308,11 +403,12 @@ export class Stage {
     if (mode !== "playing" || ending) return;
     this.#stop(FINISH_FADE, true);
     // El que se prendió a mano queda, para la oración o la canción que sigue.
-    if (!this.#pad.held) this.silencePad(FINISH_FADE);
+    if (!this.#pad.held && !this.#plan.after) this.#hush(FINISH_FADE);
   }
 
   /** Se arrepintió de terminar. Si ya terminó no hace nada: volver a empezar lleva su cuenta. */
   keepPlaying() {
+    this.#ordered = performance.now();
     this.#deck.keepGoing();
   }
 
@@ -376,6 +472,11 @@ export class Stage {
     return this.song.sections[index] as Section;
   }
 
+  /** Por dónde se entra a una parte. A una sin final, después de lo que queda sonando de la de antes. */
+  #way(index: number): number {
+    return this.song.timeline.sections[index]?.again ?? this.#section(index).start;
+  }
+
   #stopped(): boolean {
     return this.#deck.status().phase === "stopped";
   }
@@ -384,7 +485,8 @@ export class Stage {
   #late({ mode, section }: View): boolean {
     if (mode !== "playing" || performance.now() - this.#seen.since > LATE) return false;
     // Si la pantalla se había trabado, el cambio puede ser más viejo de lo que parece.
-    const inside = this.position() - this.#section(section).start;
+    const [at, way] = [this.position(), this.#way(section)];
+    const inside = at - (at < way ? this.#section(section).start : way);
     return inside < (LATE / 1000) * this.song.timeline.sampleRate;
   }
 
@@ -395,6 +497,7 @@ export class Stage {
   }
 
   #stop(fade: number, rewind: boolean) {
+    this.#ordered = performance.now();
     this.#intent = { ...this.#intent, pausing: false };
     this.#entrance.asked = Number.NEGATIVE_INFINITY;
     this.#deck.stop(fade, rewind);
@@ -402,28 +505,45 @@ export class Stage {
 
   /** Con `keep` vuelve todo como estaba antes de la pausa. */
   #enter(entry: number, keep = false) {
-    const beats = this.#countIn(entry);
+    const into = this.#section(sectionAt(this.song, entry));
+    const beats = this.#countIn(entry, into);
     this.#intent = { ...this.#intent, soon: keep && this.#intent.soon, rescued: false };
-    this.#entrance = { entry, beats, asked: performance.now() };
+    this.#ordered = performance.now();
+    this.#entrance = { entry, beats, asked: this.#ordered };
+    this.#trial = false;
+    this.#refused &&= keep;
     this.#deck.enter(entry, beats, keep);
-    // El pad del rescate acompaña la cuenta y se va cuando ya entró la banda.
+    if (this.#pad.note === null || this.#pad.held || (keep && this.#free)) return;
+    // Si donde se entra también va el pad, es el mismo: no se corta para empezar de nuevo.
+    if (this.#plan.along || padded(into)) {
+      this.#pad.auto = true;
+      return;
+    }
+    // El del rescate acompaña la cuenta y se va cuando ya entró la banda.
     const counted = (beats * beatFrames(this.song, entry)) / this.song.timeline.sampleRate;
-    if (!this.#pad.held && !(keep && this.#free)) this.#pad.stop(PAD_FADE, counted);
+    this.#pad.stop(PAD_FADE, counted);
   }
 
   /** Con cuántos golpes se entra por ahí. */
-  #countIn(entry: number): number {
-    const { beatsPerBar, sections } = this.song;
-    // Después de un rescate siempre se cuenta: es la única manera de que vuelvan todos juntos.
-    const bars = Math.max(this.#click.count, this.#intent.rescued ? 1 : 0);
+  #countIn(entry: number, into: Section): number {
+    // En una sin final no hay banda que tenga que entrar junta.
+    if (into.endless) return 0;
+    const { beatsPerBar } = this.song;
+    // Después de un rescate, o de una parte sin click, siempre se cuenta: es la única manera de que vuelvan
+    // todos juntos.
+    const lost = this.#intent.rescued || this.#section(this.#seen.section).endless === "pad";
+    const bars = Math.max(this.#click.count, lost ? 1 : 0);
     // Si la parte se adelanta un compás entero, con uno solo de cuenta no habría desde dónde seguirla.
-    const early = sections.find((section) => section.start === entry)?.early ?? 0;
+    const early = into.start === entry ? into.early : 0;
     return beatsPerBar * (bars > 0 && early >= beatsPerBar ? Math.max(2, bars) : bars);
   }
 
   #jump(section: number, soon: boolean) {
     this.#asked = performance.now();
     this.#intent = { ...this.#intent, soon };
-    this.#deck.jump(this.#section(section).start, soon ? "bar" : "sectionEnd");
+    // A la que sigue se llega como está escrito, con el final de esta sonando un compás más.
+    const flows = section === this.#seen.section + 1 && !this.#free;
+    const target = flows ? this.#section(section).start : this.#way(section);
+    this.#deck.jump(target, soon ? "bar" : "sectionEnd");
   }
 }

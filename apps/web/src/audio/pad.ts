@@ -30,6 +30,8 @@ export function tonic(key: string): number | null {
 export class Pad {
   /** Se prendió a mano: no se va cuando entra la banda. */
   held = false;
+  /** Se prendió solo, porque así va la canción: también se va solo. */
+  auto = false;
   readonly #context: AudioContext;
   readonly #level: GainNode;
   /** Un camino por cada forma de salir: a los dos lados, solo izquierda y solo derecha. */
@@ -124,6 +126,7 @@ export class Pad {
 
   /** Se va apagando en `release` segundos, después de esperar `delay`. */
   stop(release = 2, delay = 0) {
+    this.auto = false;
     if (!this.#sounding) return;
     const { envelope, oscillators } = this.#sounding;
     this.#sounding = null;

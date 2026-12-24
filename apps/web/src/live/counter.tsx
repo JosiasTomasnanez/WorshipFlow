@@ -49,7 +49,7 @@ export function Counter({ view, section, turn, beatsPerBar, mix, onMix }: Counte
       {/* Ocupa siempre lo mismo: si no, el nombre cambiaría de tamaño al empezar o al parar. */}
       <div className="relative grid shrink-0 grid-cols-[minmax(6.2rem,auto)_auto] items-center justify-items-end gap-x-1.5 self-stretch *:row-start-1 sm:grid-cols-[minmax(8rem,auto)_auto] sm:gap-x-3.5 desk:grid-cols-[minmax(10rem,auto)_auto] desk:gap-x-6.5">
         <div className={`${pulse ? "" : "col-span-2"} ${tuning ? "invisible" : ""}`}>
-          <Place view={view} bars={section.bars} />
+          <Place view={view} section={section} />
         </div>
         <span className={`col-start-2 max-[340px]:hidden ${pulse && !tuning ? "" : "invisible"}`}>
           <TouchButton
@@ -79,14 +79,15 @@ export function Counter({ view, section, turn, beatsPerBar, mix, onMix }: Counte
   );
 }
 
-function Place({ view, bars }: { view: View; bars: number }) {
+function Place({ view, section }: { view: View; section: Section }) {
   const { mode, ending, bar, countdown, pad, asleep } = view;
+  const { bars, endless } = section;
   if (asleep) return <Note>No está saliendo sonido</Note>;
   if (mode === "padOnly") return <Note>Suena solo el pad</Note>;
   if (ending) return <Note>Se está apagando</Note>;
   if (mode === "waiting") {
     if (pad !== null) return <Note>Suena el pad</Note>;
-    return <Note>{bars === 1 ? "1 compás" : `${bars} compases`}</Note>;
+    if (!endless) return <Note>{bars === 1 ? "1 compás" : `${bars} compases`}</Note>;
   }
   if (mode === "countIn") {
     return (
@@ -98,6 +99,7 @@ function Place({ view, bars }: { view: View; bars: number }) {
       </p>
     );
   }
+  if (endless) return <Note>Sin final</Note>;
   return (
     <p
       className={`font-mono font-semibold tracking-tighter ${mode === "paused" ? "text-soft" : ""}`}

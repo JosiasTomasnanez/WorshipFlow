@@ -6,6 +6,7 @@ import { Pad } from "../audio/pad";
 import type { Song } from "../song/demo";
 import { type Click, PLAIN, saveClick, savedClick } from "./click";
 import { type Mix, savedMix, saveMix } from "./mix";
+import { NO_PAD, type PadPlan, savedPadPlan, savePadPlan } from "./pad-plan";
 import { Stage } from "./stage";
 
 /** Consigue las pistas y deja la canción lista. */
@@ -38,10 +39,11 @@ export function useStage(song: Song, load: LoadDeck, fixed?: Mix) {
   const [own, setMix] = useState<Mix>(() => fixed ?? savedMix(song));
   const mix = fixed ?? own;
   const [click, setClick] = useState<Click>(() => (fixed ? PLAIN : savedClick(song)));
+  const [padPlan, setPadPlan] = useState<PadPlan>(() => (fixed ? NO_PAD : savedPadPlan(song)));
   const [loading, setLoading] = useState<Loading | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const chosen = useRef({ mix, click });
-  chosen.current = { mix, click };
+  const chosen = useRef({ mix, click, padPlan });
+  chosen.current = { mix, click, padPlan };
 
   /** Tiene que responder a un toque: si no, el navegador no lo deja sonar. */
   const open = () => {
@@ -70,7 +72,8 @@ export function useStage(song: Song, load: LoadDeck, fixed?: Mix) {
           setProblem(explain(error));
           setSound(null);
         };
-        setStage(new Stage(song, next, pad, chosen.current.mix, chosen.current.click));
+        const { mix, click, padPlan } = chosen.current;
+        setStage(new Stage(song, next, pad, mix, click, padPlan));
       } catch (error) {
         if (signal.aborted) return;
         setProblem(explain(error));
@@ -86,6 +89,13 @@ export function useStage(song: Song, load: LoadDeck, fixed?: Mix) {
       setStage(null);
     };
   }, [sound, song, load]);
+
+  // Con otra app adelante la pantalla no se dibuja, y el pad que va solo tiene que entrar y salir igual.
+  useEffect(() => {
+    if (!stage) return;
+    const timer = setInterval(() => stage.view(), 250);
+    return () => clearInterval(timer);
+  }, [stage]);
 
   // Una llamada o un aviso pueden dejar el audio en pausa: lo despierta el próximo toque, o el pedal.
   useEffect(() => {
@@ -119,11 +129,24 @@ export function useStage(song: Song, load: LoadDeck, fixed?: Mix) {
     [stage, song],
   );
 
+  const padPlanner = useCallback(
+    (next: PadPlan) => {
+      stage?.setPadPlan(next);
+      setPadPlan(next);
+      savePadPlan(song, next);
+    },
+    [stage, song],
+  );
+
   useEffect(() => {
     if (fixed) stage?.setMix(fixed);
   }, [stage, fixed]);
 
   // Al cambiar de canción, la anterior todavía está un instante.
   const ready = stage?.song === song ? stage : null;
-  return { stage: ready, mix, setMix: mixer, click, setClick: clicker, loading, problem, open };
+  return {
+    stage: ready,
+    ...{ mix, setMix: mixer, click, setClick: clicker, padPlan, setPadPlan: padPlanner },
+    ...{ loading, problem, open },
+  };
 }

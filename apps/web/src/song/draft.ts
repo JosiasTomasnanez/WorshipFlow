@@ -1,4 +1,11 @@
-import { type Arrangement, kindOf, LONGEST, LONGEST_NAME, type Part } from "./arrangement";
+import {
+  type Arrangement,
+  type Item,
+  kindOf,
+  LONGEST,
+  LONGEST_NAME,
+  type Part,
+} from "./arrangement";
 
 /**
  * Lo que se está armando. Cada cambio devuelve uno nuevo, o el mismo si no se puede hacer: con eso
@@ -20,16 +27,17 @@ export const partAt = (parts: readonly Part[], bar: number) =>
 // El orden
 
 /** Suma una parte atrás de la elegida, y la elegida pasa a ser esa: así se arma tocando en orden. */
-export function add(draft: Draft, part: number): Draft {
+export function add(draft: Draft, item: Item): Draft {
   const { order, chosen } = draft;
   if (order.length >= LONGEST) return draft;
   const at = Math.min(chosen + 1, order.length);
-  return { ...draft, order: [...order.slice(0, at), part, ...order.slice(at)], chosen: at };
+  return { ...draft, order: [...order.slice(0, at), item, ...order.slice(at)], chosen: at };
 }
 
+/** Una sin final no necesita ir otra vez. */
 export function again(draft: Draft): Draft {
-  const part = draft.order[draft.chosen];
-  return part === undefined ? draft : add(draft, part);
+  const item = draft.order[draft.chosen];
+  return typeof item === "number" ? add(draft, item) : draft;
 }
 
 /** Queda elegida la que ocupa su lugar, para poder sacar varias seguidas. */
@@ -44,7 +52,7 @@ export function move(draft: Draft, by: 1 | -1): Draft {
   const { order, chosen } = draft;
   const [here, there] = [order[chosen], order[chosen + by]];
   if (here === undefined || there === undefined) return draft;
-  const moved = order.map((part, at) => (at === chosen ? there : at === chosen + by ? here : part));
+  const moved = order.map((item, at) => (at === chosen ? there : at === chosen + by ? here : item));
   return { ...draft, order: moved, chosen: chosen + by };
 }
 
@@ -61,8 +69,12 @@ export function cut(draft: Draft): Draft {
   return {
     ...draft,
     parts: [...parts.slice(0, whole + 1), half, ...parts.slice(whole + 1)],
-    order: order.flatMap((part) =>
-      part === whole ? [part, part + 1] : part > whole ? part + 1 : part,
+    order: order.flatMap((item) =>
+      item === whole
+        ? [item, item + 1]
+        : typeof item === "number" && item > whole
+          ? item + 1
+          : item,
     ),
     chosen: chosen + order.slice(0, Math.max(0, chosen)).filter((part) => part === whole).length,
   };
@@ -80,8 +92,8 @@ export function join(draft: Draft): Draft {
     ...draft,
     parts: parts.filter((_, part) => part !== second),
     order: kept.map((at) => {
-      const part = order[at] as number;
-      return part >= second ? part - 1 : part;
+      const item = order[at] as Item;
+      return typeof item === "number" && item >= second ? item - 1 : item;
     }),
     chosen: kept.findLastIndex((at) => at <= chosen),
   };

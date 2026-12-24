@@ -269,7 +269,8 @@ describe("lo guardado", () => {
   });
 
   it("vuelve igual, y es de cada canción", () => {
-    const own = { parts: changed(VERSE, { name: "Estrofa", early: 1 }), order: [1, 2, 2] };
+    const renamed = changed(VERSE, { name: "Estrofa", early: 1 });
+    const own: Arrangement = { parts: renamed, order: [1, "pad", 2, 2, "click", "both"] };
     expect(saveArrangement(song, own)).toBe(true);
     expect(savedArrangement(song)).toEqual(own);
     const other = { ...song, id: "Otra" };
@@ -315,6 +316,7 @@ describe("lo guardado", () => {
       { ...good, order: [0, 99] },
       { ...good, order: [1.5] },
       { ...good, order: ["1"] },
+      { ...good, order: [0, "bongó"] },
       { ...good, order: Array(LONGEST + 1).fill(1) },
       { ...good, parts: [] },
       { ...good, parts: parts.slice(1) },

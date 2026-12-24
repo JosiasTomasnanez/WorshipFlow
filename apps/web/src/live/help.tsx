@@ -19,6 +19,11 @@ export const LIVE_HELP: readonly Help[] = [
     known: "Secciones",
   },
   {
+    name: "Partes sin final",
+    does: "Click, pad o los dos, en el lugar del orden que elijas: para hablar, orar o tocar libre. Suenan hasta que toques «Siguiente ya». Del click se sale en el compás que viene; del pad solo, la app cuenta antes para que entren todos juntos.",
+    known: "Infinite Click",
+  },
+  {
     name: "Tocar una parte",
     does: "Va ahí cuando termina la que está sonando. Alcanza con un toque. Con «Saltar ya» no espera.",
     known: "Reordenar en Vivo",
@@ -49,6 +54,10 @@ export const LIVE_HELP: readonly Help[] = [
   {
     name: "Solo pad",
     does: "Si algo sale mal: se apaga la banda y queda sonando el pad, en el tono de la canción. Después tocás la parte por la que quieren volver, y entra contando.",
+  },
+  {
+    name: "El pad que va solo",
+    does: "Acá arriba, en «Pad en esta canción», elegís si acompaña toda la canción y si queda sonando al terminar.",
   },
   {
     name: "Terminar",

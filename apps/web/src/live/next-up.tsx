@@ -1,5 +1,6 @@
 import { type Notation, spell } from "../song/chords";
 import type { Section, Song } from "../song/demo";
+import { SOUNDING } from "../song/endless";
 import { beats } from "../ui/time";
 import { Lyrics } from "./chart";
 import type { View } from "./look";
@@ -47,7 +48,7 @@ interface PreviewProps {
   fill: boolean;
 }
 
-function Preview({ section, heading, notation, fill }: PreviewProps) {
+export function Preview({ section, heading, notation, fill }: PreviewProps) {
   return (
     <div
       data-tone={section.kind}
@@ -56,11 +57,15 @@ function Preview({ section, heading, notation, fill }: PreviewProps) {
       <Heading name={section.name} kind={section.kind}>
         {heading}
       </Heading>
-      <div className="flex min-h-0 flex-1 flex-col px-6 pt-1 pb-4 tall:pb-2">
-        {section.lines.length > 0 ? (
+      <div className="flex min-h-0 flex-1 flex-col px-4 pt-1 pb-2 tall:px-6 desk:px-6 desk:pb-4">
+        {section.endless ? (
+          <p className="pt-3 leading-snug text-pretty text-soft desk:text-lg">
+            {`${SOUNDING[section.endless]}, sin final.`}
+          </p>
+        ) : section.lines.length > 0 ? (
           <Lyrics section={section} notation={notation} largest={26} />
         ) : (
-          <p className="flex flex-wrap gap-x-[1em] gap-y-1 pt-3 font-mono text-2xl font-semibold text-ink/65 tall:text-xl">
+          <p className="flex flex-wrap gap-x-[1em] gap-y-1 pt-3 font-mono text-xl font-semibold text-ink/65 desk:text-2xl">
             {section.chords.map((names, bar) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: los compases no cambian de lugar.
               <span key={bar}>
@@ -80,10 +85,10 @@ function Preview({ section, heading, notation, fill }: PreviewProps) {
 const Heading = ({ name, kind, children }: { name: string; kind: string; children: string }) => (
   <h3
     data-tone={kind}
-    className="flex flex-wrap items-baseline gap-x-2.5 border-b border-line px-6 py-4 text-lg leading-tight font-medium text-soft tall:py-2.5 tall:text-base"
+    className="flex flex-wrap items-baseline gap-x-2.5 border-b border-line px-4 py-1.5 leading-tight font-medium text-soft tall:px-6 tall:py-2.5 desk:px-6 desk:py-4 desk:text-lg"
   >
     {children}
-    <span className="text-[1.75rem] leading-tight font-bold tracking-[-0.03em] text-bright tall:text-2xl">
+    <span className="text-xl leading-tight font-bold tracking-[-0.03em] text-bright tall:text-2xl desk:text-[1.75rem]">
       {name}
     </span>
   </h3>

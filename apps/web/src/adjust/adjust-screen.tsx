@@ -2,6 +2,7 @@ import { Play, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { forgetClick } from "../live/click";
 import { forgetMix } from "../live/mix";
+import { forgetPadPlan } from "../live/pad-plan";
 import { NoSong } from "../no-song";
 import { forgetUnfinished } from "../song/arrangement";
 import { savedNotation } from "../song/chords";
@@ -107,6 +108,7 @@ function Adjust({ loaded }: { loaded: Recording }) {
             await removeSong(id);
             forgetMix(id);
             forgetClick(id);
+            forgetPadPlan(id);
             forgetUnfinished(id);
             // En la lista ya no está, y con «atrás» no se puede volver a ella.
             location.replace("#inicio");

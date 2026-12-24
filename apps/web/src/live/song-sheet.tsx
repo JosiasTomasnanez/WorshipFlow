@@ -1,14 +1,17 @@
 import { type ReactNode, useState } from "react";
+import { tonic } from "../audio/pad";
 import { type Notation, spell } from "../song/chords";
 import { lasting, type Song } from "../song/demo";
 import { Button } from "../ui/button";
 import { Segments } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
+import { Switch } from "../ui/switch";
 import { minutes } from "../ui/time";
 import type { Click } from "./click";
 import { ClickSettings } from "./click-settings";
 import { HelpList, LIVE_HELP, MIX_HELP } from "./help";
 import { SHORTCUTS } from "./keys";
+import type { PadPlan } from "./pad-plan";
 
 const VIEW_KEYS = [
   { label: "+ −", does: "El click, más fuerte o más bajo" },
@@ -28,6 +31,8 @@ interface SongSheetProps {
   onAdjust?: (() => void) | undefined;
   click: Click;
   onClickChange: (click: Click) => void;
+  padPlan: PadPlan;
+  onPadPlan: (plan: PadPlan) => void;
   /** Ya está cargada: al elegir cómo suena el click, se lo oye. */
   loaded: boolean;
   notation: Notation;
@@ -40,8 +45,9 @@ interface SongSheetProps {
 /** Los datos de la canción y cómo se maneja todo. No hace falta para tocar. */
 export function SongSheet(props: SongSheetProps) {
   const { song, arranged, quiet, onArrange, onAdjust, click, onClickChange } = props;
-  const { loaded, notation, onNotation, onReset, onClose } = props;
+  const { padPlan, onPadPlan, loaded, notation, onNotation, onReset, onClose } = props;
   const [reset, setReset] = useState(false);
+  const lost = tonic(song.key) === null;
   return (
     // El pedal sigue andando: mirar la ayuda no puede dejar a nadie sin manejar la canción.
     <Sheet title={song.title} detail={song.credits} onClose={onClose} letKeys>
@@ -65,6 +71,26 @@ export function SongSheet(props: SongSheetProps) {
 
           <Part title="Click">
             <ClickSettings song={song} click={click} onChange={onClickChange} loaded={loaded} />
+          </Part>
+
+          <Part title="Pad en esta canción">
+            <Switch
+              label="Acompaña toda la canción"
+              on={padPlan.along && !lost}
+              disabled={lost}
+              onChange={(along) => onPadPlan({ ...padPlan, along })}
+            />
+            <Switch
+              label="Queda sonando al terminar"
+              on={padPlan.after && !lost}
+              disabled={lost}
+              onChange={(after) => onPadPlan({ ...padPlan, after })}
+            />
+            <p className="mt-1 text-sm text-soft text-pretty">
+              {lost
+                ? "Hace falta saber el tono de la canción. Se elige en «Corregir la canción»."
+                : "Entra y se va solo, en el tono de la canción. Si lo apagás a mano, queda apagado."}
+            </p>
           </Part>
 
           {onAdjust && (

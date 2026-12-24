@@ -52,7 +52,8 @@ export function Peek({ song, view }: { song: Song; view: View }) {
   const { next, queued, section, repeating } = view;
   const coming = next === null ? undefined : song.sections[next];
   const when = queued?.section === section ? "Otra vez" : repeating ? "Después" : "Sigue";
-  const first = coming && (coming.lines[0] ? plain(coming.lines[0].text) : bars(coming.bars));
+  const [line] = coming?.lines ?? [];
+  const first = line ? plain(line.text) : coming?.endless ? "sin final" : bars(coming?.bars ?? 0);
   return (
     <p
       data-tone={coming?.kind ?? "ending"}

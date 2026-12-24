@@ -60,6 +60,11 @@
   --tone: oklch(0.76 0.145 304);
 }
 
+/* Lo que no termina: ni la letra ni la banda, solo el click o el pad. */
+[data-tone="endless"] {
+  --tone: oklch(0.81 0.16 150);
+}
+
 [data-tone="ready"] {
   --tone: oklch(0.8 0.17 155);
 }
@@ -146,6 +151,7 @@
 @custom-variant beside (@container (height < 304px));
 /* Más baja todavía, y si da el ancho: de a dos, porque los cuatro en fila serían muy finitos para el dedo. */
 @custom-variant squat (@container (height < 160px) and (width >= 100px));
+@custom-variant sliver (@container (height < 12px));
 
 @utility strip-box {
   display: flex;

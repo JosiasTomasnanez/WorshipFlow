@@ -1,4 +1,4 @@
-import { ArrowRight, Repeat, Repeat1 } from "lucide-react";
+import { ArrowRight, Infinity as Endless, Repeat, Repeat1 } from "lucide-react";
 import { type CSSProperties, useLayoutEffect } from "react";
 import type { Section, Song } from "../song/demo";
 import { Name } from "../ui/name";
@@ -16,6 +16,8 @@ const LOW = 44;
 /** Lo que ocupa cada letra, y el borde de cada parte. Un poco de más: ningún nombre queda afuera. */
 const LETTER = 0.55;
 const EDGE = 26;
+/** Compases que ocupa una parte que no termina. */
+const ENDLESS = 3;
 
 function layout(names: readonly string[], { width, font }: Size) {
   if (width >= WIDE) {
@@ -102,11 +104,12 @@ interface ClipProps extends Omit<SongMapProps, "label" | "song"> {
 
 function Clip({ section, index, wide, low, narrow, ...map }: ClipProps) {
   const { view, position, chosen, onPick, slides } = map;
-  const { name, kind, wave, start, end, bars } = section;
+  const { name, kind, wave, start, end, bars, endless } = section;
   const picked = index === chosen;
   const active = view ? index === view.section : picked;
   const queued = index === view?.queued?.section;
-  const begun = active && (view?.mode === "playing" || view?.mode === "paused");
+  // En una que no termina no hay por dónde va.
+  const begun = active && !endless && (view?.mode === "playing" || view?.mode === "paused");
   const button = useProgress<HTMLButtonElement>(() =>
     active && position ? progress(start, end, position()) : 0,
   );
@@ -126,7 +129,7 @@ function Clip({ section, index, wide, low, narrow, ...map }: ClipProps) {
       data-past={(view && index < view.section) || undefined}
       disabled={!onPick}
       aria-current={active ? "step" : undefined}
-      style={wide ? { flexGrow: bars } : undefined}
+      style={wide ? { flexGrow: endless ? ENDLESS : bars } : undefined}
       {...{ [slides ? "onTap" : "onPress"]: () => onPick?.(index) }}
       className={`clip relative flex flex-col overflow-hidden rounded-[0.6875rem] text-left leading-[1.05]! font-semibold tracking-tight transition-colors ${shape} ${low ? "justify-center py-0.5" : "justify-between gap-1 py-[clamp(0.3125rem,var(--row)*0.14,0.75rem)]"}`}
     >
@@ -135,7 +138,14 @@ function Clip({ section, index, wide, low, narrow, ...map }: ClipProps) {
         {low && mark}
         <Name>{name}</Name>
       </span>
-      {!low && (
+      {!low && endless && (
+        <span className="flex min-h-0 flex-1 items-center gap-1.5 [container-type:size]">
+          {mark}
+          {/* Con el nombre en dos renglones no entra, y tan chico sería una mancha. */}
+          <Endless aria-hidden className="h-full max-h-8 w-auto min-w-0 stroke-2 sliver:hidden" />
+        </span>
+      )}
+      {!low && !endless && (
         <span className="flex min-h-0 flex-1 items-center gap-1.5">
           {mark}
           <span className="relative h-full min-w-0 flex-1">
