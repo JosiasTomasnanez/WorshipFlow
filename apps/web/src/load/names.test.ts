@@ -25,9 +25,16 @@ describe("lo que dice el nombre de un ZIP", () => {
     ["Digno (1).zip", "Digno", "", null, null],
     ["10,000 Razones.zip", "10,000 Razones", "", null, null],
     ["Canción 23.zip", "Canción 23", "", null, null],
-    // Si es todo relleno, por lo menos se ve cómo se llamaba.
-    ["Multitrack.zip", "Multitrack", "", null, null],
     ["Pistas/Digno.zip", "Digno", "", null, null],
+    ["Archivo vivo.zip", "Archivo vivo", "", null, null],
+    // Estos no hablan de la canción.
+    ["Multitrack.zip", "", "", null, null],
+    ["Multitracks 74bpm.zip", "", "", null, 74],
+    ["drive-download-20261223T101500Z-1-001.zip", "", "", null, null],
+    ["descarga (2).zip", "", "", null, null],
+    ["Archivo comprimido.zip", "", "", null, null],
+    ["Nueva carpeta.zip", "", "", null, null],
+    ["DOC-20261223-WA0012.zip", "", "", null, null],
   ])("%s", (name, title, credits, key, bpm) => {
     expect(label(name)).toEqual({ title, credits, key, bpm });
   });

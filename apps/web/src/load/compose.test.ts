@@ -13,11 +13,20 @@ describe("lo que dicen los nombres", () => {
   });
 
   it("si al ZIP le falta algo, lo pueden decir la carpeta o las pistas", () => {
-    const inside = told("descarga.zip", [
-      "Digno (Key of G)/Click 68 bpm.wav",
-      "Digno (Key of G)/EG.wav",
-    ]);
-    expect([inside.key, inside.bpm]).toEqual(["G", 68]);
+    const inside = told("Digno.zip", ["Digno (Key of G)/Click 68 bpm.wav", "Digno/EG.wav"]);
+    expect([inside.key, inside.bpm]).toEqual([null, 68]);
+    const files = ["Digno (Key of G)/Click.wav", "Digno (Key of G)/EG.wav"];
+    expect(told("Santo.zip", files)).toMatchObject({ title: "Santo", key: "G" });
+  });
+
+  it("si el ZIP tiene un nombre cualquiera, el título es el de la carpeta de adentro", () => {
+    for (const name of ["descarga (1).zip", "Multitrack.zip", "drive-download"]) {
+      const title = (folder: string) => told(name, [`${folder}Bajo.wav`, `${folder}EG.wav`]).title;
+      expect(title("Digno/"), name).toBe("Digno");
+      expect(title("Digno/Stems WAV/"), name).toBe("Digno");
+    }
+    // Si tampoco lo dice nadie, por lo menos se ve cómo se llamaba.
+    expect(told("Multitrack.zip", ["Bajo.wav", "EG.wav"]).title).toBe("Multitrack");
   });
 
   it("con las pistas sueltas, el título es lo que todas repiten", () => {

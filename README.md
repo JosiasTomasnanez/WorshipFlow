@@ -15,7 +15,8 @@ Pistas, click, pad y letra en vivo para la iglesia. Se abre en el navegador de c
 - Antes de empezar se elige qué partes van, en qué orden y cuántas veces, y los cortes se pueden hacer a mano.
 - Letra y acordes que acompañan, en la misma pantalla desde la que se maneja todo. Se pegan de cualquier lado.
 - Consola con volumen, silencio y solo; cada canal sale por la izquierda, por la derecha o por los dos lados.
-- Click propio y pad en los 12 tonos.
+- Click propio, con el sonido, los acentos y la cuenta previa que se elijan, y pad en los 12 tonos.
+- Momentos sin apuro: repetir la parte con el pad de un toque, o partes de click o de pad que duran hasta que se las suelta.
 - En Android también se puede instalar como APK, y ahí sigue sonando con otra app adelante.
 
 ## Qué va a hacer

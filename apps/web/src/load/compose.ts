@@ -14,17 +14,20 @@ import {
   UNTITLED,
 } from "../song/recording";
 import { announcements } from "../song/suggest";
-import { type Label, label, sharedTitle } from "./names";
+import { asNamed, type Label, label, sharedTitle } from "./names";
 
-/** Lo que dicen los nombres, empezando por el que más vale: el ZIP, la carpeta y las pistas. */
+/** Lo que dicen los nombres, empezando por el que más vale: el ZIP, las carpetas y las pistas. */
 export function told(name: string, paths: readonly string[]): Label {
   const [first = ""] = paths;
-  const folder = first.slice(0, Math.max(0, first.lastIndexOf("/")));
-  const common = paths.every((path) => path.startsWith(`${folder}/`)) ? folder : "";
-  const all = [name, common, sharedTitle(paths)].filter(Boolean).map(label);
-  const [best] = all.filter(({ title }) => title);
+  const folders = first
+    .split("/")
+    .map((_, depth, all) => all.slice(0, depth).join("/"))
+    .filter((folder) => folder && paths.every((path) => path.startsWith(`${folder}/`)));
+  // «Digno/Stems»: si la de adentro no dice nada, puede decirlo la de afuera.
+  const all = [name, ...folders.reverse(), sharedTitle(paths)].filter(Boolean).map(label);
+  const best = all.find(({ title }) => title);
   return {
-    title: best?.title ?? UNTITLED,
+    title: best?.title ?? (asNamed(name) || UNTITLED),
     credits: best?.credits ?? "",
     key: all.find(({ key }) => key)?.key ?? null,
     bpm: [...all, ...paths.map(label)].find(({ bpm }) => bpm)?.bpm ?? null,

@@ -18,6 +18,10 @@ const isTempo = (bpm: number) => bpm >= 30 && bpm <= 300;
 const FILLER =
   /(?<![\p{L}\d])(multi[\s-]?tracks?(\.com)?|multipistas?|stems?|secuencias?(\.com)?|pistas?|tracks|wav|mp3|m4a|flac|aiff?|zip|\d+([.,]\d+)?\s*k?hz|(16|24|32)\s*-?\s*bits?)(?![\p{L}\d])/giu;
 
+/** Los que ponen solos el navegador, Drive, WhatsApp o la compu al juntar archivos. No los eligió nadie. */
+const AUTOMATIC =
+  /^(drive[\s-]download|downloads?|descargas?|archivos?|archives?|files?|audios?|documentos?|carpeta( nueva)?|nueva carpeta|(new )?folder|untitled( folder)?|sin t[ií]tulo|doc-\d{8}-wa\d+)([\s-]?\d+| comprimidos?)?$/i;
+
 const NOTES: Record<string, string> = {
   do: "C",
   re: "D",
@@ -41,9 +45,9 @@ function keyIn(text: string): string | null {
   return `${NOTES[note.toLowerCase()] ?? note}${sign}${/^(m|min|minor|menor)$/i.test(mode) ? "m" : ""}`;
 }
 
-/** Título, autor, tono y tempo, si el nombre los dice. */
+/** Título, autor, tono y tempo, si el nombre los dice. Si no habla de la canción, el título queda vacío. */
 export function label(name: string): Label {
-  let text = clean(name).replace(DOWNLOAD, "");
+  let text = clean(name).replace(DOWNLOAD, "").replace(AUTOMATIC, "");
   const [found, before, after] = BPM.exec(text) ?? [];
   let bpm = found ? Number((before ?? after ?? "").replace(",", ".")) : null;
   if (found) text = text.replace(found, " | ");
@@ -68,12 +72,15 @@ export function label(name: string): Label {
   }
   const [title = "", ...credits] = parts.map((part) => cased(part, true));
   return {
-    title: title || cased(clean(name), true),
+    title,
     credits: credits.join(" · "),
     key,
     bpm: bpm && isTempo(bpm) ? bpm : null,
   };
 }
+
+/** El nombre como vino. Para cuando no hay de dónde sacar el título: por lo menos se sabe cuál es. */
+export const asNamed = (name: string) => cased(clean(name), true);
 
 function clean(name: string): string {
   const base = name
