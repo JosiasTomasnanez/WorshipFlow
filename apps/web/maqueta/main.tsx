@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { LiveScreen } from "../src/live/live-screen";
 import type { LoadDeck, Loading } from "../src/live/opened";
-import { saveArrangement, savedArrangement } from "../src/song/arrangement";
+import { saveArrangements, savedArrangements } from "../src/song/arrangements";
 import { demoSong, type Song } from "../src/song/demo";
 import { InlinePlayer } from "./inline-player";
 import "../src/styles.css";
@@ -57,10 +57,9 @@ const load: LoadDeck = async (context, song, { onProgress }) => {
 createRoot(document.getElementById("root") as HTMLElement).render(
   <LiveScreen
     song={song}
-    saved={savedArrangement(song)}
-    save={(arrangement) => saveArrangement(song, arrangement)}
+    saved={savedArrangements(song)}
+    save={(change) => saveArrangements(song, change(savedArrangements(song)))}
     load={load}
     remedy="Al volver a cargar la canción se arregla."
-    note="Muestra"
   />,
 );

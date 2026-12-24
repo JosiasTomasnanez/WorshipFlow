@@ -1,7 +1,7 @@
 /** Lo que se cuenta de cada cosa de un repertorio. */
-import { type Glance, glance, type Played } from "../home/glance";
-import { arrange, savedArrangement } from "../song/arrangement";
-import { demoSong, HYMN, lasting } from "../song/demo";
+import { type Form, formsOf, type Glance, glance } from "../home/glance";
+import { savedArrangements } from "../song/arrangements";
+import { demoSong, HYMN } from "../song/demo";
 import { factsIn, savedManner } from "../song/manner";
 import type { Recording } from "../song/recording";
 import type { Entry } from "../song/setlist";
@@ -13,19 +13,14 @@ export interface About extends Glance {
 
 const hymn = demoSong("full");
 
-/** Una que no termina se dibuja siempre igual de larga. */
-const SHORT = 2;
-
 function aboutHymn(): About {
   const { title, credits, key, tempo } = hymn;
-  const song = arrange(hymn, savedArrangement(hymn));
-  const parts = song.sections.map(
-    ({ kind, bars, wave, endless }): Played => ({ kind, bars: endless ? SHORT : bars, wave }),
-  );
-  const recorded = { key, tempo, seconds: lasting(song) };
+  const forms = formsOf(hymn, savedArrangements(hymn));
+  const [{ parts, seconds }] = forms;
+  const recorded = { key, tempo, seconds };
   const manner = savedManner(HYMN);
   return {
-    ...{ title, credits, recorded, manner, parts, unready: null },
+    ...{ title, credits, recorded, manner, parts, forms, unready: null },
     ...factsIn(recorded, manner),
   };
 }
@@ -39,11 +34,25 @@ export function everySong(songs: readonly Recording[]): ReadonlyMap<string, Abou
   return new Map([...own, [HYMN, aboutHymn()]]);
 }
 
-/** Una canción del repertorio, en el tono y al tempo en que va ahí. Nada, si no está en este equipo. */
-export function aboutEntry(entry: Entry, songs: ReadonlyMap<string, About>): About | undefined {
+/** Cómo va una canción en un repertorio. */
+export interface AboutEntry extends About {
+  /** En qué orden. */
+  form: Form;
+}
+
+/** Una canción del repertorio, en el tono, al tempo y en el orden en que va ahí. Nada, si no está en este equipo. */
+export function aboutEntry(
+  entry: Entry,
+  songs: ReadonlyMap<string, About>,
+): AboutEntry | undefined {
   const about = "song" in entry ? songs.get(entry.song) : undefined;
-  if (!about || !("song" in entry) || !entry.manner) return about;
-  return { ...about, ...factsIn(about.recorded, entry.manner), manner: entry.manner };
+  if (!about || !("song" in entry)) return undefined;
+  const { manner = about.manner, order } = entry;
+  // Si lo borraron, va como siempre.
+  const form = about.forms.find(({ id }) => id === order) ?? about.forms[0];
+  const { parts, seconds } = form;
+  const recorded = { ...about.recorded, seconds };
+  return { ...about, ...{ recorded, manner, parts, form }, ...factsIn(recorded, manner) };
 }
 
 /** Lo que dura todo lo que está en este equipo. Un momento dura lo que quieran: no se cuenta. */

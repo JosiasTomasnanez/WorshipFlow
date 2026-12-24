@@ -1,9 +1,19 @@
 import type { Page } from "@playwright/test";
-import { box, button, choose, DOUBLE_TAP, expect, load, own, playing, test } from "./help";
+import {
+  box,
+  button,
+  choose,
+  DOUBLE_TAP,
+  expect,
+  load,
+  own,
+  playing,
+  rows,
+  SONG,
+  stored,
+  test,
+} from "./help";
 import { heard, listen } from "./listen";
-
-/** Las filas del repertorio que se está armando. */
-const rows = (page: Page) => page.getByRole("list", { name: "Repertorio" }).getByRole("listitem");
 
 test("se arma un repertorio, y al volver otro día está como quedó", async ({ page }) => {
   await own(page, "Firme");
@@ -265,38 +275,7 @@ test("se suma una canción sin salir del repertorio: antes, cargándola, y tocan
 });
 
 test("las canciones guardadas con la versión anterior siguen estando", async ({ page }) => {
-  // El dibujo del ícono es de la misma dirección, y no abre la app: así se llega antes que ella.
-  await page.goto("/icon.svg");
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve, reject) => {
-        const request = indexedDB.open("worshipflow", 1);
-        request.onupgradeneeded = () => {
-          request.result.createObjectStore("canciones", { keyPath: "id" }).put({
-            ...{
-              id: "vieja",
-              added: 1,
-              title: "La de antes",
-              credits: "",
-              key: "D",
-              otherKey: null,
-            },
-            ...{ sampleRate: 44_100, sound: { start: 0, end: 16, fades: 16 }, left: [], pickup: 0 },
-            tracks: [{ id: "0", file: "x", name: "Piano", kind: "keys", on: true, damaged: false }],
-            tempo: [{ start: 0, bpm: 120, beatsPerBar: 4, beatUnit: 4, bars: 8 }],
-            ...{ tempoSource: "click", first: 0, bars: 8, partsSource: "voice", order: null },
-            parts: [{ bar: 0, name: "Verso", kind: "verse", early: 0 }],
-            ...{ lines: [], chords: [], wave: Array(128).fill(50), spoken: [] },
-          });
-          request.result.createObjectStore("dibujos");
-        };
-        request.onsuccess = () => {
-          request.result.close();
-          resolve();
-        };
-        request.onerror = () => reject(request.error);
-      }),
-  );
+  await stored(page, { canciones: [SONG] });
   await page.goto("/");
   await expect(page.getByRole("link", { name: /^La de antes/ })).toBeVisible();
   await page.getByRole("link", { name: /^Armar un repertorio/ }).click();

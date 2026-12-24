@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  CheckCheck,
   ListOrdered,
   Merge,
   PencilLine,
@@ -19,15 +20,14 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import {
   type Arrangement,
   arrange,
-  keepUnfinished,
   LONGEST,
   measures,
   type Part,
   recorded,
   recut,
   sameArrangement,
-  unfinished,
 } from "../song/arrangement";
+import { keepUnfinished, reorders, USUAL, unfinished } from "../song/arrangements";
 import type { Notation } from "../song/chords";
 import { lasting, type Song } from "../song/demo";
 import {
@@ -51,7 +51,6 @@ import { LiveButton } from "./live-button";
 import type { View } from "./look";
 import type { Loading } from "./opened";
 import { PartName } from "./part-name";
-import type { SaveArrangement } from "./playable";
 import { Recording } from "./recording";
 import { SongMap } from "./song-map";
 import type { Stage } from "./stage";
@@ -71,8 +70,15 @@ const HUSH = 150;
 interface ArrangerProps {
   /** La canción como se grabó. */
   song: Song;
+  /** El orden que se arma, como está guardado. */
   saved: Arrangement;
-  save: SaveArrangement;
+  /** Cuál es. Sin esto, el de siempre. */
+  which?: string | undefined;
+  /** Cómo se llama. El de siempre no hace falta decirlo. */
+  name?: string | undefined;
+  /** Si cambiarlo cambia lo que se toca en otros lados, cuál es: se pregunta si va a ser solo por esta vez. */
+  shared?: string | undefined;
+  save: (arrangement: Arrangement, once: boolean) => boolean | Promise<boolean>;
   /** Por dónde se empieza. */
   first?: Tab;
   notation: Notation;
@@ -85,22 +91,22 @@ interface ArrangerProps {
   onTry: (song: Song) => void;
   onCancel: () => void;
   /** Quedó así. Ya está guardado, salvo que el equipo no haya podido. */
-  onDone: (arrangement: Arrangement) => void;
+  onDone: (arrangement: Arrangement, once: boolean) => void;
 }
 
 /** Lo que hay que contestar antes de salir. */
-type Question = "leave" | "unsaved";
+type Question = "leave" | "once" | "unsaved";
 
 /**
  * Antes de empezar: en qué partes se corta la canción, cuáles van, en qué orden y cuántas veces. Usa
  * el mismo mapa con el que después se toca, así se ve como va a ir.
  */
 export function Arranger(props: ArrangerProps) {
-  const { song, saved, save, notation, stage, view, loading, problem } = props;
+  const { song, saved, which, shared, save, notation, stage, view, loading, problem } = props;
   const { first = "order", onTry, onCancel, onDone } = props;
   const [tab, setTab] = useState<Tab>(first);
   const [left] = useState(() => {
-    const before = unfinished(song);
+    const before = unfinished(song, which);
     return before && !sameArrangement(before, saved) ? before : null;
   });
   const [steps, setSteps] = useState<readonly Draft[]>(() =>
@@ -109,6 +115,8 @@ export function Arranger(props: ArrangerProps) {
   );
   const [naming, setNaming] = useState(false);
   const [question, setQuestion] = useState<Question | null>(null);
+  /** Lo que contestaron: si es solo por esta vez. */
+  const [once, setOnce] = useState(false);
   /** Lo que se pidió escuchar y todavía no empezó. */
   const [cue, setCue] = useState<{ song: Song; from: number } | null>(null);
 
@@ -186,13 +194,19 @@ export function Arranger(props: ArrangerProps) {
     stop();
     setQuestion("leave");
   };
-  const finish = async () => {
+  const finish = async (once: boolean) => {
     const done = { parts, order };
-    if (!(await save(done)) && question !== "unsaved") {
+    setOnce(once);
+    if (!(await save(done, once)) && question !== "unsaved") {
       stop();
       return setQuestion("unsaved");
     }
-    goodbye(() => onDone(done));
+    goodbye(() => onDone(done, once));
+  };
+  const ready = () => {
+    if (!shared || !reorders(saved, { parts, order }, bars.length)) return finish(false);
+    stop();
+    setQuestion("once");
   };
   /** Quien marca mientras escucha toca un poco antes o después del golpe: vale el más cercano. */
   const cutNow = () => {
@@ -202,8 +216,9 @@ export function Arranger(props: ArrangerProps) {
   };
 
   useEffect(() => {
-    keepUnfinished(song, sameArrangement({ parts, order }, saved) ? null : { parts, order });
-  }, [song, saved, parts, order]);
+    const same = sameArrangement({ parts, order }, saved);
+    keepUnfinished(song, same ? null : { parts, order }, which);
+  }, [song, saved, which, parts, order]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -221,6 +236,7 @@ export function Arranger(props: ArrangerProps) {
   const starts = parts[part]?.bar === bar;
   const count = tab === "order" ? order.length : parts.length;
   const size = count === 1 ? "1 parte" : `${count} partes`;
+  const facts = [props.name, size, ...(tab === "order" ? [minutes(lasting(built))] : [])];
   const tone = tab === "order" ? built.sections[chosen]?.kind : kind;
   const onReset = sameArrangement(draft, original)
     ? undefined
@@ -246,8 +262,8 @@ export function Arranger(props: ArrangerProps) {
           <h1 className="truncate text-xl leading-tight font-semibold tracking-tight flat:text-base desk:text-2xl">
             {song.title}
           </h1>
-          <p className="mt-1 font-mono text-[0.8125rem] leading-none whitespace-nowrap text-soft flat:mt-0.5 desk:mt-0 desk:text-base">
-            {tab === "order" ? `${size} · ${minutes(lasting(built))}` : size}
+          <p className="mt-1 truncate font-mono text-[0.8125rem] leading-none whitespace-nowrap text-soft flat:mt-0.5 desk:mt-0 desk:text-base">
+            {facts.filter(Boolean).join(" · ")}
           </p>
         </div>
         <Tabs
@@ -352,9 +368,22 @@ export function Arranger(props: ArrangerProps) {
           <LiveButton lit icon={PencilLine} name="Seguir armando" onTap={() => setQuestion(null)} />
         </Ask>
       )}
+      {question === "once" && (
+        <Ask
+          text={shared === USUAL ? "¿Va a ir así siempre?" : `¿Cambia «${shared}» en todos lados?`}
+        >
+          <LiveButton icon={PencilLine} name="Seguir armando" onTap={() => setQuestion(null)} />
+          <LiveButton
+            icon={CheckCheck}
+            name={shared === USUAL ? "Sí, siempre" : "Sí, en todos"}
+            onTap={() => finish(false)}
+          />
+          <LiveButton lit icon={Check} name="Solo esta vez" onTap={() => finish(true)} />
+        </Ask>
+      )}
       {question === "unsaved" && (
         <Ask text="Este equipo no pudo guardarlo: al cerrar la app se pierde.">
-          <LiveButton icon={Check} name="Usarlo igual" onTap={finish} />
+          <LiveButton icon={Check} name="Usarlo igual" onTap={() => finish(once)} />
           <LiveButton lit icon={PencilLine} name="Seguir armando" onTap={() => setQuestion(null)} />
         </Ask>
       )}
@@ -426,7 +455,7 @@ export function Arranger(props: ArrangerProps) {
             name="Listo"
             disabled={empty}
             className="col-span-2"
-            onTap={finish}
+            onTap={ready}
           />
         </div>
       )}
@@ -450,7 +479,7 @@ const Ask = ({ text, children }: { text: string; children: ReactNode }) => (
     <p className="text-center leading-tight font-medium text-balance desk:flex-1 desk:text-left desk:text-xl">
       {text}
     </p>
-    <div className="grid flex-1 grid-cols-2 gap-2 flat:grid-cols-1 desk:h-full desk:flex-2 desk:gap-3">
+    <div className="grid flex-1 auto-cols-fr grid-flow-col gap-2 flat:grid-flow-row desk:h-full desk:flex-2 desk:gap-3">
       {children}
     </div>
   </div>

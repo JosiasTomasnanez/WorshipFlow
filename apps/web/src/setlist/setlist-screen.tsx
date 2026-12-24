@@ -10,9 +10,14 @@ import {
 } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { Field } from "../adjust/field";
+import { arrangeAt } from "../live/parts-screen";
+import { added, calledIn, offered, retitled, without } from "../song/arrangements";
 import { savedNotation } from "../song/chords";
+import { HYMN } from "../song/demo";
+import { library } from "../song/library";
 import { AS_RECORDED, sameManner } from "../song/manner";
 import { momentText } from "../song/moment";
+import { type ChangeOrders, changeOrders } from "../song/orders";
 import type { Recording } from "../song/recording";
 import {
   asText,
@@ -20,9 +25,12 @@ import {
   copied,
   type Entry,
   headline,
+  lastingName,
   MOST,
   moved,
+  newId,
   newSetlist,
+  type Planned,
   planned,
   type Setlist,
 } from "../song/setlist";
@@ -39,6 +47,7 @@ import { aboutEntry, everySong, lastingAll, songCount } from "./about";
 import { EntryRow } from "./entry-row";
 import { EntrySheet } from "./entry-sheet";
 import { MomentSheet } from "./moment-sheet";
+import { OrderSheet } from "./order-sheet";
 import { PassSheet } from "./pass-sheet";
 import { PickSheet } from "./pick-sheet";
 import { useSetlistEdit } from "./use-setlist-edit";
@@ -66,11 +75,12 @@ export const NoSetlist = () => (
 /** El panel que está abierto, y sobre qué renglón. */
 type Open =
   | { panel: "pick" | "moment" | "remove" }
-  | { panel: "entry" | "manner" | "pass"; entry: string }
+  | { panel: "entry" | "manner" | "order" | "pass"; entry: string }
   | null;
 
-function Edit({ loaded, songs }: { loaded: Setlist; songs: readonly Recording[] }) {
+function Edit({ loaded, songs: found }: { loaded: Setlist; songs: readonly Recording[] }) {
   const { setlist, unsaved, edit, forget } = useSetlistEdit(loaded);
+  const [songs, setSongs] = useState(found);
   const [open, setOpen] = useState<Open>(null);
   const [notation] = useState(savedNotation);
   const [shared, setShared] = useState<"sent" | "copied" | "manual" | null>(null);
@@ -99,12 +109,22 @@ function Edit({ loaded, songs }: { loaded: Setlist; songs: readonly Recording[] 
         return { title: entry.title, detail: momentText(entry.moment, notation) };
       }
       const about = aboutOf(entry);
-      const facts = about && [about.key, `${about.tempo}`].filter(Boolean).join(", ");
+      const order = about?.form.id && calledIn(about.form, id);
+      const facts = about && [about.key, `${about.tempo}`, order].filter(Boolean).join(", ");
       return { title: about?.title ?? entry.title, detail: facts ?? "" };
     });
   const lastKey = entries
     .map((entry) => ("moment" in entry ? entry.moment.key : (aboutOf(entry)?.key ?? "")))
     .findLast(Boolean);
+  /** Cambia los órdenes de una canción, y los vuelve a leer: valen también para los otros renglones. */
+  const reorderSong = async (song: string, change: ChangeOrders) => {
+    await changeOrders(song, change);
+    // El himno los guarda aparte: con una lista nueva se lo vuelve a mirar.
+    setSongs(song === HYMN ? (now) => [...now] : await library.all());
+  };
+  const arrange = (entry: Planned, order: string | undefined) => {
+    location.hash = arrangeAt(entry.song, order, { setlist: id, entry: entry.id });
+  };
   const room = MOST - entries.length;
   const some = entries.length > 0;
   const { title } = headline({ date, name: "" }, now);
@@ -158,6 +178,7 @@ function Edit({ loaded, songs }: { loaded: Setlist; songs: readonly Recording[] 
             <EntryRow
               key={entry.id}
               entry={entry}
+              setlist={id}
               about={aboutOf(entry)}
               notation={notation}
               index={index}
@@ -256,6 +277,12 @@ function Edit({ loaded, songs }: { loaded: Setlist; songs: readonly Recording[] 
           count={entries.length}
           onChange={put}
           onManner={() => setOpen({ panel: "manner", entry: opened.id })}
+          onOrder={() => {
+            if (!about || !("song" in opened)) return;
+            // Sin otro para elegir, se va derecho a armarlo.
+            if (offered(about.forms, id, opened.order).length === 1) arrange(opened, undefined);
+            else setOpen({ panel: "order", entry: opened.id });
+          }}
           onMove={(to) => move(at, to)}
           onRemove={() => change(entries.filter((entry) => entry !== opened))}
           onClose={close}
@@ -272,6 +299,33 @@ function Edit({ loaded, songs }: { loaded: Setlist; songs: readonly Recording[] 
             // Si es como siempre no se anota: así, si un día cambian eso, acá cambia también.
             const usual = every.get(opened.song)?.manner ?? AS_RECORDED;
             put({ ...opened, manner: sameManner(manner, usual) ? undefined : manner });
+          }}
+          onClose={close}
+        />
+      )}
+      {open?.panel === "order" && about && "song" in opened && (
+        <OrderSheet
+          detail={`«${about.title}», solo en este repertorio.`}
+          forms={about.forms.map((form) => ({
+            ...form,
+            seconds: form.seconds / about.manner.speed,
+          }))}
+          value={about.form.id}
+          setlist={id}
+          onChoose={(order) => put({ ...opened, order })}
+          onArrange={(order) => arrange(opened, order)}
+          onAdd={async (name, once) => {
+            const order = newId();
+            const target = once
+              ? { id: order, name: lastingName(setlist), setlist: id }
+              : { id: order, name };
+            await changeOrders(opened.song, (all) => added(all, target, opened.order));
+            arrange(opened, order);
+          }}
+          onRename={(order, name) => reorderSong(opened.song, (all) => retitled(all, order, name))}
+          onRemove={(order) => {
+            reorderSong(opened.song, (all) => without(all, order));
+            if (opened.order === order) put({ ...opened, order: undefined });
           }}
           onClose={close}
         />

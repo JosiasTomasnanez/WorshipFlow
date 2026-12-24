@@ -1,6 +1,9 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import type { Status } from "../audio/protocol";
-import { type Arrangement, arranged, sameArrangement, turn } from "../song/arrangement";
+import { formsOf } from "../home/glance";
+import { OrderSheet } from "../setlist/order-sheet";
+import { turn } from "../song/arrangement";
+import type { Arrangements } from "../song/arrangements";
 import type { Section, Song } from "../song/demo";
 import type { Manner } from "../song/manner";
 import { momentText } from "../song/moment";
@@ -8,7 +11,7 @@ import { Button } from "../ui/button";
 import { Guard } from "../ui/guard";
 import { MannerSheet } from "../ui/manner-sheet";
 import { useFrame } from "../ui/use-frame";
-import { Arranger } from "./arranger";
+import { Arranger, type Tab } from "./arranger";
 import { Chart, Peek } from "./chart";
 import { Controls } from "./controls";
 import { Counter } from "./counter";
@@ -27,6 +30,7 @@ import { SongSheet } from "./song-sheet";
 import type { Stage } from "./stage";
 import { type Panel, TopBar } from "./top-bar";
 import type { Desk } from "./use-desk";
+import { type Occasion, useOrders } from "./use-orders";
 import { useStage } from "./use-stage";
 
 const STILL: Status = {
@@ -53,29 +57,39 @@ interface LiveSongProps extends Playable {
   desk: Desk;
   /** El repertorio del que es parte. */
   lineup?: Lineup;
-  /** Quedó armada de otra manera. */
-  onArranged?: (arrangement: Arrangement) => void;
+  /** Los órdenes quedaron así, y la canción va en ese. */
+  onOrders: (all: Arrangements, which: string | undefined) => void | Promise<void>;
+  /** El repertorio en el que va, para armar un orden que valga solo ahí. */
+  setlist?: Occasion | undefined;
   /** Eligieron otro tono o tempo. Sin esto no se puede. */
   onManner?: ((manner: Manner) => void) | undefined;
   /** En un repertorio, cómo va siempre esta canción. */
   usual?: Manner | undefined;
   /** Los botones para pasar de los datos de la canción a la lista. */
   tabs?: ReactNode;
-  note?: string | undefined;
   /** Es una pantalla más de la app, y se puede volver al inicio. */
   home: boolean;
-  /** Se entró solo para armar las partes y el orden: al terminar, se vuelve a la pantalla de antes. */
-  arrangeOnly?: boolean;
+  /** Se entró solo para armar las partes y el orden. Al terminar se vuelve a la pantalla de antes. */
+  only?: Only | undefined;
+}
+
+export interface Only {
+  /** Por dónde se empieza. */
+  first: Tab;
+  /** Si no hay una pantalla de antes, a cuál se va. */
+  back: string;
 }
 
 /** La canción que está en escena: se lee de lejos y se maneja con un toque, sin dejar de tocar. */
 export function LiveSong(props: LiveSongProps) {
-  const { song: whole, saved, save, load, remedy, adjust, program, desk } = props;
+  const { song: whole, saved, which, save, load, remedy, adjust, program, desk } = props;
   const { recorded, manner, usual, onManner } = props;
-  const { lineup, onArranged, tabs, note, home, arrangeOnly = false } = props;
-  const [arrangement, setArrangement] = useState<Arrangement>(saved);
-  const settled = arranged(whole, arrangement);
-  const [arranging, setArranging] = useState(arrangeOnly);
+  const { lineup, onOrders, setlist, tabs, home, only } = props;
+  const orders = useOrders({
+    ...{ whole, saved, which, save, onOrders, setlist },
+    only: only && (() => desk.back(only.back)),
+  });
+  const { song: settled, called, arranging } = orders;
   /** Eligiendo el tono y el tempo. */
   const [choosing, setChoosing] = useState(false);
   /** Mientras se la arma, la versión que se está escuchando. */
@@ -111,7 +125,8 @@ export function LiveSong(props: LiveSongProps) {
     if (next && JSON.stringify(next) !== JSON.stringify(view)) setSeen({ song, view: next });
   });
   // En un repertorio, también entre una canción y otra: salir cortaría el pad.
-  const busy = arranging || view.mode !== "waiting" || (around !== null && program.running);
+  const busy =
+    arranging !== null || view.mode !== "waiting" || (around !== null && program.running);
   useEffect(() => hold(busy), [hold, busy]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -136,12 +151,6 @@ export function LiveSong(props: LiveSongProps) {
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, [stage, tab, arranging, sounding, view.asleep, mix, setMix, program, around, setPanel]);
-  const back = () => {
-    if (arrangeOnly) return desk.back(adjust);
-    setArranging(false);
-    setTrial(null);
-  };
-
   const section = song.sections[view.section] as Section;
   return (
     <main data-tone={section.kind} className="h-full bg-ground text-ink select-none">
@@ -150,7 +159,8 @@ export function LiveSong(props: LiveSongProps) {
           <Unseen
             stage={sounding ? stage : null}
             again={() => {
-              back();
+              arranging?.onCancel();
+              setTrial(null);
               setTab(null);
               setPanel("chart");
               again();
@@ -165,10 +175,9 @@ export function LiveSong(props: LiveSongProps) {
         >
           {arranging ? (
             <Arranger
+              {...arranging}
               song={whole}
-              saved={arrangement}
-              save={save}
-              first={arrangeOnly ? "parts" : "order"}
+              first={only?.first ?? "order"}
               notation={notation}
               stage={stage}
               view={view}
@@ -178,14 +187,13 @@ export function LiveSong(props: LiveSongProps) {
                 setTrial(version);
                 open();
               }}
-              onCancel={back}
-              onDone={(next) => {
-                // Si quedó igual no hace falta abrirla de nuevo.
-                if (!sameArrangement(next, arrangement)) {
-                  setArrangement(next);
-                  onArranged?.(next);
-                }
-                back();
+              onCancel={() => {
+                setTrial(null);
+                arranging.onCancel();
+              }}
+              onDone={(done, once) => {
+                setTrial(null);
+                arranging.onDone(done, once);
               }}
             />
           ) : (
@@ -194,7 +202,7 @@ export function LiveSong(props: LiveSongProps) {
                 song={song}
                 notation={notation}
                 seconds={view.seconds}
-                note={note}
+                order={called}
                 place={lineup && { at: program.at + 1, of: lineup.rows.length }}
                 home={home}
                 onLeave={stopped ? () => leave() : undefined}
@@ -282,7 +290,9 @@ export function LiveSong(props: LiveSongProps) {
                 open={open}
                 mix={mix}
                 onMix={setMix}
-                onArrange={() => setArranging(true)}
+                onArrange={() =>
+                  orders.others.length > 0 ? orders.list(true) : orders.arrange(which)
+                }
                 around={around}
               />
             </>
@@ -293,9 +303,13 @@ export function LiveSong(props: LiveSongProps) {
             song={song}
             moment={moment && momentText(moment, notation)}
             tabs={tabs}
-            arranged={song !== whole}
+            order={called ?? song !== whole}
             quiet={quiet}
-            onArrange={() => setArranging(true)}
+            onArrange={() => orders.arrange(which)}
+            onOrder={() => {
+              setTab(null);
+              orders.list(true);
+            }}
             manner={manner}
             onManner={
               onManner &&
@@ -314,6 +328,22 @@ export function LiveSong(props: LiveSongProps) {
             onNotation={setNotation}
             onReset={() => setMix(resetLevels(mix, song))}
             onClose={() => setTab(null)}
+          />
+        )}
+        {orders.listed && (
+          <OrderSheet
+            detail={
+              setlist ? "Vale solo en este repertorio." : "Vale hasta que salgas de la canción."
+            }
+            forms={formsOf(whole, saved)}
+            value={which}
+            setlist={setlist?.id}
+            onChoose={orders.choose}
+            onArrange={orders.arrange}
+            onAdd={orders.add}
+            onRename={orders.rename}
+            onRemove={orders.remove}
+            onClose={() => orders.list(false)}
           />
         )}
         {choosing && onManner && recorded && manner && (

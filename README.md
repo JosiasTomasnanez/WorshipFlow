@@ -12,7 +12,7 @@ Pistas, click, pad y letra en vivo para la iglesia. Se abre en el navegador de c
 - Carga una canción desde un ZIP, una carpeta o sus archivos sueltos, y reconoce sola los instrumentos, el tempo, el compás, el tono y las partes. Todo se puede corregir.
 - Reproduce los multitracks de una canción, todos exactamente juntos.
 - Salta a cualquier parte, repite un coro o baja la banda en vivo, justo en el compás.
-- Antes de empezar se elige qué partes van, en qué orden y cuántas veces, y los cortes se pueden hacer a mano.
+- Antes de empezar se elige qué partes van, en qué orden y cuántas veces, y los cortes se pueden hacer a mano. Una canción puede tener varios órdenes, cada uno con su nombre.
 - Letra y acordes que acompañan, en la misma pantalla desde la que se maneja todo. Se pegan de cualquier lado.
 - Consola con volumen, silencio y solo; cada canal sale por la izquierda, por la derecha o por los dos lados.
 - Click propio, con el sonido, los acentos y la cuenta previa que se elijan, y pad en los 12 tonos.

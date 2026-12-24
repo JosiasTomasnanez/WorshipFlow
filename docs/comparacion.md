@@ -31,7 +31,7 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | En Playback | Acá |
 | --- | --- |
 | Arreglos: qué partes van, en qué orden y cuántas veces | Ya está: **Orden** |
-| Varios arreglos con nombre por canción | Etapa 2, y también uno propio por repertorio |
+| Varios arreglos con nombre por canción | Ya está: uno corto, uno largo o los que hagan falta. En un repertorio se elige cuál va, o se arma uno que vale solo esa vez |
 | Crear, mover y renombrar las secciones | Ya está: **Partes**. Se corta compás por compás y se escucha cómo queda la unión |
 | Recortar el principio o el final, y apagar solo al terminar | Ya está: **Principio y final**, al revisar la canción. Lo busca sola y se corrige arrastrando las puntas. Si se la corta antes, termina con un golpe o se va de a poco |
 | Cambiar el tono y el tempo | Ya está: **Tono y tempo**. Queda para siempre o solo en un repertorio, y la app prepara las pistas antes, para no hacerlo tocando. La letra, los acordes y el pad cambian con ella |
@@ -56,7 +56,8 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | En Playback | Acá |
 | --- | --- |
 | Cargar canciones propias | Ya está, desde un ZIP, una carpeta o los archivos sueltos. Reconoce sola las pistas, el tempo, el tono y las partes. Quedan en ese equipo hasta que esté la biblioteca |
-| Biblioteca en la nube, con permisos y filtros | Etapa 2 |
+| Buscar y acomodar la lista | Ya está: se busca por nombre, autor, tono o tempo, y se acomoda por nombre, tono, tempo o hace cuánto no se toca. Falta separarlas por tema |
+| Biblioteca en la nube, con permisos | Etapa 2 |
 | Repertorios: orden, notas, duplicar, descargar todo | Ya está, por fecha. No hay nada que descargar: lo que se arma ya está en ese equipo. En la Etapa 2 se comparte entre varios |
 | Transiciones: seguir sola, encimar, esperar con el pad | Ya está: **Espera**, **Sigue sola**, **Pegada** o **Fundido**. Se puede cambiar de idea mientras suena la última parte |
 | Click y pad sin canción, para un momento espontáneo | Ya está, como un ítem más del repertorio: para una oración, o para una canción que tocan sin pistas |

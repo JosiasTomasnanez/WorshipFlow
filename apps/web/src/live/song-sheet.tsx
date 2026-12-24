@@ -26,12 +26,14 @@ interface SongSheetProps {
   moment?: string | undefined;
   /** Para pasar a la lista, si es de un repertorio. */
   tabs?: ReactNode;
-  /** No va como se grabó. */
-  arranged: boolean;
+  /** Si no va como siempre, en qué orden. Si no, si es distinto al de la grabación. */
+  order: string | boolean;
   /** No suena nada. Cambiar algo es abrir la canción de nuevo, y con la música andando no se puede. */
   quiet: boolean;
   /** Cambiar las partes y el orden. */
   onArrange: () => void;
+  /** Elegir otro de los que tiene, o armarlo. */
+  onOrder: () => void;
   /** En qué tono y a qué tempo va, y cómo elegir otro. */
   manner?: Manner | undefined;
   onManner?: (() => void) | undefined;
@@ -52,11 +54,12 @@ interface SongSheetProps {
 
 /** Los datos de la canción y cómo se maneja todo. No hace falta para tocar. */
 export function SongSheet(props: SongSheetProps) {
-  const { song, moment, tabs, arranged, quiet, onArrange, manner, onManner, onAdjust } = props;
-  const { click, onClickChange } = props;
+  const { song, moment, tabs, order, quiet, onArrange, onOrder, manner, onManner } = props;
+  const { onAdjust, click, onClickChange } = props;
   const { padPlan, onPadPlan, loaded, notation, onNotation, onReset, onClose } = props;
   const [reset, setReset] = useState(false);
   const lost = tonic(song.key) === null;
+  const how = typeof order === "string" ? order : order ? "Armado por ustedes" : "Como se grabó";
   return (
     // El pedal sigue andando: mirar la ayuda no puede dejar a nadie sin manejar la canción.
     <Sheet title={song.title} detail={moment ?? song.credits} onClose={onClose} letKeys>
@@ -66,7 +69,7 @@ export function SongSheet(props: SongSheetProps) {
           {!moment && (
             <Part title="Orden y partes">
               <p className="mb-3 text-soft">
-                {`${arranged ? "Armado por ustedes" : "Como se grabó"}: ${song.sections.length} partes, ${minutes(lasting(song))}.`}
+                {`${how}: ${song.sections.length} partes, ${minutes(lasting(song))}.`}
               </p>
               <Button
                 disabled={!quiet}
@@ -78,6 +81,11 @@ export function SongSheet(props: SongSheetProps) {
               >
                 {quiet ? "Cambiar el orden o las partes" : "Se cambia con la música en pausa"}
               </Button>
+              {quiet && (
+                <Button onClick={onOrder} className="mt-2 w-full min-h-12! text-base!">
+                  Tocarla en otro orden
+                </Button>
+              )}
             </Part>
           )}
 

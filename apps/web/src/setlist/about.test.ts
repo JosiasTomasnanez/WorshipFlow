@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { HYMN } from "../song/demo";
+import { recorded } from "../song/arrangement";
+import { demoSong, HYMN } from "../song/demo";
 import type { Manner } from "../song/manner";
 import type { Recording } from "../song/recording";
 import { between, planned } from "../song/setlist";
@@ -45,6 +46,30 @@ describe("lo que se cuenta de cada canción de un repertorio", () => {
     expect([key, tempo]).toEqual(["D", 84]);
     store.set(`tono ${HYMN}`, JSON.stringify(LOWER));
     expect(everySong([]).get(HYMN)?.key).toBe("C");
+    store.clear();
+  });
+
+  it("va en el orden que eligieron para ese día, y si lo borraron, como siempre", () => {
+    const others = [{ id: "corto", name: "Corto", order: ["pad" as const] }];
+    const every = everySong([{ ...recording("tres", FASTER), others }]);
+    const as = (order?: string) => {
+      const about = aboutEntry({ ...planned("tres", ""), order }, every);
+      return about && [about.form.name, about.parts.length, about.seconds, about.recorded.seconds];
+    };
+    expect(as()).toEqual(["Siempre", 1, 12.8, 16]);
+    expect(as("corto")).toEqual(["Corto", 1, 0, 0]);
+    expect(as("borrado")).toEqual(["Siempre", 1, 12.8, 16]);
+  });
+
+  it("los órdenes del himno también se ven", () => {
+    const one = { id: "corto", name: "Corto", order: [0, 1] };
+    const saved = { ...recorded(demoSong("full")), others: [one] };
+    store.set(`arreglo ${HYMN}`, JSON.stringify(saved));
+    const forms = everySong([]).get(HYMN)?.forms ?? [];
+    expect(forms.map(({ name, parts }) => [name, parts.length])).toEqual([
+      ["Siempre", 8],
+      ["Corto", 2],
+    ]);
     store.clear();
   });
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { arrange, recorded } from "./arrangement";
 import { scaled, type Tempo, trim, turned } from "./grid";
 import {
-  arrangementOf,
+  arrangementsOf,
   drawing,
   named,
   POINTS,
@@ -124,9 +124,14 @@ describe("recortar una canción", () => {
     expect(back.ends).toEqual({ start: undefined, end: undefined, slowly: false });
   });
 
-  it("el orden queda sin las partes que se fueron", () => {
-    const own = recording({ order: [1, 2, "click", 2, 3, 0] });
-    expect(cut(own, { from: 4, to: 12 }).order).toEqual([0, 1, "click", 1]);
+  it("los órdenes quedan sin las partes que se fueron", () => {
+    const others = [
+      { id: "a", name: "Corto", order: [0, 2, "pad"] as const },
+      { id: "b", name: "Solo el final", order: ["click", 3] as const },
+    ];
+    const own = cut(recording({ order: [1, 2, "click", 2, 3, 0], others }), { from: 4, to: 12 });
+    expect(own.order).toEqual([0, 1, "click", 1]);
+    expect(own.others).toEqual([{ id: "a", name: "Corto", order: [1, "pad"] }]);
     // Si queda como se grabó, o ya no hay nada grabado que tocar, no hace falta.
     expect(cut(recording({ order: [0, 1, 2] }), { to: 12 }).order).toBeNull();
     expect(cut(recording({ order: ["pad", 3] }), { to: 12 }).order).toBeNull();
@@ -143,7 +148,7 @@ describe("recortar una canción", () => {
       const short = cut(own, bounds);
       expect([short.first, short.bars, short.parts.length]).toEqual([bounds.from, 1, 1]);
       expect(short.parts[0]?.bar).toBe(0);
-      expect(() => arrange(toSong(short), arrangementOf(short))).not.toThrow();
+      expect(() => arrange(toSong(short), arrangementsOf(short))).not.toThrow();
     }
   });
 });

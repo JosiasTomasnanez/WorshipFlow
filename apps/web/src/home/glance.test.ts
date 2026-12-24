@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Part } from "../song/arrangement";
 import type { Recording } from "../song/recording";
 import { WAVE } from "../song/recording";
-import { finds, glance } from "./glance";
+import { glance } from "./glance";
 import { sketch } from "./strip";
 
 const part = (bar: number, name: string, kind: Part["kind"]): Part => ({
@@ -64,6 +64,26 @@ describe("lo que se ve de cada canción", () => {
     expect(parts.map(({ kind }) => kind)).toEqual(["chorus", "verse", "chorus", "chorus"]);
   });
 
+  it("de cada orden que tiene se sabe cómo es y cuánto dura, y el de siempre va primero", () => {
+    const { forms, seconds } = glance({
+      ...song,
+      order: [0, 1, 2, 2],
+      others: [
+        { id: "a", name: "Corto", order: [2] },
+        { id: "b", name: "Domingo 27 de diciembre", setlist: "x", order: [0, 1, 2] },
+      ],
+      manner: { shift: 0, speed: 2 },
+    });
+    expect(seconds).toBe(16);
+    // Lo que duran se cuenta como se grabó: cada repertorio puede ir a otro tempo.
+    expect(forms.map(({ id, name, setlist, seconds }) => [id, name, setlist, seconds])).toEqual([
+      [undefined, "Siempre", undefined, 32],
+      ["a", "Corto", undefined, 8],
+      ["b", "Domingo 27 de diciembre", "x", 24],
+    ]);
+    expect(forms[1]?.parts.map(({ kind }) => kind)).toEqual(["chorus"]);
+  });
+
   it("las partes sin final se ven, y no suman tiempo", () => {
     const { seconds, parts } = glance({ ...song, order: ["pad", 1, "click", 2] });
     expect(seconds).toBe(12 + 8);
@@ -81,15 +101,6 @@ describe("lo que se ve de cada canción", () => {
     expect(glance({ ...song, parts: unnamed, tempoSource: "guess" }).unready).toBe(
       "Falta el tempo",
     );
-  });
-});
-
-describe("buscar una canción", () => {
-  it("sin acentos ni mayúsculas, con las palabras en cualquier orden", () => {
-    for (const text of ["cuan", "GRANDE cuan", "  es  el ", "himno", "gran him", ""]) {
-      expect(finds(text)(song), text).toBe(true);
-    }
-    for (const text of ["cuando", "grande otro"]) expect(finds(text)(song), text).toBe(false);
   });
 });
 

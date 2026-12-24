@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  ago,
   asText,
   between,
   copied,
@@ -7,10 +8,13 @@ import {
   headline,
   inOrder,
   isPast,
+  lastingName,
+  lastTimes,
   moved,
   newSetlist,
   planned,
   type Setlist,
+  usedElsewhere,
   using,
 } from "./setlist";
 
@@ -90,6 +94,47 @@ describe("la fecha", () => {
   });
 });
 
+describe("la última vez que fue una canción", () => {
+  const [firme, santo] = [planned("x", "Firme"), planned("y", "Santo")];
+
+  test("cuentan los repertorios que ya pasaron y el de hoy, no los que vienen ni los que no tienen día", () => {
+    const all = [
+      setlist("2026-12-27", { entries: [firme, santo] }),
+      setlist("2026-12-20", { entries: [firme] }),
+      setlist("2026-12-24", { entries: [planned("z", "Otra")] }),
+      setlist("2026-11-01", { entries: [firme, santo] }),
+      setlist("", { entries: [planned("w", "Sin día")] }),
+    ];
+    expect([...lastTimes(all, NOW)].sort()).toEqual([
+      ["x", "2026-12-20"],
+      ["y", "2026-11-01"],
+      ["z", "2026-12-24"],
+    ]);
+  });
+
+  test("se dice como lo diría cualquiera", () => {
+    const said = {
+      "2026-12-24": "hoy",
+      "2026-12-23": "ayer",
+      "2026-12-13": "hace 11 días",
+      "2026-12-06": "hace 3 semanas",
+      "2026-11-01": "hace 8 semanas",
+      "2026-08-02": "hace 5 meses",
+      "2025-12-28": "hace 1 año",
+      "2024-12-22": "hace 2 años",
+    };
+    for (const [day, text] of Object.entries(said)) expect(ago(day, NOW), day).toBe(text);
+  });
+});
+
+test("un orden que se armó para un repertorio se reconoce por su día, valga cuando valga", () => {
+  expect(lastingName(setlist("2026-12-27", { name: "Santa Cena" }))).toBe(
+    "Domingo 27 de diciembre",
+  );
+  expect(lastingName(setlist("", { name: "Retiro" }))).toBe("Retiro");
+  expect(lastingName(setlist(""))).toBe("Un repertorio");
+});
+
 describe("las canciones", () => {
   test("mover una corre a las demás", () => {
     const list = ["a", "b", "c", "d"];
@@ -119,6 +164,19 @@ describe("las canciones", () => {
     ];
     expect(using(all, "x").map(({ date }) => date)).toEqual(["2026-12-27"]);
     expect(using(all, "y")).toEqual([]);
+  });
+
+  test("se sabe qué órdenes se usan además de en un renglón", () => {
+    const as = (order?: string) => ({ ...planned("x", "Firme"), order });
+    const [first, again, plain] = [as("corto"), as("solo ese día"), as()];
+    const all = [
+      setlist("2026-12-27", { entries: [first, again, plain] }),
+      setlist("2027-01-03", { entries: [{ ...first, order: "largo" }] }),
+    ];
+    const used = (entry: { id: string }) => [...usedElsewhere(all, "2026-12-27", entry.id)];
+    expect(used(first)).toEqual(["solo ese día", "largo"]);
+    expect(used(again)).toEqual(["corto", "largo"]);
+    expect(used(plain)).toEqual(["corto", "solo ese día", "largo"]);
   });
 });
 

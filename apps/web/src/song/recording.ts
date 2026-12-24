@@ -1,4 +1,5 @@
-import { type Arrangement, type Item, kindOf, LONGEST_NAME, type Part, recut } from "./arrangement";
+import { type Item, kindOf, LONGEST_NAME, type Part, recut } from "./arrangement";
+import { type Arrangements, followed, type Pieces, piecesOf, type Variant } from "./arrangements";
 import type { Line, Song } from "./demo";
 import {
   barAt,
@@ -77,8 +78,10 @@ export interface Recording extends Span {
   tempoSource: TempoSource;
   parts: readonly Part[];
   partsSource: PartsSource;
-  /** En qué orden se tocan, o `null` si va como se grabó. */
+  /** En qué orden la tocan siempre, o `null` si va como se grabó. */
   order: readonly Item[] | null;
+  /** Los demás órdenes que armaron: uno corto, el de un día especial. */
+  others?: readonly Variant[] | undefined;
   /** La letra, con el compás donde empieza cada renglón, contando desde el primero que se toca. */
   lines: readonly Line[];
   /** Los acordes de cada compás, si se saben. */
@@ -335,6 +338,10 @@ export function retimed(
   const { parts, partsSource } = byHand
     ? { parts: cuts, partsSource: "hand" as const }
     : suggested(recording, outlines, tempo, span);
+  const pieces = piecesOf(
+    momentsOf(recording, recording.parts),
+    momentsOf({ tempo, first: span.first, bars: span.bars }, parts),
+  );
   const chords: string[] = Array(span.bars).fill("");
   for (const [bar, chord] of recording.chords.entries()) {
     // Un acorde va en el compás donde suena, y no en el más cercano.
@@ -347,8 +354,7 @@ export function retimed(
     tempo,
     parts,
     partsSource,
-    // Si alguna parte se perdió, el orden hablaría de otras.
-    order: parts.length === recording.parts.length ? recording.order : null,
+    ...reordered(recording, pieces, parts.length),
     lines: recording.lines.map((line) => ({ ...line, bar: moved(line.bar) })),
     chords,
     wave: drawing(recording.tracks, outlines, tempo, span),
@@ -363,14 +369,11 @@ export const retracked = (recording: Recording, tracks: readonly Track[], outlin
 export function named(recording: Recording, which: number, name: string): Recording {
   const spoken = recording.spoken.map((one, index) => (index === which ? { ...one, name } : one));
   const parts = partsByVoice(spoken, recording.tempo, recording);
-  const cuts = (list: readonly Part[]) => list.map(({ bar }) => bar).join();
+  const pieces = piecesOf(momentsOf(recording, recording.parts), momentsOf(recording, parts));
   return {
     ...recording,
-    spoken,
-    parts,
-    partsSource: "voice",
-    // Si aparece o se va una parte, el orden hablaría de otras.
-    order: cuts(parts) === cuts(recording.parts) ? recording.order : null,
+    ...reordered(recording, pieces, parts.length),
+    ...{ spoken, parts, partsSource: "voice" },
   };
 }
 
@@ -408,23 +411,54 @@ export const spanOf = (
 export const startOf = ({ tempo, first }: Pick<Recording, "tempo" | "first">, bar: number) =>
   bars(tempo, first + bar, 1)[0]?.[0] ?? 0;
 
-/** Cómo quedó armada: por dónde se corta y en qué orden va. */
-export const arrangementOf = (recording: Recording): Arrangement => ({
+/** Cómo quedó armada: por dónde se corta, en qué orden va siempre y cuáles son los demás. */
+export const arrangementsOf = (recording: Recording): Arrangements => ({
   parts: withPickup(recording),
   order: recording.order ?? recording.parts.map((_, part) => part),
+  others: recording.others ?? [],
 });
 
 /** La misma canción, armada de otra manera. */
-export function rearranged(recording: Recording, { parts, order }: Arrangement): Recording {
+export function rearranged(
+  recording: Recording,
+  { parts, order, others }: Arrangements,
+): Recording {
   const cut = JSON.stringify(parts) !== JSON.stringify(withPickup(recording));
-  const inOrder = order.length === parts.length && order.every((part, at) => part === at);
   return {
     ...recording,
     parts,
     partsSource: cut ? "hand" : recording.partsSource,
-    order: inOrder ? null : order,
+    order: asRecorded(order, parts.length) ? null : order,
+    others: others.length > 0 ? others : undefined,
   };
 }
+
+const asRecorded = (order: readonly Item[], parts: number) =>
+  order.length === parts && order.every((item, at) => item === at);
+
+/** Todos los órdenes, dichos con otros cortes. Uno que se quedó sin nada grabado para tocar se va. */
+export function reordered(
+  { order, others }: Pick<Recording, "order" | "others">,
+  pieces: Pieces,
+  /** Cuántas partes hay ahora. */
+  parts: number,
+): Pick<Recording, "order" | "others"> {
+  const sung = (one: readonly Item[]) => one.some((item) => typeof item === "number");
+  const usual = order && followed(order, pieces);
+  const left = others
+    ?.map((one) => ({ ...one, order: followed(one.order, pieces) }))
+    .filter((one) => sung(one.order));
+  return {
+    order: usual && sung(usual) && !asRecorded(usual, parts) ? usual : null,
+    others: left?.length ? left : undefined,
+  };
+}
+
+/** En qué segundo de los archivos empieza cada parte, y dónde termina la última. */
+const momentsOf = (
+  recording: Pick<Recording, "tempo" | "first" | "bars">,
+  parts: readonly Part[],
+) => [...parts.map(({ bar }) => bar), recording.bars].map((bar) => startOf(recording, bar));
 
 /** La primera parte se adelanta lo que se adelanta la banda. */
 const withPickup = ({ parts, pickup }: Pick<Recording, "parts" | "pickup">): readonly Part[] =>

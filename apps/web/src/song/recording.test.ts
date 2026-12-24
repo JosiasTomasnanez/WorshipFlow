@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { arrange, recorded, savedArrangement } from "./arrangement";
+import { arrange, recorded } from "./arrangement";
+import { savedArrangements } from "./arrangements";
 import { bars, scaled, type Tempo, trim, turned } from "./grid";
 import {
-  arrangementOf,
+  arrangementsOf,
   bandOf,
   drawing,
   levelsByBar,
@@ -117,7 +118,7 @@ describe("una canción cargada", () => {
     ]);
     expect(song.sections[0]?.chords).toEqual(["D", "", "", ""]);
     expect(song.sections.flatMap(({ wave }) => wave)).toHaveLength(8 * WAVE);
-    expect(savedArrangement(song)).toEqual(recorded(song));
+    expect(savedArrangements(song)).toEqual({ ...recorded(song), others: [] });
   });
 
   it("al cambiar el orden saca cada parte del lugar justo de los archivos", () => {
@@ -227,15 +228,19 @@ describe("corregir el tempo de una canción", () => {
     expect(retimed(recording(), own.tempo, outlines).parts).toEqual(own.parts);
   });
 
-  it("si se pierde una parte, el orden vuelve a ser el de la grabación", () => {
+  it("los órdenes que armaron siguen diciendo lo mismo, aunque dos partes queden en una", () => {
     const parts = [0, 4, 5].map(
       (bar) => ({ bar, name: `${bar}`, kind: "verse", early: 0 }) as const,
     );
-    const own = recording({ parts, order: [2, 1, 0] });
-    expect(retimed(own, turned(own.tempo, 1), outlines).order).toEqual([2, 1, 0]);
+    const others = [{ id: "a", name: "Corto", order: [0, "pad", 2] as const }];
+    const own = recording({ parts, order: [0, 1, 2, 1], others });
+    const later = retimed(own, turned(own.tempo, 1), outlines);
+    expect([later.order, later.others]).toEqual([own.order, others]);
     // Al doble de lento, las dos últimas caen en el mismo compás.
     const half = retimed(own, scaled(own.tempo, 0.5), outlines);
-    expect([half.parts.length, half.order]).toEqual([2, null]);
+    expect(half.parts).toHaveLength(2);
+    expect(half.order).toEqual([0, 1, 1]);
+    expect(half.others).toEqual([{ id: "a", name: "Corto", order: [0, "pad", 1] }]);
   });
 
   it("al correr el uno, cada parte va al compás más cercano", () => {
@@ -307,7 +312,7 @@ describe("ponerle nombre a las partes", () => {
     expect(own.spoken).toEqual(guided().spoken);
   });
 
-  it("si no anunciaba una parte, se va, y el orden vuelve a ser el de la grabación", () => {
+  it("si no anunciaba una parte, se une con la de antes, y en el orden también", () => {
     const own = { ...guided(), order: [0, 1, 2, 1] };
     expect(named(own, 1, "Puente").order).toEqual([0, 1, 2, 1]);
     const fewer = named(own, 1, "");
@@ -315,7 +320,8 @@ describe("ponerle nombre a las partes", () => {
       [0, "Verso"],
       [4, "Verso"],
     ]);
-    expect(fewer.order).toBeNull();
+    expect(fewer.order).toEqual([0, 1, 0]);
+    expect(named({ ...own, order: [0, 1, 2] }, 1, "").order).toBeNull();
   });
 
   it("el mismo nombre no cambia nada", () => {
@@ -329,22 +335,23 @@ describe("ponerle nombre a las partes", () => {
 describe("el orden de una canción cargada", () => {
   it("se guarda con ella, y si va como se grabó no hace falta", () => {
     const own = recording();
-    const { parts, order } = arrangementOf(own);
+    const all = arrangementsOf(own);
     // Es lo mismo que ve la pantalla para armarla.
-    expect({ parts, order }).toEqual(recorded(toSong(own)));
-    expect(order).toEqual([0, 1]);
+    expect(all).toEqual({ ...recorded(toSong(own)), others: [] });
+    expect(all.order).toEqual([0, 1]);
 
-    const turned = rearranged(own, { parts, order: [1, 0, 1] });
-    expect(turned).toMatchObject({ order: [1, 0, 1], partsSource: "hand" });
-    expect(arrangementOf(turned).order).toEqual([1, 0, 1]);
-    expect(rearranged(turned, { parts, order: [0, 1] }).order).toBeNull();
+    const others = [{ id: "a", name: "Corto", order: [1] }];
+    const turned = rearranged(own, { ...all, order: [1, 0, 1], others });
+    expect(turned).toMatchObject({ order: [1, 0, 1], others, partsSource: "hand" });
+    expect(arrangementsOf(turned)).toEqual({ ...all, order: [1, 0, 1], others });
+    expect(rearranged(turned, all)).toMatchObject({ order: null, others: undefined });
   });
 
   it("sabe si las partes las cortaron ustedes", () => {
     const own = recording({ partsSource: "voice" });
-    const { parts } = arrangementOf(own);
-    expect(rearranged(own, { parts, order: [1] }).partsSource).toBe("voice");
-    const [first] = parts as [(typeof parts)[0]];
-    expect(rearranged(own, { parts: [first], order: [0] }).partsSource).toBe("hand");
+    const all = arrangementsOf(own);
+    expect(rearranged(own, { ...all, order: [1] }).partsSource).toBe("voice");
+    const parts = all.parts.slice(0, 1);
+    expect(rearranged(own, { ...all, parts, order: [0] }).partsSource).toBe("hand");
   });
 });

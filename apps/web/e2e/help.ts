@@ -55,6 +55,46 @@ export async function own(page: Page, name: string) {
   await page.goto("/#inicio");
 }
 
+/** Una canción de dieciséis segundos, como la guardaba la primera versión. Las pistas no están. */
+export const SONG = {
+  ...{ id: "vieja", added: 1, title: "La de antes", credits: "", key: "D", otherKey: null },
+  ...{ sampleRate: 44_100, sound: { start: 0, end: 16, fades: 16 }, left: [], pickup: 0 },
+  tracks: [{ id: "0", file: "x", name: "Piano", kind: "keys", on: true, damaged: false }],
+  tempo: [{ start: 0, bpm: 120, beatsPerBar: 4, beatUnit: 4, bars: 8 }],
+  ...{ tempoSource: "click", first: 0, bars: 8, partsSource: "voice", order: null },
+  parts: [{ bar: 0, name: "Verso", kind: "verse", early: 0 }],
+  ...{ lines: [], chords: [], wave: Array(128).fill(50), spoken: [] },
+};
+
+/** Deja eso guardado en el equipo, como si fuera de otro día. Va antes de abrir la app. */
+export async function stored(page: Page, stores: Record<string, readonly { id: string }[]>) {
+  // El dibujo del ícono es de la misma dirección, y no abre la app: así se llega antes que ella.
+  await page.goto("/icon.svg");
+  await page.evaluate(
+    (stores) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open("worshipflow", 1);
+        request.onupgradeneeded = () => {
+          request.result.createObjectStore("dibujos");
+          for (const [name, items] of Object.entries(stores)) {
+            const store = request.result.createObjectStore(name, { keyPath: "id" });
+            for (const item of items) store.put(item);
+          }
+        };
+        request.onsuccess = () => {
+          request.result.close();
+          resolve();
+        };
+        request.onerror = () => reject(request.error);
+      }),
+    stores,
+  );
+}
+
+/** Las filas del repertorio que se está armando. */
+export const rows = (page: Page) =>
+  page.getByRole("list", { name: "Repertorio" }).getByRole("listitem");
+
 /** Una de las tarjetas de «Ajustar». */
 export const card = (page: Page, title: string) =>
   page.locator("section").filter({ has: page.getByRole("heading", { name: title, exact: true }) });

@@ -1,9 +1,10 @@
 import { Plus } from "lucide-react";
-import { useDeferredValue, useMemo, useState } from "react";
-import { finds, MANY } from "../home/glance";
+import { useState } from "react";
+import { FinderBar, useFinder } from "../home/finder";
 import { type Notation, spell } from "../song/chords";
+import type { Setlist } from "../song/setlist";
+import { useSetlists } from "../song/use-saved";
 import { Button } from "../ui/button";
-import { SearchBox } from "../ui/search-box";
 import { Sheet } from "../ui/sheet";
 import { minutes } from "../ui/time";
 import type { About } from "./about";
@@ -22,24 +23,26 @@ interface PickSheetProps {
   onClose: () => void;
 }
 
+const NONE: readonly Setlist[] = [];
+
 /** Elegir canciones para el repertorio: varias de una vez, en el orden en que van. */
 export function PickSheet(props: PickSheetProps) {
   const { title = "Agregar canciones", detail = "Tocalas en el orden en que van." } = props;
   const { songs, used, notation, onPick, load, onClose } = props;
   const [chosen, setChosen] = useState<readonly string[]>([]);
-  const [text, setText] = useState("");
-  const wanted = useDeferredValue(text);
-  const found = useMemo(() => {
-    const matches = finds(wanted);
-    return [...songs].filter(([, song]) => matches(song));
-  }, [songs, wanted]);
+  const finder = useFinder(songs, useSetlists() ?? NONE);
+  const { found, many, lastTime } = finder;
   const toggle = (id: string) =>
     setChosen((now) => (now.includes(id) ? now.filter((one) => one !== id) : [...now, id]));
   return (
     <Sheet title={title} detail={detail} onClose={onClose}>
       {(close) => (
         <div className="space-y-4">
-          {songs.size > MANY && <SearchBox value={text} onChange={setText} />}
+          {many && (
+            <div className="flex flex-wrap gap-2.5">
+              <FinderBar {...finder} />
+            </div>
+          )}
           <ul className="grid grid-cols-1 gap-2">
             {found.map(([id, { title, credits, key, tempo, seconds }]) => {
               const place = chosen.indexOf(id);
@@ -62,7 +65,9 @@ export function PickSheet(props: PickSheetProps) {
                           )}
                           {`${tempo} · ${minutes(seconds)}`}
                         </span>
-                        <span className="truncate">{used.has(id) ? "Ya está" : credits}</span>
+                        <span className="truncate">
+                          {used.has(id) ? "Ya está" : lastTime(id) || credits}
+                        </span>
                       </span>
                     </span>
                     {/* El número dice en qué lugar va a quedar. */}

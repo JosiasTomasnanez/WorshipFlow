@@ -1,6 +1,7 @@
-import { saveArrangement, savedArrangement } from "../song/arrangement";
+import { savedArrangements } from "../song/arrangements";
 import { demoSong, HYMN } from "../song/demo";
 import { inManner, type Manner, savedManner } from "../song/manner";
+import { changeOrders } from "../song/orders";
 import { HYMN_TRACKS } from "../song/tracks";
 import { loadTracks } from "./load-tracks";
 import type { Playable } from "./playable";
@@ -24,7 +25,7 @@ function versionIn(manner: Manner) {
 export const theHymn = (manner: Manner = savedManner(HYMN)): Playable => ({
   ...versionIn(manner),
   recorded,
-  saved: savedArrangement(recorded),
-  save: (arrangement) => saveArrangement(recorded, arrangement),
+  saved: savedArrangements(recorded),
+  save: (change) => changeOrders(HYMN, change),
   remedy: "Al volver a cargar la canción se arregla.",
 });

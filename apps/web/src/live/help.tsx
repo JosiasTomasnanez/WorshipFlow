@@ -20,8 +20,8 @@ export const LIST_HELP: readonly Help[] = [
     known: "AutoLink y Cue Next Song",
   },
   {
-    name: "En otro tono, solo ese día",
-    does: "Al armar el repertorio, tocá la canción y después «Tono y tempo». Las demás veces sigue en el tono de siempre.",
+    name: "Distinta, solo ese día",
+    does: "Al armar el repertorio, tocá la canción: con «Orden» y con «Tono y tempo» elegís cómo va esa vez. Las demás sigue como siempre.",
   },
   {
     name: "Otra canción",
@@ -39,6 +39,11 @@ export const LIVE_HELP: readonly Help[] = [
     name: "Orden",
     does: "Antes de empezar: qué partes van, en qué orden y cuántas veces. Al tocar, la app pasa sola de una a la otra.",
     known: "Arreglo",
+  },
+  {
+    name: "Otros órdenes",
+    does: "La misma canción puede tener varios, cada uno con su nombre: uno corto, uno para terminar. Se arman tocando el título, en «Tocarla en otro orden», y antes de empezar elegís cuál va.",
+    known: "Arreglos",
   },
   {
     name: "Partes",

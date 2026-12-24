@@ -1,5 +1,7 @@
 /** Lo que se ve de cada canción en la lista. */
-import type { SectionKind } from "../song/demo";
+import { arranged, type Item } from "../song/arrangement";
+import { type Arrangements, arrangementIn, USUAL, type Variant } from "../song/arrangements";
+import { lasting, type SectionKind, type Song } from "../song/demo";
 import { mainTempo, pulse } from "../song/grid";
 import { AS_RECORDED, type Facts, factsIn, type Manner } from "../song/manner";
 import { NO_TEMPO, type Recording, spanOf, startOf, WAVE } from "../song/recording";
@@ -15,12 +17,22 @@ export interface Played {
 /** Una que no termina ocupa siempre lo mismo, y no tiene nada grabado para dibujar. */
 const ENDLESS = { kind: "endless", bars: 2, wave: [], seconds: 0 } as const;
 
+/** Uno de los órdenes de una canción. */
+export interface Form extends Pick<Variant, "name" | "setlist"> {
+  /** El de siempre no tiene. */
+  id?: string | undefined;
+  parts: readonly Played[];
+  seconds: number;
+}
+
 /** El tono, el tempo y lo que dura, como la tocan siempre y con las partes en el orden que armaron. */
 export interface Glance extends Facts {
   /** Lo mismo, pero como se grabó. */
   recorded: Facts;
   manner: Manner;
   parts: readonly Played[];
+  /** Todos los órdenes que tiene, con lo que duran al tempo de la grabación. El de siempre va primero. */
+  forms: readonly [Form, ...Form[]];
   /** Lo que conviene mirar antes de tocarla. */
   unready: string | null;
 }
@@ -36,18 +48,25 @@ export function glance(recording: Recording): Glance {
       seconds: startOf(recording, to) - startOf(recording, from),
     };
   });
-  const played = order
-    ? order.flatMap((item) => (typeof item === "number" ? (all[item] ?? []) : ENDLESS))
-    : all;
+  const played = (order: readonly Item[]) => {
+    const parts = order.flatMap((item) => (typeof item === "number" ? (all[item] ?? []) : ENDLESS));
+    return { parts, seconds: parts.reduce((sum, { seconds }) => sum + seconds, 0) };
+  };
+  const usual = { name: USUAL, ...played(order ?? all.map((_, part) => part)) };
+  const others = recording.others ?? [];
   const recorded = {
     key,
     tempo: pulse(mainTempo(tempo) ?? NO_TEMPO),
-    seconds: played.reduce((sum, { seconds }) => sum + seconds, 0),
+    seconds: usual.seconds,
   };
   return {
     ...factsIn(recorded, manner),
     ...{ recorded, manner },
-    parts: played,
+    parts: usual.parts,
+    forms: [
+      usual,
+      ...others.map(({ id, name, setlist, order }) => ({ id, name, setlist, ...played(order) })),
+    ],
     unready:
       tempoSource === "guess"
         ? "Falta el tempo"
@@ -57,17 +76,15 @@ export function glance(recording: Recording): Glance {
   };
 }
 
-/** Con más de estas, buscarla escribiendo es más rápido que deslizar la lista. */
-export const MANY = 8;
-
-/** Sin acentos ni mayúsculas: apurado, nadie los pone. */
-const simple = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-
-/** Si una canción tiene todo lo que escribieron, en el nombre o en de quién es. */
-export function finds(text: string) {
-  const words = simple(text).split(/\s+/).filter(Boolean);
-  return ({ title, credits }: Pick<Recording, "title" | "credits">) => {
-    const where = simple(`${title} ${credits}`);
-    return words.every((word) => where.includes(word));
+/** Los órdenes de una canción ya abierta, con lo que duran al tempo en que va. */
+export function formsOf(song: Song, all: Arrangements): Glance["forms"] {
+  const form = ({ id, name, setlist }: Omit<Form, "parts" | "seconds">): Form => {
+    const one = arranged(song, arrangementIn(all, id));
+    const parts = one.sections.map(({ kind, bars, wave, endless }) => ({
+      ...{ kind, wave },
+      bars: endless ? ENDLESS.bars : bars,
+    }));
+    return { id, name, setlist, parts, seconds: lasting(one) };
   };
+  return [form({ name: USUAL }), ...all.others.map(form)];
 }

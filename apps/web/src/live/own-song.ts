@@ -1,8 +1,8 @@
 import { Explained } from "../audio/explain";
 import { MediaError } from "../audio/media";
-import { library } from "../song/library";
 import { AS_RECORDED, inManner, type Manner } from "../song/manner";
-import { arrangementOf, type Recording, rearranged, toSong } from "../song/recording";
+import { changeOrders } from "../song/orders";
+import { arrangementsOf, type Recording, toSong } from "../song/recording";
 import { tracksOf } from "../song/tracks";
 import { loadTracks } from "./load-tracks";
 import type { LoadDeck } from "./opened";
@@ -45,14 +45,8 @@ export function ownSong(
   return {
     ...{ recorded, manner },
     song: inManner(recorded, manner),
-    saved: arrangementOf(recording),
-    save: (arrangement) =>
-      library
-        .change(id, (now) => rearranged(now, arrangement))
-        .then(
-          () => true,
-          () => false,
-        ),
+    saved: arrangementsOf(recording),
+    save: (change) => changeOrders(id, change),
     load: openTracks(recording, manner),
     remedy: "Para recuperarla, volvé a cargar la canción.",
     adjust: `#ajustar/${id}`,

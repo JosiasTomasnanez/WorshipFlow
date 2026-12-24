@@ -4,7 +4,7 @@ import { forgetClick } from "../live/click";
 import { forgetMix } from "../live/mix";
 import { forgetPadPlan } from "../live/pad-plan";
 import { NoSong } from "../no-song";
-import { forgetUnfinished } from "../song/arrangement";
+import { forgetUnfinished } from "../song/arrangements";
 import { savedNotation } from "../song/chords";
 import { removeSong } from "../song/library";
 import { type Recording, UNTITLED } from "../song/recording";

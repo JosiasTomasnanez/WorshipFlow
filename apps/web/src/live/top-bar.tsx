@@ -18,8 +18,8 @@ interface TopBarProps {
   song: Song;
   notation: Notation;
   seconds: number;
-  /** Una palabra al lado del título, por ejemplo para avisar que es una muestra. */
-  note?: string | undefined;
+  /** En qué orden va, si no es el de siempre. */
+  order?: string | undefined;
   /** Cuál es del repertorio, y cuántas hay. */
   place?: { at: number; of: number } | undefined;
   /** Es una pantalla más de la app, y se puede volver al inicio. */
@@ -36,7 +36,7 @@ interface TopBarProps {
 }
 
 export function TopBar(props: TopBarProps) {
-  const { song, notation, seconds, note, place, home, onLeave, panel, onPanel, onDetails } = props;
+  const { song, notation, seconds, order, place, home, onLeave, panel, onPanel, onDetails } = props;
   const total = lasting(song);
   // En un momento con el pad solo no hay ningún pulso.
   const pulse = total > 0 || song.sections.some(({ endless }) => endless !== "pad");
@@ -103,6 +103,12 @@ export function TopBar(props: TopBarProps) {
               <span className="-ml-2 desk:order-1 desk:text-xl">{`/${minutes(total)}`}</span>
             </>
           )}
+          {/* Si no entra entero se corta: igual se lo reconoce. */}
+          {order && (
+            <span className="max-w-max min-w-0 flex-1 basis-8 truncate font-sans desk:order-1 desk:max-w-64 desk:flex-none">
+              {order}
+            </span>
+          )}
           {pulse && (
             <>
               <span className="desk:rounded-md desk:px-2 desk:py-1.5 desk:inset-ring desk:inset-ring-line">
@@ -114,7 +120,6 @@ export function TopBar(props: TopBarProps) {
               </span>
             </>
           )}
-          {note && <span className="font-sans desk:order-1">{note}</span>}
         </p>
       </div>
       <Tabs

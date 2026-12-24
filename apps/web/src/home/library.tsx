@@ -1,16 +1,17 @@
 import { ChevronRight, Gauge, Info, Piano, Plus, SlidersHorizontal } from "lucide-react";
-import { useDeferredValue, useMemo, useState } from "react";
-import { everySong } from "../setlist/about";
+import { useMemo, useState } from "react";
+import { type About, everySong } from "../setlist/about";
 import { FirstSetlist, SetlistRow } from "../setlist/setlist-row";
 import { NEW } from "../setlist/use-setlist-edit";
 import { savedNotation, spell } from "../song/chords";
+import { HYMN } from "../song/demo";
 import type { Recording } from "../song/recording";
 import { inOrder, isPast, type Setlist } from "../song/setlist";
 import { useMaking } from "../song/workshop";
 import { makingText } from "../ui/making";
-import { SearchBox } from "../ui/search-box";
 import { minutes } from "../ui/time";
-import { finds, glance, MANY } from "./glance";
+import { useSamePlace } from "../ui/use-same-place";
+import { FinderBar, useFinder } from "./finder";
 import { Install, SavedOffline } from "./status";
 import { Strip } from "./strip";
 
@@ -27,9 +28,12 @@ interface LibraryProps {
 
 /** Los repertorios y las canciones de este equipo. Se toca uno y queda listo para empezar. */
 export function Library({ songs, setlists }: LibraryProps) {
-  const [text, setText] = useState("");
-  const wanted = useDeferredValue(text);
-  const found = useMemo(() => songs.filter(finds(wanted)), [songs, wanted]);
+  const every = useMemo(() => everySong(songs), [songs]);
+  // El himno de ejemplo está más abajo.
+  const own = useMemo(() => new Map([...every].filter(([id]) => id !== HYMN)), [every]);
+  const finder = useFinder(own, setlists);
+  const { found, many, sort, lastTime } = finder;
+  useSamePlace("inicio");
   return (
     <main className="screen-pad mx-auto flex min-h-dvh max-w-6xl flex-col gap-5 sm:gap-7 flat:gap-4">
       <header className="flex items-start justify-between gap-4">
@@ -50,20 +54,18 @@ export function Library({ songs, setlists }: LibraryProps) {
         </a>
       </header>
 
-      <Setlists songs={songs} setlists={setlists} />
+      <Setlists songs={every} setlists={setlists} />
 
       <section aria-label="Canciones" className="flex flex-col gap-3">
-        <div className="flex min-h-11 items-center justify-between gap-4">
-          <h2 className="shrink-0 text-[0.9375rem] text-soft">
+        <div className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2.5">
+          <h2 className="mr-auto shrink-0 text-[0.9375rem] text-soft">
             {songs.length === 1 ? "1 canción" : `${songs.length} canciones`}
           </h2>
-          {songs.length > MANY && (
-            <SearchBox value={text} onChange={setText} className="flex-1 sm:max-w-xs" />
-          )}
+          {many && <FinderBar {...finder} />}
         </div>
         <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2 lg:gap-3">
-          {found.map((song) => (
-            <Row key={song.id} song={song} />
+          {found.map(([id, song]) => (
+            <Row key={id} id={id} song={song} last={sort === "last" ? lastTime(id) : ""} />
           ))}
         </ul>
         {found.length === 0 && (
@@ -92,9 +94,12 @@ export function Library({ songs, setlists }: LibraryProps) {
 /** Los que siguen, en el inicio. Los demás están en su pantalla. */
 const NEXT = 3;
 
-function Setlists({ songs, setlists }: LibraryProps) {
+interface SetlistsProps extends Pick<LibraryProps, "setlists"> {
+  songs: ReadonlyMap<string, About>;
+}
+
+function Setlists({ songs, setlists }: SetlistsProps) {
   const [now] = useState(() => new Date());
-  const every = useMemo(() => everySong(songs), [songs]);
   const coming = inOrder(setlists, now).filter((setlist) => !isPast(setlist, now));
   const [first, ...others] = coming.slice(0, NEXT);
   return (
@@ -123,9 +128,9 @@ function Setlists({ songs, setlists }: LibraryProps) {
       )}
       {first ? (
         <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2 lg:gap-3">
-          <SetlistRow full setlist={first} songs={every} now={now} />
+          <SetlistRow full setlist={first} songs={songs} now={now} />
           {others.map((setlist) => (
-            <SetlistRow key={setlist.id} setlist={setlist} songs={every} now={now} />
+            <SetlistRow key={setlist.id} setlist={setlist} songs={songs} now={now} />
           ))}
         </ul>
       ) : (
@@ -135,9 +140,15 @@ function Setlists({ songs, setlists }: LibraryProps) {
   );
 }
 
-function Row({ song }: { song: Recording }) {
-  const { id, title, credits } = song;
-  const { key, tempo, seconds, parts, unready, manner } = useMemo(() => glance(song), [song]);
+interface RowProps {
+  id: string;
+  song: About;
+  /** Hace cuánto fue, si es lo que están mirando. */
+  last: string;
+}
+
+function Row({ id, song, last }: RowProps) {
+  const { title, credits, key, tempo, seconds, parts, unready, manner } = song;
   const making = makingText(useMaking(id, manner));
   const [notation] = useState(savedNotation);
   return (
@@ -159,7 +170,7 @@ function Row({ song }: { song: Recording }) {
               {unready}
             </span>
           ) : (
-            <span className="truncate">{making ?? credits}</span>
+            <span className="truncate">{making ?? (last || credits)}</span>
           )}
         </span>
         <Strip parts={parts} className="mt-2.5 h-8" />

@@ -32,6 +32,8 @@ export interface Planned extends Common {
   song: string;
   /** En qué tono y a qué tempo va esta vez. Sin esto, como siempre. */
   manner?: Manner | undefined;
+  /** El nombre interno del orden en que va. Sin esto, o si lo borraron, como siempre. */
+  order?: string | undefined;
 }
 
 /** Un momento sin canción: el pad mientras alguien ora, o el click para una que se toca sin pistas. */
@@ -63,7 +65,7 @@ export interface Setlist {
 /** Más largo que esto no es para una reunión: es la lista de todas las canciones. */
 export const MOST = 60;
 
-const newId = () => crypto.randomUUID().slice(0, 8);
+export const newId = () => crypto.randomUUID().slice(0, 8);
 
 const two = (value: number) => String(value).padStart(2, "0");
 
@@ -126,8 +128,39 @@ export function headline({ name, date }: Named, now: Date): { title: string; det
   return { title: capital(near + longDay(date, now)), detail: name };
 }
 
+/** Un nombre que vale cualquier día: el año y el «Hoy» sobran para reconocerlo entre los de una canción. */
+export function lastingName({ name, date }: Named): string {
+  if (!date) return name || "Un repertorio";
+  const day = dateOf(date);
+  return capital(`${WEEKDAY.format(day)} ${DAY.format(day)}`);
+}
+
 export const isPast = ({ date }: Pick<Setlist, "date">, now: Date) =>
   date !== "" && date < dayOf(now);
+
+/** El día en que fue cada canción por última vez, según los repertorios que ya pasaron o son de hoy. */
+export function lastTimes(setlists: readonly Setlist[], now: Date): ReadonlyMap<string, string> {
+  const last = new Map<string, string>();
+  for (const { date, entries } of setlists) {
+    if (!date || date > dayOf(now)) continue;
+    for (const entry of entries) {
+      if ("song" in entry && date > (last.get(entry.song) ?? "")) last.set(entry.song, date);
+    }
+  }
+  return last;
+}
+
+const NEAR = new Intl.RelativeTimeFormat("es", { numeric: "auto" });
+const LONG_AGO = new Intl.RelativeTimeFormat("es");
+
+/** Hace cuánto fue ese día, como se lo diría: «ayer», «hace 3 semanas». */
+export function ago(day: string, now: Date): string {
+  const days = Math.round((dateOf(dayOf(now)).getTime() - dateOf(day).getTime()) / 86_400_000);
+  if (days < 14) return NEAR.format(-days, "day");
+  if (days < 60) return LONG_AGO.format(-Math.round(days / 7), "week");
+  if (days < 350) return LONG_AGO.format(-Math.round(days / 30.4), "month");
+  return LONG_AGO.format(-Math.round(days / 365), "year");
+}
 
 /** Primero el que viene, después los que no tienen día y al final los que ya pasaron. */
 export function inOrder(setlists: readonly Setlist[], now: Date): Setlist[] {
@@ -165,6 +198,20 @@ export function moved<T>(list: readonly T[], from: number, to: number): readonly
   next.splice(to, 0, ...next.splice(from, 1));
   return next;
 }
+
+/** Los órdenes que se usan en otro lado: en los demás repertorios, y en los demás renglones de este. */
+export const usedElsewhere = (
+  setlists: readonly Setlist[],
+  setlist: string,
+  entry: string,
+): ReadonlySet<string> =>
+  new Set(
+    setlists.flatMap(({ id, entries }) =>
+      entries
+        .filter((one) => id !== setlist || one.id !== entry)
+        .flatMap((one) => ("song" in one && one.order) || []),
+    ),
+  );
 
 /** Las listas donde está una canción. */
 export const using = (setlists: readonly Setlist[], song: string) =>

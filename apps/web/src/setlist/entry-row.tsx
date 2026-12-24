@@ -1,4 +1,5 @@
 import { ChevronRight, GripVertical } from "lucide-react";
+import { calledIn } from "../song/arrangements";
 import { type Notation, spell } from "../song/chords";
 import { momentText } from "../song/moment";
 import { type Entry, PASSES, type Planned } from "../song/setlist";
@@ -6,11 +7,11 @@ import { useMaking } from "../song/workshop";
 import { makingText } from "../ui/making";
 import { minutes } from "../ui/time";
 import type { useReorder } from "../ui/use-reorder";
-import type { About } from "./about";
+import type { AboutEntry } from "./about";
 import { PASS_ICONS } from "./pass-sheet";
 
 /** Las partes de la canción en una rayita, cada una con su color: así se la reconoce sin leer. */
-function Ribbon({ parts }: Pick<About, "parts">) {
+function Ribbon({ parts }: Pick<AboutEntry, "parts">) {
   return (
     <span aria-hidden className="flex h-1 gap-0.5 overflow-hidden rounded-full">
       {parts.map(({ kind, bars }, index) => (
@@ -29,28 +30,31 @@ function Ribbon({ parts }: Pick<About, "parts">) {
 interface FactsProps {
   entry: Entry;
   /** `undefined` si es una canción que no está en este equipo. */
-  about: About | undefined;
+  about: AboutEntry | undefined;
   notation: Notation;
+  /** De qué repertorio es. */
+  setlist: string;
 }
 
-/** El tono, el tempo y lo que dura; o qué suena, si es un momento. */
-function Facts({ entry, about, notation }: FactsProps) {
+/** El tono, el tempo, lo que dura y en qué orden va; o qué suena, si es un momento. */
+function Facts({ entry, about, notation, setlist }: FactsProps) {
   if ("moment" in entry) return momentText(entry.moment, notation);
   if (!about) return <span className="text-bright">No está en este equipo</span>;
-  const { key, tempo, seconds } = about;
+  const { key, tempo, seconds, form } = about;
   return (
     <>
       <span className="mr-2.5 font-mono text-[0.8125rem]">
         {key && <b className="mr-2 font-semibold text-ink">{spell(key, notation)}</b>}
         {`${tempo} · ${minutes(seconds)}`}
       </span>
+      {form.id && <span className="mr-2.5 text-ink">{calledIn(form, setlist)}</span>}
       <Preparing song={entry.song} manner={about.manner} />
     </>
   );
 }
 
 /** Si va en otro tono o a otro tempo, cómo va eso. */
-const Preparing = ({ song, manner }: Pick<Planned, "song"> & Pick<About, "manner">) =>
+const Preparing = ({ song, manner }: Pick<Planned, "song"> & Pick<AboutEntry, "manner">) =>
   makingText(useMaking(song, manner));
 
 interface EntryRowProps extends FactsProps {
@@ -63,7 +67,7 @@ interface EntryRowProps extends FactsProps {
 
 /** Un renglón del repertorio y, abajo, cómo se pasa al que sigue. */
 export function EntryRow(props: EntryRowProps) {
-  const { entry, about, notation, index, last, reorder, onOpen, onPass } = props;
+  const { entry, about, notation, setlist, index, last, reorder, onOpen, onPass } = props;
   const title = about?.title ?? entry.title;
   const moment = "moment" in entry;
   const Icon = PASS_ICONS[entry.pass];
@@ -98,7 +102,7 @@ export function EntryRow(props: EntryRowProps) {
               </span>
             </span>
             <span className="block text-[0.875rem] leading-snug text-soft">
-              <Facts entry={entry} about={about} notation={notation} />
+              <Facts entry={entry} about={about} notation={notation} setlist={setlist} />
             </span>
             {entry.note && (
               <span className="block text-[0.9375rem] leading-snug wrap-anywhere">

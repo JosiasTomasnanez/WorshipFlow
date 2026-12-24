@@ -1,5 +1,6 @@
 /** Los repertorios guardados en este equipo. */
 import { recall, remember } from "../ui/memory";
+import { forgetOrders } from "./orders";
 import type { Recording } from "./recording";
 import { MOST, planned, type Setlist } from "./setlist";
 import { Shelf } from "./store";
@@ -39,4 +40,9 @@ export async function include(id: string, { id: song, title }: Pick<Recording, "
 export async function removeSetlist(id: string) {
   await setlists.remove(id);
   remember(`${KEY} ${id}`, null);
+  const left = await setlists.all();
+  const used = left
+    .flatMap(({ entries }) => entries)
+    .flatMap((entry) => ("song" in entry && entry.order) || []);
+  await forgetOrders(new Set(left.map(({ id }) => id)), new Set(used));
 }

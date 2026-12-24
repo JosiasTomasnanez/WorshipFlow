@@ -1,16 +1,24 @@
-import { MoveHorizontal, Scissors } from "lucide-react";
-import { useState } from "react";
+import { ListOrdered, MoveHorizontal, Scissors } from "lucide-react";
+import { useMemo, useState } from "react";
+import { glance } from "../home/glance";
 import { PartName } from "../live/part-name";
+import { arrangeAt } from "../live/parts-screen";
+import { OrderSheet } from "../setlist/order-sheet";
 import { kindOf } from "../song/arrangement";
+import { added, offered, retitled, without } from "../song/arrangements";
+import type { ChangeOrders } from "../song/orders";
 import {
+  arrangementsOf,
   named,
   type Outlines,
   type PartsSource,
   type Recording,
+  rearranged,
   renamed,
   spanOf,
   startOf,
 } from "../song/recording";
+import { newId } from "../song/setlist";
 import { calledBy, isUnnamed } from "../song/suggest";
 import { Button } from "../ui/button";
 import { bars as countBars, minutes } from "../ui/time";
@@ -40,6 +48,14 @@ export function PartsCard({ recording, outlines, edit, listen }: PartsCardProps)
   const { id, parts, partsSource, spoken } = recording;
   const [naming, setNaming] = useState<number | null>(null);
   const [trimming, setTrimming] = useState(false);
+  const [ordering, setOrdering] = useState(false);
+  const { forms } = useMemo(() => glance(recording), [recording]);
+  const [, ...others] = offered(forms);
+  const reorder = (change: ChangeOrders) =>
+    edit((now) => rearranged(now, change(arrangementsOf(now))));
+  const arrange = (order: string | undefined) => {
+    location.hash = arrangeAt(id, order);
+  };
   const lasts = startOf(recording, recording.bars) - startOf(recording, 0);
   const byVoice = partsSource === "voice";
   const names = byVoice ? calledBy(spoken) : parts.map(({ name }) => name);
@@ -115,6 +131,19 @@ export function PartsCard({ recording, outlines, edit, listen }: PartsCardProps)
           Principio y final
         </Button>
       </div>
+      <div className="-mt-1 flex items-center justify-between gap-3">
+        <span className="line-clamp-2 min-w-0 leading-snug text-soft">
+          {others.length > 0 ? others.map(({ name }) => name).join(", ") : "Un solo orden"}
+        </span>
+        <Button
+          icon={ListOrdered}
+          className={`${SMALL} shrink-0`}
+          aria-haspopup="dialog"
+          onClick={() => setOrdering(true)}
+        >
+          Otros órdenes
+        </Button>
+      </div>
       {trimming && outlines && (
         <EndsSheet
           recording={recording}
@@ -122,6 +151,21 @@ export function PartsCard({ recording, outlines, edit, listen }: PartsCardProps)
           edit={edit}
           listen={listen}
           onClose={() => setTrimming(false)}
+        />
+      )}
+      {ordering && (
+        <OrderSheet
+          detail="Al tocarla o en cada repertorio, eligen en cuál va."
+          forms={forms}
+          onArrange={arrange}
+          onAdd={(name) => {
+            const order = newId();
+            reorder((all) => added(all, { id: order, name }));
+            arrange(order);
+          }}
+          onRename={(order, name) => reorder((all) => retitled(all, order, name))}
+          onRemove={(order) => reorder((all) => without(all, order))}
+          onClose={() => setOrdering(false)}
         />
       )}
       {naming !== null && (

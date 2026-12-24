@@ -1,18 +1,19 @@
-import { ArrowDown, ArrowUp, Music2, SlidersHorizontal, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ListOrdered, Music2, SlidersHorizontal, Trash2 } from "lucide-react";
 import { SMALL } from "../adjust/card";
+import { calledIn } from "../song/arrangements";
 import { type Notation, spell } from "../song/chords";
 import { HYMN } from "../song/demo";
 import type { Entry } from "../song/setlist";
 import { Button } from "../ui/button";
 import { Sheet } from "../ui/sheet";
 import { minutes } from "../ui/time";
-import type { About } from "./about";
+import type { AboutEntry } from "./about";
 import { MomentFields } from "./moment-fields";
 import { TextBox } from "./text-box";
 
 interface EntrySheetProps {
   entry: Entry;
-  about: About | undefined;
+  about: AboutEntry | undefined;
   notation: Notation;
   /** De qué repertorio es. */
   setlist: string;
@@ -22,6 +23,8 @@ interface EntrySheetProps {
   onChange: (entry: Entry) => void;
   /** Elegir en qué tono y a qué tempo va. */
   onManner: () => void;
+  /** Y en qué orden. */
+  onOrder: () => void;
   onMove: (to: number) => void;
   onRemove: () => void;
   onClose: () => void;
@@ -30,11 +33,12 @@ interface EntrySheetProps {
 /** Lo que se puede cambiar de un renglón del repertorio. */
 export function EntrySheet(props: EntrySheetProps) {
   const { entry, about, notation, setlist, place, count } = props;
-  const { onChange, onManner, onMove, onRemove, onClose } = props;
+  const { onChange, onManner, onOrder, onMove, onRemove, onClose } = props;
   const moment = "moment" in entry;
   const key = about && spell(about.key, notation);
+  const order = about?.form.id && calledIn(about.form, setlist);
   const detail = about
-    ? [key, about.tempo, minutes(about.seconds)].filter(Boolean).join(" · ")
+    ? [key, about.tempo, minutes(about.seconds), order].filter(Boolean).join(" · ")
     : "No está en este equipo: puede que la hayan borrado.";
   return (
     <Sheet title={about?.title ?? entry.title} {...(!moment && { detail })} onClose={onClose}>
@@ -81,14 +85,14 @@ export function EntrySheet(props: EntrySheetProps) {
               Bajar
             </Button>
             {about && !moment && (
-              <Button
-                icon={Music2}
-                className={`${SMALL} col-span-2`}
-                aria-haspopup="dialog"
-                onClick={onManner}
-              >
-                Tono y tempo
-              </Button>
+              <>
+                <Button icon={Music2} className={SMALL} aria-haspopup="dialog" onClick={onManner}>
+                  Tono y tempo
+                </Button>
+                <Button icon={ListOrdered} className={SMALL} onClick={onOrder}>
+                  Orden
+                </Button>
+              </>
             )}
             {about && !moment && entry.song !== HYMN && (
               <a

@@ -60,11 +60,14 @@ Los repertorios ya andan, por ahora en cada equipo por separado:
 - Click o pad sin canción, como un ítem más: para una oración, o para una canción que tocan sin pistas.
 - **Otro tono y otro tempo**, para siempre o solo en ese repertorio. Las pistas se preparan de antemano, sin
   internet, y la grabación queda como estaba.
+- **Varios órdenes por canción**, cada uno con su nombre: uno corto, uno largo. En un repertorio se elige cuál
+  va, o se arma uno que vale solo esa vez.
+- Con muchas canciones se las busca por nombre, autor, tono o tempo, y se las acomoda también por hace cuánto
+  no se tocan.
 
 Falta:
 
-- Varios órdenes con nombre por canción, por ejemplo uno corto y uno largo, y uno propio en cada repertorio.
-- Buscar y filtrar por tono, tempo, tema o cuándo se tocó.
+- Separar las canciones por tema.
 - **La biblioteca en la nube**, con entrada por link de invitación, sin contraseñas, y con permisos (administrar, editar, tocar).
 - Botón **"Dejar listo sin internet"**, que descarga y verifica todo.
 

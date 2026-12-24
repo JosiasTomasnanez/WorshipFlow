@@ -2,13 +2,23 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { everySong } from "../setlist/about";
 import { PickSheet } from "../setlist/pick-sheet";
 import { NoSetlist } from "../setlist/setlist-screen";
-import { type Arrangement, arranged } from "../song/arrangement";
+import { arranged } from "../song/arrangement";
+import { type Arrangements, arrangementIn, calledIn, variantIn } from "../song/arrangements";
 import { type Manner, sameManner } from "../song/manner";
 import { isMoment } from "../song/moment";
 import type { Recording } from "../song/recording";
-import { type Entry, headline, MOST, planned, type Setlist } from "../song/setlist";
+import {
+  type Entry,
+  headline,
+  lastingName,
+  MOST,
+  type Planned,
+  planned,
+  type Setlist,
+  usedElsewhere,
+} from "../song/setlist";
 import { keepPlace, placeIn, setlists } from "../song/setlists";
-import { useSetlist, useSongs } from "../song/use-saved";
+import { useAllSetlists, useAllSongs } from "../song/use-saved";
 import { useHeldWorkshop } from "../song/workshop";
 import { Page, Title } from "../ui/page";
 import { Segments } from "../ui/segments";
@@ -22,21 +32,25 @@ import { type Tab, useDesk } from "./use-desk";
 
 /** Un repertorio, para tocarlo de corrido. */
 export function SetlistLive({ id }: { id: string }) {
-  const songs = useSongs();
-  const setlist = useSetlist(id);
-  if (!songs || setlist === undefined) return null;
-  return setlist ? <Ready setlist={setlist} songs={songs} /> : <NoSetlist />;
+  const songs = useAllSongs();
+  const all = useAllSetlists();
+  if (!songs || !all) return null;
+  const setlist = all.find((one) => one.id === id);
+  if (!setlist) return <NoSetlist />;
+  return <Ready setlist={setlist} rest={all.filter((one) => one !== setlist)} songs={songs} />;
 }
 
 interface ReadyProps {
   setlist: Setlist;
+  /** Los demás repertorios. */
+  rest: readonly Setlist[];
   songs: readonly Recording[];
 }
 
-function Ready({ setlist, songs }: ReadyProps) {
+function Ready({ setlist, rest, songs }: ReadyProps) {
   const [find] = useState(() => playablesIn(songs));
   if (!find(setlist.entries).some(Boolean)) return <Nothing setlist={setlist} />;
-  return <Playing loaded={setlist} songs={songs} find={find} />;
+  return <Playing loaded={setlist} rest={rest} songs={songs} find={find} />;
 }
 
 /** No hay ninguna que se pueda tocar. */
@@ -60,25 +74,28 @@ const Nothing = ({ setlist: { id, entries } }: Pick<ReadyProps, "setlist">) => (
 const actsOf = (entries: readonly Entry[], playables: readonly (Playable | null)[]) =>
   entries.map(({ pass }, at): Act | null => {
     const one = playables[at];
-    return one ? { song: arranged(one.song, one.saved), load: one.load, pass } : null;
+    if (!one) return null;
+    return { song: arranged(one.song, arrangementIn(one.saved, one.which)), load: one.load, pass };
   });
 
-interface PlayingProps extends Pick<ReadyProps, "songs"> {
+interface PlayingProps extends Pick<ReadyProps, "rest" | "songs"> {
   loaded: Setlist;
   find: FindPlayables;
 }
 
-function Playing({ loaded, songs, find }: PlayingProps) {
+function Playing({ loaded, rest, songs, find }: PlayingProps) {
   useHeldWorkshop();
   const [setlist, setSetlist] = useState(loaded);
   const { id, entries } = setlist;
   /** Las que se armaron de otra manera acá mismo. */
-  const [changed, setChanged] = useState<ReadonlyMap<string, Arrangement>>(new Map());
+  const [changed, setChanged] = useState<ReadonlyMap<string, Arrangements>>(new Map());
   const playablesOf = useCallback(
     (entries: readonly Entry[]) =>
-      find(entries).map(
-        (one): Playable | null => one && { ...one, saved: changed.get(one.song.id) ?? one.saved },
-      ),
+      find(entries).map((one, at): Playable | null => {
+        const entry = entries[at];
+        const which = entry && "song" in entry ? entry.order : undefined;
+        return one && { ...one, saved: changed.get(one.song.id) ?? one.saved, which };
+      }),
     [find, changed],
   );
   const playables = useMemo(() => playablesOf(entries), [playablesOf, entries]);
@@ -119,25 +136,28 @@ function Playing({ loaded, songs, find }: PlayingProps) {
 
   const entry = entries[at];
   const usual = entry && "song" in entry ? usualManner(songs, entry.song) : undefined;
-  /** Vale solo para esta vez: otro domingo puede cantar otra persona. */
-  const choose = (manner: Manner) => {
-    const kept = usual && sameManner(manner, usual) ? undefined : manner;
+  const put = (news: Pick<Planned, "manner"> | Pick<Planned, "order">) =>
     change({
       ...setlist,
-      entries: entries.map((one, index) => (index === at ? { ...one, manner: kept } : one)),
+      entries: entries.map((one, index) => (index === at ? { ...one, ...news } : one)),
     });
-  };
+  /** Vale solo para esta vez: otro domingo puede cantar otra persona. */
+  const choose = (manner: Manner) =>
+    put({ manner: usual && sameManner(manner, usual) ? undefined : manner });
 
   const [now] = useState(() => new Date());
   const lineup = useMemo((): Lineup => {
     const rows = entries.map((entry, index): Row => {
-      const { id, title, note, pass } = entry;
+      const { title, note, pass } = entry;
       const song = acts[index]?.song ?? null;
-      const row = { id, title: song?.title ?? title, note, pass, song };
-      return "moment" in entry ? { ...row, moment: entry.moment } : row;
+      const row = { id: entry.id, title: song?.title ?? title, note, pass, song };
+      if ("moment" in entry) return { ...row, moment: entry.moment };
+      const playable = playables[index];
+      const order = playable ? variantIn(playable.saved, playable.which) : undefined;
+      return { ...row, order: order && calledIn(order, id) };
     });
     return { id, ...headline(setlist, now), rows };
-  }, [id, setlist, entries, acts, now]);
+  }, [id, setlist, entries, playables, acts, now]);
 
   const playable = playables[at] as Playable;
   const tabs = (
@@ -160,9 +180,14 @@ function Playing({ loaded, songs, find }: PlayingProps) {
         program={program}
         desk={desk}
         lineup={lineup}
-        onArranged={(arrangement) =>
-          setChanged((now) => new Map([...now, [playable.song.id, arrangement]]))
-        }
+        setlist={{
+          ...{ id, name: lastingName(setlist) },
+          used: usedElsewhere([...rest, setlist], id, entry?.id ?? ""),
+        }}
+        onOrders={(all, order) => {
+          setChanged((now) => new Map([...now, [playable.song.id, all]]));
+          if (order !== playable.which) put({ order });
+        }}
         usual={usual}
         onManner={usual && choose}
         tabs={tabs}

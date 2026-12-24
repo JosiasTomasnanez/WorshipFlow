@@ -1,6 +1,15 @@
-import type { Item, Part } from "./arrangement";
+import type { Part } from "./arrangement";
+import { piecesOf } from "./arrangements";
 import { barAt, bars, EARLY, LATE, trim } from "./grid";
-import { drawing, type Ends, type Outlines, playedSpan, type Recording, spanOf } from "./recording";
+import {
+  drawing,
+  type Ends,
+  type Outlines,
+  playedSpan,
+  type Recording,
+  reordered,
+  spanOf,
+} from "./recording";
 
 /** De qué compás a cuál, sin contar el último. Se cuentan como en `bars`, y no desde el primero que se toca. */
 export interface Bounds {
@@ -32,7 +41,7 @@ export function reach(recording: Recording): Bounds {
 /** Lo que cambia al recortarla. */
 type Trimmed = Pick<
   Recording,
-  "first" | "bars" | "pickup" | "ends" | "parts" | "order" | "lines" | "chords" | "wave"
+  "first" | "bars" | "pickup" | "ends" | "parts" | "order" | "others" | "lines" | "chords" | "wave"
 >;
 
 /**
@@ -45,7 +54,7 @@ export function trimmed(
   slowly: boolean,
   outlines: Outlines,
 ): Trimmed {
-  const { tempo, tracks, sound, parts, order, lines, chords } = recording;
+  const { tempo, tracks, sound, parts, lines, chords } = recording;
   const found = foundBounds(recording);
   const time = (bar: number) => bars(tempo, bar, 1)[0]?.[0];
   const ends: Ends = {
@@ -60,31 +69,23 @@ export function trimmed(
     const start = index === 0 ? 0 : Math.max(0, moved(part.bar));
     const next = parts[index + 1];
     const end = next ? Math.min(span.bars, moved(next.bar)) : span.bars;
-    return start < end ? [{ index, part: { ...part, bar: start } }] : [];
+    return start < end ? [{ ...part, bar: start }] : [];
   });
+  const pieces = piecesOf([...parts.map(({ bar }) => bar), recording.bars].map(moved), [
+    ...kept.map(({ bar }) => bar),
+    span.bars,
+  ]);
   return {
     ...span,
     ends,
-    parts: kept.map(({ part }) => part),
-    order: order && reordered(order, new Map(kept.map(({ index }, place) => [index, place]))),
+    parts: kept,
+    ...reordered(recording, pieces, kept.length),
     lines: lines
       .map((line) => ({ ...line, bar: moved(line.bar) }))
       .filter(({ bar }) => bar >= 0 && bar < span.bars),
     chords: Array.from({ length: span.bars }, (_, bar) => chords[bar - moved(0)] ?? ""),
     wave: drawing(tracks, outlines, tempo, span),
   };
-}
-
-/** El mismo orden sin las partes que se fueron, o ninguno si ya no dice nada. */
-function reordered(
-  order: readonly Item[],
-  places: ReadonlyMap<number, number>,
-): readonly Item[] | null {
-  const left = order.flatMap((item): Item | [] =>
-    typeof item === "number" ? (places.get(item) ?? []) : item,
-  );
-  const plain = left.length === places.size && left.every((item, place) => item === place);
-  return plain || !left.some((item) => typeof item === "number") ? null : left;
 }
 
 /** Las partes que se van al recortarla así. */

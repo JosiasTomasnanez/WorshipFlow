@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { BackLink } from "./back-link";
+import { useSamePlace } from "./use-same-place";
 
 interface PageProps {
   tone?: string;
@@ -13,23 +14,27 @@ interface PageProps {
 }
 
 /** Una pantalla que no es para tocar: se lee de arriba abajo y se desliza. */
-export const Page = ({ tone, wide = false, back = <BackLink />, action, children }: PageProps) => (
-  <main data-tone={tone} className="min-h-dvh bg-ground text-ink">
-    <div
-      className={`screen-pad mx-auto flex min-h-dvh flex-col gap-6 flat:gap-3 ${wide ? "max-w-6xl" : "max-w-3xl"}`}
-    >
-      {action ? (
-        <header className="sticky top-0 z-10 -my-2 flex items-center justify-between gap-4 bg-ground py-2">
-          {back}
-          {action}
-        </header>
-      ) : (
-        back
-      )}
-      {children}
-    </div>
-  </main>
-);
+export function Page(props: PageProps) {
+  const { tone, wide = false, back = <BackLink />, action, children } = props;
+  useSamePlace();
+  return (
+    <main data-tone={tone} className="min-h-dvh bg-ground text-ink">
+      <div
+        className={`screen-pad mx-auto flex min-h-dvh flex-col gap-6 flat:gap-3 ${wide ? "max-w-6xl" : "max-w-3xl"}`}
+      >
+        {action ? (
+          <header className="sticky top-0 z-10 -my-2 flex items-center justify-between gap-4 bg-ground py-2">
+            {back}
+            {action}
+          </header>
+        ) : (
+          back
+        )}
+        {children}
+      </div>
+    </main>
+  );
+}
 
 /** Con `arrived`, quien la usa con la voz del celu se entera de que cambió la pantalla. */
 export const Title = ({ children, arrived }: { children: ReactNode; arrived?: boolean }) => (

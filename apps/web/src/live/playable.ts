@@ -1,10 +1,11 @@
-import type { Arrangement } from "../song/arrangement";
+import type { Arrangements } from "../song/arrangements";
 import type { Song } from "../song/demo";
 import type { Manner } from "../song/manner";
+import type { ChangeOrders } from "../song/orders";
 import type { LoadDeck } from "./opened";
 
-/** Guarda cómo quedó armada, y dice si pudo. */
-export type SaveArrangement = (arrangement: Arrangement) => boolean | Promise<boolean>;
+/** Guarda un cambio en los órdenes, y dice si pudo. */
+export type SaveOrders = (change: ChangeOrders) => boolean | Promise<boolean>;
 
 /** Una canción, con todo lo que hace falta para tocarla. */
 export interface Playable {
@@ -13,9 +14,11 @@ export interface Playable {
   /** En qué tono y a qué tempo va, y cómo es la grabación. Un momento sin canción no los tiene. */
   manner?: Manner | undefined;
   recorded?: Pick<Song, "key" | "tempo"> | undefined;
-  /** Cómo la armaron la última vez. */
-  saved: Arrangement;
-  save: SaveArrangement;
+  /** Los órdenes que le armaron. */
+  saved: Arrangements;
+  /** En cuál va. Sin esto, como siempre. */
+  which?: string | undefined;
+  save: SaveOrders;
   load: LoadDeck;
   /** Cómo se arregla una pista que no se pudo leer. */
   remedy: string;

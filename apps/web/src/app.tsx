@@ -4,7 +4,8 @@ import { AdjustScreen } from "./adjust/adjust-screen";
 import { CheckScreen } from "./check/check-screen";
 import { Home } from "./home/home";
 import { DemoLive } from "./live/demo-live";
-import { OwnLive, OwnParts } from "./live/own-live";
+import { OwnLive } from "./live/own-live";
+import { PartsScreen } from "./live/parts-screen";
 import { SetlistLive } from "./live/setlist-live";
 import { LoadScreen } from "./load/load-screen";
 import { SetlistScreen } from "./setlist/setlist-screen";
@@ -23,7 +24,7 @@ const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   cargar: LoadScreen,
   tocar: OwnLive,
   ajustar: AdjustScreen,
-  partes: OwnParts,
+  partes: PartsScreen,
   repertorio: SetlistScreen,
   repertorios: SetlistsScreen,
   vivo: SetlistLive,

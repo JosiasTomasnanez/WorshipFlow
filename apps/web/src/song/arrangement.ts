@@ -1,7 +1,6 @@
 import type { Beat, Cut, Entry } from "../audio/protocol";
-import { recall, remember } from "../ui/memory";
 import type { Line, Section, SectionKind, Song } from "./demo";
-import { type Endless, endlessPart, isEndless } from "./endless";
+import { type Endless, endlessPart } from "./endless";
 
 /** Una parte de lo grabado. Llega hasta donde empieza la siguiente. */
 export interface Part {
@@ -231,55 +230,4 @@ export function turn(sections: readonly Section[], index: number): [at: number, 
   while (sections[first - 1]?.name === name) first--;
   while (sections[last + 1]?.name === name) last++;
   return last > first ? [index - first + 1, last - first + 1] : null;
-}
-
-const KEY = "arreglo";
-const DRAFT = "borrador";
-
-/** Se guarda por canción. Lo que no se entienda, o no sea de esta canción, es como no tener nada. */
-function read(key: string, song: Song): Arrangement | null {
-  const saved = recall(`${key} ${song.id}`) as Partial<Arrangement> | null;
-  return saved && valid(song, saved) ? { parts: saved.parts, order: saved.order } : null;
-}
-
-export const savedArrangement = (song: Song): Arrangement => read(KEY, song) ?? recorded(song);
-
-/** Dice si se pudo guardar. */
-export function saveArrangement(song: Song, { parts, order }: Arrangement): boolean {
-  const own = { parts, order };
-  return remember(`${KEY} ${song.id}`, sameArrangement(own, recorded(song)) ? null : own);
-}
-
-/** Lo que se estaba armando si la app se cerró en el medio: un celu la cierra sin preguntar. */
-export const unfinished = (song: Song): Arrangement | null => read(DRAFT, song);
-
-export function keepUnfinished(song: Song, draft: Arrangement | null) {
-  remember(`${DRAFT} ${song.id}`, draft && { parts: draft.parts, order: draft.order });
-}
-
-/** Lo que quedó a medio armar de una canción que ya no está. */
-export const forgetUnfinished = (id: string) => remember(`${DRAFT} ${id}`, null);
-
-function valid(song: Song, saved: Partial<Arrangement>): saved is Arrangement {
-  const { parts, order } = saved;
-  const some = (list: unknown): list is readonly unknown[] =>
-    Array.isArray(list) && list.length > 0 && list.length <= LONGEST;
-  if (!some(parts) || !some(order)) return false;
-  const total = song.sections.reduce((sum, section) => sum + section.bars, 0);
-  const whole = (value: unknown, below: number) =>
-    Number.isInteger(value) && (value as number) >= 0 && (value as number) < below;
-  return (
-    parts[0]?.bar === 0 &&
-    parts.every(
-      (part, at) =>
-        whole(part?.bar, total) &&
-        part.bar > (parts[at - 1]?.bar ?? -1) &&
-        typeof part.name === "string" &&
-        part.name.length > 0 &&
-        part.name.length <= LONGEST_NAME &&
-        typeof part.kind === "string" &&
-        whole(part.early, song.beatsPerBar + 1),
-    ) &&
-    order.every((item) => isEndless(item) || whole(item, parts.length))
-  );
 }

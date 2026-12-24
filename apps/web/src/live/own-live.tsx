@@ -9,24 +9,13 @@ import { LiveScreen } from "./live-screen";
 import { ownSong } from "./own-song";
 
 /** Una canción cargada por ustedes, lista para tocar. */
-export const OwnLive = ({ id }: { id: string }) => <Own id={id} />;
-
-/** La misma, pero para armar en qué partes se corta y en qué orden va. */
-export const OwnParts = ({ id }: { id: string }) => <Own id={id} arrangeOnly />;
-
-interface OwnProps {
-  id: string;
-  arrangeOnly?: boolean;
-}
-
-function Own({ id, arrangeOnly = false }: OwnProps) {
+export function OwnLive({ id }: { id: string }) {
   const recording = useSong(id);
   if (recording === undefined) return null;
-  if (recording === null) return <NoSong />;
-  return <Ready recording={recording} arrangeOnly={arrangeOnly} />;
+  return recording ? <Ready recording={recording} /> : <NoSong />;
 }
 
-function Ready({ recording, arrangeOnly }: { recording: Recording; arrangeOnly: boolean }) {
+function Ready({ recording }: { recording: Recording }) {
   useHeldWorkshop();
   const [manner, setManner] = useState(recording.manner ?? AS_RECORDED);
   const playable = useMemo(() => ownSong(recording, manner), [recording, manner]);
@@ -36,5 +25,5 @@ function Ready({ recording, arrangeOnly }: { recording: Recording; arrangeOnly: 
     // Aunque no se pueda guardar, ahora se toca igual.
     library.change(recording.id, (now) => ({ ...now, manner: kept })).catch(() => {});
   };
-  return <LiveScreen {...playable} home arrangeOnly={arrangeOnly} onManner={choose} />;
+  return <LiveScreen {...playable} home onManner={choose} />;
 }

@@ -16,6 +16,8 @@ export interface Row {
   song: Song | null;
   /** Qué suena, si es un momento sin canción. */
   moment?: Moment;
+  /** En qué orden va, si no es el de siempre. */
+  order?: string | undefined;
 }
 
 export interface Lineup {
@@ -67,10 +69,13 @@ export function arrival({ pass, hurrying, failed }: Pick<Coming, "pass" | "hurry
   return pass === "wait" ? "Después" : HOOKED[pass];
 }
 
-/** El tono, el tempo y lo que dura; o qué suena, si es un momento. */
-export function facts({ song, moment }: Pick<Row, "song" | "moment">, notation: Notation): string {
+type Told = Pick<Row, "song" | "moment" | "order">;
+
+/** El tono, el tempo, lo que dura y en qué orden va; o qué suena, si es un momento. */
+export function facts({ song, moment, order }: Told, notation: Notation): string {
   if (moment) return momentText(moment, notation);
   if (!song) return "No está en este equipo";
   const tempo = Math.round(song.tempo).toLocaleString("es");
-  return [spell(song.key, notation), tempo, minutes(lasting(song))].filter(Boolean).join(" · ");
+  const lasts = minutes(lasting(song));
+  return [spell(song.key, notation), tempo, lasts, order].filter(Boolean).join(" · ");
 }

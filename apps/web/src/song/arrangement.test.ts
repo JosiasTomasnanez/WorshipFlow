@@ -1,19 +1,13 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
-  type Arrangement,
   arrange,
   arranged,
-  keepUnfinished,
   kindOf,
-  LONGEST,
   measures,
   type Part,
   recorded,
   recut,
-  saveArrangement,
-  savedArrangement,
   turn,
-  unfinished,
 } from "./arrangement";
 import { demoSong, lasting, type Section, type Song } from "./demo";
 
@@ -263,89 +257,5 @@ describe("la misma parte varias veces seguidas", () => {
       null,
       null,
     ]);
-  });
-});
-
-describe("lo guardado", () => {
-  const store = new Map<string, string>();
-  const key = `arreglo ${song.title}`;
-  beforeEach(() => {
-    store.clear();
-    vi.stubGlobal("localStorage", {
-      getItem: (name: string) => store.get(name) ?? null,
-      setItem: (name: string, value: string) => store.set(name, value),
-      removeItem: (name: string) => store.delete(name),
-    });
-  });
-
-  it("vuelve igual, y es de cada canción", () => {
-    const renamed = changed(VERSE, { name: "Estrofa", early: 1 });
-    const own: Arrangement = { parts: renamed, order: [1, "pad", 2, 2, "click", "both"] };
-    expect(saveArrangement(song, own)).toBe(true);
-    expect(savedArrangement(song)).toEqual(own);
-    const other = { ...song, id: "Otra" };
-    expect(savedArrangement(other)).toEqual(recorded(other));
-    saveArrangement(song, recorded(song));
-    expect(store.has(key)).toBe(false);
-  });
-
-  it("avisa si el equipo no pudo guardarlo", () => {
-    vi.stubGlobal("localStorage", {
-      getItem: () => null,
-      setItem: () => {
-        throw new DOMException("lleno", "QuotaExceededError");
-      },
-      removeItem: () => {},
-    });
-    expect(saveArrangement(song, { parts, order: [2, 1] })).toBe(false);
-  });
-
-  it("lo que quedó a medias vuelve, sin pisar lo guardado", () => {
-    const [done, half] = [
-      { parts, order: [0, 1, 2] },
-      { parts, order: [2, 1] },
-    ];
-    expect(unfinished(song)).toBeNull();
-    saveArrangement(song, done);
-    // El borrador trae además qué estaba elegido: eso no se guarda.
-    keepUnfinished(song, { ...half, chosen: 1, bar: 20 } as Arrangement);
-    expect(unfinished(song)).toEqual(half);
-    expect(savedArrangement(song)).toEqual(done);
-    expect(unfinished({ ...song, id: "Otra" })).toBeNull();
-    keepUnfinished(song, null);
-    expect(unfinished(song)).toBeNull();
-  });
-
-  it("si no sirve, es como se grabó", () => {
-    const good: Arrangement = { parts, order: [0, 1] };
-    const broken: unknown[] = [
-      7,
-      [],
-      {},
-      { ...good, order: [] },
-      { ...good, order: [0, 99] },
-      { ...good, order: [1.5] },
-      { ...good, order: ["1"] },
-      { ...good, order: [0, "bongó"] },
-      { ...good, order: Array(LONGEST + 1).fill(1) },
-      { ...good, parts: [] },
-      { ...good, parts: parts.slice(1) },
-      { ...good, parts: [null, null] },
-      { ...good, parts: [...parts].reverse() },
-      { ...good, parts: changed(3, { bar: 50 }) },
-      { ...good, parts: changed(3, { bar: 2 }) },
-      { ...good, parts: changed(3, { name: "" }) },
-      { ...good, parts: changed(3, { name: "x".repeat(99) }) },
-      { ...good, parts: changed(3, { early: 9 }) },
-      { ...good, parts: changed(3, { early: -1 }) },
-    ];
-    for (const saved of broken) {
-      store.set(key, JSON.stringify(saved));
-      expect(savedArrangement(song), JSON.stringify(saved)).toEqual(recorded(song));
-    }
-    store.set(key, "no es json");
-    expect(savedArrangement(song)).toEqual(recorded(song));
-    store.set(key, JSON.stringify(good));
-    expect(savedArrangement(song)).toEqual(good);
   });
 });

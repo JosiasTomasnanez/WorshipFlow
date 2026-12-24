@@ -20,7 +20,8 @@ const loadNothing: LoadDeck = (context, { timeline }) =>
 
 function momentAlone(entry: Between, sampleRate: number): Playable {
   const song = momentSong(entry, sampleRate);
-  return { song, saved: recorded(song), save: () => true, load: loadNothing, remedy: "" };
+  const saved = { ...recorded(song), others: [] };
+  return { song, saved, save: () => true, load: loadNothing, remedy: "" };
 }
 
 /** En qué tono y a qué tempo va una canción cuando nadie pide otra cosa. */
