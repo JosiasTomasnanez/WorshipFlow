@@ -14,11 +14,11 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | Loop en Vivo: repite la parte una vez | Ya está: **Una vez más** |
 | Loop Infinito | Ya está: **Repetir** |
 | Reordenar en Vivo: tocar otra parte para ir ahí | Ya está. Avisa cuántos compases faltan, y con **Saltar ya** no espera a que termine |
-| Fade: se va la banda y queda el click | Ya está: **Bajar la banda** |
+| Fade: se va la banda y queda el click | Ya está: **Bajar la banda**. Con **Espontáneo**, de un toque también se repite la parte y entra el pad, y la banda vuelve sola con la que sigue |
 | Pads en 12 tonos, con volumen propio | Ya está, en la vista **Pads** |
 | Pausar, volver al principio, tiempo transcurrido | Ya está |
 | La onda de sonido con las partes marcadas | Ya está, con un color por parte |
-| Entrar con cuenta previa | Ya está, siempre de un compás. Etapa 1: elegir cuántos, o ninguno |
+| Entrar con cuenta previa | Ya está. En cada canción se elige: un compás, dos o ninguno |
 | Pre-roll: entrar un poco antes para no comerse el comienzo | Ya está: **Entra antes** |
 | Los mismos atajos de teclado | Ya están los de tocar y ver |
 | Letra y acordes | Ya está, en la misma pantalla. En Playback va en otra app |
@@ -36,7 +36,7 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | Recortar el principio o el final, y apagar solo al terminar | Hoy busca sola dónde empieza y dónde termina la música. Etapa 1: elegirlo a mano |
 | Cambiar el tono y el tempo | Etapa 2, por repertorio |
 | Tap tempo | Ya está, al revisar la canción |
-| Sonido del click, subdivisiones y acentos | Etapa 1 |
+| Sonido del click, subdivisiones y acentos | Ya está. El volumen también se cambia tocando, sin salir de la letra |
 | Partes de click o pad sin final, hasta que se las suelte | Etapa 1 |
 | Cómo se comporta el pad en cada canción | Etapa 1 |
 | Voz guía que anuncia lo que viene, también si cambia el orden | Etapa 3 |
@@ -46,7 +46,7 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | En Playback | Acá |
 | --- | --- |
 | Volumen, silencio y solo por pista, y volumen general | Ya está, en la vista **Mezcla**, por grupos o por pista |
-| AutoPan: click de un lado y banda del otro | Ya está: **Auto Pan**. Además, cada canal elige su lado |
+| AutoPan: click de un lado y banda del otro | Ya está: **Click aparte**. Además, cada canal elige su lado, y el volumen general baja solo la banda |
 | Mezcla guardada por canción | Ya está. De qué lado sale cada cosa, el click y el pad valen para todas |
 | Pista de referencia, que no sale por los parlantes | Etapa 1 |
 | Hasta 16 salidas separadas | Etapa 5: con la versión instalable |

@@ -30,15 +30,15 @@ const broken = (page: Page) =>
       .map((one) => one.textContent);
   });
 
-/** Nombres de partes o de pistas que no se leen enteros. */
+/** Nombres de partes, de pistas o de botones que no se leen enteros. */
 const cut = (page: Page) =>
-  page
-    .locator("main [lang=es]")
-    .evaluateAll((names) =>
-      names
-        .filter((n) => n.scrollWidth > n.clientWidth || n.scrollHeight >= n.clientHeight * 1.3)
-        .map((name) => name.textContent),
-    );
+  page.locator("main [lang=es], main [data-name]").evaluateAll((names) =>
+    names
+      // Un botón que en esta pantalla va en otro lado no ocupa nada.
+      .filter((n) => n.clientWidth > 0)
+      .filter((n) => n.scrollWidth > n.clientWidth || n.scrollHeight >= n.clientHeight * 1.3)
+      .map((name) => name.textContent),
+  );
 
 /** Los hilos que leen las pistas. Un Chrome viejo pone en la misma lista al que las hace sonar. */
 const readers = async (page: Page) => {
@@ -275,6 +275,64 @@ test("manda el click a la izquierda y la banda a la derecha", async ({ page }) =
   await expect.poll(async () => (await heard(page)).right).toBeLessThan(0.0001);
 });
 
+test("un momento espontáneo: se va la banda, y vuelve con la parte que sigue", async ({ page }) => {
+  await listen(page);
+  await page.goto("/#pianista");
+  await load(page);
+  // Así la derecha es la banda sola.
+  await button(page, "Mezcla").click();
+  await button(page, "Click a la izquierda, banda a la derecha").click();
+  await button(page, "Silenciar Pad").click();
+  await button(page, "Pads").click();
+  await button(page, "Empezar").click();
+  await expect(page.getByText("Compás 1 de 4")).toBeVisible({ timeout: 10_000 });
+
+  await button(page, /^Espontáneo/).click();
+  await expect(button(page, "Repitiendo")).toBeVisible();
+  await expect(button(page, "Pad en D")).toHaveAttribute("aria-pressed", "true");
+  const band = async () => (await heard(page)).right;
+  await expect.poll(band, { timeout: 10_000 }).toBeLessThan(0.0001);
+  expect((await heard(page)).left).toBeGreaterThan(0.05);
+
+  await button(page, /^Volver con la banda/).click();
+  await expect(button(page, "Repetir")).toBeVisible();
+  // No vuelve en el medio: entra justo con lo que sigue, y ahí se va el pad.
+  await expect(page.getByText("Compás 4 de 4")).toBeVisible({ timeout: 15_000 });
+  expect(await band()).toBeLessThan(0.0001);
+  await expect(playing(page)).toContainText("Verso 1", { timeout: 6000 });
+  await expect.poll(band).toBeGreaterThan(0.05);
+  await expect(button(page, /^Espontáneo/)).toBeVisible();
+  await expect(button(page, "Pad en D")).toHaveAttribute("aria-pressed", "false");
+});
+
+test("el click a gusto: cómo suena, cuánto cuenta y su volumen", async ({ page }) => {
+  await listen(page);
+  await page.goto("/#pianista");
+  await load(page);
+  await button(page, "En la cruz").click();
+  // Con todo parado, se lo oye al elegirlo.
+  expect((await heard(page)).left).toBe(0);
+  await button(page, "Madera").click();
+  await expect.poll(async () => (await heard(page)).left).toBeGreaterThan(0.05);
+  await button(page, "2 compases").click();
+  await button(page, "Cerrar").click();
+
+  // Al volver otro día sigue igual.
+  await page.reload();
+  await load(page);
+  await button(page, "Empezar").click();
+  await expect(page.getByText(/^Entra en [5-8]$/)).toBeVisible();
+  // En un celu se abre tocando las luces, y se cierra solo.
+  await button(page, "Volumen del click").click();
+  await button(page, "Click más bajo").click();
+  await button(page, "Click más bajo").click();
+  await expect(page.getByRole("group", { name: "Volumen del click" })).toContainText("65");
+  await expect(button(page, "Click más bajo")).toBeHidden({ timeout: 6000 });
+  await button(page, "Mezcla").click();
+  const click = page.getByRole("slider", { name: "Click", exact: true });
+  await expect(click).toHaveAttribute("aria-valuenow", "65");
+});
+
 test("se arma otro orden, queda guardado y va pasando solo", async ({ page }) => {
   await listen(page);
   await page.goto("/#pianista");
@@ -481,7 +539,7 @@ test("todo lo que se usa tocando entra en la pantalla, sin deslizar", async ({ p
   await expect(page.getByText("Compás 1 de 4")).toBeVisible({ timeout: 10_000 });
   for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height });
-    for (const view of ["Mezcla", "Pistas", "Pads", "Letra"]) {
+    for (const view of ["Mezcla", "De a uno", "Pads", "Letra"]) {
       await button(page, view).click();
       await fits(views, map);
       expect(await bare(map)).toBe(0);

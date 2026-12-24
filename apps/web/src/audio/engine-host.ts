@@ -89,6 +89,8 @@ export class EngineHost {
   readonly #audio: Float32Array;
   /** Lo último que se pidió de cada perilla, para reponerlo si hay que levantar otro motor. */
   readonly #mixer = new Map<string, Command>();
+  /** Se pidió que la banda vuelva con la parte que sigue. */
+  #returning = false;
   #engine!: EngineExports;
   #floats!: Float32Array;
   #ints!: Int32Array;
@@ -114,6 +116,8 @@ export class EngineHost {
   run(command: Command) {
     if ("stem" in command) this.#mixer.set(`${command.type} ${command.stem}`, command);
     if (SETTINGS.has(command.type)) this.#mixer.set(command.type, command);
+    if (command.type === "band") this.#returning = false;
+    if (command.type === "returnBand") this.#returning = true;
     if (this.dead) return;
     try {
       this.#apply(command);
@@ -171,9 +175,12 @@ export class EngineHost {
       for (const command of this.#mixer.values()) this.#apply(command);
       if (!before) return;
       if (before.lowered) this.#engine.lower_band(1, 0);
-      this.#engine.jump(before.position, WHEN.now);
-      if (before.looping !== null) this.#engine.set_loop(before.looping);
-      if (before.phase !== "stopped") this.#engine.play();
+      const { phase, position, looping } = before;
+      if (phase === "stopped") this.#engine.jump(position, WHEN.now);
+      if (looping !== null) this.#engine.set_loop(looping);
+      // Como después de una pausa: sigue en la misma parte, no es que entra en una nueva.
+      if (phase !== "stopped") this.#engine.enter(position, 0, 1);
+      if (this.#returning) this.#engine.return_band();
     } catch {
       this.#crashes = MAX_CRASHES;
     }

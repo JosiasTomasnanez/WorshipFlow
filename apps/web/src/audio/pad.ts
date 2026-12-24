@@ -37,6 +37,7 @@ export class Pad {
   readonly #space: ConvolverNode;
   readonly #meter: AnalyserNode;
   readonly #samples: Float32Array<ArrayBuffer>;
+  #measured = { time: -1, peak: 0 };
   #sounding: { note: number; envelope: GainNode; oscillators: OscillatorNode[] } | null = null;
 
   constructor(context: AudioContext) {
@@ -67,8 +68,14 @@ export class Pad {
 
   /** Lo más fuerte que sonó en este instante, para el medidor. */
   level(): number {
-    this.#meter.getFloatTimeDomainData(this.#samples);
-    return this.#samples.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
+    // La pantalla lo pregunta varias veces por cuadro.
+    const time = this.#context.currentTime;
+    if (time !== this.#measured.time) {
+      this.#meter.getFloatTimeDomainData(this.#samples);
+      const peak = this.#samples.reduce((most, sample) => Math.max(most, Math.abs(sample)), 0);
+      this.#measured = { time, peak };
+    }
+    return this.#measured.peak;
   }
 
   setLevel(gain: number, route: Route = STEREO) {

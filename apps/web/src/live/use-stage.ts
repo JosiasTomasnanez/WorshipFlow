@@ -4,6 +4,7 @@ import type { Deck } from "../audio/deck";
 import { explain } from "../audio/explain";
 import { Pad } from "../audio/pad";
 import type { Song } from "../song/demo";
+import { type Click, PLAIN, saveClick, savedClick } from "./click";
 import { type Mix, savedMix, saveMix } from "./mix";
 import { Stage } from "./stage";
 
@@ -36,10 +37,11 @@ export function useStage(song: Song, load: LoadDeck, fixed?: Mix) {
   const [stage, setStage] = useState<Stage | null>(null);
   const [own, setMix] = useState<Mix>(() => fixed ?? savedMix(song));
   const mix = fixed ?? own;
+  const [click, setClick] = useState<Click>(() => (fixed ? PLAIN : savedClick(song)));
   const [loading, setLoading] = useState<Loading | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const chosen = useRef(mix);
-  chosen.current = mix;
+  const chosen = useRef({ mix, click });
+  chosen.current = { mix, click };
 
   /** Tiene que responder a un toque: si no, el navegador no lo deja sonar. */
   const open = () => {
@@ -68,7 +70,7 @@ export function useStage(song: Song, load: LoadDeck, fixed?: Mix) {
           setProblem(explain(error));
           setSound(null);
         };
-        setStage(new Stage(song, next, pad, chosen.current));
+        setStage(new Stage(song, next, pad, chosen.current.mix, chosen.current.click));
       } catch (error) {
         if (signal.aborted) return;
         setProblem(explain(error));
@@ -108,11 +110,20 @@ export function useStage(song: Song, load: LoadDeck, fixed?: Mix) {
     [stage, song],
   );
 
+  const clicker = useCallback(
+    (next: Click) => {
+      stage?.setClick(next);
+      setClick(next);
+      saveClick(song, next);
+    },
+    [stage, song],
+  );
+
   useEffect(() => {
     if (fixed) stage?.setMix(fixed);
   }, [stage, fixed]);
 
   // Al cambiar de canción, la anterior todavía está un instante.
   const ready = stage?.song === song ? stage : null;
-  return { stage: ready, mix, setMix: mixer, loading, problem, open };
+  return { stage: ready, mix, setMix: mixer, click, setClick: clicker, loading, problem, open };
 }

@@ -315,12 +315,12 @@ describe("la canción armada en otro orden", () => {
     const beats = [0, 1000.5, 2000.6].map((frame, n) => ({ frame, downbeat: n < 2 }));
     const sections = [
       { start: 1000.5, early: 99.7 },
-      { start: 2000.6, early: 0, again: 2500.2, hold: true, quiet: true },
+      { start: 2000.6, early: 0, again: 2500.2, until: 2900.8, hold: true, quiet: true },
     ];
     expect([...encodeMarks({ ...song.timeline, beats, sections })]).toEqual([
       ...[1, 1001 * 2 + 1, 2001 * 2],
-      ...[1001, 100, 1001, 0],
-      ...[2001, 0, 2500, 3],
+      ...[1001, 100, 1001, 2 ** 31 - 1, 0],
+      ...[2001, 0, 2500, 2901, 3],
     ]);
   });
 });
@@ -716,6 +716,19 @@ describe("cuando algo falla", () => {
     expect(rig.blocks(300)).toEqual([0, 0]);
     rig.run({ type: "band", lowered: false, fade: 0 });
     expect(Math.max(...rig.blocks(300))).toBeGreaterThan(0.05);
+  });
+
+  it("si tenía que volver con la parte que sigue, vuelve ahí y no antes", () => {
+    const rig = new Rig(demo);
+    rig.run({ type: "stem", stem: click as number, gain: 0, route: STEREO });
+    rig.run({ type: "jump", target: CHORUS - 16 * BEAT, when: "now" }, { type: "play" });
+    rig.run({ type: "band", lowered: true, fade: 0 }, { type: "returnBand" });
+    rig.blocks(100);
+    crash(rig);
+    rig.blocks(100);
+    expect(rig.status()).toMatchObject({ phase: "playing", lowered: true });
+    while (rig.status().position < CHORUS + 4 * BEAT) rig.blocks(20);
+    expect(rig.status().lowered).toBe(false);
   });
 
   it("una pista que se corta no calla a las demás", () => {

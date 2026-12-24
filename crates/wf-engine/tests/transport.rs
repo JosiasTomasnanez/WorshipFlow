@@ -1045,6 +1045,42 @@ fn a_held_part_goes_on_until_released() {
 }
 
 #[test]
+fn a_held_part_keeps_what_comes_early_for_the_way_out() {
+    let mut song = song(1, 16);
+    (song.sections[1].hold, song.sections[1].until) = (true, 2 * SECTION - BAR);
+    song.sections[2].early = 2 * BEAT;
+    let mut rig = silent_click(Rig::new(song, frame_number));
+    rig.play();
+    for _ in 0..2 {
+        rig.until_position(2 * SECTION - 2 * BAR);
+        rig.until(|engine| engine.status().position < SECTION + BAR);
+    }
+    rig.engine.jump(2 * SECTION, When::Bar);
+    rig.until_position(2 * SECTION + BAR);
+    let heard = stretches(&rig.heard());
+    let end = 2 * SECTION - BAR - FADE - 1;
+    assert_eq!(heard[..2], [(0, end), (SECTION, end)]);
+    assert_eq!((heard.len(), heard[2].0, heard[3].0), (4, SECTION, 2 * SECTION - 2 * BEAT));
+    // Se fue en un compás, y no al terminar la vuelta.
+    assert_eq!((heard[2].1 + 1 + FADE + 2 * BEAT - SECTION) % BAR, 0);
+    assert_eq!(rig.engine.status().dropouts, 0);
+}
+
+#[test]
+fn a_held_part_entered_after_its_turn_goes_back_at_the_next_bar() {
+    let mut song = song(1, 16);
+    (song.sections[1].hold, song.sections[1].until) = (true, 2 * SECTION - 2 * BAR);
+    let mut rig = silent_click(Rig::new(song, frame_number));
+    rig.engine.jump(2 * SECTION - BAR - BEAT, When::Now);
+    rig.play();
+    rig.until(|engine| engine.status().position < SECTION + BAR);
+    rig.until_position(SECTION + BEAT);
+    let heard = stretches(&rig.heard());
+    assert_eq!(heard[0], (2 * SECTION - BAR - BEAT, 2 * SECTION - BAR - FADE - 1));
+    assert_eq!(heard[1].0, SECTION);
+}
+
+#[test]
 fn coming_back_to_a_held_part_holds_it_again() {
     let mut rig = held();
     rig.engine.jump(SECTION, When::Now);
@@ -1114,6 +1150,69 @@ fn the_band_comes_back_right_with_the_next_part() {
         assert_eq!(heard[back + 20], to + 20, "{jump:?}");
         assert!(heard[(BAR / 2) as usize..back - 2 * FADE as usize].iter().all(|at| *at == -1));
     }
+}
+
+#[test]
+fn the_band_still_waits_for_the_next_part_after_a_pause() {
+    let mut rig = band_and_guide();
+    rig.play();
+    rig.engine.set_loop(Some(0));
+    rig.engine.lower_band(true, 0);
+    rig.engine.return_band();
+    rig.until_position(BAR + 1000);
+    rig.engine.stop(0, Rest::Here);
+    rig.until(|engine| engine.status().phase == Phase::Stopped);
+    rig.engine.enter(BAR, 4, true);
+    rig.until_position(3 * BAR);
+    // Dar otra vuelta tampoco la trae.
+    rig.until(|engine| engine.status().position < BAR);
+    rig.blocks(40);
+    assert!(rig.engine.status().lowered);
+    rig.engine.set_loop(None);
+    rig.until_position(SECTION + BAR);
+    assert!(!rig.engine.status().lowered);
+}
+
+#[test]
+fn the_band_can_be_away_from_the_count_on() {
+    let mut rig = band_and_guide();
+    rig.engine.enter(SECTION, 4, false);
+    rig.until(|engine| engine.status().phase == Phase::CountIn);
+    rig.engine.lower_band(true, 0);
+    rig.engine.return_band();
+    rig.until_position(SECTION + BAR);
+    assert!(rig.engine.status().lowered, "es la parte por la que se entró");
+    rig.until_position(2 * SECTION + BAR);
+    assert!(!rig.engine.status().lowered);
+
+    // Si en la cuenta se elige otra parte, vuelve ahí mismo.
+    let mut rig = band_and_guide();
+    rig.engine.enter(SECTION, 4, false);
+    rig.until(|engine| engine.status().phase == Phase::CountIn);
+    rig.engine.lower_band(true, 0);
+    rig.engine.return_band();
+    rig.engine.jump(2 * SECTION, When::Now);
+    rig.until_position(2 * SECTION + BEAT);
+    assert!(!rig.engine.status().lowered);
+}
+
+#[test]
+fn the_band_comes_back_when_the_last_part_starts_again() {
+    let mut rig = band_and_guide();
+    rig.engine.jump(3 * SECTION, When::Now);
+    rig.play();
+    rig.engine.set_loop(Some(3));
+    rig.engine.lower_band(true, 0);
+    rig.engine.return_band();
+    rig.until_position(3 * SECTION + BAR);
+    rig.engine.jump(3 * SECTION, When::SectionEnd);
+    rig.until_position(4 * SECTION - BAR);
+    assert!(rig.engine.status().lowered);
+    rig.until(|engine| engine.status().position < 3 * SECTION + BAR);
+    rig.blocks(2);
+    let status = rig.engine.status();
+    assert!(!status.lowered);
+    assert_eq!(status.looping, None);
 }
 
 #[test]

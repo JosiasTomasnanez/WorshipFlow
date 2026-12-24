@@ -1,12 +1,13 @@
 import { useEffect } from "react";
-import { type Notation, type Syllable, spell, words } from "../song/chords";
-import type { Section } from "../song/demo";
+import { type Notation, plain, type Syllable, spell, words } from "../song/chords";
+import type { Section, Song } from "../song/demo";
 import { glide } from "../ui/motion";
+import { bars } from "../ui/time";
 import { type FitOptions, useFit } from "../ui/use-fit";
 import { useProgress } from "../ui/use-progress";
 import { Wave } from "../ui/wave";
 import { foreseeLyrics } from "./foresee";
-import { progress } from "./look";
+import { progress, type View } from "./look";
 
 interface ChartProps {
   section: Section;
@@ -41,6 +42,36 @@ function useFollow(content: string, step: number, options: FitOptions) {
     element.scrollTo({ top, behavior: glide() });
   }, [box, step, content]);
   return box;
+}
+
+/**
+ * Qué viene y con qué empieza, en un renglón. Es para un celu parado: en una pantalla más grande lo que
+ * sigue va entero al lado, y en una más baja le sacaría lugar a la letra.
+ */
+export function Peek({ song, view }: { song: Song; view: View }) {
+  const { next, queued, section, repeating } = view;
+  const coming = next === null ? undefined : song.sections[next];
+  const when = queued?.section === section ? "Otra vez" : repeating ? "Después" : "Sigue";
+  const first = coming && (coming.lines[0] ? plain(coming.lines[0].text) : bars(coming.bars));
+  return (
+    <p
+      data-tone={coming?.kind ?? "ending"}
+      className="flex h-9 shrink-0 items-center gap-[0.4em] border-t border-line px-4 text-[0.9375rem] leading-none whitespace-nowrap low:hidden tall:hidden desk:hidden"
+    >
+      <span className="sr-only">
+        {coming ? `${when} ${coming.name}: ${first}` : "Después termina"}
+      </span>
+      <span aria-hidden className="shrink-0 text-soft">
+        {coming ? when : "Después"}
+      </span>
+      <span aria-hidden className="shrink-0 font-semibold text-bright">
+        {coming ? coming.name : "termina"}
+      </span>
+      <span aria-hidden className="truncate pb-px text-ink/75">
+        {first}
+      </span>
+    </p>
+  );
 }
 
 interface LyricsProps {

@@ -107,7 +107,7 @@ export function Fader({ label, value, max, home, onChange }: FaderProps) {
         style={{ bottom: `calc(${KNOB / 2}px + ${TRAVEL} * ${1 / max})` }}
       />
       <span
-        className="absolute left-1/2 grid w-10 max-w-full -translate-x-1/2 place-items-center rounded-lg bg-linear-to-b from-[#e9ecf0] to-[#aab2bc] shadow-[0_3px_8px_rgb(0_0_0/0.6),inset_0_1px_0_white]"
+        className="absolute left-1/2 grid w-9 max-w-[calc(100%-1rem)] -translate-x-1/2 place-items-center rounded-lg beside:max-w-[calc(100%-0.75rem)] bg-linear-to-b from-[#e9ecf0] to-[#aab2bc] shadow-[0_3px_8px_rgb(0_0_0/0.6),inset_0_1px_0_white]"
         style={{ height: KNOB, bottom: `calc(${TRAVEL} * ${share})` }}
       >
         <span className="h-0.5 w-3/5 rounded-full bg-dark/75" />

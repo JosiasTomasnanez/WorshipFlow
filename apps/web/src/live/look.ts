@@ -13,6 +13,8 @@ export interface View {
   ending: boolean;
   /** La banda está baja y sigue el click. */
   lowered: boolean;
+  /** Un momento espontáneo: `in` mientras la parte da vueltas, `out` cuando ya se está por salir. */
+  free: "in" | "out" | null;
   section: number;
   /** Compás dentro de la sección y golpe dentro del compás, contando desde 0. */
   bar: number;
@@ -46,8 +48,12 @@ export interface Intent {
   pausing: boolean;
   /** Se pidió «Solo pad» con la música andando. */
   rescued: boolean;
+  /** Se pidió «Espontáneo», y la banda todavía no volvió. */
+  free: boolean;
   asleep: boolean;
   unreadable: readonly number[];
+  /** Golpes de la cuenta con la que se está entrando. Con 0, los de un compás. */
+  counted: number;
 }
 
 export const QUIET: Intent = {
@@ -55,8 +61,10 @@ export const QUIET: Intent = {
   soon: false,
   pausing: false,
   rescued: false,
+  free: false,
   asleep: false,
   unreadable: [],
+  counted: 0,
 };
 
 export function sectionAt(song: Song, position: number): number {
@@ -88,8 +96,9 @@ export function look(song: Song, status: Status, heard: number, intent: Intent):
   // Antes de llegar se cuenta para atrás desde la entrada: es un compás que no está en la canción.
   const before = song.beatsPerBar - 1 - ((toEntry - 1) % song.beatsPerBar);
   const inBar = heard + MARGIN < at ? before : beatAt(song, heard);
+  const counted = intent.counted || song.beatsPerBar;
   // Lo que tarda en oírse el primer golpe de la cuenta no es un golpe más, y todavía no hay ninguno.
-  const unheard = counting && toEntry > song.beatsPerBar;
+  const unheard = counting && toEntry > counted;
 
   // Durante la cuenta lo pendiente es la entrada misma: el salto pedido espera aparte.
   const pending = moving && !status.pending?.looped ? status.pending : null;
@@ -108,18 +117,20 @@ export function look(song: Song, status: Status, heard: number, intent: Intent):
         };
   const following = index + 1 < song.sections.length ? index + 1 : null;
   const resting = inside > 1 && at < section.end ? "paused" : "waiting";
+  // Con un salto pedido ya no se va a repetir. Si se cancela, sigue repitiendo.
+  const repeating = status.looping !== null && !queued;
 
   return {
     mode: padOnly ? "padOnly" : moving ? "playing" : counting ? "countIn" : resting,
     ending: status.ending && !intent.pausing,
     lowered: status.lowered,
+    free: intent.free ? (repeating ? "in" : "out") : null,
     section: index,
     bar,
     beat: stopped || unheard ? -1 : inBar,
     line,
-    countdown: counting ? Math.min(song.beatsPerBar, toEntry) : 0,
-    // Con un salto pedido ya no se va a repetir. Si se cancela, sigue repitiendo.
-    repeating: status.looping !== null && !queued,
+    countdown: counting ? Math.min(counted, toEntry) : 0,
+    repeating,
     following,
     next: queued ? queued.section : following,
     queued,

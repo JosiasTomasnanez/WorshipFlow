@@ -1,6 +1,8 @@
 import { tonic } from "../audio/pad";
 import { type Notation, spell } from "../song/chords";
+import type { Song } from "../song/demo";
 import { TouchButton } from "../ui/touch-button";
+import { Free } from "./controls";
 import type { View } from "./look";
 import type { Channel, Mix } from "./mix";
 import { ChannelStrip } from "./mixer";
@@ -10,7 +12,7 @@ import type { Stage } from "./stage";
 export const NOTES = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 
 interface PadsProps {
-  songKey: string;
+  song: Song;
   view: View;
   stage: Stage | null;
   notation: Notation;
@@ -19,12 +21,19 @@ interface PadsProps {
 }
 
 /** Un colchón en cualquier tono, para una oración o entre canciones. Sigue hasta que se lo apague. */
-export function Pads({ songKey, view, stage, notation, mix, onMix }: PadsProps) {
-  const home = tonic(songKey);
+export function Pads({ song, view, stage, notation, mix, onMix }: PadsProps) {
+  const home = tonic(song.key);
   const channel = mix.groups.find((group) => group.id === "pad") as Channel;
   return (
-    <div className="flex min-h-0 flex-1 gap-2 overflow-y-auto overscroll-contain p-2.5 scrollbar-none *:min-h-27 flat:p-2 tight:p-2 desk:gap-4 desk:p-4">
-      <div className="grid min-w-0 flex-1 auto-rows-fr grid-cols-3 gap-2 half:grid-cols-6 flat:grid-cols-6 flat:gap-1.5 tight:gap-1.5 desk:grid-cols-6 desk:gap-3">
+    <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_minmax(6.75rem,1fr)] gap-2 overflow-y-auto overscroll-contain p-2.5 scrollbar-none flat:gap-1.5 flat:p-2 tight:p-2 tall:grid-rows-[minmax(0,1fr)] desk:grid-rows-[minmax(0,1fr)] desk:gap-4 desk:p-4">
+      <Free
+        wide
+        song={song}
+        view={view}
+        stage={stage}
+        className="col-span-2 min-h-13 flat:col-span-1 flat:min-h-11 flat:text-[0.9375rem]! tight:min-h-11 tall:hidden desk:hidden"
+      />
+      <div className="grid min-h-0 min-w-0 auto-rows-fr grid-cols-3 gap-2 half:grid-cols-6 flat:grid-cols-6 flat:gap-1.5 tight:gap-1.5 desk:grid-cols-6 desk:gap-3">
         {NOTES.map((name, note) => {
           const on = view.pad === note;
           return (
@@ -49,7 +58,8 @@ export function Pads({ songKey, view, stage, notation, mix, onMix }: PadsProps) 
           );
         })}
       </div>
-      <div className="strip-box w-16 shrink-0 max-[400px]:w-18 desk:w-24">
+      {/* Acostado va de arriba abajo: con menos alto, sus botones quedarían muy finitos para el dedo. */}
+      <div className="strip-box w-16 max-[400px]:w-18 flat:col-start-2 flat:row-span-2 flat:row-start-1 desk:w-24">
         <ChannelStrip channel={channel} stage={stage} mix={mix} onChange={onMix} />
       </div>
     </div>

@@ -54,6 +54,15 @@ describe("dónde estamos", () => {
     });
   });
 
+  it("con dos compases de cuenta, cuenta los dos", () => {
+    const entry = start(CHORUS);
+    const views = Array.from({ length: 8 }, (_, n) =>
+      at(entry - 2 * BAR + n * BEAT + 5, { phase: "countIn", entry }, { counted: 8 }),
+    );
+    expect(views.map((view) => view.countdown)).toEqual([8, 7, 6, 5, 4, 3, 2, 1]);
+    expect(views.map((view) => view.beat)).toEqual([0, 1, 2, 3, 0, 1, 2, 3]);
+  });
+
   it("mientras suena lo que se adelanta de una parte, ya se está en ella", () => {
     // Está grabado sobre el final de la anterior, y el golpe es el de ese compás.
     const entry = start(CHORUS);

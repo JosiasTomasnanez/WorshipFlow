@@ -1,0 +1,121 @@
+import { Sheet } from "../ui/sheet";
+
+interface Help {
+  name: string;
+  does: string;
+  /** Cómo se llama en Secuencias, para quien viene de ahí. */
+  known?: string;
+}
+
+export const LIVE_HELP: readonly Help[] = [
+  {
+    name: "Orden",
+    does: "Antes de empezar: qué partes van, en qué orden y cuántas veces. Al tocar, la app pasa sola de una a la otra.",
+    known: "Arreglo",
+  },
+  {
+    name: "Partes",
+    does: "Está al lado de Orden. Si un corte no quedó bien, elegís vos dónde empieza cada parte y cómo se llama.",
+    known: "Secciones",
+  },
+  {
+    name: "Tocar una parte",
+    does: "Va ahí cuando termina la que está sonando. Alcanza con un toque. Con «Saltar ya» no espera.",
+    known: "Reordenar en Vivo",
+  },
+  {
+    name: "Una vez más",
+    does: "La parte se hace otra vez y después sigue. Es lo mismo que tocarla en el mapa.",
+    known: "Loop en Vivo",
+  },
+  {
+    name: "Repetir",
+    does: "Da vueltas en la parte hasta que lo apagues.",
+    known: "Loop Infinito",
+  },
+  {
+    name: "Bajar la banda",
+    does: "Las pistas se van de a poco y queda el click, para seguir tocando ustedes solos.",
+    known: "Fade",
+  },
+  {
+    name: "Espontáneo",
+    does: "Para un momento libre, todo de un toque: la parte se repite, la banda se va de a poco y entra el pad. Con otro toque sigue la canción, y la banda vuelve justo con la parte que viene. En un celu está en la vista Pads.",
+  },
+  {
+    name: "El click, más fuerte o más bajo",
+    does: "Tocá las luces que marcan el pulso y aparecen los botones. En una pantalla grande están siempre a la vista, al lado.",
+  },
+  {
+    name: "Solo pad",
+    does: "Si algo sale mal: se apaga la banda y queda sonando el pad, en el tono de la canción. Después tocás la parte por la que quieren volver, y entra contando.",
+  },
+  {
+    name: "Terminar",
+    does: "Baja el volumen en cinco segundos. Mientras baja te podés arrepentir.",
+  },
+];
+
+export const MIX_HELP: readonly Help[] = [
+  {
+    name: "Las perillas",
+    does: "Suben y bajan cada cosa. Con dos toques seguidos vuelven a donde estaban al principio.",
+  },
+  {
+    name: "Click aparte",
+    does: "El click y la voz guía salen por la izquierda, y toda la música por la derecha. Es para el cable que se abre en dos: la izquierda va a los auriculares de los músicos y la derecha a los parlantes, así la gente no oye el click. Otro toque deja todo de los dos lados.",
+    known: "AutoPan",
+  },
+  {
+    name: "Grupos",
+    does: "Una perilla para cada familia. La de Batería, por ejemplo, mueve juntos el bombo, el redoblante y los platos.",
+  },
+  {
+    name: "De a uno",
+    does: "Una perilla para cada pista, si querés tocar una sola cosa de una familia.",
+  },
+  {
+    name: "I y D",
+    does: "Por qué lado sale: izquierda, derecha o los dos.",
+  },
+  {
+    name: "M",
+    does: "Lo calla. Si queda marcada a medias, hay algo de esa familia que está callado.",
+    known: "Mute",
+  },
+  {
+    name: "S",
+    does: "Calla a todos los demás, para oír eso solo. El click sigue.",
+    known: "Solo",
+  },
+  {
+    name: "Master",
+    does: "El volumen de todo junto. Con el click aparte baja lo que oye la gente, y el click les sigue llegando igual a los músicos.",
+  },
+];
+
+export const HelpList = ({ entries }: { entries: readonly Help[] }) => (
+  <dl className="space-y-3.5">
+    {entries.map(({ name, does, known }) => (
+      <div key={name}>
+        <dt className="flex items-baseline justify-between gap-3 font-semibold">
+          {name}
+          {known && <span className="shrink-0 text-sm font-medium text-soft">{known}</span>}
+        </dt>
+        <dd className="mt-0.5 text-soft text-pretty">{does}</dd>
+      </div>
+    ))}
+  </dl>
+);
+
+/** Se abre desde la mezcla, que es donde aparece la duda. */
+export const MixHelp = ({ onClose }: { onClose: () => void }) => (
+  <Sheet
+    title="Qué hace cada cosa"
+    detail="A la derecha, cómo se llama en Secuencias."
+    onClose={onClose}
+    letKeys
+  >
+    {() => <HelpList entries={MIX_HELP} />}
+  </Sheet>
+);

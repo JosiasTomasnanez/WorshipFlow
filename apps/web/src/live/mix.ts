@@ -115,7 +115,8 @@ export const isHushed = ({ master, groups, tracks }: Mix) =>
 
 /** Qué le toca a cada cosa que suena, una vez sumado todo lo que la afecta. */
 export interface Levels {
-  master: number;
+  /** El volumen general, para la banda y para lo que orienta a los músicos. */
+  master: { band: number; guides: number };
   click: Output;
   pad: Output;
   stems: Output[];
@@ -126,7 +127,8 @@ export interface Output {
 }
 
 /** Con `rescue` el pad suena aunque esté callado en la mezcla: es lo único que queda. */
-export function levels({ master, groups, tracks }: Mix, stems: number, rescue = false): Levels {
+export function levels(mix: Mix, stems: number, rescue = false): Levels {
+  const { master, groups, tracks } = mix;
   const alone = [...groups, ...tracks].some((one) => one.solo);
   const own = (id: string): Output => {
     const found = groups.find((group) => group.id === id) as Channel;
@@ -137,7 +139,8 @@ export function levels({ master, groups, tracks }: Mix, stems: number, rescue = 
   // Va por otro camino que las pistas, así que la perilla general se le aplica acá.
   const mixed = pad.gain * loudness(master);
   const result: Levels = {
-    master: loudness(master),
+    // Si el click va solo por su lado, bajar lo que oye la gente no se lo saca a los músicos.
+    master: { band: loudness(master), guides: guidesApart(mix) ? 1 : loudness(master) },
     click: own("click"),
     pad: { ...pad, gain: rescue ? mixed || loudness(OWN_LEVEL) : mixed },
     stems: Array.from({ length: stems }, () => ({ gain: 0, route: STEREO })),
@@ -225,6 +228,32 @@ const APART = (id: string): Route => (isGuide(id) ? LEFT : RIGHT);
 
 export const isClickApart = (mix: Mix) => isArranged(mix, APART);
 export const setClickApart = (mix: Mix, on: boolean) => arrange(mix, on ? APART : () => STEREO);
+
+/** Lo que orienta a los músicos sale por un lado, y por ese lado no sale nada más. */
+export function guidesApart({ groups, tracks }: Mix): boolean {
+  const guide = groups.find(({ id }) => id === "guide");
+  // Cada pista, y lo que no tiene ninguna: el click y el pad.
+  const all = [...groups.filter(({ stems }) => stems.length === 0), ...tracks];
+  const guides = all.filter(
+    ({ id, stems }) => isGuide(id) || guide?.stems.includes(stems[0] as number),
+  );
+  const uses = (channels: readonly Channel[], side: "left" | "right") =>
+    channels.some((one) => sides(one)[side]);
+  const band = all.filter((one) => !guides.includes(one));
+  const [left, right] = [uses(guides, "left"), uses(guides, "right")];
+  return left !== right && !uses(band, left ? "left" : "right");
+}
+
+/** De a cuánto sube o baja el click con un toque: unos dos decibeles. */
+const STEP = 0.1;
+
+/** El click un poco más fuerte o más bajo. Si estaba callado, para arriba vuelve a oírse. */
+export function nudgeClick(mix: Mix, by: 1 | -1): Mix {
+  const { level, muted } = mix.groups.find(({ id }) => id === "click") as Channel;
+  if (muted) return by > 0 ? change(mix, "click", { muted: false }) : mix;
+  const next = Math.min(LOUDEST, Math.max(0, level + by * STEP));
+  return change(mix, "click", { level: Math.round(next * 100) / 100 });
+}
 
 /** Los que están solos: mientras haya uno, lo demás está callado. */
 export const alone = ({ groups, tracks }: Mix) => [...groups, ...tracks].filter((one) => one.solo);

@@ -211,6 +211,8 @@ export interface Entry {
   early: number;
   /** A dónde vuelve cuando se repite, si no es a donde empieza. */
   again?: number;
+  /** Desde dónde vuelve, si no es desde el final. */
+  until?: number;
   /** Se repite sola hasta que la suelten. */
   hold?: boolean;
   /** Va sin click, salvo el compás de antes de salir. */
@@ -247,6 +249,9 @@ export function encodeOrder({ cuts, fades = [], fadeFrom, length }: Timeline): I
   ]);
 }
 
+/** Más allá del final de cualquier canción. */
+const LAST = 2 ** 31 - 1;
+
 /**
  * Las marcas de la canción, como las lee `load` del lado de Rust. Con muchos tempos caen entre dos
  * cuadros: van al más cercano, que es lo mismo que hace `Deck.jump`.
@@ -254,11 +259,12 @@ export function encodeOrder({ cuts, fades = [], fadeFrom, length }: Timeline): I
 export function encodeMarks({ beats, sections }: Timeline): Int32Array {
   return Int32Array.from([
     ...beats.map(({ frame, downbeat }) => Math.round(frame) * 2 + Number(downbeat)),
-    ...sections.flatMap(({ start, early, again = start, hold = false, quiet = false }) => [
+    ...sections.flatMap(({ start, early, again = start, until = LAST, hold, quiet }) => [
       Math.round(start),
       Math.round(early),
       Math.round(again),
-      Number(hold) + 2 * Number(quiet),
+      Math.round(until),
+      Number(hold ?? false) + 2 * Number(quiet ?? false),
     ]),
   ]);
 }

@@ -9,12 +9,15 @@ import {
   change,
   forgetMix,
   freshMix,
+  guidesApart,
   isArranged,
   isClickApart,
   isGuide,
   isHushed,
+  LOUDEST,
   levels,
   type Mix,
+  nudgeClick,
   resetLevels,
   savedMix,
   saveMix,
@@ -69,7 +72,7 @@ describe("las perillas", () => {
 
   it("la general también le llega al pad", () => {
     const { master, pad } = levels({ ...fresh, master: 0.5 }, count);
-    expect(master).toBeCloseTo(0.25);
+    expect(master).toEqual({ band: 0.25, guides: 0.25 });
     expect(pad.gain).toBeCloseTo(0.25 * 0.85 ** 2);
   });
 
@@ -98,6 +101,51 @@ describe("las perillas", () => {
     const mix = change(freshMix(guided), "bass", { solo: true });
     expect(isGuide("guide")).toBe(true);
     expect(levels(mix, count + 1).stems[count]?.gain).toBe(1);
+  });
+});
+
+describe("el click más fuerte o más bajo, de un toque", () => {
+  const level = (mix: Mix) => find(mix, "click").level;
+
+  it("va de a pasos, y no se pasa de las puntas", () => {
+    expect(level(nudgeClick(fresh, 1))).toBe(0.95);
+    expect(level(nudgeClick(fresh, -1))).toBe(0.75);
+    const many = (by: 1 | -1) =>
+      Array.from({ length: 20 }).reduce<Mix>((mix) => nudgeClick(mix, by), fresh);
+    expect([level(many(1)), level(many(-1))]).toEqual([LOUDEST, 0]);
+  });
+
+  it("si estaba callado, para arriba vuelve como estaba y para abajo no hace nada", () => {
+    const muted = change(fresh, "click", { muted: true });
+    expect(find(nudgeClick(muted, 1), "click")).toMatchObject({ muted: false, level: 0.85 });
+    expect(nudgeClick(muted, -1)).toBe(muted);
+  });
+});
+
+describe("el volumen general y el click", () => {
+  const guides = (mix: Mix) => levels({ ...mix, master: 0.5 }, count).master.guides;
+
+  it("si el click va solo por su lado, no lo baja", () => {
+    expect(guides(fresh)).toBe(0.25);
+    expect(guides(setClickApart(fresh, true))).toBe(1);
+    // Al revés también: lo que importa es que por ese lado no salga nada más.
+    const swapped = arrange(fresh, (id) => (id === "click" ? RIGHT : LEFT));
+    expect(guides(swapped)).toBe(1);
+  });
+
+  it("si por ese lado sale algo más, sí: es el volumen de los parlantes", () => {
+    const apart = setClickApart(fresh, true);
+    for (const id of ["pad", "bass", "stem:piano"]) {
+      expect(guidesApart(change(apart, id, { route: STEREO })), id).toBe(false);
+    }
+    expect(guidesApart(change(apart, "click", { route: STEREO }))).toBe(false);
+  });
+
+  it("la voz guía cuenta como el click, venga de la familia o de la pista", () => {
+    const guided = { ...song, stems: [...song.stems, { id: "voz", name: "Voz", kind: "guide" }] };
+    const apart = setClickApart(freshMix(guided), true);
+    expect(guidesApart(apart)).toBe(true);
+    expect(guidesApart(change(apart, "stem:voz", { route: RIGHT }))).toBe(false);
   });
 });
 

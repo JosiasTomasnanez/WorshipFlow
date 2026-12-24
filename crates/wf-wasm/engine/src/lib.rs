@@ -64,9 +64,9 @@ fn with<T: Default>(action: impl FnOnce(&mut Player) -> T) -> T {
 }
 
 /// Reserva lugar para escribir las marcas de la canción antes de llamar a [`load`]: primero los
-/// golpes (el cuadro por dos, más uno si es el primero del compás) y después, de a cuatro números, cada
-/// sección: dónde empieza, cuánto se adelanta, adónde vuelve al repetirse, y dos avisos sumados (uno si se
-/// repite sola, dos si va sin click).
+/// golpes (el cuadro por dos, más uno si es el primero del compás) y después, de a cinco números, cada
+/// sección: dónde empieza, cuánto se adelanta, adónde vuelve al repetirse, desde dónde, y dos avisos sumados
+/// (uno si se repite sola, dos si va sin click).
 #[no_mangle]
 pub extern "C" fn marks(count: u32) -> *mut i32 {
     MARKS.with_borrow_mut(|marks| {
@@ -94,13 +94,14 @@ pub extern "C" fn load(
             .map(|mark| Beat { frame: i64::from(mark >> 1), downbeat: mark & 1 == 1 })
             .collect(),
         sections: sections
-            .chunks_exact(4)
+            .chunks_exact(5)
             .map(|section| Section {
                 start: section[0].into(),
                 early: section[1].into(),
                 again: section[2].into(),
-                hold: section[3] & 1 != 0,
-                quiet: section[3] & 2 != 0,
+                until: section[3].into(),
+                hold: section[4] & 1 != 0,
+                quiet: section[4] & 2 != 0,
             })
             .collect(),
     };

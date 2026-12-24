@@ -156,8 +156,8 @@ pub struct Engine {
     ears: Ramp,
     /// Baja la banda sin detener la canción.
     band: Ramp,
-    /// La banda está baja, y vuelve sola en la parte que sigue.
-    returning: bool,
+    /// En qué parte está baja la banda, si tiene que volver sola al salir de ahí.
+    away: Option<usize>,
     strips: Box<[Strip]>,
     /// Las pistas que orientan a los músicos, que siguen sonando con la banda baja.
     guides: Box<[bool]>,
@@ -206,7 +206,7 @@ impl Engine {
             room: Ramp::at(1.0),
             ears: Ramp::at(1.0),
             band: Ramp::at(1.0),
-            returning: false,
+            away: None,
             strips: (0..song.stems).map(|_| Strip::new(outputs)).collect(),
             guides: vec![false; song.stems].into(),
             click: Click::new(sample_rate),
@@ -262,7 +262,7 @@ impl Engine {
             // Si es una que se repite sola y ya la habían soltado, sigue suelta.
             self.inside = self.song.section_at(self.entry);
         } else {
-            (self.band, self.returning) = (Ramp::at(1.0), false);
+            (self.band, self.away) = (Ramp::at(1.0), None);
         }
         self.play(count_in);
     }
@@ -329,10 +329,7 @@ impl Engine {
     /// Repite una sección hasta que se pida otra cosa. Con `None` sigue de largo. Una que ya pasó no se
     /// puede repetir: el pedido llegó tarde.
     pub fn set_loop(&mut self, section: Option<usize>) {
-        let place = match self.rest {
-            Some(Rest::Enter { target, .. }) => target,
-            _ => self.place(),
-        };
+        let place = self.destination();
         self.looping = section.filter(|section| {
             let range = self.song.section_range(*section);
             self.phase != Phase::Playing || range.is_some_and(|range| range.contains(&place))
@@ -347,12 +344,14 @@ impl Engine {
     pub fn lower_band(&mut self, lowered: bool, fade: u32) {
         let target = if lowered { 0.0 } else { 1.0 };
         self.band.go(target, (fade as usize).max(self.curve.len()));
-        self.returning = false;
+        self.away = None;
     }
 
-    /// Si la banda está baja, la hace volver justo cuando empieza otra parte.
+    /// Si la banda está baja, la hace volver justo cuando empieza otra parte, o esta de nuevo si se lo
+    /// piden con un salto.
     pub fn return_band(&mut self) {
-        self.returning = self.band.target() == 0.0;
+        let here = self.song.section_at(self.destination());
+        self.away = here.filter(|_| self.band.target() == 0.0);
     }
 
     /// Una guía sigue sonando aunque se baje la banda.
@@ -509,7 +508,7 @@ impl Engine {
             let stroke = self.stroke.map(|(frame, _)| frame - self.position);
             let left = stroke.filter(|left| *left > 0).unwrap_or(i64::MAX);
             frames = frames.min(left).min(self.song.length - self.position);
-            if self.returning {
+            if self.away.is_some() {
                 let left = self.leaving().map(|left| left - self.fade());
                 frames = frames.min(left.filter(|left| *left > 0).unwrap_or(i64::MAX));
             }
@@ -660,14 +659,11 @@ impl Engine {
             if here.is_some_and(|section| self.song.sections[section].hold) {
                 self.looping = here;
             }
-            if self.returning {
-                self.raise_band();
-            }
         }
         // Empieza a subir un poco antes: así el primer golpe ya suena entero. Si se va con un salto,
         // sube con su fundido.
         let ending = self.next.is_none() && self.leaving().is_some_and(|left| left <= self.fade());
-        if self.returning && ending {
+        if self.away.is_some() && (self.away != here || ending) {
             self.raise_band();
         }
     }
@@ -677,7 +673,10 @@ impl Engine {
             return;
         }
         let Some(section) = self.looping.filter(|section| self.is_inside(*section)) else { return };
-        let start = self.start_from(self.position + self.fade(), When::SectionEnd);
+        let start = match self.song.turn(section, self.position + self.fade()) {
+            Some(frame) => Start::In(frame - self.position),
+            None => Start::Ready,
+        };
         self.arm(self.song.sections[section].again, start, When::SectionEnd, true);
     }
 
@@ -701,7 +700,8 @@ impl Engine {
         let start = match next.start {
             _ if self.ready => {
                 self.fading = true;
-                if self.returning && !next.looped {
+                // Entrar no es salir de la parte: después de una pausa todavía hay que esperar.
+                if self.away.is_some() && !next.looped && self.phase == Phase::Playing {
                     self.raise_band();
                 }
                 Start::In(self.fade() + next.early)
@@ -752,6 +752,13 @@ impl Engine {
         match self.next {
             // Había un salto que no llegó a tiempo: se hace igual, apenas esté listo.
             Some(next) if self.rest.is_none() => {
+                if !next.looped {
+                    // Se eligió otra cosa: lo que se repetía quedó atrás.
+                    (self.looping, self.inside) = (None, None);
+                    if self.away.is_some() {
+                        self.raise_band();
+                    }
+                }
                 self.phase = Phase::Stopped;
                 self.next = Some(Next { start: Start::Ready, ..next });
             }
@@ -778,7 +785,7 @@ impl Engine {
             self.queued = self.queued.or(self.asked());
             self.band = Ramp::at(self.band.target());
         } else {
-            (self.band, self.returning, self.inside) = (Ramp::at(1.0), false, None);
+            (self.band, self.away, self.inside) = (Ramp::at(1.0), None, None);
         }
         if self.ending.target() == 0.0 {
             // Al volver el volumen se oiría lo que quedaba del golpe. En la cuenta, en cambio, no se
@@ -875,7 +882,7 @@ impl Engine {
 
     fn raise_band(&mut self) {
         self.band.go(1.0, self.curve.len());
-        self.returning = false;
+        self.away = None;
     }
 
     /// El salto que alguien pidió y todavía no se hizo.
@@ -883,6 +890,14 @@ impl Engine {
         let sounding = self.phase == Phase::Playing && !self.still_counting();
         let next = self.next.filter(|next| sounding && !next.looped)?;
         Some((next.target, next.when))
+    }
+
+    /// Por dónde va, o por dónde va a entrar si eso es lo que se pidió.
+    fn destination(&self) -> i64 {
+        match self.rest {
+            Some(Rest::Enter { target, .. }) => target,
+            _ => self.place(),
+        }
     }
 
     /// Cuadro que dice en qué parte de la canción estamos.

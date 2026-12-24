@@ -72,6 +72,7 @@ fn eager(stems: usize) -> Song {
         section.early = beats * BEAT;
     }
     (song.sections[2].hold, song.sections[2].again) = (true, 2 * SECTION + BAR);
+    song.sections[2].until = 3 * SECTION - BAR;
     song.sections[3].quiet = true;
     song
 }
@@ -115,6 +116,7 @@ fn random_orders_never_break_the_engine() {
                     start: mark(&mut dice),
                     early: mark(&mut dice) / 4,
                     again: mark(&mut dice),
+                    until: mark(&mut dice),
                     hold: dice.roll(3) == 0,
                     quiet: dice.roll(3) == 0,
                 })

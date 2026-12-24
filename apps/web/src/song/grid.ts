@@ -100,7 +100,7 @@ export function trim(tempos: readonly Tempo[], start: number, end: number): Span
 }
 
 /** Compases que se sienten de a tres corcheas: 6/8, 9/8 y 12/8. */
-const inThrees = ({ beatsPerBar, beatUnit }: Pick<Tempo, "beatsPerBar" | "beatUnit">) =>
+export const inThrees = ({ beatsPerBar, beatUnit }: Pick<Tempo, "beatsPerBar" | "beatUnit">) =>
   beatUnit === 8 && beatsPerBar % 3 === 0 && beatsPerBar > 3;
 
 /** El tempo como lo marcaría alguien con el pie. */

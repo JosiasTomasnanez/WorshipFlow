@@ -45,6 +45,12 @@ export const SHORTCUTS: readonly Shortcut[] = [
     action: (stage) => stage.toggleBand(),
   },
   {
+    keys: ["e"],
+    label: "E",
+    does: "Espontáneo, y volver con la banda",
+    action: (stage) => stage.toggleFree(),
+  },
+  {
     keys: ["Home"],
     label: "Inicio",
     does: "Volver al principio, con la música en pausa",

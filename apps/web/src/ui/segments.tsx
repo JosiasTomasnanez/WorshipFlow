@@ -1,6 +1,9 @@
+import type { ReactNode } from "react";
+
 interface SegmentsProps<T extends string> {
   label: string;
-  options: readonly { value: T; name: string }[];
+  /** Con un dibujo, el nombre lo oye quien usa un lector de pantalla. */
+  options: readonly { value: T; name: string; picture?: ReactNode }[];
   value: T;
   onChange: (value: T) => void;
   className?: string;
@@ -19,10 +22,11 @@ export function Segments<T extends string>(props: SegmentsProps<T>) {
           key={option.value}
           type="button"
           aria-pressed={option.value === value}
+          aria-label={option.picture ? option.name : undefined}
           onClick={() => onChange(option.value)}
           className="min-h-9 flex-1 rounded-lg px-3 text-sm font-semibold text-soft transition-colors aria-pressed:bg-white/14 aria-pressed:text-ink"
         >
-          {option.name}
+          {option.picture ?? option.name}
         </button>
       ))}
     </fieldset>

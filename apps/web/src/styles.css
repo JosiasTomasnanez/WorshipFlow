@@ -135,6 +135,12 @@
 @custom-variant tall (@media (640px <= width < 1000px) and (height >= 900px));
 /* Tablet acostada o computadora: lo que sigue entra al costado. */
 @custom-variant desk (@media (width >= 1000px) and (height >= 600px));
+/* Al lado del nombre de la parte sobra lugar: el volumen del click está siempre a mano. */
+@custom-variant roomy (
+  @media ((640px <= width < 1000px) and (height >= 900px)) or (
+      (width >= 1200px) and (height >= 600px)
+    )
+);
 
 /* Una tira de la mezcla con poco alto: los botones van al costado. El número está en `live/layout.ts`. */
 @custom-variant beside (@container (height < 304px));

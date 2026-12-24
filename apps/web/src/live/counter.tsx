@@ -1,7 +1,10 @@
 import { Repeat, Repeat1 } from "lucide-react";
 import type { Section } from "../song/demo";
 import { Name } from "../ui/name";
+import { TouchButton } from "../ui/touch-button";
+import { ClickLevel, useBriefly } from "./click-level";
 import type { View } from "./look";
+import type { Mix } from "./mix";
 
 interface CounterProps {
   view: View;
@@ -9,10 +12,13 @@ interface CounterProps {
   /** Si va varias veces seguidas, cuál es esta y cuántas son. */
   turn: [at: number, of: number] | null;
   beatsPerBar: number;
+  mix: Mix;
+  onMix: (mix: Mix) => void;
 }
 
 /** Dónde estamos: la parte, el compás y el golpe. Se ve en todas las vistas. */
-export function Counter({ view, section, turn, beatsPerBar }: CounterProps) {
+export function Counter({ view, section, turn, beatsPerBar, mix, onMix }: CounterProps) {
+  const [tuning, keepTuning] = useBriefly();
   const once = view.queued?.section === view.section;
   const Mark = view.repeating ? Repeat : once ? Repeat1 : null;
   const pulse = view.mode !== "padOnly" && !view.ending && !view.asleep;
@@ -41,13 +47,33 @@ export function Counter({ view, section, turn, beatsPerBar }: CounterProps) {
         )}
       </h2>
       {/* Ocupa siempre lo mismo: si no, el nombre cambiaría de tamaño al empezar o al parar. */}
-      <div className="grid shrink-0 grid-cols-[minmax(6.2rem,auto)_auto] items-center justify-items-end gap-x-3.5 *:row-start-1 sm:grid-cols-[minmax(8rem,auto)_auto] desk:grid-cols-[minmax(10rem,auto)_auto] desk:gap-x-6.5">
-        <div className={pulse ? "" : "col-span-full"}>
+      <div className="relative grid shrink-0 grid-cols-[minmax(6.2rem,auto)_auto] items-center justify-items-end gap-x-1.5 self-stretch *:row-start-1 sm:grid-cols-[minmax(8rem,auto)_auto] sm:gap-x-3.5 desk:grid-cols-[minmax(10rem,auto)_auto] desk:gap-x-6.5">
+        <div className={`${pulse ? "" : "col-span-2"} ${tuning ? "invisible" : ""}`}>
           <Place view={view} bars={section.bars} />
         </div>
-        <span className={`col-start-2 max-[340px]:hidden ${pulse ? "" : "invisible"}`}>
-          <Lights beatsPerBar={beatsPerBar} beat={view.beat} />
+        <span className={`col-start-2 max-[340px]:hidden ${pulse && !tuning ? "" : "invisible"}`}>
+          <TouchButton
+            // Al cerrarse solo, un toque que venía para «más» no lo tiene que abrir de nuevo.
+            means={`volumen del click ${tuning}`}
+            aria-label="Volumen del click"
+            onPress={keepTuning}
+            className="relative block rounded-lg bg-white/6 px-1 py-2 before:absolute before:-inset-3 sm:px-2 tiny:py-1.5 half:py-1 desk:py-2.5 roomy:hidden"
+          >
+            <Lights beatsPerBar={beatsPerBar} beat={view.beat} />
+          </TouchButton>
+          <span className="hidden roomy:block">
+            <Lights beatsPerBar={beatsPerBar} beat={view.beat} />
+          </span>
         </span>
+        {tuning && (
+          <ClickLevel
+            mix={mix}
+            onMix={onMix}
+            onUse={keepTuning}
+            className="absolute inset-x-0 inset-y-1 half:inset-y-0.5 roomy:hidden"
+          />
+        )}
+        <ClickLevel mix={mix} onMix={onMix} className="hidden h-11 roomy:flex desk:h-12" />
       </div>
     </header>
   );
@@ -103,7 +129,7 @@ export function Lights({ beatsPerBar, beat: now }: { beatsPerBar: number; beat: 
   const beats = beatsPerBar / each;
   const current = Math.floor(now / each);
   return (
-    <span aria-hidden className="flex gap-1.5 desk:gap-2">
+    <span aria-hidden className={`flex desk:gap-2 ${beats > 4 ? "gap-1" : "gap-1.5"}`}>
       {Array.from({ length: beats }, (_, beat) => {
         const lit =
           beat === 0

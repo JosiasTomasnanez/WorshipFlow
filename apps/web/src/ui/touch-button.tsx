@@ -6,17 +6,20 @@ const touches = {
   settled: false,
   /** Hay un dedo apoyado, o se levantó recién y falta su clic. */
   down: false,
-  /** Este toque fue en otro lado que el anterior. */
-  far: false,
   last: { x: 0, y: 0, time: Number.NEGATIVE_INFINITY },
+  /** Cuál es. Los toques seguidos en el mismo lugar son un solo gesto. */
+  gesture: 0,
 };
 
 /** Va una vez, en la pantalla donde están estos botones. */
 export function useSteadyButtons() {
   useEffect(() => {
     const down = ({ clientX: x, clientY: y }: PointerEvent) => {
-      touches.far = Math.hypot(x - touches.last.x, y - touches.last.y) > SAME_SPOT;
-      touches.last = { x, y, time: performance.now() };
+      const { last } = touches;
+      const time = performance.now();
+      const near = Math.hypot(x - last.x, y - last.y) <= SAME_SPOT;
+      if (!near || time - last.time > DOUBLE_TAP) touches.gesture++;
+      touches.last = { x, y, time };
       touches.down = true;
     };
     const up = () => {
@@ -53,15 +56,16 @@ export interface TouchButtonProps extends Omit<ComponentProps<"button">, "onClic
  * el segundo de un doble toque, no puede hacer algo que nadie leyó.
  */
 export function TouchButton({ means, onPress, onTap, disabled, ...rest }: TouchButtonProps) {
-  /** Cuándo cambió lo que hace, y si cambió solo. Si fue por un toque, quien tocó ya cuenta con eso. */
-  const change = useRef({ at: Number.NEGATIVE_INFINITY, alone: true });
+  /** Cuándo cambió lo que hace, y con qué gesto. Si cambió solo, con ninguno. */
+  const change = useRef({ at: Number.NEGATIVE_INFINITY, gesture: null as number | null });
   /** Lo que decía el botón cuando se apoyó el dedo. */
   const meant = useRef<string | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: se cuenta desde que cambió lo que hace.
   useLayoutEffect(() => {
     if (!touches.settled) return;
     const at = performance.now();
-    change.current = { at, alone: at - touches.last.time > DOUBLE_TAP };
+    const alone = at - touches.last.time > DOUBLE_TAP;
+    change.current = { at, gesture: alone ? null : touches.gesture };
   }, [means]);
   return (
     <button
@@ -69,8 +73,10 @@ export function TouchButton({ means, onPress, onTap, disabled, ...rest }: TouchB
       disabled={disabled}
       onPointerDown={(event) => {
         // El navegador avisa del dedo también en un botón apagado.
-        const { at, alone } = change.current;
-        const late = performance.now() - at < DOUBLE_TAP && (alone || !touches.far);
+        const { at, gesture } = change.current;
+        // Quien lo cambió tocando y ahora toca otra vez, en otro lado, ya cuenta con eso.
+        const same = gesture === null || gesture === touches.gesture;
+        const late = same && performance.now() - at < DOUBLE_TAP;
         meant.current = event.button !== 0 || disabled || late ? null : means;
         if (meant.current) onPress?.();
       }}

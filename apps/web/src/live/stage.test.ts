@@ -3,7 +3,8 @@ import { type Deck, LEFT, RIGHT, STEREO } from "../audio/deck";
 import { type Pad, tonic } from "../audio/pad";
 import type { Status } from "../audio/protocol";
 import { demoSong } from "../song/demo";
-import { change, freshMix } from "./mix";
+import { PLAIN } from "./click";
+import { type Channel, change, freshMix, setClickApart } from "./mix";
 import { Stage } from "./stage";
 
 const song = demoSong("full");
@@ -117,6 +118,37 @@ describe("empezar y frenar", () => {
     now({ phase: "stopped", position: start(VERSE) + BAR + 500 });
     other.resume();
     expect(deck.enter).toHaveBeenLastCalledWith(start(VERSE) + BAR, 4, true);
+  });
+
+  it("cuenta los compases que se elijan, o ninguno", () => {
+    stage.setClick({ ...PLAIN, count: 2 });
+    stage.start();
+    expect(deck.enter).toHaveBeenLastCalledWith(0, 8, false);
+    expect(stage.view()).toMatchObject({ mode: "countIn", countdown: 8, beat: -1 });
+    now({ phase: "countIn", position: -BEAT * 6, entry: 0 });
+    expect(stage.view()).toMatchObject({ countdown: 6, beat: 2 });
+    stage.pause();
+    now({ phase: "stopped" });
+    vi.advanceTimersByTime(1000);
+    stage.setClick({ ...PLAIN, count: 0 });
+    stage.start();
+    expect(deck.enter).toHaveBeenLastCalledWith(0, 0, false);
+    // Sin cuenta, lo que se ve enseguida es la canción andando.
+    expect(stage.view()).toMatchObject({ mode: "playing", bar: 0, beat: 0, section: INTRO });
+  });
+
+  it("para volver después de un rescate cuenta siempre: si no, nadie sabría cuándo entrar", () => {
+    stage.setClick({ ...PLAIN, count: 0 });
+    playing(VERSE);
+    stage.padOnly();
+    stopped(VERSE);
+    stage.goTo(CHORUS);
+    expect(deck.enter).toHaveBeenLastCalledWith(start(CHORUS), 4, false);
+    // La próxima, ya sin apuro, vuelve a ser sin cuenta.
+    stopped(VERSE);
+    vi.advanceTimersByTime(1000);
+    stage.resume();
+    expect(deck.enter).toHaveBeenLastCalledWith(expect.any(Number), 0, true);
   });
 
   it("la pantalla responde al toque, sin esperar a que el motor empiece a contar", () => {
@@ -403,6 +435,122 @@ describe("bajar la banda", () => {
   });
 });
 
+describe("un momento espontáneo", () => {
+  /** Ya pasó un rato desde el toque, y el motor hizo lo que se le pidió. */
+  const free = (section: number, changes: Partial<Status> = {}) => {
+    playing(section);
+    stage.toggleFree();
+    playing(section, { looping: section, lowered: true, ...changes });
+  };
+
+  it("de un toque la parte se repite, la banda baja y entra el pad", () => {
+    playing(VERSE);
+    stage.toggleFree();
+    expect(deck.repeat).toHaveBeenLastCalledWith(VERSE);
+    expect(deck.lowerBand).toHaveBeenLastCalledWith(true, 4);
+    expect(deck.returnBand).toHaveBeenCalledTimes(1);
+    expect(pad.play).toHaveBeenLastCalledWith(tonic("D"), 4);
+    // Apenas se toca el motor todavía no contestó, y no por eso se terminó.
+    expect(stage.view().free).toBe("out");
+    playing(VERSE, { looping: VERSE, lowered: true });
+    expect(stage.view()).toMatchObject({ free: "in", repeating: true, pad: tonic("D") });
+    expect(pad.stop).not.toHaveBeenCalled();
+  });
+
+  it("con otro toque sigue la canción, y al volver la banda se va el pad", () => {
+    free(VERSE);
+    stage.toggleFree();
+    expect(deck.repeat).toHaveBeenLastCalledWith(null);
+    playing(VERSE, { lowered: true });
+    expect(stage.view()).toMatchObject({ free: "out", next: CHORUS });
+    // Se arrepintió: sigue dando vueltas, sin bajar la banda ni prender el pad de nuevo.
+    stage.toggleFree();
+    expect(deck.repeat).toHaveBeenLastCalledWith(VERSE);
+    expect(deck.lowerBand).toHaveBeenCalledTimes(1);
+    expect(pad.play).toHaveBeenCalledTimes(1);
+    expect(pad.stop).not.toHaveBeenCalled();
+    playing(CHORUS);
+    expect(stage.view().free).toBe(null);
+    expect(pad.stop.mock.calls).toEqual([[3]]);
+  });
+
+  it("en la última no viene nada: la banda vuelve cuando esa misma empieza de nuevo", () => {
+    free(LAST);
+    stage.toggleFree();
+    expect(deck.jump).toHaveBeenLastCalledWith(start(LAST), "sectionEnd");
+    playing(LAST, { looping: LAST, lowered: true, pending: waitingFor(LAST) });
+    expect(stage.view()).toMatchObject({ free: "out", next: LAST });
+  });
+
+  it("tocar una parte también es volver, por esa", () => {
+    free(VERSE);
+    stage.goTo(CHORUS);
+    expect(deck.jump).toHaveBeenLastCalledWith(start(CHORUS), "sectionEnd");
+    expect(deck.lowerBand).toHaveBeenCalledTimes(1);
+  });
+
+  it("si suben la banda a mano se termina, y si eligieron otro pad ese queda", () => {
+    free(VERSE);
+    stage.togglePad(9);
+    pad.stop.mockClear();
+    playing(VERSE, { looping: VERSE });
+    expect(stage.view()).toMatchObject({ free: null, repeating: true, pad: 9 });
+    expect(pad.stop).not.toHaveBeenCalled();
+  });
+
+  it("si el pad ya estaba, no lo toca", () => {
+    stage.togglePad(4);
+    free(VERSE);
+    expect(pad.play).toHaveBeenCalledTimes(1);
+    playing(CHORUS);
+    expect(stage.view()).toMatchObject({ free: null, pad: 4 });
+  });
+
+  it("una pausa en el medio no lo apaga", () => {
+    free(VERSE);
+    stage.pause();
+    stopped(VERSE, { looping: VERSE, lowered: true });
+    stage.resume();
+    expect(deck.enter).toHaveBeenLastCalledWith(start(VERSE), 4, true);
+    expect(pad.stop).not.toHaveBeenCalled();
+    expect(stage.view().free).toBe("in");
+  });
+
+  it("si termina en un rescate, el pad se queda", () => {
+    free(VERSE);
+    stage.padOnly();
+    stopped(VERSE);
+    vi.advanceTimersByTime(1000);
+    expect(stage.view()).toMatchObject({ mode: "padOnly", free: null, pad: tonic("D") });
+    expect(pad.stop).not.toHaveBeenCalled();
+  });
+
+  it("al terminar la canción se va con ella", () => {
+    free(VERSE);
+    stage.finish();
+    expect(pad.stop).toHaveBeenLastCalledWith(5);
+  });
+
+  it("sin saber el tono, va sin pad", () => {
+    const unknown = { ...song, key: "" };
+    stage = new Stage(unknown, deck as unknown as Deck, pad as unknown as Pad, mix);
+    playing(VERSE);
+    stage.toggleFree();
+    expect(deck.lowerBand).toHaveBeenLastCalledWith(true, 4);
+    expect(pad.play).not.toHaveBeenCalled();
+  });
+
+  it("solo con la canción andando", () => {
+    stage.toggleFree();
+    stopped(VERSE);
+    stage.toggleFree();
+    now({ position: start(VERSE) + 9000, ending: true });
+    stage.toggleFree();
+    expect(deck.lowerBand).not.toHaveBeenCalled();
+    expect(deck.repeat).not.toHaveBeenCalled();
+  });
+});
+
 describe("el pad", () => {
   it("de rescate apaga la banda, y desde ahí se vuelve tocando una parte", () => {
     playing(VERSE);
@@ -529,6 +677,33 @@ describe("el pedal derecho", () => {
   });
 });
 
+describe("el click", () => {
+  const wood = { ...PLAIN, sound: "wood", split: 2 } as const;
+
+  it("arranca como se lo dejó, sin hacerse oír", () => {
+    new Stage(song, deck as unknown as Deck, pad as unknown as Pad, mix, wood);
+    const { count: _, ...marking } = wood;
+    expect(deck.setMarking.mock.calls).toEqual([[marking]]);
+    expect(deck.tryClick).not.toHaveBeenCalled();
+  });
+
+  it("con todo parado se lo oye al elegirlo, y sonando se cambia sin más", () => {
+    stage.setClick(wood);
+    expect(deck.setMarking).toHaveBeenCalledTimes(1);
+    expect(deck.tryClick).toHaveBeenCalledTimes(1);
+    playing(VERSE);
+    stage.setClick({ ...wood, accent: false });
+    expect(deck.setMarking).toHaveBeenCalledTimes(2);
+    expect(deck.tryClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("cambiar la cuenta no hace sonar nada", () => {
+    stage.setClick({ ...PLAIN, count: 2 });
+    expect(deck.setMarking).not.toHaveBeenCalled();
+    expect(deck.tryClick).not.toHaveBeenCalled();
+  });
+});
+
 describe("la mezcla", () => {
   it("al cargar le llega entera al motor, y avisa cuáles son guías", () => {
     const again = new Stage(song, deck as unknown as Deck, pad as unknown as Pad, mix);
@@ -536,7 +711,14 @@ describe("la mezcla", () => {
     expect(deck.setGuide.mock.calls).toEqual([[0]]);
     expect(deck.setStem).toHaveBeenCalledTimes(song.stems.length);
     expect(deck.setClick).toHaveBeenCalledWith(0.85 ** 2, STEREO);
-    expect(deck.setMaster).toHaveBeenCalledWith(1);
+    expect(deck.setMaster).toHaveBeenCalledWith(1, 1);
+  });
+
+  it("con el click aparte, el volumen general baja solo la banda", () => {
+    stage.setMix({ ...mix, master: 0.5 });
+    expect(deck.setMaster).toHaveBeenLastCalledWith(0.25, 0.25);
+    stage.setMix(setClickApart({ ...mix, master: 0.5 }, true));
+    expect(deck.setMaster).toHaveBeenLastCalledWith(0.25, 1);
   });
 
   it("después solo viaja lo que cambió", () => {
@@ -548,10 +730,17 @@ describe("la mezcla", () => {
   });
 
   it("los medidores muestran cada canal, y el pad solo del lado por el que sale", () => {
-    const drums = mix.groups.find((group) => group.id === "drums");
-    expect(stage.level(drums as (typeof mix.groups)[number])).toBe(0.05);
+    const sides = (id: string) => {
+      const channel = mix.groups.find((group) => group.id === id) as Channel;
+      return [stage.level(channel, 0), stage.level(channel, 1)];
+    };
+    // Son las pistas de la 1 a la 5.
+    expect(sides("drums")).toEqual([0.04, 0.05]);
+    expect(sides("click")).toEqual([0.1, 0.05]);
+    expect(sides("pad")).toEqual([0.6, 0.6]);
     expect([stage.outputLevel(0), stage.outputLevel(1)]).toEqual([0.6, 0.6]);
     stage.setMix(change(mix, "pad", { route: RIGHT }));
+    expect(sides("pad")).toEqual([0, 0.6]);
     expect([stage.outputLevel(0), stage.outputLevel(1)]).toEqual([0.2, 0.6]);
   });
 });

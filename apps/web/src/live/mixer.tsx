@@ -1,11 +1,12 @@
-import { TriangleAlert } from "lucide-react";
+import { CircleQuestionMark, TriangleAlert } from "lucide-react";
 import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
 import { Fader } from "../ui/fader";
-import { Meter } from "../ui/meter";
+import { PeakMeter } from "../ui/meter";
 import { Name } from "../ui/name";
 import { Segments } from "../ui/segments";
 import { TouchButton } from "../ui/touch-button";
 import { useSize } from "../ui/use-size";
+import { MixHelp } from "./help";
 import { stripWidth } from "./layout";
 import {
   alone,
@@ -36,6 +37,7 @@ interface MixerProps {
 /** La consola: qué se escucha, cuánto y de qué lado. */
 export function Mixer({ mix, onChange, stage, unreadable, remedy }: MixerProps) {
   const [each, setEach] = useState(false);
+  const [help, setHelp] = useState(false);
   const [list, { width, height }] = useSize<HTMLUListElement>();
   const own = mix.groups.filter((group) => group.stems.length === 0);
   const families = mix.groups.filter((group) => group.stems.length > 0);
@@ -50,14 +52,24 @@ export function Mixer({ mix, onChange, stage, unreadable, remedy }: MixerProps) 
             label="Qué se ve"
             options={[
               { value: "groups", name: "Grupos" },
-              { value: "tracks", name: "Pistas" },
+              { value: "tracks", name: "De a uno" },
             ]}
             value={each ? "tracks" : "groups"}
             onChange={(value) => setEach(value === "tracks")}
-            className="flat:*:min-h-7 tiny:*:min-h-7"
+            className="shrink-0 *:flex-auto *:px-2 *:whitespace-nowrap desk:*:px-4 flat:*:min-h-7 tiny:*:min-h-7"
           />
         )}
+        <TouchButton
+          means="ayuda"
+          aria-label="Qué hace cada cosa"
+          aria-haspopup="dialog"
+          onTap={() => setHelp(true)}
+          className="key grid min-h-9 w-9 shrink-0 place-items-center rounded-xl text-soft max-[350px]:hidden tall:w-11 desk:w-11"
+        >
+          <CircleQuestionMark aria-hidden className="size-5" />
+        </TouchButton>
       </div>
+      {help && <MixHelp onClose={() => setHelp(false)} />}
       {unreadable.length > 0 && <Unreadable mix={mix} stems={unreadable} remedy={remedy} />}
       {/* Más baja no se puede usar: si no entra, se desliza. */}
       <div className="flex min-h-27 flex-1 basis-0 gap-2">
@@ -78,7 +90,7 @@ export function Mixer({ mix, onChange, stage, unreadable, remedy }: MixerProps) 
             value={mix.master}
             home={1}
             onLevel={(master) => onChange({ ...mix, master })}
-            levels={[() => stage?.outputLevel(0) ?? 0, () => stage?.outputLevel(1) ?? 0]}
+            level={(side) => stage?.outputLevel(side) ?? 0}
             className="bg-white/8"
           />
         </div>
@@ -109,9 +121,9 @@ function Unreadable({ mix, stems, remedy }: UnreadableProps) {
  */
 function Sides({ mix, onChange }: Pick<MixerProps, "mix" | "onChange">) {
   const shape =
-    "flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-x-3 gap-y-0.5 rounded-xl px-2 text-sm leading-tight font-semibold flat:min-h-9 tiny:min-h-9 sm:flex-row desk:flex-none desk:px-6";
+    "flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-x-3 gap-y-0.5 rounded-xl px-2 text-sm leading-tight font-semibold flat:min-h-9 tiny:min-h-9 tall:flex-row desk:flex-none desk:flex-row desk:px-6";
   const detail =
-    "font-mono text-[0.6875rem] leading-tight font-medium tracking-tight whitespace-nowrap opacity-75 sm:text-xs";
+    "text-[0.6875rem] leading-tight font-medium whitespace-nowrap opacity-75 tall:text-sm desk:text-sm";
   const solo = alone(mix);
   if (solo.length > 0) {
     const names =
@@ -123,7 +135,7 @@ function Sides({ mix, onChange }: Pick<MixerProps, "mix" | "onChange">) {
         onTap={() => onChange(withoutSolo(mix))}
         className={`key-lit ${shape}`}
       >
-        <span className="max-w-full truncate">{`Suena solo ${names}`}</span>
+        <span className="max-w-full truncate">{`Solo: ${names}`}</span>
         <span className={detail}>Oír todo</span>
       </TouchButton>
     );
@@ -137,8 +149,8 @@ function Sides({ mix, onChange }: Pick<MixerProps, "mix" | "onChange">) {
       onTap={() => onChange(setClickApart(mix, !apart))}
       className={`key aria-pressed:key-lit ${shape}`}
     >
-      Auto Pan
-      <span className={detail}>Click I · Banda D</span>
+      <span className="max-w-full truncate">Click aparte</span>
+      <span className={detail}>a la izquierda</span>
     </TouchButton>
   );
 }
@@ -165,7 +177,7 @@ export function ChannelStrip({ channel, stage, mix, onChange }: ChannelStripProp
       value={level}
       home={id === "click" || id === "pad" ? 0.85 : 1}
       onLevel={(next) => set({ level: next })}
-      levels={[() => stage?.level(channel) ?? 0]}
+      level={(side) => stage?.level(channel, side) ?? 0}
       dim={sounds === "none"}
       className="bg-raised/70"
       top={
@@ -213,7 +225,8 @@ interface StripProps {
   value: number;
   home: number;
   onLevel: (value: number) => void;
-  levels: readonly (() => number)[];
+  /** Lo que está saliendo por cada lado. */
+  level: (side: 0 | 1) => number;
   top?: ReactNode;
   bottom?: ReactNode;
   dim?: boolean;
@@ -224,23 +237,24 @@ interface StripProps {
 const LAMPS =
   "grid h-8 grid-cols-2 gap-1.5 desk:h-9 beside:col-start-2 beside:h-auto! beside:grid-cols-1 beside:empty:hidden squat:grid-cols-2 squat:gap-1";
 
+/** Pegado a la perilla, sin salirse de una tira angosta. */
+const METER =
+  "absolute inset-y-[15px] w-(--bar) [--bar:6px] [--beside-knob:min(100%-var(--bar),50%+1.25rem)] beside:[--bar:4px]";
+
 function Strip(props: StripProps) {
-  const { name, value, home, onLevel, levels, top, bottom, dim, className } = props;
+  const { name, value, home, onLevel, level, top, bottom, dim, className } = props;
   return (
     <div
-      className={`grid min-h-0 w-full grid-rows-[auto_minmax(0,1fr)_auto_auto_auto] gap-2 rounded-xl p-1.5 beside:grid-cols-[minmax(0,1fr)_1.75rem] beside:grid-rows-[minmax(0,1fr)_minmax(0,1fr)_auto] beside:gap-x-1 beside:p-1 desk:beside:grid-cols-[minmax(0,1fr)_2.25rem] squat:grid-cols-[minmax(0,1fr)_3.75rem] squat:gap-y-1 ${className}`}
+      className={`grid min-h-0 w-full grid-rows-[auto_minmax(0,1fr)_auto_auto_auto] gap-2 rounded-xl p-1.5 beside:grid-cols-[minmax(0,1fr)_1.75rem] beside:grid-rows-[minmax(0,1fr)_minmax(0,1fr)_auto] beside:gap-x-1 beside:p-1 desk:beside:grid-cols-[minmax(0,1fr)_1.875rem] squat:grid-cols-[minmax(0,1fr)_3.75rem] squat:gap-y-1 ${className}`}
     >
       <div className={`${LAMPS} beside:row-start-1`}>{top}</div>
       <div
-        className={`relative flex min-h-0 transition-opacity beside:col-start-1 beside:row-span-2 beside:row-start-1 beside:pr-1.5 ${top ? "" : "beside:col-end-3"} ${dim ? "opacity-35" : ""}`}
+        className={`relative flex min-h-0 transition-opacity beside:col-start-1 beside:row-span-2 beside:row-start-1 ${top ? "" : "beside:col-end-3"} ${dim ? "opacity-35" : ""}`}
       >
         <Fader label={name} value={value} max={LOUDEST} home={home} onChange={onLevel} />
-        <span className="pointer-events-none absolute inset-y-[15px] right-0 flex gap-0.5">
-          {levels.map((level, side) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: los lados no cambian de lugar.
-            <Meter key={side} level={level} upright className="w-1" />
-          ))}
-        </span>
+        {/* Cada lado de la salida, a su lado de la perilla. */}
+        <PeakMeter level={() => level(0)} className={`right-(--beside-knob) ${METER}`} />
+        <PeakMeter level={() => level(1)} className={`left-(--beside-knob) ${METER}`} />
       </div>
       <span
         aria-hidden

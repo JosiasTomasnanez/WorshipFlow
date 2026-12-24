@@ -5,57 +5,13 @@ import { Button } from "../ui/button";
 import { Segments } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
 import { minutes } from "../ui/time";
+import type { Click } from "./click";
+import { ClickSettings } from "./click-settings";
+import { HelpList, LIVE_HELP, MIX_HELP } from "./help";
 import { SHORTCUTS } from "./keys";
 
-interface Help {
-  name: string;
-  does: string;
-  /** Cómo se llama en Secuencias, para quien viene de ahí. */
-  known?: string;
-}
-
-const HELP: readonly Help[] = [
-  {
-    name: "Orden",
-    does: "Antes de empezar: qué partes van, en qué orden y cuántas veces. Al tocar, la app pasa sola de una a la otra.",
-    known: "Arreglo",
-  },
-  {
-    name: "Partes",
-    does: "Está al lado de Orden. Si un corte no quedó bien, elegís vos dónde empieza cada parte y cómo se llama.",
-    known: "Secciones",
-  },
-  {
-    name: "Tocar una parte",
-    does: "Va ahí cuando termina la que está sonando. Alcanza con un toque. Con «Saltar ya» no espera.",
-    known: "Reordenar en Vivo",
-  },
-  {
-    name: "Una vez más",
-    does: "La parte se hace otra vez y después sigue. Es lo mismo que tocarla en el mapa.",
-    known: "Loop en Vivo",
-  },
-  {
-    name: "Repetir",
-    does: "Da vueltas en la parte hasta que lo apagues.",
-    known: "Loop Infinito",
-  },
-  {
-    name: "Bajar la banda",
-    does: "Las pistas se van de a poco y queda el click, para seguir tocando ustedes solos.",
-    known: "Fade",
-  },
-  {
-    name: "Solo pad",
-    does: "Si algo sale mal: se apaga la banda y queda sonando el pad, en el tono de la canción. Después tocás la parte por la que quieren volver, y entra contando.",
-  },
-  {
-    name: "Terminar",
-    does: "Baja el volumen en cinco segundos. Mientras baja te podés arrepentir.",
-  },
-];
-
 const VIEW_KEYS = [
+  { label: "+ −", does: "El click, más fuerte o más bajo" },
   { label: "M", does: "Ver la mezcla" },
   { label: "P", does: "Ver los pads" },
 ];
@@ -70,6 +26,10 @@ interface SongSheetProps {
   onArrange: () => void;
   /** Corregir una canción cargada por ustedes. */
   onAdjust?: (() => void) | undefined;
+  click: Click;
+  onClickChange: (click: Click) => void;
+  /** Ya está cargada: al elegir cómo suena el click, se lo oye. */
+  loaded: boolean;
   notation: Notation;
   onNotation: (notation: Notation) => void;
   /** Deja los volúmenes como vienen de fábrica. */
@@ -79,8 +39,8 @@ interface SongSheetProps {
 
 /** Los datos de la canción y cómo se maneja todo. No hace falta para tocar. */
 export function SongSheet(props: SongSheetProps) {
-  const { song, arranged, quiet, onArrange, onAdjust, notation, onNotation } = props;
-  const { onReset, onClose } = props;
+  const { song, arranged, quiet, onArrange, onAdjust, click, onClickChange } = props;
+  const { loaded, notation, onNotation, onReset, onClose } = props;
   const [reset, setReset] = useState(false);
   return (
     // El pedal sigue andando: mirar la ayuda no puede dejar a nadie sin manejar la canción.
@@ -101,6 +61,10 @@ export function SongSheet(props: SongSheetProps) {
             >
               {quiet ? "Cambiar el orden o las partes" : "Se cambia con la música en pausa"}
             </Button>
+          </Part>
+
+          <Part title="Click">
+            <ClickSettings song={song} click={click} onChange={onClickChange} loaded={loaded} />
           </Part>
 
           {onAdjust && (
@@ -141,17 +105,11 @@ export function SongSheet(props: SongSheetProps) {
 
           <Part title="Qué hace cada cosa">
             <p className="mb-3 text-sm text-soft">A la derecha, cómo se llama en Secuencias.</p>
-            <dl className="space-y-3.5">
-              {HELP.map(({ name, does, known }) => (
-                <div key={name}>
-                  <dt className="flex items-baseline justify-between gap-3 font-semibold">
-                    {name}
-                    {known && <span className="text-sm font-medium text-soft">{known}</span>}
-                  </dt>
-                  <dd className="mt-0.5 text-soft text-pretty">{does}</dd>
-                </div>
-              ))}
-            </dl>
+            <HelpList entries={LIVE_HELP} />
+          </Part>
+
+          <Part title="En la mezcla">
+            <HelpList entries={MIX_HELP} />
           </Part>
 
           <Part title="Con teclado o pedal">

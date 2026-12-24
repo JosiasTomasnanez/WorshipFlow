@@ -11,12 +11,12 @@ import { useFreeKeys } from "../ui/use-free-keys";
 import { useStayPut } from "../ui/use-stay-put";
 import { useWakeLock } from "../ui/use-wake-lock";
 import { Arranger, type SaveArrangement } from "./arranger";
-import { Chart } from "./chart";
+import { Chart, Peek } from "./chart";
 import { Controls } from "./controls";
 import { Counter } from "./counter";
 import { keyFor, shortcutFor } from "./keys";
 import { look, QUIET, type View } from "./look";
-import { isHushed, resetLevels } from "./mix";
+import { isHushed, nudgeClick, resetLevels } from "./mix";
 import { Mixer } from "./mixer";
 import { NextUp } from "./next-up";
 import { Pads } from "./pads";
@@ -42,6 +42,8 @@ const STILL: Status = {
 
 /** Otra vez la misma tecla vuelve a la letra. */
 const PANEL_KEYS: Record<string, Panel> = { m: "mix", p: "pads" };
+/** Con mayúscula o sin ella, y también las del costado. */
+const CLICK_KEYS: Record<string, 1 | -1> = { "+": 1, "=": 1, "-": -1 };
 
 interface LiveScreenProps {
   /** La canción como se grabó. */
@@ -71,7 +73,7 @@ export function LiveScreen(props: LiveScreenProps) {
   /** Mientras se la arma, la versión que se está escuchando. */
   const [trial, setTrial] = useState<Song | null>(null);
   const song = trial ?? arranged;
-  const { stage, mix, setMix, loading, problem, open } = useStage(song, load);
+  const { stage, mix, setMix, click, setClick, loading, problem, open } = useStage(song, load);
   const [seen, setSeen] = useState<{ song: Song; view: View } | null>(null);
   // Lo último que se vio de otra versión no sirve para esta.
   const view = useMemo(
@@ -99,9 +101,12 @@ export function LiveScreen(props: LiveScreenProps) {
       const key = keyFor(event);
       const shortcut = key && shortcutFor(key);
       const other = key && PANEL_KEYS[key];
+      const louder = key && CLICK_KEYS[key];
       // Con la ayuda abierta las flechas la deslizan, salvo que haya música que manejar.
-      if (!stage || arranging || (details && !sounding) || !(shortcut || other)) return;
+      if (!stage || arranging || (details && !sounding) || !(shortcut || other || louder)) return;
       event.preventDefault();
+      // El volumen puede seguir subiendo con la tecla apretada.
+      if (louder) return setMix(nudgeClick(mix, louder));
       // Con el sonido frenado por el equipo, la primera tecla solo lo trae de vuelta.
       if (event.repeat || view.asleep) return;
       if (shortcut) shortcut.action(stage);
@@ -109,7 +114,7 @@ export function LiveScreen(props: LiveScreenProps) {
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
-  }, [stage, details, arranging, sounding, view.asleep]);
+  }, [stage, details, arranging, sounding, view.asleep, mix, setMix]);
   const back = () => {
     if (arrangeOnly) return goBack(adjust);
     setArranging(false);
@@ -194,6 +199,8 @@ export function LiveScreen(props: LiveScreenProps) {
                   section={section}
                   turn={turn(song.sections, view.section)}
                   beatsPerBar={song.beatsPerBar}
+                  mix={mix}
+                  onMix={setMix}
                 />
                 {panel === "chart" && (
                   <Chart
@@ -205,6 +212,7 @@ export function LiveScreen(props: LiveScreenProps) {
                     position={() => stage?.position() ?? 0}
                   />
                 )}
+                {panel === "chart" && <Peek song={song} view={view} />}
                 {panel === "mix" && (
                   <Mixer
                     mix={mix}
@@ -216,7 +224,7 @@ export function LiveScreen(props: LiveScreenProps) {
                 )}
                 {panel === "pads" && (
                   <Pads
-                    songKey={song.key}
+                    song={song}
                     view={view}
                     stage={stage}
                     notation={notation}
@@ -248,6 +256,9 @@ export function LiveScreen(props: LiveScreenProps) {
             quiet={quiet}
             onArrange={() => setArranging(true)}
             onAdjust={adjust ? () => leave(adjust) : undefined}
+            click={click}
+            onClickChange={setClick}
+            loaded={stage !== null}
             notation={notation}
             onNotation={(next) => {
               setNotation(next);

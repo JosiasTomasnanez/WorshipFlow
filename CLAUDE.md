@@ -92,7 +92,7 @@ scripts/sign-apk.sh         # lo firma. Sin la clave en `ANDROID_KEY`, con una d
 - Una falla se arregla sola si se puede: se baja de nuevo, se rehace el archivo o se levanta otro
   lector, sin cortar la música. Si no se puede, un cartel dice qué hacer, nunca un código de error.
 - Las funciones que también tiene Playback, la app de Secuencias, van con las mismas ideas y teclas.
-  El nombre que usa ella se aclara en la ayuda (`live/song-sheet.tsx`).
+  El nombre que usa ella se aclara en la ayuda (`live/help.tsx`).
 
 ## Audio
 

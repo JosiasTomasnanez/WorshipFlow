@@ -1,6 +1,7 @@
 import {
   ArrowDownToLine,
   ArrowUpToLine,
+  Feather,
   ListOrdered,
   Pause,
   Play,
@@ -62,7 +63,7 @@ function Playing({ song, view, stage }: ActionsProps) {
   const beats = jumping?.beats ?? null;
 
   return (
-    <div className="grid min-h-0 auto-rows-fr grid-cols-4 gap-2 [grid-area:controls] flat:grid-cols-2 tight:gap-1.5 desk:grid-cols-8 desk:gap-3">
+    <div className="grid min-h-0 auto-rows-fr grid-cols-4 gap-2 [grid-area:controls] flat:grid-cols-2 tight:gap-1.5 tall:grid-cols-5 desk:grid-cols-9 desk:gap-3">
       <LiveButton
         icon={Repeat}
         name={repeating ? "Repitiendo" : "Repetir"}
@@ -94,14 +95,16 @@ function Playing({ song, view, stage }: ActionsProps) {
           !jumping?.soon && (
             <>
               {` en ${beats}`}
-              <span className="hidden sm:inline">{beats === 1 ? " golpe" : " golpes"}</span>
+              <span className="hidden sm:inline desk:hidden roomy:inline">
+                {beats === 1 ? " golpe" : " golpes"}
+              </span>
             </>
           )
         }
         tone={target?.kind}
         lit={jumping !== null}
         disabled={!target || mode === "countIn"}
-        className="col-span-2"
+        className="col-span-2 tall:col-span-3"
         onPress={() => stage.advance()}
       />
       <LiveButton
@@ -111,6 +114,7 @@ function Playing({ song, view, stage }: ActionsProps) {
         aria-pressed={lowered}
         onPress={() => stage.toggleBand()}
       />
+      <Free song={song} view={view} stage={stage} className="hidden tall:flex desk:flex" />
       <PadOnly song={song} view={view} stage={stage} />
       <LiveButton icon={Pause} name="Pausa" onPress={() => stage.pause()} />
       <LiveButton
@@ -120,6 +124,39 @@ function Playing({ song, view, stage }: ActionsProps) {
         onPress={() => stage.finish()}
       />
     </div>
+  );
+}
+
+interface FreeProps extends Pick<ActionsProps, "song" | "view"> {
+  stage: Stage | null;
+  wide?: boolean;
+  className?: string;
+}
+
+/** Un momento libre, de un solo toque. En un celu no entra con los demás: va en la vista de los pads. */
+export function Free({ song, view, stage, wide = false, className }: FreeProps) {
+  const { mode, ending, section, following, queued, free } = view;
+  const running = (mode === "playing" || mode === "countIn") && !ending;
+  // Después de la última la banda vuelve con esa misma, que empieza de nuevo.
+  const back = song.sections[queued?.section ?? following ?? section];
+  const [name, detail] = {
+    in: ["Volver con la banda", `en ${back?.name}`],
+    out: ["Vuelve la banda", `en ${back?.name}`],
+    none: ["Espontáneo", "repite, baja la banda y prende el pad"],
+  }[free ?? "none"] as [string, string];
+  return (
+    <LiveButton
+      icon={Feather}
+      wide={wide}
+      name={name}
+      // En un botón angosto el nombre ya ocupa dos renglones.
+      detail={wide ? detail : undefined}
+      tone={free ? back?.kind : undefined}
+      lit={free !== null}
+      disabled={!stage || !running}
+      onPress={() => stage?.toggleFree()}
+      className={className}
+    />
   );
 }
 

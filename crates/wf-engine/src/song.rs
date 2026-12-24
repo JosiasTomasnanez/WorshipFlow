@@ -20,6 +20,9 @@ pub struct Section {
     /// Adónde vuelve al repetirse. Es el principio, salvo que empiece con lo último de la de antes,
     /// que se está apagando: eso va una sola vez.
     pub again: i64,
+    /// Hasta dónde llega antes de volver. Es el final, salvo que ahí ya se oiga lo que se adelanta de la que
+    /// sigue: eso va recién al salir.
+    pub until: i64,
     /// Se repite sola, hasta que alguien la suelte.
     pub hold: bool,
     /// Va sin click. El compás de antes de salir se cuenta igual, para que nadie entre de sorpresa.
@@ -29,7 +32,7 @@ pub struct Section {
 impl Section {
     /// Una parte común, que empieza justo en el compás.
     pub fn at(start: i64) -> Self {
-        Self { start, early: 0, again: start, hold: false, quiet: false }
+        Self { start, early: 0, again: start, until: i64::MAX, hold: false, quiet: false }
     }
 }
 
@@ -83,9 +86,14 @@ impl Song {
             let range = self.section_range(index);
             let section = &mut self.sections[index];
             section.early = section.early.clamp(0, section.start);
-            if range.is_none_or(|range| !range.contains(&section.again)) {
+            let range = range.unwrap_or(section.start..section.start);
+            if !range.contains(&section.again) {
                 section.again = section.start;
             }
+            if section.until <= section.again {
+                section.until = range.end;
+            }
+            section.until = section.until.min(range.end);
         }
         self
     }
@@ -121,6 +129,14 @@ impl Song {
                 }
             }
         }
+    }
+
+    /// Dónde vuelve a empezar una parte que se repite. Si ya no hay tiempo, al compás que sigue.
+    pub(crate) fn turn(&self, section: usize, earliest: i64) -> Option<i64> {
+        let until = self.sections.get(section).map(|section| section.until);
+        until
+            .filter(|until| *until >= earliest)
+            .or_else(|| self.next_beat(earliest, |beat| beat.downbeat))
     }
 
     fn next_beat(&self, earliest: i64, wanted: impl Fn(&Beat) -> bool) -> Option<i64> {
