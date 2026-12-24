@@ -1,11 +1,9 @@
 /** Lo que se cuenta de cada cosa de un repertorio. */
 import { type Glance, glance, type Played } from "../home/glance";
 import { arrange, savedArrangement } from "../song/arrangement";
-import { type Notation, spell } from "../song/chords";
-import { demoSong, lasting } from "../song/demo";
-import { ENDLESS, padded } from "../song/endless";
+import { demoSong, HYMN, lasting } from "../song/demo";
 import type { Recording } from "../song/recording";
-import type { Entry, Moment } from "../song/setlist";
+import type { Entry } from "../song/setlist";
 
 export interface About extends Glance {
   title: string;
@@ -13,7 +11,6 @@ export interface About extends Glance {
 }
 
 const hymn = demoSong("full");
-export const HYMN = hymn.id;
 
 /** Una que no termina se dibuja siempre igual de larga. */
 const SHORT = 2;
@@ -34,13 +31,6 @@ export function everySong(songs: readonly Recording[]): ReadonlyMap<string, Abou
     return [song.id, { title, credits, ...glance(song) }];
   });
   return new Map([...own, [HYMN, aboutHymn()]]);
-}
-
-/** Qué suena en un momento sin canción: «Click y pad en G, 72». */
-export function momentText({ what, key, tempo }: Moment, notation: Notation): string {
-  const name = ENDLESS.find((one) => one.what === what)?.name ?? "";
-  const where = padded({ endless: what }) ? ` en ${spell(key, notation)}` : "";
-  return `${name}${where}${what === "pad" ? "" : `, ${tempo}`}`;
 }
 
 /** Lo que dura todo lo que está en este equipo. Un momento dura lo que quieran: no se cuenta. */

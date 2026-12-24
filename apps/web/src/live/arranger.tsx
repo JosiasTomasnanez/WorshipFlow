@@ -51,6 +51,7 @@ import { LiveButton } from "./live-button";
 import type { View } from "./look";
 import type { Loading } from "./opened";
 import { PartName } from "./part-name";
+import type { SaveArrangement } from "./playable";
 import { Recording } from "./recording";
 import { SongMap } from "./song-map";
 import type { Stage } from "./stage";
@@ -66,9 +67,6 @@ const TABS = [
 const LEAD_IN = 2;
 /** Milisegundos que tarda en apagarse lo que se estaba escuchando. */
 const HUSH = 150;
-
-/** Guarda cómo quedó armada, y dice si pudo. */
-export type SaveArrangement = (arrangement: Arrangement) => boolean | Promise<boolean>;
 
 interface ArrangerProps {
   /** La canción como se grabó. */

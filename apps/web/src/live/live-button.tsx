@@ -5,6 +5,9 @@ import { TouchButton, type TouchButtonProps } from "../ui/touch-button";
 /** Los de cualquier reproductor se reconocen por la figura llena. */
 const SOLID = new Set<LucideIcon>([Pause, Play, SkipBack, SkipForward, Square]);
 
+const LONG =
+  "line-clamp-2 leading-[1.2] font-medium whitespace-normal wrap-anywhere tight:line-clamp-1";
+
 interface LiveButtonProps extends Omit<TouchButtonProps, "means"> {
   icon: LucideIcon;
   name: string;
@@ -14,6 +17,8 @@ interface LiveButtonProps extends Omit<TouchButtonProps, "means"> {
   detail?: string | undefined;
   /** Lo que sigue en ese renglón, y se lee siempre entero aunque lo de antes no entre. */
   tail?: ReactNode;
+  /** Lo que dice el segundo renglón puede ser largo: ocupa dos donde haya alto. */
+  long?: boolean | undefined;
   /** De qué color se enciende. Sin él, el de la parte que suena. */
   tone?: string | undefined;
   lit?: boolean | undefined;
@@ -23,7 +28,19 @@ interface LiveButtonProps extends Omit<TouchButtonProps, "means"> {
 
 /** Un botón que se acierta sin mirar. */
 export function LiveButton(props: LiveButtonProps) {
-  const { icon: Icon, name, detail, tail, tone, lit, wide, means, className = "", ...rest } = props;
+  const {
+    icon: Icon,
+    name,
+    detail,
+    tail,
+    long,
+    tone,
+    lit,
+    wide,
+    means,
+    className = "",
+    ...rest
+  } = props;
   const shape = wide
     ? "flex-row gap-3 px-4 text-left text-[1.0625rem] max-[400px]:gap-2 max-[400px]:px-3 max-[400px]:text-base flat:gap-2.5 flat:px-3 flat:text-base tight:gap-2.5 tight:px-3 tight:text-base desk:gap-2.5 desk:px-3.5 desk:text-lg desk:roomy:gap-4.5 desk:roomy:px-6 desk:roomy:text-xl"
     : "flex-col gap-1.5 px-1 text-center text-[0.8125rem] flat:gap-1 tight:gap-1 tight:text-xs desk:gap-2 desk:text-base";
@@ -46,7 +63,7 @@ export function LiveButton(props: LiveButtonProps) {
           <span
             className={`flex pb-px text-[0.86em] whitespace-pre ${lit ? "opacity-80" : "text-bright"} tabular-nums`}
           >
-            <span className="truncate">{detail}</span>
+            <span className={long ? LONG : "truncate"}>{detail}</span>
             {tail && <span className="shrink-0">{tail}</span>}
           </span>
         )}

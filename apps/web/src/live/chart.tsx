@@ -7,6 +7,7 @@ import { type FitOptions, useFit } from "../ui/use-fit";
 import { useProgress } from "../ui/use-progress";
 import { Wave } from "../ui/wave";
 import { foreseeLyrics } from "./foresee";
+import { type Coming, facts, manner } from "./lineup";
 import { progress, type View } from "./look";
 
 interface ChartProps {
@@ -48,31 +49,53 @@ function useFollow(content: string, step: number, options: FitOptions) {
  * Qué viene y con qué empieza, en un renglón. Es para un celu parado: en una pantalla más grande lo que
  * sigue va entero al lado, y en una más baja le sacaría lugar a la letra.
  */
-export function Peek({ song, view }: { song: Song; view: View }) {
-  const { next, queued, section, repeating } = view;
-  const coming = next === null ? undefined : song.sections[next];
-  const when = queued?.section === section ? "Otra vez" : repeating ? "Después" : "Sigue";
-  const [line] = coming?.lines ?? [];
-  const first = line ? plain(line.text) : coming?.endless ? "sin final" : bars(coming?.bars ?? 0);
+export function Peek(props: PeekProps) {
+  const { tone, when, name, first } = ahead(props);
   return (
     <p
-      data-tone={coming?.kind ?? "ending"}
+      data-tone={tone}
       className="flex h-9 shrink-0 items-center gap-[0.4em] border-t border-line px-4 text-[0.9375rem] leading-none whitespace-nowrap low:hidden tall:hidden desk:hidden"
     >
-      <span className="sr-only">
-        {coming ? `${when} ${coming.name}: ${first}` : "Después termina"}
-      </span>
+      <span className="sr-only">{`${when} ${name}${first && `: ${first}`}`}</span>
       <span aria-hidden className="shrink-0 text-soft">
-        {coming ? when : "Después"}
+        {when}
       </span>
-      <span aria-hidden className="shrink-0 font-semibold text-bright">
-        {coming ? coming.name : "termina"}
+      {/* El título de una canción puede ser largo: primero se achica lo de al lado. */}
+      <span aria-hidden className="min-w-0 truncate pb-px font-semibold text-bright">
+        {name}
       </span>
-      <span aria-hidden className="truncate pb-px text-ink/75">
+      <span aria-hidden className="min-w-0 shrink-[99] truncate pb-px text-ink/75">
         {first}
       </span>
     </p>
   );
+}
+
+interface PeekProps {
+  song: Song;
+  view: View;
+  /** La que viene en el repertorio, si se está tocando uno. */
+  coming: Coming | null;
+  notation: Notation;
+}
+
+function ahead({ song, view, coming, notation }: PeekProps) {
+  const { next, queued, section, repeating } = view;
+  const part = next === null ? undefined : song.sections[next];
+  if (part) {
+    const { kind, name, lines, endless } = part;
+    const when = queued?.section === section ? "Otra vez" : repeating ? "Después" : "Sigue";
+    const [line] = lines;
+    const first = line ? plain(line.text) : endless ? "sin final" : bars(part.bars);
+    return { tone: kind, when, name, first };
+  }
+  if (!coming) return { tone: "ending", when: "Después", name: "termina", first: "" };
+  return {
+    tone: coming.failed ? "careful" : coming.song.sections[0]?.kind,
+    when: manner(coming),
+    name: coming.title,
+    first: facts(coming, notation),
+  };
 }
 
 interface LyricsProps {

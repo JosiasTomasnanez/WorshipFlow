@@ -19,6 +19,8 @@ interface TopBarProps {
   seconds: number;
   /** Una palabra al lado del título, por ejemplo para avisar que es una muestra. */
   note?: string | undefined;
+  /** Cuál es del repertorio, y cuántas hay. */
+  place?: { at: number; of: number } | undefined;
   /** Es una pantalla más de la app, y se puede volver al inicio. */
   home: boolean;
   /** Cómo volver. Con la música sonando no se puede: la flecha queda en su lugar, pero apagada. */
@@ -33,7 +35,10 @@ interface TopBarProps {
 }
 
 export function TopBar(props: TopBarProps) {
-  const { song, notation, seconds, note, home, onLeave, panel, onPanel, onDetails } = props;
+  const { song, notation, seconds, note, place, home, onLeave, panel, onPanel, onDetails } = props;
+  const total = lasting(song);
+  // En un momento con el pad solo no hay ningún pulso.
+  const pulse = total > 0 || song.sections.some(({ endless }) => endless !== "pad");
   const alerts: Partial<Record<Panel, string | false>> = {
     mix: props.mixAlert,
     pads: props.padded && "suena el pad",
@@ -60,6 +65,12 @@ export function TopBar(props: TopBarProps) {
             // Se abre tocando también los datos de abajo.
             className="flex max-w-full items-center gap-1 after:absolute after:inset-0 after:rounded-lg"
           >
+            {place && (
+              <span className="shrink-0 pr-1 font-mono text-[0.8125rem] font-medium tracking-tighter text-soft desk:text-lg">
+                <span className="sr-only">{`${place.at} de ${place.of}: `}</span>
+                <span aria-hidden>{`${place.at}/${place.of}`}</span>
+              </span>
+            )}
             <span className="truncate">{song.title}</span>
             <ChevronDown aria-hidden className="size-4.5 shrink-0 text-soft" />
           </button>
@@ -70,17 +81,23 @@ export function TopBar(props: TopBarProps) {
               {spell(song.key, notation)}
             </span>
           )}
-          <span className="flat:hidden desk:rounded-md desk:px-2 desk:py-1.5 desk:inset-ring desk:inset-ring-line">
-            {song.tempo.toLocaleString("es")}
-            <span className="hidden @min-[10.5rem]:inline"> bpm</span>
-          </span>
-          <span className="hidden desk:inline desk:rounded-md desk:px-2 desk:py-1.5 desk:inset-ring desk:inset-ring-line">
-            {`${song.beatsPerBar}/${song.beatUnit}`}
-          </span>
-          <span className="desk:ml-2 desk:text-xl desk:text-ink">
-            {minutes(seconds)}
-            <span className="text-soft">{`/${minutes(lasting(song))}`}</span>
-          </span>
+          {pulse && (
+            <>
+              <span className="flat:hidden desk:rounded-md desk:px-2 desk:py-1.5 desk:inset-ring desk:inset-ring-line">
+                {song.tempo.toLocaleString("es")}
+                <span className="hidden @min-[10.5rem]:inline"> bpm</span>
+              </span>
+              <span className="hidden desk:inline desk:rounded-md desk:px-2 desk:py-1.5 desk:inset-ring desk:inset-ring-line">
+                {`${song.beatsPerBar}/${song.beatUnit}`}
+              </span>
+            </>
+          )}
+          {total > 0 && (
+            <span className="desk:ml-2 desk:text-xl desk:text-ink">
+              {minutes(seconds)}
+              <span className="text-soft">{`/${minutes(total)}`}</span>
+            </span>
+          )}
           {note && <span className="hidden font-sans @min-[17rem]:inline">{note}</span>}
         </p>
       </div>

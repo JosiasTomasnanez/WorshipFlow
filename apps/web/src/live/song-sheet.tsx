@@ -9,8 +9,8 @@ import { Switch } from "../ui/switch";
 import { minutes } from "../ui/time";
 import type { Click } from "./click";
 import { ClickSettings } from "./click-settings";
-import { HelpList, LIVE_HELP, MIX_HELP } from "./help";
-import { SHORTCUTS } from "./keys";
+import { HelpList, LIST_HELP, LIVE_HELP, MIX_HELP } from "./help";
+import { SHORTCUTS, SONG_KEYS } from "./keys";
 import type { PadPlan } from "./pad-plan";
 
 const VIEW_KEYS = [
@@ -21,6 +21,10 @@ const VIEW_KEYS = [
 
 interface SongSheetProps {
   song: Song;
+  /** Si es un momento sin canción, qué suena. No hay nada que ordenar ni que corregir. */
+  moment?: string | undefined;
+  /** Para pasar a la lista, si es de un repertorio. */
+  tabs?: ReactNode;
   /** No va como se grabó. */
   arranged: boolean;
   /** No suena nada. Cambiar algo es abrir la canción de nuevo, y con la música andando no se puede. */
@@ -44,54 +48,59 @@ interface SongSheetProps {
 
 /** Los datos de la canción y cómo se maneja todo. No hace falta para tocar. */
 export function SongSheet(props: SongSheetProps) {
-  const { song, arranged, quiet, onArrange, onAdjust, click, onClickChange } = props;
+  const { song, moment, tabs, arranged, quiet, onArrange, onAdjust, click, onClickChange } = props;
   const { padPlan, onPadPlan, loaded, notation, onNotation, onReset, onClose } = props;
   const [reset, setReset] = useState(false);
   const lost = tonic(song.key) === null;
   return (
     // El pedal sigue andando: mirar la ayuda no puede dejar a nadie sin manejar la canción.
-    <Sheet title={song.title} detail={song.credits} onClose={onClose} letKeys>
+    <Sheet title={song.title} detail={moment ?? song.credits} onClose={onClose} letKeys>
       {(close) => (
         <>
-          <Part title="Orden y partes">
-            <p className="mb-3 text-soft">
-              {`${arranged ? "Armado por ustedes" : "Como se grabó"}: ${song.sections.length} partes, ${minutes(lasting(song))}.`}
-            </p>
-            <Button
-              disabled={!quiet}
-              onClick={() => {
-                close();
-                onArrange();
-              }}
-              className="w-full min-h-12! text-base!"
-            >
-              {quiet ? "Cambiar el orden o las partes" : "Se cambia con la música en pausa"}
-            </Button>
-          </Part>
+          {tabs}
+          {!moment && (
+            <Part title="Orden y partes">
+              <p className="mb-3 text-soft">
+                {`${arranged ? "Armado por ustedes" : "Como se grabó"}: ${song.sections.length} partes, ${minutes(lasting(song))}.`}
+              </p>
+              <Button
+                disabled={!quiet}
+                onClick={() => {
+                  close();
+                  onArrange();
+                }}
+                className="w-full min-h-12! text-base!"
+              >
+                {quiet ? "Cambiar el orden o las partes" : "Se cambia con la música en pausa"}
+              </Button>
+            </Part>
+          )}
 
           <Part title="Click">
             <ClickSettings song={song} click={click} onChange={onClickChange} loaded={loaded} />
           </Part>
 
-          <Part title="Pad en esta canción">
-            <Switch
-              label="Acompaña toda la canción"
-              on={padPlan.along && !lost}
-              disabled={lost}
-              onChange={(along) => onPadPlan({ ...padPlan, along })}
-            />
-            <Switch
-              label="Queda sonando al terminar"
-              on={padPlan.after && !lost}
-              disabled={lost}
-              onChange={(after) => onPadPlan({ ...padPlan, after })}
-            />
-            <p className="mt-1 text-sm text-soft text-pretty">
-              {lost
-                ? "Hace falta saber el tono de la canción. Se elige en «Corregir la canción»."
-                : "Entra y se va solo, en el tono de la canción. Si lo apagás a mano, queda apagado."}
-            </p>
-          </Part>
+          {!moment && (
+            <Part title="Pad en esta canción">
+              <Switch
+                label="Acompaña toda la canción"
+                on={padPlan.along && !lost}
+                disabled={lost}
+                onChange={(along) => onPadPlan({ ...padPlan, along })}
+              />
+              <Switch
+                label="Queda sonando al terminar"
+                on={padPlan.after && !lost}
+                disabled={lost}
+                onChange={(after) => onPadPlan({ ...padPlan, after })}
+              />
+              <p className="mt-1 text-sm text-soft text-pretty">
+                {lost
+                  ? "Hace falta saber el tono de la canción. Se elige en «Corregir la canción»."
+                  : "Entra y se va solo, en el tono de la canción. Si lo apagás a mano, queda apagado."}
+              </p>
+            </Part>
+          )}
 
           {onAdjust && (
             <Part title="Tempo, tono, letra y pistas">
@@ -131,7 +140,7 @@ export function SongSheet(props: SongSheetProps) {
 
           <Part title="Qué hace cada cosa">
             <p className="mb-3 text-sm text-soft">A la derecha, cómo se llama en Secuencias.</p>
-            <HelpList entries={LIVE_HELP} />
+            <HelpList entries={tabs ? [...LIST_HELP, ...LIVE_HELP] : LIVE_HELP} />
           </Part>
 
           <Part title="En la mezcla">
@@ -140,7 +149,7 @@ export function SongSheet(props: SongSheetProps) {
 
           <Part title="Con teclado o pedal">
             <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2.5">
-              {[...SHORTCUTS, ...VIEW_KEYS].map(({ label, does }) => (
+              {[...SHORTCUTS, ...(tabs ? SONG_KEYS : []), ...VIEW_KEYS].map(({ label, does }) => (
                 <div key={label} className="contents">
                   <dt className="justify-self-start rounded-md bg-raised px-2 py-1 font-mono text-sm inset-ring inset-ring-line">
                     {label}

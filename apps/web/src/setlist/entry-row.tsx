@@ -1,9 +1,10 @@
 import { ChevronRight, GripVertical } from "lucide-react";
 import { type Notation, spell } from "../song/chords";
+import { momentText } from "../song/moment";
 import { type Entry, PASSES } from "../song/setlist";
 import { minutes } from "../ui/time";
 import type { useReorder } from "../ui/use-reorder";
-import { type About, momentText } from "./about";
+import type { About } from "./about";
 import { PASS_ICONS } from "./pass-sheet";
 
 /** Las partes de la canción en una rayita, cada una con su color: así se la reconoce sin leer. */

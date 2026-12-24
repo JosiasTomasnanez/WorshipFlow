@@ -5,6 +5,7 @@ import { CheckScreen } from "./check/check-screen";
 import { Home } from "./home/home";
 import { DemoLive } from "./live/demo-live";
 import { OwnLive, OwnParts } from "./live/own-live";
+import { SetlistLive } from "./live/setlist-live";
 import { LoadScreen } from "./load/load-screen";
 import { SetlistScreen } from "./setlist/setlist-screen";
 import { SetlistsScreen } from "./setlist/setlists-screen";
@@ -17,6 +18,7 @@ const SCREENS: Record<string, ComponentType<{ id: string }>> = {
   partes: OwnParts,
   repertorio: SetlistScreen,
   repertorios: SetlistsScreen,
+  vivo: SetlistLive,
   prueba: CheckScreen,
   pianista: DemoLive,
   acerca: About,

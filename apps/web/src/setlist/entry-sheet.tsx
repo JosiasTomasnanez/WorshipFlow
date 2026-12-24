@@ -1,11 +1,12 @@
 import { ArrowDown, ArrowUp, SlidersHorizontal, Trash2 } from "lucide-react";
 import { SMALL } from "../adjust/card";
 import { type Notation, spell } from "../song/chords";
+import { HYMN } from "../song/demo";
 import type { Entry } from "../song/setlist";
 import { Button } from "../ui/button";
 import { Sheet } from "../ui/sheet";
 import { minutes } from "../ui/time";
-import { type About, HYMN } from "./about";
+import type { About } from "./about";
 import { MomentFields } from "./moment-fields";
 import { TextBox } from "./text-box";
 

@@ -7,6 +7,25 @@ interface Help {
   known?: string;
 }
 
+/** Lo que se agrega al tocar un repertorio. */
+export const LIST_HELP: readonly Help[] = [
+  {
+    name: "La lista",
+    does: "Se abre tocando el título. Con todo parado, tocar una canción es pasar a ella. Con la música sonando queda como la que sigue, y «Pasar ahora» no espera: esta se va apagando mientras cuenta la otra.",
+    known: "Live Crossfade",
+  },
+  {
+    name: "Que siga sola",
+    does: "Aparece en la última parte. Encendido, al terminar arranca la que sigue sin tocar nada. Apagado, queda lista y espera a que toques «Empezar».",
+    known: "AutoLink y Cue Next Song",
+  },
+  {
+    name: "El pad entre canciones",
+    does: "Si queda sonando, sigue mientras hablan, y pasa solo al tono de la que empieza.",
+    known: "Continue Pad",
+  },
+];
+
 export const LIVE_HELP: readonly Help[] = [
   {
     name: "Orden",

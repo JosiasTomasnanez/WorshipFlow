@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type Arrangement,
   arrange,
+  arranged,
   keepUnfinished,
   kindOf,
   LONGEST,
@@ -33,6 +34,15 @@ const changed = (index: number, news: Partial<Part>) =>
   parts.map((part, at) => (at === index ? { ...part, ...news } : part));
 
 describe("la canción en otro orden", () => {
+  it("armada igual es siempre el mismo objeto: así, la que está sonando no se abre de nuevo", () => {
+    const usual = recorded(song);
+    const other = { parts, order: [CHORUS, VERSE] };
+    expect(arranged(song, usual)).toBe(song);
+    expect(arranged(song, other)).toBe(arranged(song, other));
+    expect(arranged(song, other)).not.toBe(arranged(song, usual));
+    expect(names(arranged(song, other).sections)).toEqual(names(arrange(song, other).sections));
+  });
+
   it("como se grabó es la misma, sin ningún cambio", () => {
     expect(arrange(song, recorded(song))).toBe(song);
     expect(recut(song, parts)).toBe(song);

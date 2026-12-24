@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { keyFor, SHORTCUTS, shortcutFor } from "./keys";
+import { keyFor, SHORTCUTS, shortcutFor, songFor } from "./keys";
 
 /** Alcanza con saber adentro de qué está: acá no hay un navegador. */
 class Box {
@@ -45,6 +45,19 @@ describe("las teclas", () => {
   it("no se pisan entre sí", () => {
     const keys = SHORTCUTS.flatMap((shortcut) => shortcut.keys);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("en un repertorio pasan de una canción a otra, también como en Playback", () => {
+    const list = { next: 3, previous: 1 };
+    expect(songFor("ArrowRight", true, list)).toBe(3);
+    expect(songFor("ArrowLeft", true, list)).toBe(1);
+    // Sin mayúscula son de una parte a otra.
+    expect(songFor("ArrowRight", false, list)).toBeUndefined();
+    expect(songFor("1", false, list)).toBe(0);
+    expect(songFor("9", false, list)).toBe(8);
+    expect(songFor("0", false, list)).toBeUndefined();
+    // En la última no hay a dónde ir, y tampoco tiene que hacer otra cosa.
+    expect(songFor("ArrowRight", true, { next: null, previous: 1 })).toBeNull();
   });
 
   it("no le roban nada al navegador ni al control que se está usando", () => {

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { change, freshMix, type Mix } from "../live/mix";
-import { openTracks } from "../live/own-live";
+import { openTracks } from "../live/own-song";
 import { useStage } from "../live/use-stage";
 import type { Song } from "../song/demo";
 import { barAt } from "../song/grid";

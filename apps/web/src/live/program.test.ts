@@ -699,6 +699,33 @@ describe("pasar ya", () => {
     expect(program.hurrying).toBe(false);
   });
 
+  it("mientras no arrancó la otra se puede cancelar, y la que suena sigue como si nada", async () => {
+    await playing(act("una", [INTRO, VERSE]), act("otra", [CHORUS]));
+    const una = table("una");
+    program.passNow();
+    await pass(0.3);
+    program.cancel();
+    expect(program.hurrying).toBe(false);
+    await pass(3 * BAR);
+    expect(program.at).toBe(0);
+    expect(here().view()).toMatchObject({ mode: "playing", section: 0 });
+    expect(una.loudest("band", now - BAR)).toBeGreaterThan(0.05);
+    expect(table("otra").loudest("click")).toBe(0);
+    steady();
+    whole();
+  });
+
+  it("cancelar cuando la otra ya está contando no corta nada", async () => {
+    await playing(act("una", [INTRO, VERSE]), act("otra", [CHORUS]));
+    program.passNow();
+    await turned();
+    program.cancel();
+    await pass(BAR + 1);
+    expect(program.at).toBe(1);
+    expect(here().view().mode).toBe("playing");
+    steady();
+  });
+
   it("tocar dos veces es lo mismo que una", async () => {
     await playing(act("una", [INTRO, VERSE]), act("otra", [CHORUS]), act("tercera", [FINAL]));
     program.passNow();
@@ -744,6 +771,30 @@ describe("elegir otra", () => {
     expect(program.at).toBe(2);
     // Elegida a mano fue por esa vez.
     expect(program.next).toBeNull();
+  });
+
+  it("con el teclado: parado va a esa, y sonando pasa ya", async () => {
+    await ready(act("una", [INTRO, VERSE]), act("otra", [VERSE]), act("tercera", [CHORUS]));
+    expect([program.running, program.sounding]).toEqual([true, false]);
+    program.goTo(1);
+    await settle();
+    await pass(0.3);
+    expect(program.at).toBe(1);
+    here().start();
+    await pass(BAR + 1);
+    expect(program.sounding).toBe(true);
+    program.goTo(2);
+    expect(program.hurrying).toBe(true);
+    await turned();
+    await pass(BAR + 1);
+    expect(program.at).toBe(2);
+    expect(here().view().mode).toBe("playing");
+    steady(table("tercera").ticks[0]);
+    // Ir a la que ya suena no la hace empezar de nuevo.
+    const { turns } = program;
+    program.goTo(2);
+    await pass(1);
+    expect([program.turns, program.hurrying]).toEqual([turns, false]);
   });
 
   it("se puede volver a una de antes", async () => {

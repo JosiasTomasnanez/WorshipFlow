@@ -1,3 +1,4 @@
+import type { Program } from "./program";
 import type { Stage } from "./stage";
 
 interface Shortcut {
@@ -69,6 +70,22 @@ export const SHORTCUTS: readonly Shortcut[] = [
     action: (stage) => stage.toggleRepeat(),
   },
 ];
+
+/** En un repertorio, también las mismas que en Playback. */
+export const SONG_KEYS = [
+  { label: "⇧ →", does: "La canción que sigue, ya" },
+  { label: "⇧ ←", does: "La canción anterior" },
+  { label: "1 a 9", does: "Esa canción de la lista" },
+];
+
+type Around = Pick<Program, "next" | "previous">;
+
+/** A cuál de la lista lleva una tecla. `null` si no hay ninguna ahí, y `undefined` si no es para eso. */
+export function songFor(key: string, shift: boolean, { next, previous }: Around) {
+  if (shift && key === "ArrowRight") return next;
+  if (shift && key === "ArrowLeft") return previous;
+  return /^[1-9]$/.test(key) ? Number(key) - 1 : undefined;
+}
 
 /**
  * La tecla que se apretó, si es para la app. Lo que ya usa el control que está elegido no se toca, ni

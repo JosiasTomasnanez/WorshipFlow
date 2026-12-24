@@ -57,6 +57,9 @@ export interface Song {
   timeline: Timeline;
 }
 
+/** Con qué nombre se guarda lo del himno de ejemplo. */
+export const HYMN = sheet.title;
+
 /** Cuántos segundos duran las partes grabadas, de la primera a la última. Lo que no termina no se cuenta. */
 export const lasting = ({ sections, timeline }: Pick<Song, "sections" | "timeline">): number =>
   sections.reduce((sum, { endless, start, end }) => sum + (endless ? 0 : end - start), 0) /
@@ -103,7 +106,7 @@ export function demoSong(form: "full" | "short"): Song {
     (_, n): Beat => ({ frame: n * beat, downbeat: n % sheet.beatsPerBar === 0 }),
   );
   return {
-    id: sheet.title,
+    id: HYMN,
     title: sheet.title,
     credits: sheet.credits,
     key: sheet.key,

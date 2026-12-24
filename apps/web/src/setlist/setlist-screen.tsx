@@ -11,6 +11,7 @@ import {
 import { type ReactNode, useMemo, useState } from "react";
 import { Field } from "../adjust/field";
 import { savedNotation } from "../song/chords";
+import { momentText } from "../song/moment";
 import type { Recording } from "../song/recording";
 import {
   asText,
@@ -32,7 +33,7 @@ import { shareText } from "../ui/share";
 import { Sheet } from "../ui/sheet";
 import { minutes } from "../ui/time";
 import { useReorder } from "../ui/use-reorder";
-import { everySong, lastingAll, momentText, songCount } from "./about";
+import { everySong, lastingAll, songCount } from "./about";
 import { EntryRow } from "./entry-row";
 import { EntrySheet } from "./entry-sheet";
 import { MomentSheet } from "./moment-sheet";

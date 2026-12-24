@@ -196,6 +196,20 @@ export function arrange(song: Song, { parts, order }: Arrangement): Song {
   };
 }
 
+const made = new WeakMap<Song, WeakMap<Arrangement, Song>>();
+
+/**
+ * Lo mismo, pero armada una sola vez. Quien la toca la reconoce por ser el mismo objeto: si fuera otro igual,
+ * la abriría de nuevo en el medio de la música.
+ */
+export function arranged(song: Song, arrangement: Arrangement): Song {
+  const versions = made.get(song) ?? new WeakMap<Arrangement, Song>();
+  made.set(song, versions);
+  const version = versions.get(arrangement) ?? arrange(song, arrangement);
+  versions.set(arrangement, version);
+  return version;
+}
+
 /**
  * Cuántos cuadros antes de su compás se oye ya una parte: sobre el final de la de antes o, si es la
  * primera, sobre la cuenta.

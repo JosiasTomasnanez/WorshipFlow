@@ -1,8 +1,10 @@
 /** Un momento sin canción, armado como una de una sola parte: para todo lo demás es una canción más. */
 import { arrange, recorded } from "./arrangement";
+import { type Notation, spell } from "./chords";
 import type { Song } from "./demo";
+import { ENDLESS, padded } from "./endless";
 import { inThrees } from "./grid";
-import type { Between } from "./setlist";
+import type { Between, Moment } from "./setlist";
 
 /** Lo que se elija en uno, como el click, vale para todos: son de quien toca, y no de una canción. */
 const MOMENT = "momento";
@@ -43,3 +45,10 @@ export function momentSong(
 }
 
 export const isMoment = ({ id }: Pick<Song, "id">) => id === MOMENT;
+
+/** Qué suena en él: «Click y pad en G, 72». */
+export function momentText({ what, key, tempo }: Moment, notation: Notation): string {
+  const name = ENDLESS.find((one) => one.what === what)?.name ?? "";
+  const where = padded({ endless: what }) ? ` en ${spell(key, notation)}` : "";
+  return `${name}${where}${what === "pad" ? "" : `, ${tempo}`}`;
+}

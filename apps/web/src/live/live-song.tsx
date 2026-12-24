@@ -1,0 +1,323 @@
+import { type ReactNode, useEffect, useMemo, useState } from "react";
+import type { Status } from "../audio/protocol";
+import { type Arrangement, arranged, sameArrangement, turn } from "../song/arrangement";
+import type { Section, Song } from "../song/demo";
+import { momentText } from "../song/moment";
+import { Button } from "../ui/button";
+import { Guard } from "../ui/guard";
+import { useFrame } from "../ui/use-frame";
+import { Arranger } from "./arranger";
+import { Chart, Peek } from "./chart";
+import { Controls } from "./controls";
+import { Counter } from "./counter";
+import { EndlessPanel } from "./endless-panel";
+import { keyFor, shortcutFor, songFor } from "./keys";
+import { type Around, comingIn, type Lineup } from "./lineup";
+import { look, QUIET, type View } from "./look";
+import { isHushed, nudgeClick, resetLevels } from "./mix";
+import { Mixer } from "./mixer";
+import { NextUp } from "./next-up";
+import { Pads } from "./pads";
+import type { Playable } from "./playable";
+import type { Program } from "./program";
+import { SongMap } from "./song-map";
+import { SongSheet } from "./song-sheet";
+import type { Stage } from "./stage";
+import { type Panel, TopBar } from "./top-bar";
+import type { Desk } from "./use-desk";
+import { useStage } from "./use-stage";
+
+const STILL: Status = {
+  phase: "stopped",
+  position: 0,
+  entry: 0,
+  ready: false,
+  pending: null,
+  queued: null,
+  looping: null,
+  ending: false,
+  lowered: false,
+  dropouts: 0,
+  time: 0,
+};
+
+/** Otra vez la misma tecla vuelve a la letra. */
+const PANEL_KEYS: Record<string, Panel> = { m: "mix", p: "pads" };
+/** Con mayúscula o sin ella, y también las del costado. */
+const CLICK_KEYS: Record<string, 1 | -1> = { "+": 1, "=": 1, "-": -1 };
+
+interface LiveSongProps extends Playable {
+  program: Program;
+  desk: Desk;
+  /** El repertorio del que es parte. */
+  lineup?: Lineup;
+  /** Quedó armada de otra manera. */
+  onArranged?: (arrangement: Arrangement) => void;
+  /** Los botones para pasar de los datos de la canción a la lista. */
+  tabs?: ReactNode;
+  note?: string | undefined;
+  /** Es una pantalla más de la app, y se puede volver al inicio. */
+  home: boolean;
+  /** Se entró solo para armar las partes y el orden: al terminar, se vuelve a la pantalla de antes. */
+  arrangeOnly?: boolean;
+}
+
+/** La canción que está en escena: se lee de lejos y se maneja con un toque, sin dejar de tocar. */
+export function LiveSong(props: LiveSongProps) {
+  const { song: recorded, saved, save, load, remedy, adjust, program, desk } = props;
+  const { lineup, onArranged, tabs, note, home, arrangeOnly = false } = props;
+  const [arrangement, setArrangement] = useState<Arrangement>(saved);
+  const usual = arranged(recorded, arrangement);
+  const [arranging, setArranging] = useState(arrangeOnly);
+  /** Mientras se la arma, la versión que se está escuchando. */
+  const [trial, setTrial] = useState<Song | null>(null);
+  const song = trial ?? usual;
+  const { stage, loading, problem, open, ...own } = useStage(song, load, { program });
+  const { mix, setMix, click, setClick, padPlan, setPadPlan } = own;
+  // Si ya venía sonando, lo primero que se pinta es por dónde va.
+  const [seen, setSeen] = useState<{ song: Song; view: View } | null>(() => {
+    const view = program.opened(song)?.view;
+    return view ? { song, view } : null;
+  });
+  // Lo último que se vio de otra versión no sirve para esta.
+  const view = useMemo(
+    () => (seen?.song === song ? seen.view : look(song, STILL, 0, QUIET)),
+    [seen, song],
+  );
+  const { panel, setPanel, tab, setTab, hold, leave, notation, setNotation } = desk;
+  const stopped = view.mode === "waiting" || view.mode === "paused";
+  const quiet = !loading && (stopped || view.mode === "padOnly") && !view.ending;
+  const sounding = !view.asleep && (view.ending || !(stopped || view.mode === "padOnly"));
+  const place = stage && view.mode !== "waiting" && view.mode !== "padOnly";
+
+  const row = lineup?.rows[program.at];
+  const moment = row?.moment;
+  const coming = lineup ? comingIn(lineup, program) : null;
+  const around: Around | null = lineup
+    ? { lineup, program, coming, onList: () => setTab("list") }
+    : null;
+
+  useFrame(() => {
+    const next = stage?.view();
+    if (next && JSON.stringify(next) !== JSON.stringify(view)) setSeen({ song, view: next });
+  });
+  // En un repertorio, también entre una canción y otra: salir cortaría el pad.
+  const busy = arranging || view.mode !== "waiting" || (around !== null && program.running);
+  useEffect(() => hold(busy), [hold, busy]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const key = keyFor(event);
+      if (!key || arranging) return;
+      const to = around ? songFor(key, event.shiftKey, program) : undefined;
+      const shortcut = stage && shortcutFor(key);
+      const other = stage && PANEL_KEYS[key];
+      const louder = stage && CLICK_KEYS[key];
+      // Con la ayuda abierta las flechas la deslizan, salvo que haya música que manejar.
+      if ((tab && !sounding) || !(typeof to === "number" || shortcut || other || louder)) return;
+      event.preventDefault();
+      // El volumen puede seguir subiendo con la tecla apretada.
+      if (louder) return setMix(nudgeClick(mix, louder));
+      // Con el sonido frenado por el equipo, la primera tecla solo lo trae de vuelta.
+      if (event.repeat || view.asleep) return;
+      // Con mayúscula es de una canción a otra: si no hay, no hace otra cosa.
+      if (to !== undefined && to !== null) program.goTo(to);
+      else if (to === undefined && shortcut) shortcut.action(stage as Stage);
+      else if (other && !tab) setPanel((now) => (now === other ? "chart" : other));
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [stage, tab, arranging, sounding, view.asleep, mix, setMix, program, around, setPanel]);
+  const back = () => {
+    if (arrangeOnly) return desk.back(adjust);
+    setArranging(false);
+    setTrial(null);
+  };
+
+  const section = song.sections[view.section] as Section;
+  return (
+    <main data-tone={section.kind} className="h-full bg-ground text-ink select-none">
+      <Guard
+        fallback={(again) => (
+          <Unseen
+            stage={sounding ? stage : null}
+            again={() => {
+              back();
+              setTab(null);
+              setPanel("chart");
+              again();
+            }}
+          />
+        )}
+      >
+        <div
+          data-panel={arranging ? "arranger" : panel}
+          data-closed={!(stage || arranging || (around && program.running)) || undefined}
+          className="live screen-pad mx-auto h-full max-w-6xl desk:max-w-[100rem]"
+        >
+          {arranging ? (
+            <Arranger
+              song={recorded}
+              saved={arrangement}
+              save={save}
+              first={arrangeOnly ? "parts" : "order"}
+              notation={notation}
+              stage={stage}
+              view={view}
+              loading={loading}
+              problem={problem}
+              onTry={(version) => {
+                setTrial(version);
+                open();
+              }}
+              onCancel={back}
+              onDone={(next) => {
+                // Si quedó igual no hace falta abrirla de nuevo.
+                if (!sameArrangement(next, arrangement)) {
+                  setArrangement(next);
+                  onArranged?.(next);
+                }
+                back();
+              }}
+            />
+          ) : (
+            <>
+              <TopBar
+                song={song}
+                notation={notation}
+                seconds={view.seconds}
+                note={note}
+                place={lineup && { at: program.at + 1, of: lineup.rows.length }}
+                home={home}
+                onLeave={stopped ? () => leave() : undefined}
+                panel={panel}
+                onPanel={setPanel}
+                mixAlert={
+                  view.unreadable.length > 0
+                    ? "hay una pista que no se pudo leer"
+                    : isHushed(mix) && "hay algo callado"
+                }
+                padded={view.pad !== null}
+                onDetails={() => setTab(lineup ? "list" : "song")}
+              />
+              <SongMap
+                label="Partes de la canción"
+                song={song}
+                view={view}
+                {...(stage && {
+                  position: () => stage.position(),
+                  onPick: (index: number) => stage.goTo(index),
+                })}
+              />
+
+              <section className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[1.125rem] bg-deep inset-ring inset-ring-line [grid-area:panel]">
+                <Counter
+                  view={view}
+                  section={section}
+                  turn={turn(song.sections, view.section)}
+                  beatsPerBar={song.beatsPerBar}
+                  mix={mix}
+                  onMix={setMix}
+                />
+                {panel === "chart" && section.endless && (
+                  <EndlessPanel
+                    song={song}
+                    view={view}
+                    coming={coming}
+                    note={moment && row?.note}
+                    notation={notation}
+                  />
+                )}
+                {panel === "chart" && !section.endless && (
+                  <>
+                    <Chart
+                      key={section.start}
+                      section={section}
+                      notation={notation}
+                      line={place ? view.line : undefined}
+                      bar={place ? view.bar : undefined}
+                      position={() => stage?.position() ?? 0}
+                    />
+                    <Peek song={song} view={view} coming={coming} notation={notation} />
+                  </>
+                )}
+                {panel === "mix" && (
+                  <Mixer
+                    mix={mix}
+                    onChange={setMix}
+                    stage={stage}
+                    unreadable={view.unreadable}
+                    remedy={remedy}
+                  />
+                )}
+                {panel === "pads" && (
+                  <Pads
+                    song={song}
+                    view={view}
+                    stage={stage}
+                    notation={notation}
+                    mix={mix}
+                    onMix={setMix}
+                  />
+                )}
+              </section>
+
+              {panel === "chart" && (
+                <NextUp song={song} view={view} coming={coming} notation={notation} />
+              )}
+              <Controls
+                song={song}
+                view={view}
+                stage={stage}
+                loading={loading}
+                problem={problem}
+                open={open}
+                mix={mix}
+                onMix={setMix}
+                onArrange={() => setArranging(true)}
+                around={around}
+              />
+            </>
+          )}
+        </div>
+        {tab === "song" && (
+          <SongSheet
+            song={song}
+            moment={moment && momentText(moment, notation)}
+            tabs={tabs}
+            arranged={song !== recorded}
+            quiet={quiet}
+            onArrange={() => setArranging(true)}
+            onAdjust={adjust ? () => leave(adjust) : undefined}
+            click={click}
+            onClickChange={setClick}
+            padPlan={padPlan}
+            onPadPlan={setPadPlan}
+            loaded={stage !== null}
+            notation={notation}
+            onNotation={setNotation}
+            onReset={() => setMix(resetLevels(mix, song))}
+            onClose={() => setTab(null)}
+          />
+        )}
+      </Guard>
+    </main>
+  );
+}
+
+/** No se pudo dibujar algo. La música no depende de la pantalla, así que sigue. */
+function Unseen({ stage, again }: { stage: Stage | null; again: () => void }) {
+  return (
+    <div className="screen-pad mx-auto grid h-full max-w-md content-center gap-4">
+      <h1 className="text-3xl font-bold tracking-tight">Falló la pantalla</h1>
+      <p className="text-lg text-soft">
+        {stage
+          ? "La música sigue, y también el teclado y el pedal."
+          : "Lo que tenías guardado sigue ahí."}
+      </p>
+      <Button main onClick={again}>
+        Volver a mostrarla
+      </Button>
+      {stage && <Button onClick={() => stage.finish()}>Terminar de a poco</Button>}
+    </div>
+  );
+}

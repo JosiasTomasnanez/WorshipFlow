@@ -82,6 +82,8 @@ export class Program {
   #held = 0;
   /** Hasta cuándo arranca sola en cuanto esté lista. */
   #eager = 0;
+  /** Desde que se prendió el sonido, ya hubo alguna lista para tocar. */
+  #running = false;
   readonly #listeners = new Set<() => void>();
   #version = 0;
   readonly #start: (rates: Rates) => Sound;
@@ -139,6 +141,21 @@ export class Program {
     return this.#hurried || this.#cue?.byHand === true;
   }
 
+  /** El sonido está prendido, aunque la canción todavía se esté abriendo. */
+  get on(): boolean {
+    return this.#sound !== null;
+  }
+
+  /** Ya se estuvo tocando: si falta cargar esta, es porque se pasó a ella. */
+  get running(): boolean {
+    return this.#running;
+  }
+
+  /** Hay música andando: elegir otra es para después, y no enseguida. */
+  get sounding(): boolean {
+    return this.#now?.stage?.sounding === true;
+  }
+
   /** Lo que se sabe de esa canción, si es la que está en escena. */
   opened(song: Song): Opened | null {
     return this.#now?.song === song ? this.#now : null;
@@ -167,8 +184,10 @@ export class Program {
   open() {
     if (!this.#part || (this.#sound && !this.#now?.problem)) return;
     const before = this.#sound?.pad;
+    const running = this.#running;
     // Lo que falló puede ser la salida de audio: se empieza de cero.
     this.#shut();
+    this.#running = running;
     const { song } = this.#part;
     const others = this.#acts.flatMap((act) => act?.song.timeline.sampleRate ?? []);
     this.#sound = this.#start([song.timeline.sampleRate, ...others]);
@@ -190,6 +209,7 @@ export class Program {
     this.#ringing = [];
     this.#sound?.close();
     this.#sound = null;
+    this.#running = false;
     this.#eager = 0;
   }
 
@@ -220,7 +240,7 @@ export class Program {
   pick(index: number) {
     if (this.#begun) this.#turn((this.#next as { index: number }).index, true);
     if (!this.#acts[index] || index === this.#at) return;
-    if (!this.#now?.stage?.sounding) return this.#turn(index);
+    if (!this.sounding) return this.#turn(index);
     this.#picked = null;
     if (this.next !== index) this.#picked = index;
     if (this.#next?.index !== index) this.#drop();
@@ -241,6 +261,21 @@ export class Program {
     this.#hurried = true;
     this.tick();
     this.#tell();
+  }
+
+  /** Se arrepintieron de pasar: la que suena sigue como venía. */
+  cancel() {
+    if (this.#begun) return;
+    this.#hurried = false;
+    this.#uncue();
+    this.#tell();
+  }
+
+  /** Va a esa. Si hay algo sonando, sin esperar a que termine. */
+  goTo(index: number) {
+    const { sounding } = this;
+    this.pick(index);
+    if (sounding && this.next === index) this.passNow();
   }
 
   /** La otra ya está empezando, aunque todavía no se haya oído: es tarde para arrepentirse. */
@@ -326,6 +361,7 @@ export class Program {
 
   /** La pone en escena: el pad es de ella, y sus botones pueden pasar a la que sigue. */
   #lead(sound: Sound, now: Opened, stage: Stage, alone = false) {
+    this.#running = true;
     stage.take(sound.pad, alone);
     stage.beyond = (endless) => {
       if (this.next === null) return false;

@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 
 interface SheetProps {
   title: string;
@@ -15,7 +15,8 @@ interface SheetProps {
 export function Sheet({ title, detail, onClose, letKeys = false, children }: SheetProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
-  useEffect(() => {
+  // Antes de que se pinte nada: puede reemplazar a otra que ya estaba abierta.
+  useLayoutEffect(() => {
     dialog.current?.showModal();
     // El foco va al panel entero: si no, Safari recuadra el botón de cerrar.
     dialog.current?.focus();
