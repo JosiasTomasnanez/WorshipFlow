@@ -51,7 +51,7 @@ export function Counter({ view, section, turn, beatsPerBar, mix, onMix }: Counte
       </h2>
       {/* Ocupa siempre lo mismo: si no, el nombre cambiaría de tamaño al empezar o al parar. */}
       <div className="relative grid shrink-0 grid-cols-[minmax(6.2rem,auto)_auto] items-center justify-items-end gap-x-1.5 self-stretch *:row-start-1 sm:grid-cols-[minmax(8rem,auto)_auto] sm:gap-x-3.5 desk:grid-cols-[minmax(10rem,auto)_auto] desk:gap-x-6.5">
-        <div className={`${pulse ? "" : "col-span-2"} ${tuning ? "invisible" : ""}`}>
+        <div className={`col-start-1 ${pulse ? "" : "col-end-3"} ${tuning ? "invisible" : ""}`}>
           <Place view={view} section={section} />
         </div>
         <span className={`col-start-2 max-[340px]:hidden ${pulse && !tuning ? "" : "invisible"}`}>

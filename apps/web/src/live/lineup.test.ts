@@ -49,7 +49,7 @@ describe("lo que viene en el repertorio", () => {
     expect(lineup.rows.map((row) => facts(row, "letters"))).toEqual([
       "D · 84 · 1:02",
       "Click y pad en G, 72",
-      "No está en este equipo",
+      "No está cargada",
     ]);
     expect(facts(row("", { ...song, key: "", tempo: 71.96 }), "letters")).toBe("72 · 1:02");
     expect(facts(row("", song), "latin")).toMatch(/^Re/);

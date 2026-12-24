@@ -41,7 +41,7 @@ export function EndlessPanel(props: EndlessPanelProps) {
       >
         <Endless
           aria-hidden
-          className={`shrink-0 stroke-[1.75] text-bright flat:size-11 half:hidden tall:size-28 desk:size-28 ${more ? "size-10" : "size-16"}`}
+          className={`shrink-0 stroke-[1.75] text-bright half:hidden tall:size-28 desk:size-28 ${note ? "flat:hidden" : "flat:size-11"} ${more ? "size-10" : "size-16"}`}
         />
         <div>
           <p className="text-lg leading-tight font-semibold tall:text-3xl desk:text-3xl">

@@ -26,6 +26,8 @@ function built(): string {
   folder = mkdtempSync(path.join(tmpdir(), "banda-pagina-"));
   const web = path.resolve(import.meta.dirname, "..");
   const options = ["--mode", "android", "--outDir", folder, "--emptyOutDir", "--logLevel", "warn"];
+  // Va a su propia carpeta: no molesta a otro que esté armando la app.
+  options.push("--bypass-lock");
   execFileSync("npx", ["vite", "build", web, ...options], { stdio: "inherit" });
   return folder;
 }
@@ -46,23 +48,20 @@ export async function lead(page: Page, browser: Browser): Promise<Band> {
         // Se cerró: ya no hay a quién contarle.
       });
   });
-  await page.exposeFunction("desk", (what: "send" | "drop" | "close", who: number, more: never) =>
+  const orders = ["open", "close", "send", "drop"] as const;
+  await page.exposeFunction("desk", (what: (typeof orders)[number], who: number, more: never) =>
     desk[what](who, more),
   );
   await page.addInitScript(
     ({ port, ahead, address }) => {
       const { desk } = globalThis as unknown as { desk: (...order: unknown[]) => void };
-      let on = false;
       Object.assign(globalThis, {
         bandServer: {
           open() {
-            on = true;
+            desk("open");
             return port;
           },
-          close() {
-            if (on) desk("close");
-            on = false;
-          },
+          close: () => desk("close"),
           addresses: () => address,
           send: (who: number, message: string) => desk("send", who, message),
           drop: (who: number, code: number) => desk("drop", who, code),
@@ -83,7 +82,9 @@ export async function lead(page: Page, browser: Browser): Promise<Band> {
         throw error;
       });
       other.on("console", (message) => {
-        if (message.type() === "error") throw new Error(message.text());
+        // Mientras el otro no comparte, prueba cada tanto y no lo encuentra.
+        const waiting = message.text().startsWith("WebSocket connection to");
+        if (message.type() === "error" && !waiting) throw new Error(message.text());
       });
       await other.goto(`http://${ADDRESS}:${desk.port}/#${code}`);
       if (name) await other.getByRole("textbox", { name: /^Tu nombre/ }).fill(name);

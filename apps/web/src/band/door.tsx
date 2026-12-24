@@ -9,8 +9,8 @@ interface DoorProps {
   name: string;
   /** El código que vino en el link. */
   code: string;
-  /** Con ese código no se pudo entrar. */
-  refused: boolean;
+  /** Por qué salió, si ya estaba adentro. */
+  out: "refused" | "moved" | undefined;
   onEnter: (name: string, code: string) => void;
 }
 
@@ -21,9 +21,9 @@ const isCode = (text: string) => /^\d{4}$/.test(text);
  * navegador no deja que la pantalla quede encendida.
  */
 export function Door(props: DoorProps) {
-  const { refused, onEnter } = props;
+  const { out, onEnter } = props;
   const [name, setName] = useState(props.name);
-  const [code, setCode] = useState(refused ? "" : props.code);
+  const [code, setCode] = useState(out === "refused" ? "" : props.code);
   // Si vino en el link no se muestra: es una cosa menos para mirar.
   const [asked] = useState(!isCode(code));
   const enter = (event: FormEvent) => {
@@ -38,9 +38,11 @@ export function Door(props: DoorProps) {
         dirige.
       </p>
       <form onSubmit={enter} className="grid max-w-md gap-5">
-        {refused && (
+        {out && (
           <p role="alert" data-tone="careful" className="text-lg text-bright text-pretty">
-            Ese código no es, o lo cambiaron. Fijate cuál muestra ahora el equipo que dirige.
+            {out === "refused"
+              ? "Ese código no es, o lo cambiaron. Fijate cuál muestra ahora el equipo que dirige."
+              : "Lo abriste en otra pestaña. Para seguir en esta, tocá «Entrar»."}
           </p>
         )}
         {asked && (

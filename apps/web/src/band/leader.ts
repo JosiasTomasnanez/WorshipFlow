@@ -1,7 +1,7 @@
 import { recall, remember } from "../ui/memory";
 import { SharedClock } from "./clock";
 import { Host } from "./host";
-import { WRONG_CODE } from "./wire";
+import { REPLACED, WRONG_CODE } from "./wire";
 
 /**
  * Lo que la app de Android hace por la banda, y un navegador no puede: atender a los demás equipos del wifi.
@@ -26,8 +26,6 @@ const CODE = "banda: código";
 const DOUBT = 1000;
 /** Cada cuánto se compara la hora de la página con la que se les da a los demás. */
 const COMPARE = 10_000;
-/** Entró de nuevo desde el mismo equipo: la conexión de antes no hace falta. */
-const REPLACED = 4000;
 
 const newCode = () => {
   const [number = 0] = crypto.getRandomValues(new Uint32Array(1));

@@ -75,7 +75,7 @@ type Told = Pick<Row, "song" | "moment" | "order">;
 /** El tono, el tempo, lo que dura y en qué orden va; o qué suena, si es un momento. */
 export function facts({ song, moment, order }: Told, notation: Notation): string {
   if (moment) return momentText(moment, notation);
-  if (!song) return "No está en este equipo";
+  if (!song) return "No está cargada";
   const tempo = Math.round(song.tempo).toLocaleString("es");
   const lasts = minutes(lasting(song));
   return [spell(song.key, notation), tempo, lasts, order].filter(Boolean).join(" · ");

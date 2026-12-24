@@ -27,6 +27,8 @@ export interface Desk {
   drop(who: number, code: number): void;
   /** Deja de compartir, pero sigue atendiendo pedidos por acá. */
   close(): void;
+  /** Vuelve a compartir. Si nadie usó el puerto mientras tanto, es el mismo. */
+  open(): void;
   threads(): void;
   stop(): void;
 }
@@ -58,6 +60,7 @@ export async function startDesk(
     send: (who, message) => order(`send ${who} ${message}`),
     drop: (who, code) => order(`drop ${who} ${code}`),
     close: () => order("close 0"),
+    open: () => order("open 0"),
     threads: () => order("threads 0"),
     stop() {
       java.removeAllListeners("exit");

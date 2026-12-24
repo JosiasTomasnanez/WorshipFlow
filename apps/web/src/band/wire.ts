@@ -55,6 +55,8 @@ export const LONGEST_NAME = 24;
 
 /** Con este número se despide a quien no puso bien el código. */
 export const WRONG_CODE = 4001;
+/** Y con este, a una conexión que ya no hace falta: el mismo equipo entró de nuevo. */
+export const REPLACED = 4000;
 
 const text = (value: unknown, longest: number) =>
   typeof value === "string" ? value.trim().slice(0, longest) : "";

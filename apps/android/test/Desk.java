@@ -10,13 +10,28 @@ import java.nio.file.Path;
 
 /**
  * El servidor de la banda, suelto, para probarlo en una computadora. Muestra los archivos de una carpeta y se
- * le habla por la consola: un pedido por renglón. Lo levanta `desk.mjs`.
+ * le habla por la consola: un pedido por renglón. Lo levanta `desk.ts`.
  */
 final class Desk {
   private static final PrintStream OUT = new PrintStream(System.out, true, StandardCharsets.UTF_8);
 
   public static void main(String[] args) throws IOException {
     Path folder = Path.of(args[0]);
+    Band band = open(folder);
+    BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
+    for (String line = in.readLine(); line != null; line = in.readLine()) {
+      String[] order = line.split(" ", 3);
+      int number = Integer.parseInt(order[1]);
+      if (order[0].equals("send")) band.send(number, order[2]);
+      if (order[0].equals("drop")) band.drop(number, Integer.parseInt(order[2]));
+      if (order[0].equals("close") || order[0].equals("open")) band.close();
+      if (order[0].equals("open")) band = open(folder);
+      if (order[0].equals("threads")) say("threads " + Thread.activeCount() + " ");
+    }
+    band.close();
+  }
+
+  private static Band open(Path folder) throws IOException {
     Band band = new Band(name -> Files.newInputStream(folder.resolve(name)), new Band.Ear() {
       @Override
       public void joined(int who, String code) {
@@ -34,16 +49,7 @@ final class Desk {
       }
     });
     say("open " + band.port() + " " + ahead());
-    BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
-    for (String line = in.readLine(); line != null; line = in.readLine()) {
-      String[] order = line.split(" ", 3);
-      int number = Integer.parseInt(order[1]);
-      if (order[0].equals("send")) band.send(number, order[2]);
-      if (order[0].equals("drop")) band.drop(number, Integer.parseInt(order[2]));
-      if (order[0].equals("close")) band.close();
-      if (order[0].equals("threads")) say("threads " + Thread.activeCount() + " ");
-    }
-    band.close();
+    return band;
   }
 
   private static synchronized void say(String line) {

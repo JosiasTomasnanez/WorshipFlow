@@ -132,7 +132,10 @@ export class Host {
     // Si se le cortó, la conexión de antes puede tardar en darse cuenta.
     const before = this.#guests.filter((guest) => guest.token === token && guest.id !== id);
     for (const guest of before) this.#line.drop(guest.id);
-    const guest = { id, token, name, device, may: this.#trusted.has(token), wishes: false };
+    const may = this.#trusted.has(token);
+    // Cambiarse el nombre, o que se corte un segundo, no borra lo que pidió.
+    const wishes = !may && this.#guests.some((one) => one.token === token && one.wishes);
+    const guest = { id, token, name, device, may, wishes };
     const others = this.#guests.filter((one) => one.token !== token && one.id !== id);
     this.#update([...others, guest]);
     this.#answer(guest);

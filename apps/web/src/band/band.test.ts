@@ -8,7 +8,7 @@ import { demoSong, type Song } from "../song/demo";
 import type { Pass } from "../song/setlist";
 import { Follower, type Me, type Socket } from "./follower";
 import { Host, type Scene } from "./host";
-import { WRONG_CODE } from "./wire";
+import { REPLACED, WRONG_CODE } from "./wire";
 
 const first = demoSong("short");
 const second: Song = { ...demoSong("short"), id: "otra", title: "Otra" };
@@ -167,7 +167,7 @@ beforeEach(() => {
       const socket = sockets.get(to);
       socket?.travel(() => socket.hear(message));
     },
-    drop: (who: number) => sockets.get(who)?.cut(1000),
+    drop: (who: number) => sockets.get(who)?.cut(REPLACED),
   };
   host = new Host(line, there);
   drawing = setInterval(() => host.tick(), 16);
@@ -306,6 +306,21 @@ describe("si se corta", () => {
     one.close();
   });
 
+  it("abierta dos veces en el mismo equipo, sigue solo la última", () => {
+    const one = join();
+    wait(200);
+    const two = join();
+    wait(200);
+    expect([one.link, two.link]).toEqual(["moved", "in"]);
+    one.hurry();
+    wait(20_000);
+    expect([one.link, two.link]).toEqual(["moved", "in"]);
+    expect(host.guests.map(({ id }) => id)).toEqual([2]);
+    expect(count).toBe(2);
+    one.close();
+    two.close();
+  });
+
   it("mientras el otro equipo no contesta, sigue probando", () => {
     delay = 60_000;
     const one = join();
@@ -356,6 +371,16 @@ describe("manejar desde otro equipo", () => {
     wait(50);
     expect(deckOf(first).taps).toHaveLength(2);
     again.close();
+  });
+
+  it("cambiarse el nombre no borra lo que pidió", () => {
+    const one = ready();
+    one.wish(true);
+    one.rename("Ana (voz)");
+    wait(50);
+    expect(host.guests).toMatchObject([{ name: "Ana (voz)", wishes: true }]);
+    expect(one.you).toEqual({ may: false, wishes: true });
+    one.close();
   });
 
   it("un toque que tardó demasiado en llegar no hace nada", () => {

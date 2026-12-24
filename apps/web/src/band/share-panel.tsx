@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "../ui/button";
 import { PANEL } from "../ui/page";
 import { Sheet } from "../ui/sheet";
@@ -19,22 +19,28 @@ export function SharePanel({ leader }: { leader: Leader }) {
   }, [leader]);
   const { on, failed, addresses } = leader;
   const [address, ...others] = addresses;
+  // Con gente adentro, lo que se viene a buscar es a quién dejar manejar. Una vez abierto no se mueve.
+  const [peopled] = useState(() => leader.host.guests.length > 0);
+  const door = address ? <Door leader={leader} address={address} others={others} /> : <NoNetwork />;
   return (
     <div className="space-y-6">
       <div>
         <Switch label="Compartir por el wifi" on={on} onChange={(next) => leader.share(next)} />
-        <p className="mt-1 max-w-prose text-soft text-pretty">
-          Los demás ven la letra, los acordes y la parte que viene, al mismo tiempo que vos. La
-          abren en el navegador del celu, sin instalar nada. El sonido sale solo de este equipo.
-        </p>
+        {!on && (
+          <p className="mt-1 max-w-prose text-soft text-pretty">
+            Los demás ven la letra, los acordes y la parte que viene, al mismo tiempo que vos. La
+            abren en el navegador del celu, sin instalar nada. El sonido sale solo de este equipo.
+          </p>
+        )}
         {failed && (
           <p role="alert" data-tone="careful" className="mt-3 text-bright">
             Este equipo no dejó compartir. Cerrá la app, abrila de nuevo y probá otra vez.
           </p>
         )}
       </div>
-      {on && (address ? <Door leader={leader} address={address} others={others} /> : <NoNetwork />)}
+      {on && !peopled && door}
       {on && <Guests leader={leader} />}
+      {on && peopled && door}
     </div>
   );
 }

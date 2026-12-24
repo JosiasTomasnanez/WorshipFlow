@@ -5,7 +5,7 @@ import type { Song } from "../song/demo";
 import { SharedClock } from "./clock";
 import { forward, type Moment } from "./forward";
 import { factsOf, type ListTap, songHands, type Tap, type With } from "./taps";
-import { type Down, type Now, type Turn, type Up, WRONG_CODE } from "./wire";
+import { type Down, type Now, REPLACED, type Turn, type Up, WRONG_CODE } from "./wire";
 
 /** Quién mira, para el que dirige. */
 export interface Me {
@@ -22,8 +22,11 @@ export type Socket = Pick<
 /** `WebSocket.OPEN`, que no existe donde corren las pruebas. */
 const OPEN = 1;
 
-/** `refused` es que el código no era. Con `lost` se cortó, y se está probando de nuevo. */
-export type Link = "joining" | "in" | "lost" | "refused";
+/**
+ * Con `lost` se cortó, y se está probando de nuevo. Con las otras dos no se insiste: `refused` es que el
+ * código no era, y `moved`, que este mismo equipo entró desde otra pestaña.
+ */
+export type Link = "joining" | "in" | "lost" | "refused" | "moved";
 
 /** Cada cuánto se compara la hora, en milisegundos. */
 const ASK_EVERY = 2500;
@@ -188,7 +191,7 @@ export class Follower {
 
   /** Vuelve a probar ahora, sin esperar. Al desbloquear el celu, la conexión de antes ya no sirve. */
   hurry() {
-    if (this.#link === "refused") return;
+    if (this.#link === "refused" || this.#link === "moved") return;
     if (!this.#socket || performance.now() - this.#heard > ASK_EVERY + RETRY) this.#open();
   }
 
@@ -225,6 +228,7 @@ export class Follower {
     socket.onclose = ({ code }) => {
       this.#socket = null;
       if (code === WRONG_CODE) return this.#become("refused");
+      if (code === REPLACED) return this.#become("moved");
       this.#lose();
     };
   }

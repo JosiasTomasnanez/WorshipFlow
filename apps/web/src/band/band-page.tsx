@@ -35,16 +35,8 @@ export function BandPage() {
     const me = { token: myToken(), name, device: myDevice() };
     setFollower(new Follower(me, () => new WebSocket(`ws://${location.host}/?${code}`)));
   };
-  if (!follower || follower.link === "refused") {
-    return (
-      <Door
-        key={`${code} ${follower !== null}`}
-        name={myName()}
-        code={code}
-        refused={follower !== null}
-        onEnter={enter}
-      />
-    );
-  }
-  return <Watch follower={follower} />;
+  const link = follower?.link;
+  const out = link === "refused" || link === "moved" ? link : undefined;
+  if (follower && !out) return <Watch follower={follower} />;
+  return <Door key={`${code} ${out}`} name={myName()} code={code} out={out} onEnter={enter} />;
 }
