@@ -80,7 +80,7 @@ export class InlinePlayer extends Deck {
     this.#output.disconnect();
   }
 
-  protected send(command: Command) {
-    this.#engine.run(command);
+  protected send(command: Command, at?: number) {
+    this.#engine.run(command, at);
   }
 }

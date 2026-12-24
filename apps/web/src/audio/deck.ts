@@ -37,11 +37,27 @@ export abstract class Deck {
     this.#status = readStatus(buffers) as Status;
   }
 
-  /** Le pasa una orden al motor. */
-  protected abstract send(command: Command): void;
+  /** Le pasa una orden al motor. Con `at`, para cuando el reloj de audio llegue ahí. */
+  protected abstract send(command: Command, at?: number): void;
 
   /** Suelta los archivos y los hilos. La salida de audio la cierra quien la abrió. */
   abstract close(): void;
+
+  /** Segundos que tarda en entrar cuando está lista: el fundido con el que empieza. */
+  get runUp(): number {
+    const { sampleRate } = this.timeline;
+    return Math.floor(sampleRate / 100) / sampleRate;
+  }
+
+  /** Deja pedido algo para un instante exacto, en segundos del reloj de audio. */
+  schedule(at: number, command: Command) {
+    this.send(command, at);
+  }
+
+  /** Lo que se había dejado pedido no va más. */
+  forget() {
+    this.send({ type: "forget" });
+  }
 
   play() {
     this.send({ type: "play" });
@@ -122,16 +138,26 @@ export abstract class Deck {
     return this.#status;
   }
 
+  /** Cuándo le toca a ese cuadro, en segundos del reloj de audio, si todo sigue como va. */
+  timeOf(frame: number): number {
+    const { position, time } = this.status();
+    return time + (frame - position) / this.timeline.sampleRate;
+  }
+
   /**
-   * Cuadro que se está oyendo ahora, un poco anterior al que se está calculando. La diferencia es lo
-   * que tarda el sonido en salir por el parlante: con Bluetooth puede ser mucho.
+   * Hasta dónde ya salió por el parlante, en segundos del reloj de audio. Va un poco atrás de lo que se
+   * está calculando: con Bluetooth puede ser mucho.
    */
+  heardTime(): number {
+    const { currentTime, outputLatency, baseLatency } = this.context;
+    return currentTime - (outputLatency || baseLatency || 0);
+  }
+
+  /** Cuadro que se está oyendo ahora. */
   heardPosition(): number {
-    const { context } = this;
     const { phase, position, time } = this.status();
     if (phase === "stopped") return position;
-    const delay = (context.outputLatency || context.baseLatency || 0) + time - context.currentTime;
-    return position - Math.max(0, delay) * this.timeline.sampleRate;
+    return position - Math.max(0, time - this.heardTime()) * this.timeline.sampleRate;
   }
 
   /** Cuánto manda una pista a un lado, sin contar el volumen general. */

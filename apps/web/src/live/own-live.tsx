@@ -9,7 +9,7 @@ import { saveSong } from "../song/library";
 import { arrangementOf, playing, type Recording, rearranged, toSong } from "../song/recording";
 import { useSong } from "../song/use-saved";
 import { LiveScreen } from "./live-screen";
-import type { LoadDeck } from "./use-stage";
+import type { LoadDeck } from "./opened";
 
 /** Si fallan todas, la canción no tiene arreglo. Lo demás se explica igual que siempre. */
 const LOST = new Set(["damaged", "unreadable", "unsupported", "missing"]);

@@ -32,6 +32,10 @@ export class Pad {
   held = false;
   /** Se prendió solo, porque así va la canción: también se va solo. */
   auto = false;
+  /** Es lo único que hay: tiene que oírse aunque en la mezcla esté callado. */
+  loud = false;
+  /** El tono de la canción en la que se lo prendió. Puede quedar sonando hasta la que sigue. */
+  key = "";
   readonly #context: AudioContext;
   readonly #level: GainNode;
   /** Un camino por cada forma de salir: a los dos lados, solo izquierda y solo derecha. */
@@ -40,6 +44,7 @@ export class Pad {
   readonly #meter: AnalyserNode;
   readonly #samples: Float32Array<ArrayBuffer>;
   #measured = { time: -1, peak: 0 };
+  #set: { gain: number; route: Route } = { gain: 1, route: STEREO };
   #sounding: { note: number; envelope: GainNode; oscillators: OscillatorNode[] } | null = null;
 
   constructor(context: AudioContext) {
@@ -80,7 +85,16 @@ export class Pad {
     return this.#measured.peak;
   }
 
+  /** Sigue lo que sonaba en otro, porque hubo que cambiar de salida de audio. */
+  follow(other: Pad) {
+    const { held, auto, loud, key } = other;
+    this.setLevel(other.#set.gain, other.#set.route);
+    if (other.note !== null) this.play(other.note);
+    Object.assign(this, { held, auto, loud, key });
+  }
+
   setLevel(gain: number, route: Route = STEREO) {
+    this.#set = { gain, route };
     const now = this.#context.currentTime;
     this.#level.gain.setTargetAtTime(gain, now, 0.03);
     const chosen = route.left !== route.right ? "stereo" : route.left === 0 ? "left" : "right";

@@ -20,12 +20,13 @@ import { look, QUIET, type View } from "./look";
 import { isHushed, nudgeClick, resetLevels } from "./mix";
 import { Mixer } from "./mixer";
 import { NextUp } from "./next-up";
+import type { LoadDeck } from "./opened";
 import { Pads } from "./pads";
 import { SongMap } from "./song-map";
 import { SongSheet } from "./song-sheet";
 import type { Stage } from "./stage";
 import { type Panel, TopBar } from "./top-bar";
-import { type LoadDeck, useStage } from "./use-stage";
+import { useStage } from "./use-stage";
 
 const STILL: Status = {
   phase: "stopped",

@@ -6,7 +6,7 @@ import { saveArrangement, savedArrangement } from "../song/arrangement";
 import { demoSong } from "../song/demo";
 import { prepareDemo } from "../song/prepare-demo";
 import { LiveScreen } from "./live-screen";
-import type { LoadDeck } from "./use-stage";
+import type { LoadDeck } from "./opened";
 
 const song = demoSong("full");
 
@@ -21,7 +21,7 @@ async function remove(files: readonly string[], stems: readonly number[]) {
   for (const stem of stems) await removeFile(files[stem] as string);
 }
 
-const load: LoadDeck = async (context, { timeline }, onProgress, signal) => {
+const load: LoadDeck = async (context, { timeline }, { onProgress, signal, aside }) => {
   void keepFiles();
   // Las que la vez pasada fallaron tocando.
   if (last) await remove(last.files, last.player.unreadable);
@@ -30,7 +30,7 @@ const load: LoadDeck = async (context, { timeline }, onProgress, signal) => {
     const files = await prepareDemo(song, {
       onProgress: (done, total) =>
         onProgress({ text: `Preparando ${done} de ${total} pistas`, done: done / total }),
-      signal,
+      ...{ signal, aside },
     });
     try {
       const player = await Player.open({ context, timeline, files });

@@ -16,7 +16,7 @@ import {
   sameRoute,
 } from "./mix";
 import { NO_PAD, type PadPlan } from "./pad-plan";
-import { barStart, beatFrames } from "./pulse";
+import { barAt, barStart, beatFrames } from "./pulse";
 
 /** Segundos que tarda la banda en apagarse para dejar solo el pad. */
 const RESCUE_FADE = 1.5;
@@ -32,12 +32,40 @@ const ANSWER = 200;
 const LATE = 500;
 /** Al encender el audio, o con un aviso corto, el equipo puede tardar esto en hacerlo sonar. */
 const NAP = 1000;
+/** Lo que tarda en irse un pad que choca con la banda, en segundos. */
+const SWIFT = 1;
+/** Cuánto antes de un compás el click pasa de una canción a la otra, en segundos: entre golpe y golpe. */
+const JUST_BEFORE = 0.05;
+
+/** Lo que una canción le pide al pad. */
+type Hand = Pick<
+  Pad,
+  "held" | "auto" | "loud" | "key" | "note" | "play" | "stop" | "setLevel" | "level"
+>;
+
+/** El pad es uno solo, y lo maneja la canción que se está tocando. Para las demás, este no hace nada. */
+const nobody = (): Hand => ({
+  ...{ held: false, auto: false, loud: false, key: "", note: null },
+  play() {},
+  stop() {},
+  setLevel() {},
+  level: () => 0,
+});
 
 /** Lo que puede hacer quien toca. Cada función es un solo toque. */
 export class Stage {
   readonly song: Song;
+  /** Terminó sola, o la terminaron. Mientras no vuelva a empezar. */
+  over: "alone" | "asked" | null = null;
+  /**
+   * Qué es ir para adelante cuando a la canción no le quedan más partes. Le dice si la que suena no termina
+   * sola, y contesta si había algo.
+   */
+  beyond: ((endless: boolean) => boolean) | null = null;
+  /** Se pidió algo que cambia por dónde sigue la canción, o que deje de sonar (`stops`). */
+  onAct: ((stops: boolean) => void) | null = null;
   readonly #deck: Deck;
-  readonly #pad: Pad;
+  #pad: Hand;
   #intent: Intent = QUIET;
   #asked = Number.NEGATIVE_INFINITY;
   /** Por dónde se pidió entrar, con cuántos golpes de cuenta, y cuándo. */
@@ -51,8 +79,6 @@ export class Stage {
   #click: Click;
   /** Cuándo empezó el momento espontáneo, y si el pad se prendió para él. */
   #free: { since: number; padded: boolean } | null = null;
-  /** El pad suena aunque la mezcla lo calle. */
-  #loud = false;
   #plan: PadPlan;
   /** Apagaron a mano el pad que va solo: no vuelve hasta la próxima vez. */
   #refused = false;
@@ -61,13 +87,24 @@ export class Stage {
   #closing = false;
   /** Se la está escuchando para ver cómo queda, y no tocando. */
   #trial = false;
+  /** Sonaba la última vez que se miró, y qué se pidió para que deje de sonar. */
+  #moving = false;
+  #halt: "here" | "end" | null = null;
+  /** Está en escena: se la ve, y maneja el pad. */
+  #onStage = false;
+  /** Se dejó pedido que se vaya apagando. */
+  #leaving = false;
+  /** Lo que se dejó pedido para cuando le toque, y cuándo cae su primer compás. */
+  #planned: { entry: number; beats: number; at: number } | null = null;
   /** La última vez que se le pidió al motor empezar o parar. */
   #ordered = Number.NEGATIVE_INFINITY;
 
-  constructor(song: Song, deck: Deck, pad: Pad, mix: Mix, click = PLAIN, plan = NO_PAD) {
+  /** Sin pad es una que todavía espera su turno. */
+  constructor(song: Song, deck: Deck, pad: Pad | null, mix: Mix, click = PLAIN, plan = NO_PAD) {
     this.song = song;
     this.#deck = deck;
-    this.#pad = pad;
+    this.#pad = pad ?? nobody();
+    this.#onStage = pad !== null;
     this.#mix = mix;
     this.#click = click;
     this.#plan = plan;
@@ -85,6 +122,11 @@ export class Stage {
     const now = performance.now();
     if (this.#deck.context.state === "running") this.#awake = now;
     const status = this.#deck.status();
+    if (status.phase !== "stopped") this.over = null;
+    else if (this.#moving && this.#halt !== "here" && !this.#trial) {
+      this.over = this.#halt === "end" ? "asked" : "alone";
+    }
+    this.#moving = status.phase === "playing";
     // La banda volvió, sola con la parte que seguía o porque la subieron.
     if (this.#free && !status.lowered && now - this.#free.since > ANSWER) this.#endFree();
     const intent = {
@@ -98,7 +140,9 @@ export class Stage {
     const view = this.#look(status, intent, now);
     if (intent.asleep && !this.#intent.asleep && status.phase !== "stopped") {
       // La banda siguió sola: cuando el sonido vuelva, que no vuelva la pista por cualquier lado.
+      this.#halt = "here";
       this.#deck.stop(0, false);
+      this.onAct?.(true);
     }
     this.#intent = { ...this.#intent, asleep: intent.asleep };
     if (view.mode === "playing") this.#seen.playing = now;
@@ -123,6 +167,8 @@ export class Stage {
     const note = tonic(this.song.key);
     // Lo que se ve todavía puede ser de antes del último pedido.
     if (note === null || now - this.#ordered < ANSWER) return;
+    // Ya se está yendo: qué se hace con el pad lo decide la que entra.
+    if (this.#leaving && ending) return;
 
     const last = this.#section(this.song.sections.length - 1);
     const over = ending || (mode === "playing" && this.position() >= last.end);
@@ -130,7 +176,7 @@ export class Stage {
     const pad = this.#pad;
     if (inside || closing || (going && this.#plan.along)) {
       if (pad.note === null && !this.#refused) {
-        pad.play(note, closing ? FINISH_FADE : undefined);
+        this.#play(note, closing ? FINISH_FADE : undefined);
         pad.auto = true;
       }
     } else if (pad.auto) {
@@ -170,6 +216,161 @@ export class Stage {
     if (context.state !== "running") context.resume().catch(() => {});
   }
 
+  /** La salida por la que suena. Las órdenes para un instante van con su reloj. */
+  get context(): AudioContext {
+    return this.#deck.context;
+  }
+
+  /** Ese instante ya salió por el parlante. */
+  hears(at: number): boolean {
+    return this.#deck.heardTime() >= at;
+  }
+
+  /** Suena algo de ella, aunque ya haya terminado y sea lo que queda en el aire. */
+  get sounding(): boolean {
+    return !this.#stopped();
+  }
+
+  /** Lo que le queda por sonar se acaba solo. */
+  get fading(): boolean {
+    return this.#leaving || this.#deck.status().ending || this.ends() !== null;
+  }
+
+  /**
+   * Cuándo termina su última parte, y cuándo lo que queda sonando después. `null` si no va derecho al
+   * final: da vueltas, va a saltar, o todavía falta una parte que no termina sola.
+   */
+  ends(): { end: number; silence: number } | null {
+    const { phase, ending, position, pending, queued, looping } = this.#deck.status();
+    const straight = phase === "playing" && !ending && !pending && queued === null;
+    const ahead = this.song.sections.slice(sectionAt(this.song, position));
+    const last = ahead.at(-1);
+    if (!straight || looping !== null || this.#trial) return null;
+    if (!last || ahead.some(({ endless }) => endless)) return null;
+    return {
+      end: this.#deck.timeOf(last.end),
+      silence: this.#deck.timeOf(this.song.timeline.length),
+    };
+  }
+
+  /** Cuándo empieza el próximo compás después de `since`, si hay un pulso que alguien esté siguiendo. */
+  nextBar(since: number): number | null {
+    const { phase, position, time } = this.#deck.status();
+    const frame = position + (since - time) * this.song.timeline.sampleRate;
+    const section = this.#section(sectionAt(this.song, frame));
+    if (phase !== "playing" || section.endless === "pad" || frame >= section.end) return null;
+    const bar = barAt(this.song, section, frame) + 1;
+    return this.#deck.timeOf(bar < section.bars ? barStart(this.song, section, bar) : section.end);
+  }
+
+  /** Deja pedido irse apagando desde `at`. El golpe que caiga justo ahí ya es de la otra. */
+  leave(at: number, fade: number) {
+    const { band } = (this.#levels as Levels).master;
+    const frames = Math.round(fade * this.song.timeline.sampleRate);
+    this.#leaving = true;
+    this.#deck.forget();
+    this.#deck.schedule(at - JUST_BEFORE, { type: "master", band, guides: 0 });
+    this.#deck.schedule(at, { type: "stop", fade: frames, rewind: true });
+  }
+
+  /** Al final se queda. */
+  stay() {
+    if (!this.#leaving) return;
+    this.#leaving = false;
+    this.#deck.forget();
+    // Puede haber alcanzado a callarse el click.
+    const { band, guides } = (this.#levels as Levels).master;
+    this.#deck.setMaster(band, guides);
+  }
+
+  /** Ya le toca a otra: lo que le quede por sonar, suena solo. */
+  retire() {
+    this.#pad = nobody();
+    this.#onStage = false;
+    this.beyond = null;
+    this.onAct = null;
+  }
+
+  /** Ni siquiera lo que le quedaba. */
+  silence() {
+    this.#deck.stop(PAUSE_FADE, true);
+  }
+
+  /**
+   * La deja parada justo donde empieza. Dice si ya puede entrar en el acto: para la que sigue en un
+   * repertorio, mientras todavía suena la de antes.
+   */
+  poised(): boolean {
+    const { phase, position, ready } = this.#deck.status();
+    if (phase !== "stopped") return false;
+    const entry = this.#way(0);
+    if (position !== entry) this.#deck.jump(entry, "now");
+    return position === entry && ready;
+  }
+
+  /** Con cuántos golpes empieza. Con `lost` nadie viene siguiendo un pulso, y se cuenta sí o sí. */
+  opening(lost: boolean): number {
+    return this.#countIn(this.#way(0), this.#section(0), lost);
+  }
+
+  /** Cuánto dura un compás por donde empieza, en golpes y en segundos. */
+  get bar() {
+    const { beatsPerBar, timeline } = this.song;
+    const seconds = (beatsPerBar * beatFrames(this.song, this.#way(0))) / timeline.sampleRate;
+    return { beats: beatsPerBar, seconds };
+  }
+
+  /** Segundos entre que se le pide empezar y su primer compás. */
+  lead(beats: number): number {
+    if (beats > 0) return (beats / this.bar.beats) * this.bar.seconds;
+    const { sampleRate, sections } = this.song.timeline;
+    return this.#deck.runUp + (sections[0]?.early ?? 0) / sampleRate;
+  }
+
+  /** Deja pedido que empiece en `at`, en segundos de su reloj. Lo que se le haya pedido antes no va más. */
+  schedule(at: number, beats: number) {
+    const entry = this.#way(0);
+    const lead = this.lead(beats);
+    this.#planned = { entry, beats, at: at + lead };
+    this.#deck.forget();
+    this.#deck.schedule(at, { type: "enter", target: entry, countIn: beats, keep: false });
+    const { gain, route } = (this.#levels as Levels).click;
+    // Lo que se adelanta suena sobre el final de la otra, y los golpes que manda son los de ella.
+    const hushed = beats === 0 && lead > 2 * JUST_BEFORE;
+    if (hushed) this.#deck.setClick(0, route);
+    if (hushed) this.#deck.schedule(at + lead - JUST_BEFORE, { type: "click", gain, route });
+  }
+
+  /** Se arrepintieron: no empieza, y si justo estaba empezando se calla. */
+  unschedule() {
+    if (!this.#planned) return;
+    this.#planned = null;
+    this.#deck.forget();
+    this.#deck.stop(PAUSE_FADE, true);
+    const { gain, route } = (this.#levels as Levels).click;
+    this.#deck.setClick(gain, route);
+  }
+
+  /**
+   * Le toca. Desde ahora el pad es suyo, y sigue como venía; si se le había pedido empezar, ya empezó. Con
+   * `alone` cambió sola: el toque que venía en camino era para la otra.
+   */
+  take(pad: Pad, alone = false) {
+    const now = performance.now();
+    this.#pad = pad;
+    this.#onStage = true;
+    this.#awake = now;
+    if (alone) this.#seen = { section: 0, since: now, playing: now };
+    const { pad: level } = levels(this.#mix, this.song.stems.length, pad.loud);
+    pad.setLevel(level.gain, level.route);
+    this.#levels = { ...(this.#levels as Levels), pad: level };
+    const planned = this.#planned;
+    this.#planned = null;
+    if (!planned) return;
+    const { currentTime } = this.#deck.context;
+    this.#begin(planned.entry, planned.beats, Math.max(0, planned.at - currentTime));
+  }
+
   /** Arranca desde el principio de la parte elegida, con su cuenta. */
   start() {
     const { section, repeating } = this.view();
@@ -187,6 +388,7 @@ export class Stage {
   /** Suena desde ahí sin cuenta, para oír cómo queda algo. */
   listen(position: number) {
     this.#trial = true;
+    this.#halt = null;
     this.#deck.jump(position, "now");
     // Puede haber quedado baja de cuando se estaba tocando.
     this.#deck.lowerBand(false, 0);
@@ -250,11 +452,13 @@ export class Stage {
       // Si ya eligió una parte, sabe en cuál está: ese toque no viene de antes.
       if (already || (!chosen && this.#late(view))) return;
       if (target !== null) return this.#onward(section, target);
-      // Si la última no tiene final, para adelante es terminar.
-      if (this.#section(section).endless) {
-        this.#asked = performance.now();
-        this.finish();
-      }
+      const double = performance.now() - this.#asked < DOUBLE_TAP;
+      if (double) return;
+      this.#asked = performance.now();
+      const endless = this.#section(section).endless !== undefined;
+      if (this.beyond?.(endless)) return;
+      // Si la última no tiene final, y no hay otra canción, para adelante es terminar.
+      if (endless) this.finish();
     } else if (mode === "paused") this.resume();
     // Terminó recién: el toque era para la última parte, no para empezar de nuevo.
     else if (mode === "waiting" && performance.now() - this.#seen.playing < LATE) return;
@@ -303,6 +507,7 @@ export class Stage {
     if (this.#section(section).endless || (!repeating && this.#late(view))) return;
     if (queued) this.cancelJump();
     this.#deck.repeat(repeating ? null : section);
+    this.onAct?.(false);
   }
 
   /** La banda se va de a poco y queda el click, para seguir tocando sin las pistas. O vuelve. */
@@ -341,8 +546,9 @@ export class Stage {
     if (padded) {
       // Vuelve a hacer lo que dice la mezcla, si antes hubo un rescate.
       this.#setLoud(false);
-      this.#pad.play(note, BAND_DOWN);
+      this.#play(note, BAND_DOWN);
     }
+    this.onAct?.(false);
     this.#deck.lowerBand(true, BAND_DOWN);
     this.#deck.returnBand();
     this.#free = { since: performance.now(), padded };
@@ -367,7 +573,7 @@ export class Stage {
     this.#free = null;
     if (this.#pad.note !== note) {
       this.#pad.held &&= this.#pad.note !== null;
-      this.#pad.play(note);
+      this.#play(note);
     }
     this.#pad.auto = false;
     if (this.#stopped()) return;
@@ -380,7 +586,12 @@ export class Stage {
     if (this.#pad.note === note) return this.silencePad();
     if (!this.#intent.rescued) this.#setLoud(false);
     this.#pad.held = true;
-    this.#pad.play(note);
+    this.#play(note);
+  }
+
+  #play(...how: Parameters<Pad["play"]>) {
+    this.#pad.play(...how);
+    this.#pad.key = this.song.key;
   }
 
   silencePad() {
@@ -411,6 +622,7 @@ export class Stage {
   /** Se arrepintió de terminar. Si ya terminó no hace nada: volver a empezar lleva su cuenta. */
   keepPlaying() {
     this.#ordered = performance.now();
+    this.#halt = null;
     this.#deck.keepGoing();
   }
 
@@ -425,6 +637,7 @@ export class Stage {
     this.#click = click;
     if (sameMarking(before, click)) return;
     this.#mark();
+    if (!this.#onStage) return;
     const { mode } = this.view();
     if (mode === "waiting" || mode === "paused") this.#deck.tryClick();
   }
@@ -437,7 +650,7 @@ export class Stage {
   /** Le pasa al motor solo lo que cambió. */
   setMix(mix: Mix) {
     this.#mix = mix;
-    const next = levels(mix, this.song.stems.length, this.#loud);
+    const next = levels(mix, this.song.stems.length, this.#pad.loud);
     const last = this.#levels;
     const moved = (before: Output | undefined, now: Output) =>
       before?.gain !== now.gain || !sameRoute(before.route, now.route);
@@ -493,47 +706,69 @@ export class Stage {
   }
 
   #setLoud(loud: boolean) {
-    if (this.#loud === loud) return;
-    this.#loud = loud;
+    if (this.#pad.loud === loud) return;
+    this.#pad.loud = loud;
     this.setMix(this.#mix);
   }
 
   #stop(fade: number, rewind: boolean) {
     this.#ordered = performance.now();
+    this.#halt = rewind ? "end" : "here";
     this.#intent = { ...this.#intent, pausing: false };
     this.#entrance.asked = Number.NEGATIVE_INFINITY;
     this.#deck.stop(fade, rewind);
+    this.onAct?.(true);
   }
 
   /** Con `keep` vuelve todo como estaba antes de la pausa. */
   #enter(entry: number, keep = false) {
     const into = this.#section(sectionAt(this.song, entry));
-    const beats = this.#countIn(entry, into);
+    const lost = this.#intent.rescued || this.#section(this.#seen.section).endless === "pad";
+    const beats = this.#countIn(entry, into, lost);
+    this.onAct?.(false);
+    this.#deck.enter(entry, beats, keep);
+    const counted = (beats * beatFrames(this.song, entry)) / this.song.timeline.sampleRate;
+    this.#begin(entry, beats, counted, keep);
+  }
+
+  /** El motor ya tiene la orden de entrar: lo que hay que ver, y qué hace el pad en los segundos que faltan. */
+  #begin(entry: number, beats: number, counted: number, keep = false) {
     this.#intent = { ...this.#intent, soon: keep && this.#intent.soon, rescued: false };
     this.#ordered = performance.now();
     this.#entrance = { entry, beats, asked: this.#ordered };
     this.#trial = false;
+    this.#halt = null;
     this.#refused &&= keep;
-    this.#deck.enter(entry, beats, keep);
-    if (this.#pad.note === null || this.#pad.held || (keep && this.#free)) return;
-    // Si donde se entra también va el pad, es el mismo: no se corta para empezar de nuevo.
-    if (this.#plan.along || padded(into)) {
-      this.#pad.auto = true;
+    const pad = this.#pad;
+    if (pad.note === null || (keep && this.#free)) return;
+    const own = tonic(this.song.key);
+    // El que quedó sonando de la canción anterior pasa al tono de esta. El que eligieron acá, no se toca.
+    const strange = pad.key !== this.song.key && pad.note !== own;
+    if (pad.held) {
+      if (strange && own !== null) this.#play(own);
       return;
     }
-    // El del rescate acompaña la cuenta y se va cuando ya entró la banda.
-    const counted = (beats * beatFrames(this.song, entry)) / this.song.timeline.sampleRate;
-    this.#pad.stop(PAD_FADE, counted);
+    // Si donde se entra también va el pad, es el mismo: no se corta para empezar de nuevo.
+    if (this.#plan.along || padded(this.#section(sectionAt(this.song, entry)))) {
+      if (strange && own !== null) this.#play(own);
+      pad.auto = true;
+      return;
+    }
+    // Sin cuenta, o sin saber el tono, no hay cómo acompañar: que no choque con la banda.
+    if (strange && (own === null || beats === 0)) return pad.stop(SWIFT);
+    // Acompaña la cuenta y se va cuando ya entró la banda.
+    if (strange) this.#play(own as number);
+    pad.stop(PAD_FADE, counted);
   }
 
-  /** Con cuántos golpes se entra por ahí. */
-  #countIn(entry: number, into: Section): number {
+  /**
+   * Con cuántos golpes se entra por ahí. Después de un rescate, o de una parte sin click, nadie sabe dónde
+   * cae el compás (`lost`): se cuenta siempre, es la única manera de que vuelvan todos juntos.
+   */
+  #countIn(entry: number, into: Section, lost: boolean): number {
     // En una sin final no hay banda que tenga que entrar junta.
     if (into.endless) return 0;
     const { beatsPerBar } = this.song;
-    // Después de un rescate, o de una parte sin click, siempre se cuenta: es la única manera de que vuelvan
-    // todos juntos.
-    const lost = this.#intent.rescued || this.#section(this.#seen.section).endless === "pad";
     const bars = Math.max(this.#click.count, lost ? 1 : 0);
     // Si la parte se adelanta un compás entero, con uno solo de cuenta no habría desde dónde seguirla.
     const early = into.start === entry ? into.early : 0;
@@ -541,6 +776,7 @@ export class Stage {
   }
 
   #jump(section: number, soon: boolean) {
+    this.onAct?.(false);
     this.#asked = performance.now();
     this.#intent = { ...this.#intent, soon };
     // A la que sigue se llega como está escrito, con el final de esta sonando un compás más.

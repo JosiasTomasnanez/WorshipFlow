@@ -14,6 +14,8 @@ export interface PrepareOptions {
   fresh?: boolean;
   onProgress?(done: number, total: number): void;
   signal?: AbortSignal;
+  /** De a una, sin apuro: hay otra canción sonando. */
+  aside?: boolean;
 }
 
 /**
@@ -26,7 +28,7 @@ export const prepareDemo = (song: Song, options: PrepareOptions = {}): Promise<s
   );
 
 async function prepare(song: Song, options: PrepareOptions): Promise<string[]> {
-  const { fresh, onProgress, signal } = options;
+  const { fresh, onProgress, signal, aside } = options;
   await removeOthers(PREFIX, (name) => name.endsWith(VERSION));
   const files = song.stems.map((_, stem) => fileName(song, stem));
   const missing: number[] = [];
@@ -65,7 +67,7 @@ async function prepare(song: Song, options: PrepareOptions): Promise<string[]> {
   };
   // Varios hilos a la vez, pero dejando libre uno para la pantalla.
   const cores = navigator.hardwareConcurrency || 2;
-  const helpers = Math.min(missing.length, Math.max(1, cores - 1), 4);
+  const helpers = Math.min(missing.length, aside ? 1 : Math.max(1, cores - 1), 4);
   await Promise.all(Array.from({ length: helpers }, help));
 
   signal?.removeEventListener("abort", onAbort);

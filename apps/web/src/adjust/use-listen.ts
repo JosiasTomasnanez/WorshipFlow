@@ -89,7 +89,7 @@ export function useListen(recording: Recording) {
     () => mixFor(song, recording.tracks, hearing),
     [song, recording.tracks, hearing],
   );
-  const { stage, loading, problem, open } = useStage(song, load, mix);
+  const { stage, loading, problem, open } = useStage(song, load, { fixed: mix });
   /** Lo que se pidió escuchar, y qué botón lo pidió. Puede estar abriéndose. */
   const [asked, setAsked] = useState<{ name: string } | null>(null);
   const on = asked !== null;

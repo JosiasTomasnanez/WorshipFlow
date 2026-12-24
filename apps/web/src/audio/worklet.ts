@@ -1,6 +1,6 @@
 import { EngineHost, type EngineSetup } from "./engine-host";
-import type { Command } from "./protocol";
-import { apart, Receiver } from "./relay";
+import { apart, type Command, type Timed } from "./protocol";
+import { Receiver } from "./relay";
 
 // Lo que existe solo en el hilo de audio y TypeScript no trae.
 declare const currentTime: number;
@@ -13,7 +13,7 @@ declare function registerProcessor(
 ): void;
 
 /** `MessagePort` es para hablar con el lector cuando no se puede compartir memoria. */
-export type Message = Command | MessagePort | "close";
+export type Message = Command | Timed | MessagePort | "close";
 /** Lo que cuenta el motor: que se cayó, o en qué anda si no se puede compartir memoria. */
 export type News = ArrayBuffer | "dead";
 
@@ -31,6 +31,7 @@ registerProcessor(
       this.port.onmessage = ({ data }: MessageEvent<Message>) => {
         if (data === "close") this.#close();
         else if (data instanceof MessagePort) this.#receiver?.connect(data);
+        else if ("at" in data) this.#host.run(data.command, data.at);
         else this.#host.run(data);
       };
     }

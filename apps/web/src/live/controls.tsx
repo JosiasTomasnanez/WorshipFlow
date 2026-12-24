@@ -20,8 +20,8 @@ import { Segments } from "../ui/segments";
 import { LiveButton } from "./live-button";
 import type { View } from "./look";
 import { isClickApart, type Mix, setClickApart } from "./mix";
+import type { Loading } from "./opened";
 import type { Stage } from "./stage";
-import type { Loading } from "./use-stage";
 
 interface ControlsProps {
   song: Song;

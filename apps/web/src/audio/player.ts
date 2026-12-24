@@ -5,6 +5,7 @@ import { Media } from "./media";
 import type { MediaNews } from "./media.worker";
 import {
   allocate,
+  apart,
   audioBytes,
   CAPACITY,
   type Command,
@@ -16,7 +17,8 @@ import {
   type Timeline,
   words,
 } from "./protocol";
-import { apart, update } from "./relay";
+import { update } from "./relay";
+import { keepSpare, takeSpare } from "./spare";
 import wasmUrl from "./wasm/engine.wasm?url";
 import type { Message, News } from "./worklet";
 import workletUrl from "./worklet?worker&url";
@@ -38,20 +40,7 @@ const FIRST_SIGNAL = 8000;
 /** Veces que se reemplaza al lector en un minuto. Si se sigue cayendo, no es mala suerte. */
 const SPARE_READERS = 3;
 
-/**
- * La memoria de audio de la última canción cerrada, para la próxima. El navegador puede tardar
- * muchos minutos en liberarla: pidiendo otra cada vez, un celular chico se queda sin lugar a mitad
- * del repertorio.
- */
-let spare: ArrayBufferLike | null = null;
 let closing: Promise<unknown> = Promise.resolve();
-
-function takeSpare(stems: number): ArrayBufferLike | undefined {
-  if (!spare || spare.byteLength < audioBytes(stems)) return;
-  const taken = spare;
-  spare = null;
-  return taken;
-}
 
 /** Cuando terminó de cerrarse la última canción: recién ahí sus archivos quedan libres. */
 export const settled = () => closing;
@@ -61,7 +50,7 @@ const equipped = new WeakMap<AudioContext, Promise<void>>();
 /** Sin memoria compartida, la del audio la tiene el motor y a los demás les toca hablarle. */
 const share = (stems: number, outputs: number) =>
   globalThis.crossOriginIsolated
-    ? allocate(stems, outputs, SharedArrayBuffer, takeSpare(stems))
+    ? allocate(stems, outputs, SharedArrayBuffer, takeSpare(audioBytes(stems)))
     : allocate(stems, outputs, ArrayBuffer, new ArrayBuffer(0));
 
 /** Le enseña a una salida de audio a usar el motor. Con una vez alcanza para todas sus canciones. */
@@ -82,7 +71,7 @@ async function release(media: Media, buffers?: SharedBuffers) {
   );
   const late = new Promise<boolean>((resolve) => setTimeout(resolve, PATIENCE, false));
   const free = await Promise.race([closed, late]);
-  if (free && buffers && !apart(buffers)) spare = buffers.audio;
+  if (free && buffers && !apart(buffers)) keepSpare(buffers.audio);
   media.stop();
 }
 
@@ -182,8 +171,8 @@ export class Player extends Deck {
     closing = Promise.all([closing, release(this.#media, this.#buffers)]);
   }
 
-  protected send(command: Command) {
-    this.#post(command);
+  protected send(command: Command, at?: number) {
+    this.#post(at === undefined ? command : { at, command });
   }
 
   #post(message: Message, handOver: Transferable[] = []) {

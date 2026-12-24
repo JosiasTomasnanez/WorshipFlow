@@ -72,6 +72,7 @@ const deck = {
 const pad = {
   held: false,
   auto: false,
+  loud: false,
   note: null as number | null,
   play: vi.fn((note: number, _attack?: number) => {
     Object.assign(pad, { note, auto: false });
@@ -98,7 +99,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   other = song;
   now({ phase: "stopped" });
-  Object.assign(pad, { note: null, held: false, auto: false });
+  Object.assign(pad, { note: null, held: false, auto: false, loud: false });
   deck.context.state = "running";
   stage = new Stage(song, deck as unknown as Deck, pad as unknown as Pad, mix);
   vi.advanceTimersByTime(1000);
@@ -1107,5 +1108,113 @@ describe("la mezcla", () => {
     stage.setMix(change(mix, "pad", { route: RIGHT }));
     expect(sides("pad")).toEqual([0, 0.6]);
     expect([stage.outputLevel(0), stage.outputLevel(1)]).toEqual([0.2, 0.6]);
+  });
+});
+
+describe("al pasar de otra canción", () => {
+  const inKey = (key: string, plan: PadPlan = NO_PAD) =>
+    new Stage({ ...song, key }, deck as unknown as Deck, null, mix, PLAIN, plan);
+  /** El pad que quedó de la anterior, que estaba en Re. */
+  const left = (changes: Partial<typeof pad> = {}) => {
+    Object.assign(pad, { note: 2, key: "D", ...changes });
+    now({ phase: "stopped" });
+  };
+  const enter = (next: Stage) => {
+    next.take(pad as unknown as Pad);
+    next.start();
+  };
+
+  it("mientras espera no toca el pad, ni se prueba el click solo", () => {
+    left();
+    const next = inKey("G");
+    next.setMix(change(mix, "pad", { level: 0.2 }));
+    next.setClick({ ...PLAIN, sound: "wood" });
+    next.view();
+    expect(pad.setLevel).not.toHaveBeenCalled();
+    expect(pad.stop).not.toHaveBeenCalled();
+    expect(deck.tryClick).not.toHaveBeenCalled();
+    // Al entrar, el pad ya va como dice su mezcla.
+    next.take(pad as unknown as Pad);
+    expect(pad.setLevel).toHaveBeenCalledWith(expect.closeTo(0.2 ** 2, 5), STEREO);
+  });
+
+  it("el pad que quedó pasa al tono de la que cuenta, y se va cuando entra la banda", () => {
+    left();
+    enter(inKey("G"));
+    expect(pad.play).toHaveBeenCalledWith(7);
+    expect(pad.stop).toHaveBeenLastCalledWith(3, expect.closeTo(COUNT, 5));
+  });
+
+  it("si están en el mismo tono, es el mismo pad: no se corta para volver a empezar", () => {
+    left();
+    enter(inKey("Dm"));
+    expect(pad.play).not.toHaveBeenCalled();
+    expect(pad.stop).toHaveBeenLastCalledWith(3, expect.closeTo(COUNT, 5));
+  });
+
+  it("el que prendieron a mano queda, en el tono de la nueva", () => {
+    left({ held: true });
+    enter(inKey("G"));
+    expect(pad.play).toHaveBeenCalledWith(7);
+    expect(pad.stop).not.toHaveBeenCalled();
+    expect(pad.held).toBe(true);
+  });
+
+  it("el que eligieron con la nueva ya en pantalla no se cambia", () => {
+    left();
+    const next = inKey("G");
+    next.take(pad as unknown as Pad);
+    next.togglePad(9);
+    pad.play.mockClear();
+    next.start();
+    expect(pad.play).not.toHaveBeenCalled();
+    expect(pad.note).toBe(9);
+  });
+
+  it("si la nueva lleva pad en toda la canción, sigue con el suyo", () => {
+    left();
+    enter(inKey("G", { along: true, after: false }));
+    expect(pad.play).toHaveBeenCalledWith(7);
+    expect(pad.stop).not.toHaveBeenCalled();
+    expect(pad.auto).toBe(true);
+  });
+
+  it("sin saber el tono de la nueva, o sin cuenta, se va antes de chocar con la banda", () => {
+    left();
+    enter(inKey(""));
+    expect(pad.stop).toHaveBeenLastCalledWith(1);
+    left();
+    const next = inKey("G");
+    next.setClick({ ...PLAIN, count: 0 });
+    enter(next);
+    expect(pad.play).not.toHaveBeenCalled();
+    expect(pad.stop).toHaveBeenLastCalledWith(1);
+  });
+
+  it("si cambió sola, el toque que venía en camino era para la otra", () => {
+    const endless = arrange(song, { parts: recorded(song).parts, order: ["click", VERSE as Item] });
+    other = endless;
+    const next = new Stage(endless, deck as unknown as Deck, null, mix);
+    now({ position: 100 });
+    next.take(pad as unknown as Pad, true);
+    next.advance();
+    expect(deck.jump).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(700);
+    now({ position: BAR });
+    next.advance();
+    expect(deck.jump).toHaveBeenCalled();
+  });
+
+  it("espera parada justo en su principio, y dice cuándo puede entrar", () => {
+    const next = inKey("G");
+    now({ phase: "stopped", position: start(VERSE) });
+    expect(next.poised()).toBe(false);
+    expect(deck.jump).toHaveBeenCalledWith(start(INTRO), "now");
+    now({ phase: "stopped", position: start(INTRO), ready: false });
+    expect(next.poised()).toBe(false);
+    now({ phase: "stopped", position: start(INTRO) });
+    expect(next.poised()).toBe(true);
+    now({ position: start(INTRO) });
+    expect(next.poised()).toBe(false);
   });
 });

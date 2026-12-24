@@ -43,6 +43,9 @@ export interface SharedBuffers {
 /** Lo que ocupa el audio de tantas pistas. Con 16 son unos 33 MB. */
 export const audioBytes = (stems: number) => DECKS * stems * CAPACITY * 2 * 4;
 
+/** Si a los hilos les toca hablarse por mensajes, porque no pueden compartir la memoria. */
+export const apart = ({ control }: SharedBuffers) => control instanceof ArrayBuffer;
+
 /** Izquierda y derecha: los medidores van por separado. */
 export const SIDES = 2;
 
@@ -183,7 +186,15 @@ export type Command =
   | { type: "guide"; stem: number }
   | { type: "band"; lowered: boolean; fade: number }
   /** La banda está baja, y tiene que volver justo cuando empiece otra parte. */
-  | { type: "returnBand" };
+  | { type: "returnBand" }
+  /** Lo que estaba pedido para más adelante no va más. */
+  | { type: "forget" };
+
+/** Una orden para un instante exacto, en segundos del reloj de audio. */
+export interface Timed {
+  at: number;
+  command: Command;
+}
 
 /** Cómo suena el click. El orden es el que espera el motor. */
 export const SOUNDS = ["beep", "wood", "cowbell", "sticks"] as const;

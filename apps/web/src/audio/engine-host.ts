@@ -16,6 +16,7 @@ import {
   SOUNDS,
   STATUS,
   STATUS_WORDS,
+  type Timed,
   type Timeline,
   WAKE,
   WANT_GENERATION,
@@ -74,6 +75,9 @@ const MAX_CRASHES = 5;
 /** Separa los pedidos de un motor de los del que lo reemplaza después de una caída. */
 const GENERATIONS_PER_LIFE = 1 << 20;
 
+/** Compilarlo frena el hilo de audio, y puede haber otra canción sonando: se hace una sola vez. */
+let compiled: WebAssembly.Module | null = null;
+
 /**
  * El motor corriendo en el hilo de audio.
  *
@@ -89,6 +93,8 @@ export class EngineHost {
   readonly #audio: Float32Array;
   /** Lo último que se pidió de cada perilla, para reponerlo si hay que levantar otro motor. */
   readonly #mixer = new Map<string, Command>();
+  /** Lo que hay que hacer en un instante exacto, de lo primero a lo último. */
+  #timed: Timed[] = [];
   /** Se pidió que la banda vuelva con la parte que sigue. */
   #returning = false;
   #engine!: EngineExports;
@@ -100,7 +106,8 @@ export class EngineHost {
 
   constructor(setup: EngineSetup) {
     this.#setup = setup;
-    this.#module = new WebAssembly.Module(setup.wasm);
+    compiled ??= new WebAssembly.Module(setup.wasm);
+    this.#module = compiled;
     this.#control = words(setup.buffers);
     this.#clock = clock(setup.buffers);
     this.#meters = meters(setup.buffers);
@@ -113,7 +120,14 @@ export class EngineHost {
     return this.#crashes >= MAX_CRASHES;
   }
 
-  run(command: Command) {
+  /** Con `at`, recién cuando el reloj de audio llegue ahí, en el cuadro exacto. */
+  run(command: Command, at?: number) {
+    if (command.type === "forget") this.#timed = [];
+    else if (at === undefined) this.#obey(command);
+    else this.#timed = [...this.#timed, { at, command }].sort((one, two) => one.at - two.at);
+  }
+
+  #obey(command: Command) {
     if ("stem" in command) this.#mixer.set(`${command.type} ${command.stem}`, command);
     if (SETTINGS.has(command.type)) this.#mixer.set(command.type, command);
     if (command.type === "band") this.#returning = false;
@@ -129,15 +143,32 @@ export class EngineHost {
   /** Llena un bloque que empieza a sonar en `time`: un arreglo por canal de salida. */
   process(out: Float32Array[], time: number) {
     const frames = out[0]?.length ?? 0;
-    if (frames === 0 || this.dead) return;
+    const { sampleRate } = this.#setup.timeline;
+    let done = 0;
+    while (done < frames && !this.dead) {
+      const [next] = this.#timed;
+      const wait = next ? Math.round((next.at - time) * sampleRate) - done : frames;
+      if (next && wait <= 0) {
+        this.#timed.shift();
+        this.#obey(next.command);
+        continue;
+      }
+      const some = Math.min(wait, frames - done);
+      this.#fill(out, done, some, time + (done + some) / sampleRate);
+      done += some;
+    }
+  }
+
+  /** `until` es cuándo termina de sonar ese pedazo. */
+  #fill(out: Float32Array[], at: number, frames: number, until: number) {
     try {
       const start = this.#engine.process(frames) >> 2;
       for (let channel = 0; channel < out.length; channel++) {
         const samples = out[channel] as Float32Array;
         const from = start + channel * frames;
-        for (let n = 0; n < frames; n++) samples[n] = this.#floats[from + n] as number;
+        for (let n = 0; n < frames; n++) samples[at + n] = this.#floats[from + n] as number;
       }
-      this.#publish(time + frames / this.#setup.timeline.sampleRate);
+      this.#publish(until);
       this.#crashes = 0;
     } catch {
       this.#recover();
@@ -223,6 +254,8 @@ export class EngineHost {
         return engine.lower_band(Number(command.lowered), command.fade);
       case "returnBand":
         return engine.return_band();
+      case "forget":
+        return;
     }
   }
 

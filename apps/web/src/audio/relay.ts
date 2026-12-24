@@ -24,6 +24,7 @@ import {
   WANT_ORIGIN,
   words,
 } from "./protocol";
+import { keepSpare, takeSpare } from "./spare";
 
 /** Cada cuántos bloques el motor cuenta en qué anda. Son unos 12 milisegundos. */
 const NEWS_EVERY = 4;
@@ -44,9 +45,6 @@ interface Parcel {
 
 /** Lo que el motor le manda al lector: lo que pide de cada plato, o un paquete ya vacío. */
 type Order = Int32Array | Float32Array<ArrayBuffer>;
-
-/** Si a estos hilos les toca hablarse por mensajes: la memoria del audio la tiene solo el motor. */
-export const apart = ({ audio }: SharedBuffers) => audio.byteLength === 0;
 
 /** Del lado del lector: junta lo que prepara y lo manda. */
 export class Sender implements Delivery {
@@ -121,9 +119,6 @@ export class Sender implements Delivery {
   }
 }
 
-/** La memoria de audio del último motor que cerró, para el próximo. */
-let spare: ArrayBufferLike | null = null;
-
 /** Del lado del motor: guarda el audio que llega y cuenta en qué anda. */
 export class Receiver {
   readonly buffers: SharedBuffers;
@@ -136,8 +131,7 @@ export class Receiver {
 
   constructor(buffers: SharedBuffers, screen: MessagePort) {
     const size = audioBytes(buffers.stems);
-    const audio = spare && spare.byteLength >= size ? spare : new ArrayBuffer(size);
-    spare = null;
+    const audio = takeSpare(size) ?? new ArrayBuffer(size);
     this.buffers = { ...buffers, audio };
     this.#control = words(buffers);
     this.#audio = new Float32Array(audio);
@@ -165,7 +159,7 @@ export class Receiver {
   close() {
     this.#reader?.close();
     this.#reader = null;
-    spare = this.buffers.audio;
+    keepSpare(this.buffers.audio);
   }
 
   #ask() {

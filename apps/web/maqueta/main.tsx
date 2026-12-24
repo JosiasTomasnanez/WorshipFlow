@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { LiveScreen } from "../src/live/live-screen";
-import type { LoadDeck, Loading } from "../src/live/use-stage";
+import type { LoadDeck, Loading } from "../src/live/opened";
 import { saveArrangement, savedArrangement } from "../src/song/arrangement";
 import { demoSong, type Song } from "../src/song/demo";
 import { InlinePlayer } from "./inline-player";
@@ -42,7 +42,7 @@ async function download({ stems }: Song, onProgress: (progress: Loading) => void
 /** Se bajan una sola vez. Con otro orden la canción se abre de nuevo, pero los archivos son los mismos. */
 let files: Promise<Uint8Array[]> | null = null;
 
-const load: LoadDeck = async (context, song, onProgress) => {
+const load: LoadDeck = async (context, song, { onProgress }) => {
   files ??= download(song, onProgress);
   try {
     const stems = await files;

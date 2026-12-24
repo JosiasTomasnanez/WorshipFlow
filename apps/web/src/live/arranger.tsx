@@ -49,11 +49,11 @@ import { TouchButton } from "../ui/touch-button";
 import { EndlessTiles } from "./endless-tiles";
 import { LiveButton } from "./live-button";
 import type { View } from "./look";
+import type { Loading } from "./opened";
 import { PartName } from "./part-name";
 import { Recording } from "./recording";
 import { SongMap } from "./song-map";
 import type { Stage } from "./stage";
-import type { Loading } from "./use-stage";
 
 export type Tab = "order" | "parts";
 
