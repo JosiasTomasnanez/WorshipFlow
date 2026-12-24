@@ -92,8 +92,8 @@ jobs:
         # Con iOS 27, el que tiene casi todo el mundo. El anterior, solo donde es gratis.
         mac: ${{ fromJSON(github.event.repository.private && '["xcode-27"]' || '["xcode-27", "macos-26"]') }}
     runs-on: ${{ matrix.mac }}
-    # Suele llevar menos de quince, pero hay días en que las Macs de GitHub van tres veces más lento.
-    timeout-minutes: 60
+    # Suele llevar menos de quince, pero hay días en que las Macs de GitHub van cinco veces más lento.
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -108,7 +108,7 @@ jobs:
       - run: brew install --quiet xcodegen
       - run: scripts/test-iphone.sh
         # Si se acaba el tiempo del trabajo entero, GitHub no guarda ni el registro ni las capturas.
-        timeout-minutes: 45
+        timeout-minutes: 70
       # Desde una sesión en la nube no siempre se pueden bajar archivos, pero sí leer el registro.
       - name: Capturas en el registro
         if: always()
@@ -118,6 +118,12 @@ jobs:
             echo "::group::$(basename "$photo")"
             base64 -b 200 -i captura.jpg
             echo "::endgroup::"
+          done
+          # Si algo se cerró de golpe, qué fue y dónde.
+          for crash in test-results/iphone/*-servidor/*.ips; do
+            [ -e "$crash" ] || continue
+            tail -n +2 "$crash" | jq -c '{procName, captureTime, exception, termination,
+              frames: [.threads[] | select(.triggered) | .frames[:20][].symbol]}' || true
           done
           echo "::group::registro-iphone.gz"
           base64 -b 200 -i test-results/iphone/registro-iphone.gz

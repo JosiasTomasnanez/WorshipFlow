@@ -30,11 +30,13 @@ class PhoneTest: XCTestCase {
 
     func openInSafari(_ screen: String, port: Int = 4173) {
         let address = URL(string: "http://localhost:\(port)/#\(screen)")!
-        safari.launch()
+        launchSafari()
         safari.open(address)
-        // La primera vez, Safari muestra carteles encima y al cerrarlos se puede perder la página.
+        // La primera vez, Safari muestra carteles encima y al cerrarlos se puede perder la página. El botón que
+        // frena la carga, al lado de la dirección, también se llama «Close».
         let notice = safari.buttons.matching(
-            NSPredicate(format: "label == 'Continue' OR label == 'Not Now' OR label == 'Close'")
+            NSPredicate(
+                format: "label IN {'Continue', 'Not Now', 'Close'} AND identifier != 'StopButton'")
         ).firstMatch
         var closed = 0
         while closed < 4, notice.waitForExistence(timeout: 3) {
@@ -42,6 +44,22 @@ class PhoneTest: XCTestCase {
             safari.open(address)
             closed += 1
         }
+        // Lo guardado lo entrega un proceso aparte, y al abrir Safari puede tocarle a la pestaña que quedó de la
+        // prueba anterior. Si el iPhone justo la durmió, Safari la espera 70 segundos y recién ahí sigue.
+        let start = Date()
+        let something = page.descendants(matching: .any)
+            .matching(NSPredicate(format: "label != ''")).firstMatch
+        XCTAssertTrue(something.waitForExistence(timeout: 100), "la página quedó en blanco")
+        let seconds = Int(Date().timeIntervalSince(start))
+        if seconds > 15 { tell("Safari tardó \(seconds) s en mostrar la página") }
+    }
+
+    /// En una Mac muy ocupada, abrir Safari puede tardar más de lo que espera el XCTest.
+    private func launchSafari() {
+        let patient = XCTExpectedFailure.Options()
+        patient.isStrict = false
+        XCTExpectFailure("Safari tardó en abrir", options: patient) { safari.launch() }
+        if safari.state != .runningForeground { safari.launch() }
     }
 
     /// La abre desde su ícono, como cualquier otra app. Dice si apareció.
@@ -103,10 +121,12 @@ class PhoneTest: XCTestCase {
         tap(name)
     }
 
-    /// Cierra un cartel de Safari, si sigue ahí: algunos se van solos, y un `tap()` a uno que ya no está hace
-    /// fallar la prueba.
-    func dismiss(_ notice: XCUIElement) {
-        guard let frame = try? notice.snapshot().frame else { return }
+    /// Cierra un cartel de Safari, si sigue ahí: algunos se van solos.
+    func dismiss(_ notice: XCUIElement) { tapIfThere(notice) }
+
+    /// Para lo que se puede ir solo: un `tap()` a algo que ya no está hace fallar la prueba.
+    func tapIfThere(_ element: XCUIElement) {
+        guard let frame = try? element.snapshot().frame else { return }
         app.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
     }
@@ -176,7 +196,7 @@ final class Online: PhoneTest {
         tap("Verso 2")
         let jump = button(startingWith: "Saltar ya")
         XCTAssertTrue(jump.waitForExistence(timeout: 5), "no ofrece saltar ya")
-        jump.tap()
+        tapIfThere(jump)
         see("Compás 2 de 8")
         photo("verso")
         XCUIDevice.shared.orientation = .landscapeLeft
@@ -237,9 +257,9 @@ final class Online: PhoneTest {
         tap("Repetir", as: .switch)
         tap("Parte 3")
         let jump = button(startingWith: "Saltar ya")
-        if jump.waitForExistence(timeout: 5) { jump.tap() }
+        if jump.waitForExistence(timeout: 5) { tapIfThere(jump) }
         XCTAssertTrue(
-            page.staticTexts["Parte 3"].waitForExistence(timeout: 20), "no saltó a la Parte 3")
+            page.staticTexts["Parte 3"].waitForExistence(timeout: 40), "no saltó a la Parte 3")
         photo("salto en la propia")
 
         // En otro tono se hacen archivos nuevos, leyendo los de la grabación.

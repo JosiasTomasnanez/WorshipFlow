@@ -225,6 +225,8 @@ await step("Tocarla en otro tono", async () => {
   await button("Firme").click();
   await button("Cambiar el tono o el tempo").click();
   await button("C").click();
+  // Lo que se ve recién abierto puede ser un dibujo a medio hacer del celular simulado.
+  await wait(1500);
   await photo("elegir-tono");
   await button("Listo").click();
   const from = Date.now();
@@ -379,6 +381,10 @@ await step("Un repertorio se arma y se toca de corrido", async () => {
   check("pasa sola a la que sigue", true);
   await photo("repertorio-tocando");
   await button("Pausa").click();
+  await wait(DOUBLE_TAP);
+  // Con una canción por la mitad, la app no se va a otra pantalla si no se lo piden con la flecha.
+  await button("Volver al inicio").click();
+  await page.getByRole("link", { name: /Modo pianista/ }).waitFor();
 });
 
 await step("Lo armado queda guardado", async () => {
