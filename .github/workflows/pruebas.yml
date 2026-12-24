@@ -107,6 +107,8 @@ jobs:
       - run: npm ci
       - run: brew install --quiet xcodegen
       - run: scripts/test-iphone.sh
+        # Si se acaba el tiempo del trabajo entero, GitHub no guarda ni el registro ni las capturas.
+        timeout-minutes: 45
       # Desde una sesión en la nube no siempre se pueden bajar archivos, pero sí leer el registro.
       - name: Capturas en el registro
         if: always()
