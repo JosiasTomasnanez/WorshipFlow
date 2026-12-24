@@ -17,21 +17,27 @@ export interface Now extends Omit<Source, "time"> {
 /** Lo que manda el que dirige. */
 export type Down =
   | Now
-  /** La que está en escena, ya con su orden, su tono y su tempo. `null` si no hay ninguna abierta. */
-  | { type: "song"; number: number; song: Song | null; order?: string | undefined }
+  /** Una canción, ya con su orden, su tono y su tempo. La que sigue va antes: al pasar ya está. */
+  | { type: "song"; number: number; song: Song }
   /** El repertorio del que es parte, si se toca uno. */
   | { type: "list"; lineup: Lineup | null }
   | Turn
   /** Lo que puede hacer ese equipo, y si pidió algo que todavía no le contestaron. */
   | { type: "you"; may: boolean; wishes: boolean };
 
-/** Cuál es de la lista, y qué viene después. */
-export interface Turn
-  extends Pick<
-    Program,
-    "at" | "next" | "previous" | "pass" | "hurrying" | "trouble" | "running" | "sounding"
-  > {
+/** Lo que hace falta saber de la lista mientras se toca. */
+export const LISTED = [
+  ...(["at", "next", "previous", "pass"] as const),
+  ...(["hurrying", "trouble", "running", "sounding"] as const),
+];
+
+/** Cuál está en escena, y qué viene después. */
+export interface Turn extends Pick<Program, (typeof LISTED)[number]> {
   type: "turn";
+  /** El número con el que se la mandó. `null` si no hay ninguna. */
+  song: number | null;
+  /** En qué orden va, si no es el de siempre. */
+  order?: string | undefined;
   /** Está abierta: se puede tocar. */
   ready: boolean;
 }
