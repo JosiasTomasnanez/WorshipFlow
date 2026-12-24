@@ -9,17 +9,23 @@ import { minutes } from "../ui/time";
 import type { About } from "./about";
 
 interface PickSheetProps {
+  title?: string;
+  detail?: string;
   songs: ReadonlyMap<string, About>;
   /** Las que ya están en el repertorio. */
   used: ReadonlySet<string>;
   notation: Notation;
   /** Las elegidas, en el orden en que las tocaron. */
   onPick: (songs: readonly string[]) => void;
+  /** A dónde se va a cargar una que todavía no está. */
+  load?: { href: string; onClick: () => void };
   onClose: () => void;
 }
 
 /** Elegir canciones para el repertorio: varias de una vez, en el orden en que van. */
-export function PickSheet({ songs, used, notation, onPick, onClose }: PickSheetProps) {
+export function PickSheet(props: PickSheetProps) {
+  const { title = "Agregar canciones", detail = "Tocalas en el orden en que van." } = props;
+  const { songs, used, notation, onPick, load, onClose } = props;
   const [chosen, setChosen] = useState<readonly string[]>([]);
   const [text, setText] = useState("");
   const wanted = useDeferredValue(text);
@@ -30,7 +36,7 @@ export function PickSheet({ songs, used, notation, onPick, onClose }: PickSheetP
   const toggle = (id: string) =>
     setChosen((now) => (now.includes(id) ? now.filter((one) => one !== id) : [...now, id]));
   return (
-    <Sheet title="Agregar canciones" detail="Tocalas en el orden en que van." onClose={onClose}>
+    <Sheet title={title} detail={detail} onClose={onClose}>
       {(close) => (
         <div className="space-y-4">
           {songs.size > MANY && <SearchBox value={text} onChange={setText} />}
@@ -77,10 +83,12 @@ export function PickSheet({ songs, used, notation, onPick, onClose }: PickSheetP
               No hay ninguna que se llame así.
             </p>
           )}
-          <a href="#cargar" className="flex min-h-11 items-center gap-2.5 px-1 text-soft">
-            <Plus aria-hidden className="size-5" />
-            Cargar otra canción
-          </a>
+          {load && (
+            <a {...load} className="flex min-h-11 items-center gap-2.5 px-1 text-soft">
+              <Plus aria-hidden className="size-5" />
+              Cargar otra canción
+            </a>
+          )}
           {chosen.length > 0 && (
             <div className="sticky bottom-0 bg-ground pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
               <Button

@@ -1,4 +1,4 @@
-import { Play, Trash2 } from "lucide-react";
+import { Check, Play, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { forgetClick } from "../live/click";
 import { forgetMix } from "../live/mix";
@@ -23,14 +23,24 @@ import { TracksCard } from "./tracks-card";
 import { useListen } from "./use-listen";
 import { useRecording } from "./use-recording";
 
-/** Una canción cargada: se revisa lo que se encontró solo, y se le pone la letra. */
-export function AdjustScreen({ id }: { id: string }) {
-  const recording = useSong(id);
-  if (recording === undefined) return null;
-  return recording ? <Adjust loaded={recording} /> : <NoSong />;
+interface AdjustScreenProps {
+  id: string;
+  /** El repertorio desde el que se vino a ajustarla. */
+  from: string;
 }
 
-function Adjust({ loaded }: { loaded: Recording }) {
+/** Una canción cargada: se revisa lo que se encontró solo, y se le pone la letra. */
+export function AdjustScreen({ id, from }: AdjustScreenProps) {
+  const recording = useSong(id);
+  if (recording === undefined) return null;
+  return recording ? <Adjust loaded={recording} from={from} /> : <NoSong />;
+}
+
+interface AdjustProps extends Pick<AdjustScreenProps, "from"> {
+  loaded: Recording;
+}
+
+function Adjust({ loaded, from }: AdjustProps) {
   const { recording, outlines, unsaved, edit, forget } = useRecording(loaded);
   const listen = useListen(recording);
   const [notation] = useState(savedNotation);
@@ -43,11 +53,15 @@ function Adjust({ loaded }: { loaded: Recording }) {
       wide
       action={
         <a
-          href={`#tocar/${id}`}
+          href={`#${from || `tocar/${id}`}`}
           className="key-lit inline-flex min-h-12 items-center gap-2.5 rounded-xl px-6 text-lg font-semibold tracking-tight"
         >
-          <Play aria-hidden className="size-5 fill-current" />
-          Tocar
+          {from ? (
+            <Check aria-hidden className="size-5 stroke-3" />
+          ) : (
+            <Play aria-hidden className="size-5 fill-current" />
+          )}
+          {from ? "Listo" : "Tocar"}
         </a>
       }
     >

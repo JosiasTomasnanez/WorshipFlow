@@ -60,11 +60,11 @@ export function Peek(props: PeekProps) {
       <span aria-hidden className="shrink-0 text-soft">
         {when}
       </span>
-      {/* El título de una canción puede ser largo: primero se achica lo de al lado. */}
-      <span aria-hidden className="min-w-0 truncate pb-px font-semibold text-bright">
+      {/* Lo de al lado ocupa lo que sobra: el nombre se corta solo si ni así entra. */}
+      <span aria-hidden data-name className="min-w-0 truncate pb-px font-semibold text-bright">
         {name}
       </span>
-      <span aria-hidden className="min-w-0 shrink-[99] truncate pb-px text-ink/75">
+      <span aria-hidden className="min-w-0 flex-1 truncate pb-px text-ink/75">
         {first}
       </span>
     </p>

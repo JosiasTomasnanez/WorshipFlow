@@ -5,24 +5,26 @@ interface PageProps {
   tone?: string;
   /** Con lugar, en dos columnas. */
   wide?: boolean;
+  /** Para volver a otro lado que no sea el inicio. */
+  back?: ReactNode;
   /** Lo principal que se puede hacer: queda siempre a la vista. */
   action?: ReactNode;
   children: ReactNode;
 }
 
 /** Una pantalla que no es para tocar: se lee de arriba abajo y se desliza. */
-export const Page = ({ tone, wide = false, action, children }: PageProps) => (
+export const Page = ({ tone, wide = false, back = <BackLink />, action, children }: PageProps) => (
   <main data-tone={tone} className="min-h-dvh bg-ground text-ink">
     <div
       className={`screen-pad mx-auto flex min-h-dvh flex-col gap-6 flat:gap-3 ${wide ? "max-w-6xl" : "max-w-3xl"}`}
     >
       {action ? (
         <header className="sticky top-0 z-10 -my-2 flex items-center justify-between gap-4 bg-ground py-2">
-          <BackLink />
+          {back}
           {action}
         </header>
       ) : (
-        <BackLink />
+        back
       )}
       {children}
     </div>

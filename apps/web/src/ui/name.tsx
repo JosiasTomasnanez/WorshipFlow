@@ -71,6 +71,8 @@ function fitAll() {
 interface NameProps {
   children: string;
   title?: boolean;
+  /** Ocupa solo lo que mide, para que lo que venga después le quede al lado. Va adentro de un `header`. */
+  snug?: boolean;
   className?: string;
 }
 
@@ -78,30 +80,32 @@ interface NameProps {
  * Un nombre que se lee entero en el lugar que haya, en uno o dos renglones. Ocupa todo el ancho que
  * le den.
  */
-export function Name({ children: name, title = false, className = "" }: NameProps) {
+export function Name({ children: name, title = false, snug = false, className = "" }: NameProps) {
   const box = useRef<HTMLSpanElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: se vuelve a medir al cambiar el texto.
   useLayoutEffect(() => {
     const element = box.current;
     if (!element) return;
     const tries = title ? TITLE : TRIES;
-    let width = element.clientWidth;
+    // Si ocupa lo que mide, su propio ancho no dice cuánto lugar hay.
+    const place = (snug && element.closest("header")) || element;
+    let width = place.clientWidth;
     fit(element, tries);
     onLateFonts(() => fit(element, tries));
     // El alto lo cambia esto mismo: solo importa el ancho, y recién en el cuadro siguiente.
     const observer = new ResizeObserver(() => {
-      if (element.clientWidth === width) return;
-      width = element.clientWidth;
+      if (place.clientWidth === width) return;
+      width = place.clientWidth;
       requestAnimationFrame(() => fit(element, tries));
     });
-    observer.observe(element);
+    observer.observe(place);
     return () => observer.disconnect();
-  }, [name, title]);
+  }, [name, title, snug]);
   return (
     <span
       ref={box}
       lang="es"
-      className={`line-clamp-2 w-full min-w-0 data-[wrap=letters]:wrap-anywhere data-[wrap=letters]:hyphens-auto data-[wrap=nothing]:whitespace-nowrap ${className}`}
+      className={`line-clamp-2 min-w-0 ${snug ? "" : "w-full"} data-[wrap=letters]:wrap-anywhere data-[wrap=letters]:hyphens-auto data-[wrap=nothing]:whitespace-nowrap ${className}`}
     >
       {name}
     </span>

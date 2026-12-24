@@ -84,6 +84,8 @@ export class Program {
   #eager = 0;
   /** Desde que se prendió el sonido, ya hubo alguna lista para tocar. */
   #running = false;
+  /** Terminó la última. */
+  #done = false;
   readonly #listeners = new Set<() => void>();
   #version = 0;
   readonly #start: (rates: Rates) => Sound;
@@ -156,6 +158,11 @@ export class Program {
     return this.#now?.stage?.sounding === true;
   }
 
+  /** Ya se tocó todo, hasta la última. */
+  get done(): boolean {
+    return this.#done;
+  }
+
   /** Lo que se sabe de esa canción, si es la que está en escena. */
   opened(song: Song): Opened | null {
     return this.#now?.song === song ? this.#now : null;
@@ -166,6 +173,8 @@ export class Program {
     this.#acts = acts;
     this.#at = at;
     if (this.#next && acts[this.#next.index]?.song !== this.#next.opened.song) this.#drop();
+    // La que piden en el momento puede necesitar otra salida, y Safari las deja abrir solo desde un toque.
+    for (const act of acts) if (act) this.#sound?.output(act.song.timeline.sampleRate);
     this.#tell();
   }
 
@@ -236,9 +245,14 @@ export class Program {
     this.#tell();
   }
 
+  /** Si la otra ya está empezando, la que está en escena es ella. */
+  settle() {
+    if (this.#begun) this.#turn((this.#next as { index: number }).index, true);
+  }
+
   /** Eligieron otra. Con todo parado se pasa a ella; si hay algo sonando, queda como la que sigue. */
   pick(index: number) {
-    if (this.#begun) this.#turn((this.#next as { index: number }).index, true);
+    this.settle();
     if (!this.#acts[index] || index === this.#at) return;
     if (!this.sounding) return this.#turn(index);
     this.#picked = null;
@@ -302,7 +316,7 @@ export class Program {
     const { over } = stage;
     stage.over = null;
     const { next } = this;
-    if (next === null) return;
+    if (next === null) return this.#finish(over !== null || (this.#done && !stage.sounding));
     // La que sigue dejó de funcionar: se la abre de nuevo cuando le toque.
     if (this.#cue && !this.#next?.opened.stage) this.#uncue();
     if (this.#cue && (over || stage.hears(this.#cue.at))) return this.#turn(next, true);
@@ -313,6 +327,13 @@ export class Program {
     }
     if (this.#hurried) this.#hurry(stage, view);
     else this.#plan(stage);
+  }
+
+  /** No queda otra: si esta termina, terminó todo. A menos que la vuelvan a tocar. */
+  #finish(done: boolean) {
+    if (done === this.#done) return;
+    this.#done = done;
+    this.#tell();
   }
 
   /** Suelta las que ya no se oyen: la que sigue necesita ese lugar. */
@@ -395,6 +416,7 @@ export class Program {
     this.#pass = null;
     this.#cue = null;
     this.#hurried = false;
+    this.#done = false;
     this.#held = 0;
     this.#part = { song, load, knobs: () => saved(song) };
     const sound = this.#sound;

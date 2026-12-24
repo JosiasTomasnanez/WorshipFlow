@@ -16,12 +16,13 @@ Pistas, click, pad y letra en vivo para la iglesia. Se abre en el navegador de c
 - Letra y acordes que acompañan, en la misma pantalla desde la que se maneja todo. Se pegan de cualquier lado.
 - Consola con volumen, silencio y solo; cada canal sale por la izquierda, por la derecha o por los dos lados.
 - Click propio, con el sonido, los acentos y la cuenta previa que se elijan, y pad en los 12 tonos.
+- Arma el repertorio de cada fecha y lo toca de corrido: cada canción espera, sigue sola o entra con un fundido, y se puede pasar a cualquiera en el momento.
 - Momentos sin apuro: repetir la parte con el pad de un toque, o partes de click o de pad que duran hasta que se las suelta.
 - En Android también se puede instalar como APK, y ahí sigue sonando con otra app adelante.
 
 ## Qué va a hacer
 
-- Biblioteca en la nube y repertorios que se bajan para tocar sin internet.
+- Biblioteca en la nube: lo que se arma en un equipo aparece en los demás, y se baja para tocar sin internet.
 - Toda la banda en la misma parte, cada uno en su pantalla: pianista, director, operador y músicos.
 - Voz guía que anuncia lo que viene.
 

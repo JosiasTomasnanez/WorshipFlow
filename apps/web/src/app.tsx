@@ -10,8 +10,15 @@ import { LoadScreen } from "./load/load-screen";
 import { SetlistScreen } from "./setlist/setlist-screen";
 import { SetlistsScreen } from "./setlist/setlists-screen";
 
-/** En la dirección, después de la barra va de cuál es: `#tocar/1a2b3c4d`. */
-const SCREENS: Record<string, ComponentType<{ id: string }>> = {
+interface ScreenProps {
+  /** De cuál es. */
+  id: string;
+  /** A qué pantalla se vuelve al terminar, si no es al inicio. */
+  from: string;
+}
+
+/** En la dirección van las tres cosas: `#ajustar/1a2b3c4d/repertorio/5e6f7a8b`. */
+const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   cargar: LoadScreen,
   tocar: OwnLive,
   ajustar: AdjustScreen,
@@ -31,8 +38,8 @@ const subscribe = (listener: () => void) => {
 
 export function App() {
   const hash = useSyncExternalStore(subscribe, () => location.hash);
-  const [name = "", id = ""] = hash.slice(1).split("/");
+  const [name = "", id = "", ...from] = hash.slice(1).split("/");
   const Screen = SCREENS[name] ?? Home;
   // Con otra canción u otro repertorio es otra pantalla: de la anterior no puede quedar nada.
-  return <Screen key={hash} id={id} />;
+  return <Screen key={hash} id={id} from={from.join("/")} />;
 }

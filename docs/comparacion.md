@@ -20,10 +20,10 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | La onda de sonido con las partes marcadas | Ya está, con un color por parte |
 | Entrar con cuenta previa | Ya está. En cada canción se elige: un compás, dos o ninguno |
 | Pre-roll: entrar un poco antes para no comerse el comienzo | Ya está: **Entra antes** |
-| Los mismos atajos de teclado | Ya están los de tocar y ver |
+| Los mismos atajos de teclado | Ya están los de tocar, ver y pasar de canción |
 | Letra y acordes | Ya está, en la misma pantalla. En Playback va en otra app |
 | Rescate, si la banda se pierde | Ya está: **Solo pad** apaga todo menos un colchón en el tono |
-| Pasar a otra canción con un fundido | Etapa 2 |
+| Pasar a otra canción con un fundido | Ya está: se la elige en la **Lista** y se toca **Pasar ahora**. Mientras una se va apagando, la otra cuenta |
 | Automatizar volumen, silencio y pad en cada parte | Etapa 3 |
 
 ## Antes de la canción
@@ -57,9 +57,9 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | --- | --- |
 | Cargar canciones propias | Ya está, desde un ZIP, una carpeta o los archivos sueltos. Reconoce sola las pistas, el tempo, el tono y las partes. Quedan en ese equipo hasta que esté la biblioteca |
 | Biblioteca en la nube, con permisos y filtros | Etapa 2 |
-| Repertorios: orden, notas, duplicar, descargar todo | Etapa 2 |
-| Transiciones: seguir sola, encimar, esperar con el pad | Etapa 2 |
-| Click y pad sin canción, para un momento espontáneo | Etapa 2, como un ítem más del repertorio. El pad ya se puede usar solo |
+| Repertorios: orden, notas, duplicar, descargar todo | Ya está, por fecha. No hay nada que descargar: lo que se arma ya está en ese equipo. En la Etapa 2 se comparte entre varios |
+| Transiciones: seguir sola, encimar, esperar con el pad | Ya está: **Espera**, **Sigue sola**, **Pegada** o **Fundido**. Se puede cambiar de idea mientras suena la última parte |
+| Click y pad sin canción, para un momento espontáneo | Ya está, como un ítem más del repertorio: para una oración, o para una canción que tocan sin pistas |
 | Manejarlo desde otro equipo | Etapa 3 |
 | Sync: la banda ve la misma parte en sus pantallas | Etapa 3. Cómo va a funcionar está en [La banda, en la misma parte](./banda-sincronizada.md) |
 | Pedales y controladores MIDI | Ya andan los pedales de pasar páginas. Etapa 3: MIDI |

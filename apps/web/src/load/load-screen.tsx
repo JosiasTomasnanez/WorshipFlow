@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { type DragEvent, type ReactNode, useEffect, useId, useState } from "react";
 import { unpack } from "../song/recording";
+import { BackLink } from "../ui/back-link";
 import { Button } from "../ui/button";
 import { PANEL, Page, Title } from "../ui/page";
 import { Sheet } from "../ui/sheet";
@@ -36,25 +37,29 @@ const ACCEPT = [
 const chosen = (files: FileList | null): Chosen[] =>
   [...(files ?? [])].map((file) => ({ path: file.webkitRelativePath || file.name, file }));
 
-/** Elegir una canción de este equipo, y dejarla lista para tocar. */
-export function LoadScreen() {
-  const { state, start, cancel, again } = useLoader();
+/** Elegir una canción de este equipo, y dejarla lista para tocar. `id` es el repertorio en el que va. */
+export function LoadScreen({ id }: { id: string }) {
+  const { state, start, cancel, again } = useLoader(id);
   const busy = state.step === "opening" || state.step === "loading";
   useWakeLock(busy);
   const { leave } = useStayPut(busy);
+  const setlist = id && `#repertorio/${id}`;
+  const back = setlist ? <BackLink href={setlist}>Repertorio</BackLink> : undefined;
+  /** Se la revisa, y de ahí se vuelve al repertorio. */
+  const review = (song: string) => `#ajustar/${song}${setlist.replace("#", "/")}`;
 
   // Lo más común: una sola canción, sin nada que contar. Se va derecho a revisarla.
   const [only] = state.step === "done" && state.refused.length === 0 ? state.outcomes : [];
   const ready = state.step === "done" && state.outcomes.length === 1 ? only?.song?.id : undefined;
   // biome-ignore lint/correctness/useExhaustiveDependencies: se sale una sola vez, cuando está lista.
   useEffect(() => {
-    if (ready) leave(`#ajustar/${ready}`);
+    if (ready) leave(review(ready));
   }, [ready]);
 
-  if (state.step === "choose") return <Choose onChoose={start} />;
+  if (state.step === "choose") return <Choose onChoose={start} back={back} />;
   if (state.step === "opening") {
     return (
-      <Page>
+      <Page back={back}>
         <div role="status">
           <Title>Abriendo los archivos</Title>
         </div>
@@ -64,11 +69,17 @@ export function LoadScreen() {
       </Page>
     );
   }
-  if (state.step === "loading") return <Working {...state} onCancel={cancel} />;
-  return ready ? null : <Results {...state} again={again} />;
+  if (state.step === "loading") return <Working {...state} onCancel={cancel} back={back} />;
+  if (ready) return null;
+  return <Results {...state} again={again} back={back} setlist={setlist} review={review} />;
 }
 
-function Choose({ onChoose }: { onChoose: (chosen: Promise<readonly Chosen[]>) => void }) {
+interface ChooseProps {
+  onChoose: (chosen: Promise<readonly Chosen[]>) => void;
+  back: ReactNode;
+}
+
+function Choose({ onChoose, back }: ChooseProps) {
   const [help, setHelp] = useState(false);
   const [over, setOver] = useState(false);
   const files = useId();
@@ -80,7 +91,7 @@ function Choose({ onChoose }: { onChoose: (chosen: Promise<readonly Chosen[]>) =
     setOver(event.type === "dragover");
   };
   return (
-    <Page>
+    <Page back={back}>
       <Title>Cargar una canción</Title>
       <p className="-mt-2 max-w-prose text-lg text-soft flat:mt-0 flat:text-base">
         Elegí el ZIP tal como te lo dieron. Si las pistas están sueltas, elegilas todas juntas.
@@ -176,15 +187,16 @@ interface WorkingProps {
   of: number;
   now: LoadProgress;
   onCancel: () => void;
+  back: ReactNode;
 }
 
-function Working({ at, of, now, onCancel }: WorkingProps) {
+function Working({ at, of, now, onCancel, back }: WorkingProps) {
   const { title, step, tracks } = now;
   const done = tracks.reduce((sum, { part }) => sum + part, 0) / Math.max(1, tracks.length);
   const listening = step === "listening";
   const count = tracks.length === 1 ? "la pista" : `las ${tracks.length} pistas`;
   return (
-    <Page>
+    <Page back={back}>
       <div role="status">
         {of > 1 && <p className="mb-1 text-soft">{`Canción ${at + 1} de ${of}`}</p>}
         <Title>{title}</Title>
@@ -249,9 +261,14 @@ interface ResultsProps {
   outcomes: readonly Outcome[];
   refused: readonly Refused[];
   again: () => void;
+  back: ReactNode;
+  /** La dirección del repertorio en el que quedaron. */
+  setlist: string;
+  /** Dónde se revisa cada una. */
+  review: (song: string) => string;
 }
 
-function Results({ outcomes, refused, again }: ResultsProps) {
+function Results({ outcomes, refused, again, back, setlist, review }: ResultsProps) {
   const ready = outcomes.filter(({ song }) => song);
   const failed = outcomes.filter(({ song }) => !song);
   const title =
@@ -261,20 +278,20 @@ function Results({ outcomes, refused, again }: ResultsProps) {
         ? "Se cargó una canción"
         : `Se cargaron ${ready.length} canciones`;
   return (
-    <Page tone={ready.length === 0 ? "no" : undefined}>
+    <Page tone={ready.length === 0 ? "no" : undefined} back={back}>
       <Title arrived>{title}</Title>
       {ready.length > 0 && (
         <ul className="grid gap-2.5">
           {ready.map(({ title, song }) => (
             <li key={song?.id}>
               <a
-                href={`#ajustar/${song?.id}`}
+                href={review(song?.id ?? "")}
                 className="key flex items-center gap-4 rounded-2xl p-4 text-lg leading-tight font-semibold tracking-tight"
               >
                 <span className="min-w-0 flex-1">
                   {title}
                   <span className="mt-1 block text-[0.9375rem] font-normal tracking-normal text-soft">
-                    Revisar y tocar
+                    {setlist ? "Ya está en el repertorio. Revisala" : "Revisar y tocar"}
                   </span>
                 </span>
                 <ArrowRight aria-hidden className="size-5 shrink-0 text-soft" />

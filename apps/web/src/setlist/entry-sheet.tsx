@@ -14,6 +14,8 @@ interface EntrySheetProps {
   entry: Entry;
   about: About | undefined;
   notation: Notation;
+  /** De qué repertorio es. */
+  setlist: string;
   /** En qué lugar está, y cuántas hay. */
   place: number;
   count: number;
@@ -25,7 +27,8 @@ interface EntrySheetProps {
 
 /** Lo que se puede cambiar de un renglón del repertorio. */
 export function EntrySheet(props: EntrySheetProps) {
-  const { entry, about, notation, place, count, onChange, onMove, onRemove, onClose } = props;
+  const { entry, about, notation, setlist, place, count } = props;
+  const { onChange, onMove, onRemove, onClose } = props;
   const moment = "moment" in entry;
   const key = about && spell(about.key, notation);
   const detail = about
@@ -77,7 +80,7 @@ export function EntrySheet(props: EntrySheetProps) {
             </Button>
             {about && !moment && entry.song !== HYMN && (
               <a
-                href={`#ajustar/${entry.song}`}
+                href={`#ajustar/${entry.song}/repertorio/${setlist}`}
                 className={`key col-span-2 inline-flex items-center justify-center gap-3 font-semibold tracking-tight ${SMALL}`}
               >
                 <SlidersHorizontal aria-hidden className="size-5" />

@@ -3,7 +3,7 @@ import { arranged } from "../song/arrangement";
 import { HYMN } from "../song/demo";
 import type { Recording } from "../song/recording";
 import { between, type Entry, type Moment, planned } from "../song/setlist";
-import { slotsOf } from "./acts";
+import { playablesIn } from "./acts";
 
 vi.stubGlobal("localStorage", { getItem: () => null, setItem() {}, removeItem() {} });
 
@@ -18,7 +18,7 @@ const recording = (id: string, sampleRate: number): Recording => ({
 });
 const songs = [recording("uno", 44_100), recording("dos", 48_000)];
 const pad: Moment = { what: "pad", key: "G", tempo: 72, beatsPerBar: 4, beatUnit: 4 };
-const slots = (...entries: Entry[]) => slotsOf(entries, songs).map(({ playable }) => playable);
+const slots = (...entries: Entry[]) => playablesIn(songs)(entries);
 const rate = (entry: ReturnType<typeof slots>[number]) => entry?.song.timeline.sampleRate;
 
 describe("lo que se toca de un repertorio", () => {
@@ -39,6 +39,15 @@ describe("lo que se toca de un repertorio", () => {
   it("la que va dos veces es la misma: si van seguidas, no se abre de nuevo", () => {
     const [first, , again] = slots(planned("uno", ""), planned("dos", ""), planned("uno", ""));
     expect(again).toBe(first);
+  });
+
+  it("si agregan una en el medio, las demás siguen siendo las mismas", () => {
+    const find = playablesIn(songs);
+    const [one, moment] = [planned("uno", ""), between("Oración", pad)];
+    const [first, second] = find([one, moment]);
+    const [again, , last] = find([one, planned("dos", ""), moment]);
+    expect(again).toBe(first);
+    expect(last).toBe(second);
   });
 
   it("un momento sale por el mismo lugar que la canción que tiene al lado", () => {

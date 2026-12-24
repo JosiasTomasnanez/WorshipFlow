@@ -1,4 +1,4 @@
-import { Pencil, SkipForward, X } from "lucide-react";
+import { ListPlus, Pencil, SkipForward, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 import type { Notation } from "../song/chords";
 import { Button } from "../ui/button";
@@ -14,14 +14,16 @@ interface ListSheetProps {
   notation: Notation;
   /** Para pasar a los datos de la canción. */
   tabs: ReactNode;
-  /** Agregar o sacar canciones, con todo parado. */
+  /** Sumar una que no estaba. Sin esto, no entra ninguna más. */
+  onAdd?: (() => void) | undefined;
+  /** Cambiar el orden o sacar canciones, con todo parado. */
   onEdit: () => void;
   onClose: () => void;
 }
 
 /** El repertorio a mano mientras se toca: por dónde van, qué viene, y a cuál se quiere pasar. */
 export function ListSheet(props: ListSheetProps) {
-  const { lineup, program, coming, notation, tabs, onEdit, onClose } = props;
+  const { lineup, program, coming, notation, tabs, onAdd, onEdit, onClose } = props;
   const { at, next, sounding } = program;
   const list = useRef<HTMLOListElement>(null);
   // En una lista larga, la que está sonando puede quedar más abajo.
@@ -89,14 +91,26 @@ export function ListSheet(props: ListSheetProps) {
               );
             })}
           </ol>
-          <Button
-            icon={Pencil}
-            disabled={sounding}
-            onClick={onEdit}
-            className="w-full min-h-12! text-base!"
-          >
-            {sounding ? "Se cambia con la música en pausa" : "Cambiar el repertorio"}
-          </Button>
+          <div className="grid gap-2">
+            {onAdd && (
+              <Button
+                icon={ListPlus}
+                aria-haspopup="dialog"
+                onClick={onAdd}
+                className="min-h-12! text-base!"
+              >
+                Otra canción
+              </Button>
+            )}
+            <Button
+              icon={Pencil}
+              disabled={sounding}
+              onClick={onEdit}
+              className="min-h-12! text-base!"
+            >
+              {sounding ? "Se cambia con la música en pausa" : "Cambiar el repertorio"}
+            </Button>
+          </div>
           {/* Siempre en el mismo lugar: al elegir otra, los renglones no se corren abajo del dedo. */}
           {sounding && coming && (
             <div className="sticky bottom-0 -mb-4 bg-ground pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">

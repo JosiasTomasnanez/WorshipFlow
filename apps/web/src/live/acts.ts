@@ -10,12 +10,6 @@ import type { LoadDeck } from "./opened";
 import { ownSong } from "./own-song";
 import type { Playable } from "./playable";
 
-export interface Slot {
-  entry: Entry;
-  /** `null` si es una canción que no está en este equipo. */
-  playable: Playable | null;
-}
-
 /** La frecuencia de los momentos cuando no hay ninguna canción que la diga. */
 const USUAL_RATE = 44_100;
 
@@ -28,9 +22,16 @@ function momentAlone(entry: Between, sampleRate: number): Playable {
   return { song, saved: recorded(song), save: () => true, load: loadNothing, remedy: "" };
 }
 
-export function slotsOf(entries: readonly Entry[], songs: readonly Recording[]): readonly Slot[] {
-  // La que va dos veces es una sola: así, si van seguidas, no hace falta abrirla de nuevo.
+/** Lo que hay para tocar en cada lugar. `null` si es una canción que no está en este equipo. */
+export type FindPlayables = (entries: readonly Entry[]) => readonly (Playable | null)[];
+
+/**
+ * Para cada cosa da siempre el mismo objeto: así, si agregan una canción en el medio, la que está sonando
+ * sigue siendo la misma. Y si una va dos veces seguidas, no hace falta abrirla de nuevo.
+ */
+export function playablesIn(songs: readonly Recording[]): FindPlayables {
   const known = new Map<string, Playable | null>();
+  const moments = new Map<string, Playable>();
   const find = (id: string) => {
     const before = known.get(id);
     if (before !== undefined) return before;
@@ -39,13 +40,17 @@ export function slotsOf(entries: readonly Entry[], songs: readonly Recording[]):
     known.set(id, found);
     return found;
   };
-  const list = entries.map((entry) => ("song" in entry ? find(entry.song) : null));
-  const rates = list.map((playable) => playable?.song.timeline.sampleRate);
-  // Como la canción de al lado: así salen las dos por la misma salida de audio.
-  const near = (at: number) =>
-    rates.slice(at).find(Boolean) ?? rates.slice(0, at).findLast(Boolean) ?? USUAL_RATE;
-  return entries.map((entry, at) => ({
-    entry,
-    playable: "moment" in entry ? momentAlone(entry, near(at)) : (list[at] ?? null),
-  }));
+  return (entries) => {
+    const list = entries.map((entry) => ("song" in entry ? find(entry.song) : null));
+    const rates = list.map((playable) => playable?.song.timeline.sampleRate);
+    // Como la canción de al lado: así salen las dos por la misma salida de audio.
+    const near = (at: number) =>
+      rates.slice(at).find(Boolean) ?? rates.slice(0, at).findLast(Boolean) ?? USUAL_RATE;
+    return entries.map((entry, at) => {
+      if (!("moment" in entry)) return list[at] ?? null;
+      const moment = moments.get(entry.id) ?? momentAlone(entry, near(at));
+      moments.set(entry.id, moment);
+      return moment;
+    });
+  };
 }

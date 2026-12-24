@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Recording } from "../song/recording";
+import { include } from "../song/setlists";
 import { type Bundle, type Chosen, collect, type Refused } from "./collect";
 import { told } from "./compose";
 import { type LoadProgress, loadSong } from "./load-song";
@@ -28,8 +29,8 @@ const titleOf = ({ name, tracks }: Bundle) =>
     tracks.map(({ path }) => path),
   ).title;
 
-/** Carga una canción atrás de otra, y cuenta cómo va. */
-export function useLoader() {
+/** Carga una canción atrás de otra, y cuenta cómo va. Si son para un repertorio, las suma. */
+export function useLoader(setlist: string) {
   const [state, setState] = useState<Loader>({ step: "choose" });
   const leaving = useRef<AbortController | null>(null);
 
@@ -72,7 +73,10 @@ export function useLoader() {
           show({ step: "loading", at, of: found.bundles.length, now });
         };
         try {
-          outcomes.push({ title, song: await loadSong(bundle, { onProgress, signal }) });
+          const song = await loadSong(bundle, { onProgress, signal });
+          outcomes.push({ title, song });
+          // Si no se pudo, falta elegirla a mano: la canción ya está.
+          if (setlist) await include(setlist, song).catch(() => {});
         } catch (error) {
           signal.throwIfAborted();
           outcomes.push({ title, song: null, problem: unloaded(error) });

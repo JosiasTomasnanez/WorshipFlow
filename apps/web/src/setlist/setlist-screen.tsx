@@ -225,6 +225,11 @@ function Edit({ loaded, songs }: { loaded: Setlist; songs: readonly Recording[] 
               ...chosen.slice(0, room).map((song) => planned(song, every.get(song)?.title ?? "")),
             ])
           }
+          load={{
+            href: `#cargar/${id}`,
+            // Uno recién empezado todavía no está guardado, y la canción tiene que encontrarlo.
+            onClick: () => edit((now) => ({ ...now })),
+          }}
           onClose={close}
         />
       )}
@@ -241,6 +246,7 @@ function Edit({ loaded, songs }: { loaded: Setlist; songs: readonly Recording[] 
           entry={opened}
           about={aboutOf(opened)}
           notation={notation}
+          setlist={id}
           place={at}
           count={entries.length}
           onChange={put}

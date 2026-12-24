@@ -20,6 +20,10 @@ export const LIST_HELP: readonly Help[] = [
     known: "AutoLink y Cue Next Song",
   },
   {
+    name: "Otra canción",
+    does: "Si piden una que no estaba, se suma desde abajo de la lista. Queda justo después de la que suena, y guardada en el repertorio.",
+  },
+  {
     name: "El pad entre canciones",
     does: "Si queda sonando, sigue mientras hablan, y pasa solo al tono de la que empieza.",
     known: "Continue Pad",

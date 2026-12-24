@@ -1,6 +1,7 @@
 import { ArrowLeft, ChevronDown, SlidersVertical, TextInitial, Waves } from "lucide-react";
 import { type Notation, spell } from "../song/chords";
 import { lasting, type Song } from "../song/demo";
+import { Name } from "../ui/name";
 import { Tabs } from "../ui/tabs";
 import { minutes } from "../ui/time";
 import { TouchButton } from "../ui/touch-button";
@@ -56,49 +57,64 @@ export function TopBar(props: TopBarProps) {
           <ArrowLeft aria-hidden className="size-5.5" />
         </TouchButton>
       )}
-      <div className="@container relative min-w-0 flex-1 flat:flex flat:min-h-9 flat:items-center flat:justify-between flat:gap-3 desk:flex desk:items-center desk:gap-4">
-        <h1 className="min-w-0 text-xl leading-tight font-semibold tracking-tight flat:text-base desk:text-2xl">
+      <div className="@container relative min-w-0 flex-1 desk:flex desk:items-center desk:gap-4">
+        <h1 className="min-w-0 text-xl leading-[1.1] font-semibold tracking-tight desk:text-2xl">
           <button
             type="button"
             aria-haspopup="dialog"
             onClick={onDetails}
             // Se abre tocando también los datos de abajo.
-            className="flex max-w-full items-center gap-1 after:absolute after:inset-0 after:rounded-lg"
+            className="flex h-7.5 max-w-full items-center gap-1 text-left after:absolute after:inset-0 after:rounded-lg flat:h-5 tight:h-6.5 desk:h-9"
           >
             {place && (
-              <span className="shrink-0 pr-1 font-mono text-[0.8125rem] font-medium tracking-tighter text-soft desk:text-lg">
+              <>
                 <span className="sr-only">{`${place.at} de ${place.of}: `}</span>
-                <span aria-hidden>{`${place.at}/${place.of}`}</span>
-              </span>
+                <span
+                  aria-hidden
+                  className="hidden shrink-0 pr-1 font-mono text-lg font-medium tracking-tighter text-soft desk:inline"
+                >
+                  {`${place.at}/${place.of}`}
+                </span>
+              </>
             )}
-            <span className="truncate">{song.title}</span>
+            <Name title snug>
+              {song.title}
+            </Name>
             <ChevronDown aria-hidden className="size-4.5 shrink-0 text-soft" />
           </button>
         </h1>
-        <p className="mt-1 flex items-center gap-x-2 overflow-hidden font-mono text-[0.8125rem] leading-none whitespace-nowrap text-soft flat:mt-0 flat:shrink-0 desk:mt-0 desk:shrink-0 desk:text-[0.9375rem]">
+        {/* De lo que más importa a lo que menos: lo que no entra pasa a otro renglón, que no se ve. */}
+        <p className="mt-1 flex h-[1em] flex-wrap gap-x-2 overflow-hidden font-mono text-[0.8125rem] leading-none whitespace-nowrap text-soft flat:mt-0.5 tight:mt-0.75 desk:mt-0 desk:h-auto desk:shrink-0 desk:flex-nowrap desk:items-center desk:text-[0.9375rem]">
+          {place && (
+            <span aria-hidden className="desk:hidden">
+              {`${place.at}/${place.of}`}
+            </span>
+          )}
           {song.key && (
             <span className="font-semibold text-ink desk:rounded-md desk:px-2 desk:py-1.5 desk:inset-ring desk:inset-ring-line">
               {spell(song.key, notation)}
             </span>
           )}
+          {total > 0 && (
+            <>
+              <span className="desk:order-1 desk:ml-2 desk:text-xl desk:text-ink">
+                {minutes(seconds)}
+              </span>
+              <span className="-ml-2 desk:order-1 desk:text-xl">{`/${minutes(total)}`}</span>
+            </>
+          )}
           {pulse && (
             <>
-              <span className="flat:hidden desk:rounded-md desk:px-2 desk:py-1.5 desk:inset-ring desk:inset-ring-line">
+              <span className="desk:rounded-md desk:px-2 desk:py-1.5 desk:inset-ring desk:inset-ring-line">
                 {song.tempo.toLocaleString("es")}
-                <span className="hidden @min-[10.5rem]:inline"> bpm</span>
+                <span className="hidden @min-[16rem]:inline"> bpm</span>
               </span>
               <span className="hidden desk:inline desk:rounded-md desk:px-2 desk:py-1.5 desk:inset-ring desk:inset-ring-line">
                 {`${song.beatsPerBar}/${song.beatUnit}`}
               </span>
             </>
           )}
-          {total > 0 && (
-            <span className="desk:ml-2 desk:text-xl desk:text-ink">
-              {minutes(seconds)}
-              <span className="text-soft">{`/${minutes(total)}`}</span>
-            </span>
-          )}
-          {note && <span className="hidden font-sans @min-[17rem]:inline">{note}</span>}
+          {note && <span className="font-sans desk:order-1">{note}</span>}
         </p>
       </div>
       <Tabs

@@ -30,9 +30,11 @@ describe("por dónde iban", () => {
     expect(placeIn(list, NOON + 7 * HOUR)).toBe(0);
   });
 
-  it("si llegaron a la última, o si la sacaron, también", () => {
-    keepPlace(list, 1, NOON);
+  it("si ya se tocó todo, o si la sacaron, también", () => {
     keepPlace(list, 2, NOON);
+    // La última puede ser para después de la prédica: mientras no la toquen, se la espera.
+    expect(placeIn(list, NOON + HOUR)).toBe(2);
+    keepPlace(list, 0, NOON);
     expect(placeIn(list, NOON)).toBe(0);
     keepPlace(list, 1, NOON);
     expect(placeIn({ ...list, entries: [entries[0] as Entry] }, NOON)).toBe(0);

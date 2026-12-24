@@ -32,13 +32,25 @@ const broken = (page: Page) =>
 
 /** Nombres de partes, de pistas o de botones que no se leen enteros. */
 const cut = (page: Page) =>
-  page.locator("main [lang=es], main [data-name]").evaluateAll((names) =>
-    names
-      // Un botón que en esta pantalla va en otro lado no ocupa nada.
-      .filter((n) => n.clientWidth > 0)
-      .filter((n) => n.scrollWidth > n.clientWidth || n.scrollHeight >= n.clientHeight * 1.3)
-      .map((name) => name.textContent),
-  );
+  page.locator("main [lang=es], main [data-name]").evaluateAll((names) => {
+    // Con que falte un pedacito de punto ya salen los puntos suspensivos, y `scrollWidth` redondea.
+    const dotted = (name: Element) => {
+      if (getComputedStyle(name).textOverflow !== "ellipsis") return false;
+      const text = document.createRange();
+      text.selectNodeContents(name);
+      return text.getBoundingClientRect().width - name.getBoundingClientRect().width > 0.05;
+    };
+    return (
+      names
+        // Un botón que en esta pantalla va en otro lado no ocupa nada.
+        .filter((n) => n.clientWidth > 0)
+        .filter(
+          (n) =>
+            dotted(n) || n.scrollWidth > n.clientWidth || n.scrollHeight >= n.clientHeight * 1.3,
+        )
+        .map((name) => name.textContent)
+    );
+  });
 
 /** Los hilos que leen las pistas. Un Chrome viejo pone en la misma lista al que las hace sonar. */
 const readers = async (page: Page) => {
@@ -636,6 +648,8 @@ test("todo lo que se usa tocando entra en la pantalla, sin deslizar", async ({ p
   for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height });
     await expect.poll(() => lyrics(page)).toEqual({ whole: true, larger: false });
+    // Lo que sigue va con cómo empieza, que es largo: el nombre se lee igual.
+    expect(await cut(page)).toEqual([]);
   }
   await button(page, "Orden").click();
   for (const [width, height] of SIZES) {

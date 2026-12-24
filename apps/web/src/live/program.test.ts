@@ -835,6 +835,81 @@ describe("elegir otra", () => {
     await pass(0.3);
     expect(open()).toEqual(["una", "tercera"]);
   });
+
+  /** Lo que hace la pantalla cuando agregan una canción mientras tocan. */
+  const add = (extra: Act) => {
+    program.settle();
+    const place = program.at + 1;
+    list = list.toSpliced(place, 0, extra);
+    program.setList(list);
+    program.pick(place);
+  };
+
+  it("una que piden en el momento es la que sigue, y la que suena ni se entera", async () => {
+    await playing(act("una", [INTRO], "go"), act("otra", [VERSE]));
+    const start = table("una").end;
+    await pass(start - now - BAR);
+    add(act("pedida", [CHORUS]));
+    expect(program.next).toBe(1);
+    await turned();
+    // La que estaba lista se soltó, y la pedida entró a tiempo: contando apenas terminó la otra.
+    expect(open()).toEqual(["una", "pedida"]);
+    await pass(2 * BAR);
+    expect(here().view().mode).toBe("playing");
+    steady(start - 2 * BAR);
+    // Y después viene la que estaba.
+    expect(program.next).toBe(2);
+    await pass(1);
+    expect(open()).toContain("otra");
+    whole();
+  });
+
+  it("si es de otra frecuencia, su salida se abre en el mismo toque", async () => {
+    await playing(act("una", [VERSE]), act("otra", [CHORUS]));
+    expect([...outputs.keys()]).toEqual([44_100]);
+    program.setList([list[0] as Act, between("pad", 48_000), list[1] as Act]);
+    expect([...outputs.keys()]).toEqual([44_100, 48_000]);
+  });
+
+  it("si la otra ya estaba empezando, la que piden va después de esa", async () => {
+    await playing(act("una", [INTRO], "join"), act("otra", [VERSE]), act("tercera", [FINAL]));
+    // El oído todavía está en la primera, pero la segunda ya salió.
+    await pass(40, () => table("otra")?.rig.engineStatus().phase === "playing");
+    add(act("pedida", [CHORUS]));
+    expect(program.at).toBe(1);
+    expect(program.next).toBe(2);
+    // Recién se abre cuando se deja de oír la primera.
+    await pass(8, () => open().includes("pedida"));
+    expect(here().view().mode).toBe("playing");
+    expect(open()).toEqual(["otra", "pedida"]);
+    whole();
+  });
+
+  it("con todo parado se pasa a la que piden", async () => {
+    await ready(act("una", [INTRO]), act("otra", [VERSE]));
+    add(act("pedida", [CHORUS]));
+    await settle();
+    await pass(0.3);
+    expect(program.at).toBe(1);
+    expect(open()).toEqual(["pedida", "otra"]);
+  });
+});
+
+describe("cuando no queda otra", () => {
+  it("se sabe que se tocó todo recién cuando termina la última", async () => {
+    await playing(act("una", [INTRO], "go"), act("otra", [FINAL]));
+    await turned();
+    expect(program.done).toBe(false);
+    await pass(40, () => program.done);
+    expect(program.done).toBe(true);
+    // La piden otra vez: todavía no terminaron.
+    here().start();
+    await pass(1);
+    expect(program.done).toBe(false);
+    here().stopNow();
+    await pass(1);
+    expect(program.done).toBe(false);
+  });
 });
 
 describe("lo que está abierto", () => {

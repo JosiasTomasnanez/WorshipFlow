@@ -381,7 +381,8 @@ function Opening({ loading, problem, open, mix, onMix, around, bare }: OpeningPr
         ]}
         value={isClickApart(mix) ? "apart" : "together"}
         onChange={(value) => onMix(setClickApart(mix, value === "apart"))}
-        className="*:px-2 *:leading-tight *:text-balance"
+        // Acostado, con el aviso y la lista no entra. Ya se eligió antes de que fallara.
+        className={`*:px-2 *:leading-tight *:text-balance ${problem && around ? "flat:hidden" : ""}`}
       />
       {loading ? (
         <Progress loading={loading} className="h-18 tiny:h-15" />

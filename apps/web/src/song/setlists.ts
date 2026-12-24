@@ -1,6 +1,7 @@
 /** Los repertorios guardados en este equipo. */
 import { recall, remember } from "../ui/memory";
-import type { Setlist } from "./setlist";
+import type { Recording } from "./recording";
+import { MOST, planned, type Setlist } from "./setlist";
 import { Shelf } from "./store";
 
 /** El orden depende de qué día es hoy: lo da `inOrder` al mostrarlos. */
@@ -22,10 +23,17 @@ export function placeIn({ id, entries }: Listed, now: number): number {
   );
 }
 
-/** Si ya llegaron a la última, la próxima vez es desde el principio. */
+/** Con la primera no hay nada que recordar: siempre se empieza por ahí. */
 export function keepPlace({ id, entries }: Listed, at: number, now: number) {
-  const entry = at > 0 && at < entries.length - 1 ? entries[at] : undefined;
+  const entry = at > 0 ? entries[at] : undefined;
   remember(`${KEY} ${id}`, entry ? { entry: entry.id, time: now } : null);
+}
+
+/** Suma una canción recién cargada al final de un repertorio. */
+export async function include(id: string, { id: song, title }: Pick<Recording, "id" | "title">) {
+  const setlist = await setlists.find(id);
+  if (!setlist || setlist.entries.length >= MOST) return;
+  await setlists.put({ ...setlist, entries: [...setlist.entries, planned(song, title)] });
 }
 
 export async function removeSetlist(id: string) {

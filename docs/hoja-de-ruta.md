@@ -50,12 +50,21 @@ Ya está todo hecho. Falta probarlo con canciones y equipos de verdad:
 
 ## Etapa 2: biblioteca en la nube y repertorios
 
-- Entrada por link de invitación, sin contraseñas, con permisos (administrar, editar, tocar).
-- Repertorio por fecha, con tono, tempo y orden propios. Con notas, y se puede duplicar el de otra fecha.
+Los repertorios ya andan, por ahora en cada equipo por separado:
+
+- La lista de canciones de una fecha, en orden y con notas. Se puede repetir otro día y mandar por mensaje.
+- **Se toca de corrido.** Entre una canción y la otra se elige: espera, sigue sola, entra pegada en el compás o
+  con un fundido. El pad puede quedar sonando en el medio, y pasa solo al tono de la que empieza.
+- Tocando, se pasa a cualquiera de la lista, también sin esperar a que termine la que suena. Y se suma en el
+  momento una que piden y no estaba.
+- Click o pad sin canción, como un ítem más: para una oración, o para una canción que tocan sin pistas.
+
+Falta:
+
+- Tono, tempo y orden propios en cada repertorio.
 - Varios órdenes con nombre por canción, por ejemplo uno corto y uno largo.
-- Cómo se pasa de una canción a otra: sigue sola, se enciman o espera con el pad. También en vivo, a cualquiera del repertorio y con un fundido.
-- Click y pad sin canción, para un momento espontáneo, como un ítem más del repertorio.
 - Buscar y filtrar por tono, tempo, tema o cuándo se tocó.
+- **La biblioteca en la nube**, con entrada por link de invitación, sin contraseñas, y con permisos (administrar, editar, tocar).
 - Botón **"Dejar listo sin internet"**, que descarga y verifica todo.
 
 **Lista cuando:** lo que se carga en la compu aparece en el celu, y en modo avión se toca el repertorio entero.

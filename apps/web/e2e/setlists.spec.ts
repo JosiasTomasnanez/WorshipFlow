@@ -3,9 +3,8 @@ import { box, button, DOUBLE_TAP, expect, load, playing, test } from "./help";
 import { heard, listen } from "./listen";
 import { multitrack } from "./multitrack";
 
-/** Carga una canción propia con ese nombre y vuelve al inicio. */
-async function own(page: Page, name: string) {
-  await page.goto("/#cargar");
+/** Elige una canción con ese nombre, y espera a que esté cargada. */
+async function choose(page: Page, name: string) {
   const file = await multitrack();
   await page
     .getByLabel("Elegir archivos")
@@ -13,6 +12,12 @@ async function own(page: Page, name: string) {
   await expect(page.getByRole("textbox", { name: "Nombre de la canción" })).toHaveValue(name, {
     timeout: 60_000,
   });
+}
+
+/** Carga una canción propia con ese nombre y vuelve al inicio. */
+async function own(page: Page, name: string) {
+  await page.goto("/#cargar");
+  await choose(page, name);
   await page.goto("/#inicio");
 }
 
@@ -232,6 +237,50 @@ test("tocando se elige otra de la lista, se pasa ya o se cancela", async ({ page
   // Si se cierra la app en el medio, se vuelve a la misma.
   await page.reload();
   await expect(title(page)).toContainText("Alabaré");
+});
+
+test("se suma una canción sin salir del repertorio: antes, cargándola, y tocando, si la piden", async ({
+  page,
+}) => {
+  await listen(page);
+  await own(page, "Alabaré");
+  await page.getByRole("link", { name: /^Armar un repertorio/ }).click();
+  await button(page, "Agregar canciones").click();
+  await page.getByRole("link", { name: "Cargar otra canción" }).click();
+  // Se arrepiente, y vuelve al mismo.
+  await page.getByRole("link", { name: "Repertorio" }).click();
+  await button(page, "Agregar canciones").click();
+  await page.getByRole("link", { name: "Cargar otra canción" }).click();
+  await choose(page, "Firme");
+  await page.getByRole("link", { name: "Listo" }).click();
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page).first()).toContainText("Firme");
+
+  await page.getByRole("link", { name: "Tocar" }).click();
+  await load(page);
+  await button(page, "Empezar").click();
+  await expect(page.getByText("Compás 1 de 4")).toBeVisible({ timeout: 10_000 });
+  await button(page, "1 de 1: Firme").click();
+  await button(page, "Otra canción").click();
+  await button(page, /^Alabaré/).click();
+  await button(page, "Agregar 1 canción").click();
+  await expect(rows(page).nth(0)).toContainText("Suena");
+  await expect(rows(page).nth(1)).toContainText(/Alabaré.*Después/);
+  await page.waitForTimeout(DOUBLE_TAP);
+  await button(page, /^Pasar ahora/).click();
+  await expect(rows(page).nth(1)).toContainText("Suena", { timeout: 10_000 });
+  await button(page, "Cerrar").click();
+  await expect(page.getByText("Compás 1 de 4")).toBeVisible({ timeout: 10_000 });
+  expect((await heard(page)).left).toBeGreaterThan(0.05);
+
+  // Se la corrige y se vuelve a la misma, aunque sea la última.
+  await button(page, "Pausa").click();
+  await button(page, "2 de 2: Alabaré").click();
+  await button(page, "Esta canción").click();
+  await button(page, "Corregir la canción").click();
+  await expect(page.getByRole("textbox", { name: "Nombre de la canción" })).toHaveValue("Alabaré");
+  await page.getByRole("link", { name: "Listo" }).click();
+  await expect(title(page)).toHaveText(/2 de 2: .*Alabaré/);
 });
 
 test("las canciones guardadas con la versión anterior siguen estando", async ({ page }) => {
