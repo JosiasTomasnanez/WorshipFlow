@@ -6,13 +6,17 @@ import { Home } from "./home/home";
 import { DemoLive } from "./live/demo-live";
 import { OwnLive, OwnParts } from "./live/own-live";
 import { LoadScreen } from "./load/load-screen";
+import { SetlistScreen } from "./setlist/setlist-screen";
+import { SetlistsScreen } from "./setlist/setlists-screen";
 
-/** En la dirección, después de la barra va de qué canción es: `#tocar/1a2b3c4d`. */
+/** En la dirección, después de la barra va de cuál es: `#tocar/1a2b3c4d`. */
 const SCREENS: Record<string, ComponentType<{ id: string }>> = {
   cargar: LoadScreen,
   tocar: OwnLive,
   ajustar: AdjustScreen,
   partes: OwnParts,
+  repertorio: SetlistScreen,
+  repertorios: SetlistsScreen,
   prueba: CheckScreen,
   pianista: DemoLive,
   acerca: About,
@@ -27,6 +31,6 @@ export function App() {
   const hash = useSyncExternalStore(subscribe, () => location.hash);
   const [name = "", id = ""] = hash.slice(1).split("/");
   const Screen = SCREENS[name] ?? Home;
-  // Con otra canción es otra pantalla: de la anterior no puede quedar nada.
+  // Con otra canción u otro repertorio es otra pantalla: de la anterior no puede quedar nada.
   return <Screen key={hash} id={id} />;
 }

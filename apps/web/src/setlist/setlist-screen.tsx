@@ -1,0 +1,340 @@
+import {
+  CalendarDays,
+  Copy,
+  ListPlus,
+  type LucideIcon,
+  Play,
+  Share2,
+  Trash2,
+  Waves,
+} from "lucide-react";
+import { type ReactNode, useMemo, useState } from "react";
+import { Field } from "../adjust/field";
+import { savedNotation } from "../song/chords";
+import type { Recording } from "../song/recording";
+import {
+  asText,
+  between,
+  copied,
+  type Entry,
+  headline,
+  MOST,
+  moved,
+  newSetlist,
+  planned,
+  type Setlist,
+} from "../song/setlist";
+import { removeSetlist, setlists } from "../song/setlists";
+import { useSetlist, useSongs } from "../song/use-saved";
+import { Button } from "../ui/button";
+import { PANEL, Page, Title } from "../ui/page";
+import { shareText } from "../ui/share";
+import { Sheet } from "../ui/sheet";
+import { minutes } from "../ui/time";
+import { useReorder } from "../ui/use-reorder";
+import { everySong, lastingAll, momentText, songCount } from "./about";
+import { EntryRow } from "./entry-row";
+import { EntrySheet } from "./entry-sheet";
+import { MomentSheet } from "./moment-sheet";
+import { PassSheet } from "./pass-sheet";
+import { PickSheet } from "./pick-sheet";
+import { useSetlistEdit } from "./use-setlist-edit";
+
+/** Armar el repertorio de una fecha: qué va, en qué orden y cómo se pasa de una cosa a la otra. */
+export function SetlistScreen({ id }: { id: string }) {
+  const songs = useSongs();
+  const [fresh] = useState(() => (id === "nuevo" ? newSetlist(new Date()) : null));
+  const found = useSetlist(id);
+  const setlist = fresh ?? found;
+  if (!songs || setlist === undefined) return null;
+  return setlist ? <Edit loaded={setlist} songs={songs} /> : <NoSetlist />;
+}
+
+/** Se llegó con la dirección de uno que en este equipo no está. */
+export const NoSetlist = () => (
+  <Page>
+    <Title arrived>Este repertorio no está en este equipo</Title>
+    <p className="max-w-prose text-lg text-soft">
+      Puede que lo hayan borrado, o que esté en otro equipo. Cada uno guarda los suyos.
+    </p>
+  </Page>
+);
+
+/** El panel que está abierto, y sobre qué renglón. */
+type Open =
+  { panel: "pick" | "moment" | "remove" } | { panel: "entry" | "pass"; entry: string } | null;
+
+function Edit({ loaded, songs }: { loaded: Setlist; songs: readonly Recording[] }) {
+  const { setlist, unsaved, edit, forget } = useSetlistEdit(loaded);
+  const [open, setOpen] = useState<Open>(null);
+  const [notation] = useState(savedNotation);
+  const [shared, setShared] = useState<"sent" | "copied" | "manual" | null>(null);
+  const [now] = useState(() => new Date());
+  const every = useMemo(() => everySong(songs), [songs]);
+  const { id, name, date, entries } = setlist;
+  const aboutOf = (entry: Entry) => ("song" in entry ? every.get(entry.song) : undefined);
+  const change = (entries: readonly Entry[]) => edit((now) => ({ ...now, entries }));
+  const move = (from: number, to: number) =>
+    edit((now) => ({ ...now, entries: moved(now.entries, from, to) }));
+  const reorder = useReorder(move);
+
+  const at = open && "entry" in open ? entries.findIndex((entry) => entry.id === open.entry) : -1;
+  const opened = entries[at];
+  const close = () => setOpen(null);
+  const put = (entry: Entry) =>
+    edit((now) => ({
+      ...now,
+      entries: now.entries.map((one) => (one.id === entry.id ? entry : one)),
+    }));
+
+  const text = () =>
+    asText(setlist, now, (entry) => {
+      if ("moment" in entry) {
+        return { title: entry.title, detail: momentText(entry.moment, notation) };
+      }
+      const about = aboutOf(entry);
+      const facts = about && [about.key, `${about.tempo}`].filter(Boolean).join(", ");
+      return { title: about?.title ?? entry.title, detail: facts ?? "" };
+    });
+  const lastKey = entries
+    .map((entry) => ("moment" in entry ? entry.moment.key : (aboutOf(entry)?.key ?? "")))
+    .findLast(Boolean);
+  const room = MOST - entries.length;
+  const some = entries.length > 0;
+  const { title } = headline({ date, name: "" }, now);
+
+  return (
+    <Page
+      action={
+        some ? (
+          <a
+            href={`#vivo/${id}`}
+            className="key-lit inline-flex min-h-12 items-center gap-2.5 rounded-xl px-6 text-lg font-semibold tracking-tight"
+          >
+            <Play aria-hidden className="size-5 fill-current" />
+            Tocar
+          </a>
+        ) : (
+          <span className="min-h-12" />
+        )
+      }
+    >
+      <header>
+        <DayField
+          title={title}
+          value={date}
+          onChange={(date) => edit((now) => ({ ...now, date }))}
+        />
+        <Field
+          label="Nombre del repertorio"
+          value={name}
+          placeholder="Ponele un nombre, si querés"
+          longest={60}
+          onDone={(name) => edit((now) => ({ ...now, name }))}
+          className="mt-1 min-h-11 w-full text-lg text-soft"
+        />
+        {some && (
+          <p className="mt-1 text-[0.9375rem] text-soft">
+            {`${songCount(entries)} · ${minutes(lastingAll(entries, every))}`}
+          </p>
+        )}
+      </header>
+      {unsaved && (
+        <p role="alert" data-tone="no" className="text-lg leading-snug text-bright">
+          Los últimos cambios no se pudieron guardar. Puede que este equipo se haya quedado sin
+          lugar: borrá algo y cambiá cualquier cosa de nuevo.
+        </p>
+      )}
+
+      {some && (
+        <ol ref={reorder.list} aria-label="Repertorio" className="-mb-8">
+          {entries.map((entry, index) => (
+            <EntryRow
+              key={entry.id}
+              entry={entry}
+              about={aboutOf(entry)}
+              notation={notation}
+              index={index}
+              last={index === entries.length - 1}
+              reorder={reorder}
+              onOpen={() => setOpen({ panel: "entry", entry: entry.id })}
+              onPass={() => setOpen({ panel: "pass", entry: entry.id })}
+            />
+          ))}
+        </ol>
+      )}
+
+      <div className={some ? "grid gap-2 sm:flex" : `grid gap-4 ${PANEL}`}>
+        {!some && (
+          <p className="text-lg leading-snug text-soft">
+            Elegí las canciones en el orden en que van. Después las podés acomodar.
+          </p>
+        )}
+        <Button
+          icon={ListPlus}
+          main={!some}
+          disabled={room <= 0}
+          aria-haspopup="dialog"
+          onClick={() => setOpen({ panel: "pick" })}
+        >
+          Agregar canciones
+        </Button>
+        <Button
+          icon={Waves}
+          disabled={room <= 0}
+          aria-haspopup="dialog"
+          onClick={() => setOpen({ panel: "moment" })}
+        >
+          Agregar pad o click
+        </Button>
+      </div>
+
+      {some && (
+        <div className="flex flex-wrap gap-x-5 gap-y-1 border-t border-line pt-3">
+          <Aside icon={Share2} onClick={() => shareText(text()).then(setShared)}>
+            {shared === "copied" ? "Copiado" : "Mandar la lista"}
+          </Aside>
+          <Aside
+            icon={Copy}
+            onClick={async () => {
+              const copy = copied(setlist, now);
+              await setlists.put(copy);
+              location.hash = `#repertorio/${copy.id}`;
+            }}
+          >
+            Repetirlo otro día
+          </Aside>
+          <Aside icon={Trash2} tone="no" onClick={() => setOpen({ panel: "remove" })}>
+            Borrar el repertorio
+          </Aside>
+        </div>
+      )}
+      {shared === "manual" && (
+        <pre className={`font-sans whitespace-pre-wrap select-text ${PANEL}`}>{text()}</pre>
+      )}
+
+      {open?.panel === "pick" && (
+        <PickSheet
+          songs={every}
+          used={new Set(entries.flatMap((entry) => ("song" in entry ? entry.song : [])))}
+          notation={notation}
+          onPick={(chosen) =>
+            change([
+              ...entries,
+              ...chosen.slice(0, room).map((song) => planned(song, every.get(song)?.title ?? "")),
+            ])
+          }
+          onClose={close}
+        />
+      )}
+      {open?.panel === "moment" && (
+        <MomentSheet
+          startKey={lastKey ?? ""}
+          notation={notation}
+          onAdd={(title, moment) => change([...entries, between(title, moment)])}
+          onClose={close}
+        />
+      )}
+      {open?.panel === "entry" && opened && (
+        <EntrySheet
+          entry={opened}
+          about={aboutOf(opened)}
+          notation={notation}
+          place={at}
+          count={entries.length}
+          onChange={put}
+          onMove={(to) => move(at, to)}
+          onRemove={() => change(entries.filter((entry) => entry !== opened))}
+          onClose={close}
+        />
+      )}
+      {open?.panel === "pass" && opened && (
+        <PassSheet
+          title={aboutOf(opened)?.title ?? opened.title}
+          value={opened.pass}
+          onChoose={(pass) => put({ ...opened, pass })}
+          onClose={close}
+        />
+      )}
+      {open?.panel === "remove" && (
+        <Sheet
+          title="¿Borrar este repertorio?"
+          detail="Se borra solo la lista. Las canciones quedan."
+          onClose={close}
+        >
+          {(close) => (
+            <div className="grid gap-2">
+              <Button
+                main
+                data-tone="no"
+                onClick={async () => {
+                  forget();
+                  await removeSetlist(id);
+                  // En la lista ya no está, y con «atrás» no se puede volver a él.
+                  location.replace("#inicio");
+                }}
+              >
+                Borrar
+              </Button>
+              <Button onClick={close}>Dejarlo</Button>
+            </div>
+          )}
+        </Sheet>
+      )}
+    </Page>
+  );
+}
+
+interface AsideProps {
+  icon: LucideIcon;
+  tone?: string;
+  onClick: () => void;
+  children: ReactNode;
+}
+
+/** Lo que se hace de vez en cuando. */
+const Aside = ({ icon: Icon, tone, onClick, children }: AsideProps) => (
+  <button
+    type="button"
+    data-tone={tone}
+    onClick={onClick}
+    className={`inline-flex min-h-11 items-center gap-2.5 font-semibold ${tone ? "text-bright" : "text-soft hover:text-ink"}`}
+  >
+    <Icon aria-hidden className="size-5" />
+    {children}
+  </button>
+);
+
+interface DayFieldProps {
+  title: string;
+  value: string;
+  onChange: (day: string) => void;
+}
+
+/** El día, escrito como se lo dice. Al tocarlo se abre el almanaque del equipo. */
+function DayField({ title, value, onChange }: DayFieldProps) {
+  return (
+    <div className="relative flex items-start gap-3 rounded-lg has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-bright">
+      <h1 className="min-w-0 flex-1 text-3xl leading-tight font-bold tracking-[-0.03em] text-balance sm:text-4xl">
+        {title}
+      </h1>
+      <CalendarDays aria-hidden className="mt-1.5 size-6 shrink-0 text-soft" />
+      <input
+        type="date"
+        aria-label="Día"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        onClick={(event) => {
+          // Con un mouse solo se abre tocando el dibujito, que acá no se ve.
+          if (!matchMedia("(pointer: fine)").matches) return;
+          try {
+            event.currentTarget.showPicker();
+          } catch {
+            // Ya estaba abierto.
+          }
+        }}
+        className="absolute inset-0 size-full cursor-pointer opacity-0"
+      />
+    </div>
+  );
+}

@@ -8,7 +8,8 @@ import { forgetUnfinished } from "../song/arrangement";
 import { savedNotation } from "../song/chords";
 import { removeSong } from "../song/library";
 import { type Recording, UNTITLED } from "../song/recording";
-import { useSong } from "../song/use-songs";
+import { using } from "../song/setlist";
+import { useSetlists, useSong } from "../song/use-saved";
 import { Button } from "../ui/button";
 import { Page } from "../ui/page";
 import { Sheet } from "../ui/sheet";
@@ -34,6 +35,7 @@ function Adjust({ loaded }: { loaded: Recording }) {
   const listen = useListen(recording);
   const [notation] = useState(savedNotation);
   const [removing, setRemoving] = useState(false);
+  const setlists = useSetlists() ?? [];
   const { id, title, credits } = recording;
   const shared = { recording, edit, listen, notation };
   return (
@@ -102,6 +104,7 @@ function Adjust({ loaded }: { loaded: Recording }) {
       {removing && (
         <RemoveSheet
           title={title}
+          used={using(setlists, id).length}
           onRemove={async () => {
             listen.stop();
             forget();
@@ -122,11 +125,13 @@ function Adjust({ loaded }: { loaded: Recording }) {
 
 interface RemoveSheetProps {
   title: string;
+  /** En cuántos repertorios está. */
+  used: number;
   onRemove: () => Promise<void>;
   onClose: () => void;
 }
 
-function RemoveSheet({ title, onRemove, onClose }: RemoveSheetProps) {
+function RemoveSheet({ title, used, onRemove, onClose }: RemoveSheetProps) {
   const [state, setState] = useState<"asking" | "removing" | "failed">("asking");
   return (
     <Sheet
@@ -136,6 +141,11 @@ function RemoveSheet({ title, onRemove, onClose }: RemoveSheetProps) {
     >
       {(close) => (
         <div className="grid gap-2">
+          {used > 0 && (
+            <p data-tone="careful" className="mb-2 text-bright">
+              {used === 1 ? "Está en un repertorio." : `Está en ${used} repertorios.`}
+            </p>
+          )}
           {state === "failed" && (
             <p role="alert" className="mb-2 text-soft">
               No se pudo borrar. Cerrá la app, volvé a abrirla y probá de nuevo.

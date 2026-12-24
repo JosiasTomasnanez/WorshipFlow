@@ -185,6 +185,22 @@ export function agreed(hand: Tempo, measured: readonly Tempo[]): readonly Tempo[
   return Math.abs(away) < OFF_BEAT * beatLength(hand) ? placed : nudged(placed, away);
 }
 
+function straight(taps: readonly number[]) {
+  const middle = (taps.length - 1) / 2;
+  const mean = taps.reduce((sum, tap) => sum + tap, 0) / taps.length;
+  const slope =
+    taps.reduce((sum, tap, n) => sum + (n - middle) * (tap - mean), 0) /
+    taps.reduce((sum, _, n) => sum + (n - middle) ** 2, 0);
+  return { slope, middle, mean };
+}
+
+/** Un pulso que se pueda tocar, sin decimales. */
+export const steady = (pulse: number) => Math.min(FASTEST, Math.max(SLOWEST, Math.round(pulse)));
+
+/** El pulso que alguien marca sin ninguna canción abajo. No hace falta que sea tan exacto. */
+export const marked = (taps: readonly number[]): number | null =>
+  taps.length < 4 ? null : steady(60 / straight(taps).slope);
+
 /** Menos golpes que estos no alcanzan para saber el tempo. */
 export const FEWEST_TAPS = 8;
 
@@ -194,11 +210,7 @@ export const FEWEST_TAPS = 8;
  */
 export function tapped(taps: readonly number[], like: Tempo): Tempo | null {
   if (taps.length < FEWEST_TAPS) return null;
-  const middle = (taps.length - 1) / 2;
-  const mean = taps.reduce((sum, tap) => sum + tap, 0) / taps.length;
-  const slope =
-    taps.reduce((sum, tap, n) => sum + (n - middle) * (tap - mean), 0) /
-    taps.reduce((sum, _, n) => sum + (n - middle) ** 2, 0);
+  const { slope, middle, mean } = straight(taps);
   // Marcó el pulso, que en un 6/8 son tres corcheas.
   const exact = (inThrees(like) ? 1.5 : 1) * (60 / slope);
   const close = Math.round(exact * 2) / 2;

@@ -25,7 +25,7 @@ y no tiene que faltar, en `docs/comparacion.md`.
 | `crates/wf-feeder`   | Llena los buffers del motor desde otro hilo, en el orden armado |
 | `crates/wf-demo`     | Himno de ejemplo: genera sus 16 pistas                     |
 | `crates/wf-wasm`     | El motor y el lector, compilados para el navegador         |
-| `apps/web/src`       | `audio/` puente con el motor, `song/` la canción, su orden y dónde se guarda, `home/` inicio y lista, `load/` cargar, `adjust/` revisar, `live/` modo pianista, `check/` prueba del equipo |
+| `apps/web/src`       | `audio/` puente con el motor, `song/` la canción, su orden y dónde se guarda, `home/` inicio y lista, `load/` cargar, `adjust/` revisar, `setlist/` armar repertorios, `live/` modo pianista, `check/` prueba del equipo |
 | `apps/web/sw`        | Guarda la app para abrirla sin internet. Corre aparte de la página |
 | `apps/web/maqueta`   | El modo pianista como página suelta, para mostrar          |
 | `apps/android`       | La app web como APK. Suma lo que un navegador no da: seguir sonando con otra app adelante |

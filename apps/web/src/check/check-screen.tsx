@@ -13,7 +13,7 @@ import {
 import { useCallback, useState } from "react";
 import { Button } from "../ui/button";
 import { PANEL, Page, Title } from "../ui/page";
-import { shell } from "../ui/shell";
+import { shareText } from "../ui/share";
 import { StemMeters } from "../ui/stem-meters";
 import { useWakeLock } from "../ui/use-wake-lock";
 import { EarTest } from "./ear-test";
@@ -147,7 +147,7 @@ interface ResultProps {
 
 function Result({ results, player, amend, again }: ResultProps) {
   const [extra, setExtra] = useState<"ears" | "lock" | null>(null);
-  const [shared, setShared] = useState<"copied" | "manual" | null>(null);
+  const [shared, setShared] = useState<"sent" | "copied" | "manual" | null>(null);
   const verdict = judge(results);
   const text = report(verdict, results);
   const Icon = ICONS[verdict.level];
@@ -160,20 +160,6 @@ function Result({ results, player, amend, again }: ResultProps) {
     },
     [amend],
   );
-
-  const share = async () => {
-    try {
-      if (shell) shell.share(text);
-      else if (navigator.share) await navigator.share({ text });
-      else {
-        await navigator.clipboard.writeText(text);
-        setShared("copied");
-      }
-    } catch (error) {
-      // Si la persona cerró el menú no hace falta decir nada.
-      if ((error as DOMException).name !== "AbortError") setShared("manual");
-    }
-  };
 
   return (
     <Page tone={verdict.level}>
@@ -213,7 +199,7 @@ function Result({ results, player, amend, again }: ResultProps) {
               Probar con la pantalla bloqueada
             </Button>
           )}
-          <Button icon={Share2} onClick={share}>
+          <Button icon={Share2} onClick={() => shareText(text).then(setShared)}>
             {shared === "copied" ? "Copiado" : "Compartir el resultado"}
           </Button>
           <Button icon={RotateCcw} onClick={again}>

@@ -1,13 +1,16 @@
-import { Gauge, Info, Piano, Plus, Search, SlidersHorizontal } from "lucide-react";
+import { ChevronRight, Gauge, Info, Piano, Plus, SlidersHorizontal } from "lucide-react";
 import { useDeferredValue, useMemo, useState } from "react";
+import { everySong } from "../setlist/about";
+import { FirstSetlist, SetlistRow } from "../setlist/setlist-row";
+import { NEW } from "../setlist/use-setlist-edit";
+import { savedNotation, spell } from "../song/chords";
 import type { Recording } from "../song/recording";
+import { inOrder, isPast, type Setlist } from "../song/setlist";
+import { SearchBox } from "../ui/search-box";
 import { minutes } from "../ui/time";
-import { finds, glance } from "./glance";
+import { finds, glance, MANY } from "./glance";
 import { Install, SavedOffline } from "./status";
 import { Strip } from "./strip";
-
-/** Con más de estas, buscarla escribiendo es más rápido que deslizar la lista. */
-const MANY = 8;
 
 const OTHERS = [
   { href: "#pianista", icon: Piano, title: "Himno de ejemplo" },
@@ -15,8 +18,13 @@ const OTHERS = [
   { href: "#acerca", icon: Info, title: "Acerca de" },
 ] as const;
 
-/** Las canciones cargadas en este equipo. Se toca una y queda lista para empezar. */
-export function Library({ songs }: { songs: readonly Recording[] }) {
+interface LibraryProps {
+  songs: readonly Recording[];
+  setlists: readonly Setlist[];
+}
+
+/** Los repertorios y las canciones de este equipo. Se toca uno y queda listo para empezar. */
+export function Library({ songs, setlists }: LibraryProps) {
   const [text, setText] = useState("");
   const wanted = useDeferredValue(text);
   const found = useMemo(() => songs.filter(finds(wanted)), [songs, wanted]);
@@ -40,27 +48,15 @@ export function Library({ songs }: { songs: readonly Recording[] }) {
         </a>
       </header>
 
+      <Setlists songs={songs} setlists={setlists} />
+
       <section aria-label="Canciones" className="flex flex-col gap-3">
         <div className="flex min-h-11 items-center justify-between gap-4">
           <h2 className="shrink-0 text-[0.9375rem] text-soft">
             {songs.length === 1 ? "1 canción" : `${songs.length} canciones`}
           </h2>
           {songs.length > MANY && (
-            <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-deep px-3 inset-ring inset-ring-line focus-within:inset-ring-soft sm:max-w-xs">
-              <Search aria-hidden className="size-5 shrink-0 text-soft" />
-              <input
-                type="search"
-                aria-label="Buscar una canción"
-                placeholder="Buscar"
-                value={text}
-                autoComplete="off"
-                autoCorrect="off"
-                spellCheck={false}
-                enterKeyHint="search"
-                onChange={(event) => setText(event.target.value)}
-                className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-soft"
-              />
-            </label>
+            <SearchBox value={text} onChange={setText} className="flex-1 sm:max-w-xs" />
           )}
         </div>
         <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2 lg:gap-3">
@@ -91,9 +87,56 @@ export function Library({ songs }: { songs: readonly Recording[] }) {
   );
 }
 
+/** Los que siguen, en el inicio. Los demás están en su pantalla. */
+const NEXT = 3;
+
+function Setlists({ songs, setlists }: LibraryProps) {
+  const [now] = useState(() => new Date());
+  const every = useMemo(() => everySong(songs), [songs]);
+  const coming = inOrder(setlists, now).filter((setlist) => !isPast(setlist, now));
+  const [first, ...others] = coming.slice(0, NEXT);
+  return (
+    <section aria-label="Repertorios" className="flex flex-col gap-3">
+      {setlists.length > 0 && (
+        <div className="flex min-h-11 items-center justify-between gap-4">
+          <h2 className="text-[0.9375rem] text-soft">
+            {setlists.length > (first ? 1 : 0) + others.length ? (
+              <a href="#repertorios" className="inline-flex min-h-11 items-center gap-1.5">
+                {`Repertorios (${setlists.length})`}
+                <ChevronRight aria-hidden className="size-4.5" />
+              </a>
+            ) : (
+              "Repertorios"
+            )}
+          </h2>
+          <a
+            href={NEW}
+            aria-label="Repertorio nuevo"
+            className="key inline-flex min-h-11 items-center gap-2 rounded-xl pr-4 pl-3 font-semibold tracking-tight"
+          >
+            <Plus aria-hidden className="size-4.5" />
+            Nuevo
+          </a>
+        </div>
+      )}
+      {first ? (
+        <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2 lg:gap-3">
+          <SetlistRow full setlist={first} songs={every} now={now} />
+          {others.map((setlist) => (
+            <SetlistRow key={setlist.id} setlist={setlist} songs={every} now={now} />
+          ))}
+        </ul>
+      ) : (
+        <FirstSetlist />
+      )}
+    </section>
+  );
+}
+
 function Row({ song }: { song: Recording }) {
   const { id, title, credits } = song;
   const { key, tempo, seconds, parts, unready } = useMemo(() => glance(song), [song]);
+  const [notation] = useState(savedNotation);
   return (
     <li className="flex overflow-hidden rounded-2xl bg-deep inset-ring inset-ring-line">
       <a
@@ -105,7 +148,7 @@ function Row({ song }: { song: Recording }) {
         </span>
         <span className="mt-1 flex items-baseline gap-2.5 text-[0.875rem] leading-snug text-soft">
           <span className="shrink-0 font-mono text-[0.8125rem]">
-            {key && <b className="mr-2 font-semibold text-ink">{key}</b>}
+            {key && <b className="mr-2 font-semibold text-ink">{spell(key, notation)}</b>}
             {`${tempo} · ${minutes(seconds)}`}
           </span>
           {unready ? (

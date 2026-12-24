@@ -1,15 +1,13 @@
 import { tonic } from "../audio/pad";
 import { type Notation, spell } from "../song/chords";
 import type { Song } from "../song/demo";
+import { NOTES } from "../ui/note-grid";
 import { TouchButton } from "../ui/touch-button";
 import { Free } from "./controls";
 import type { View } from "./look";
 import type { Channel, Mix } from "./mix";
 import { ChannelStrip } from "./mixer";
 import type { Stage } from "./stage";
-
-/** Como se los nombra en la iglesia, desde Do. */
-export const NOTES = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 
 interface PadsProps {
   song: Song;

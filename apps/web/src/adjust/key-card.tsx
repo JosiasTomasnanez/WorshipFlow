@@ -1,9 +1,8 @@
 import { useState } from "react";
-import { tonic } from "../audio/pad";
-import { NOTES } from "../live/pads";
 import { type Notation, spell } from "../song/chords";
 import type { Recording } from "../song/recording";
 import { Button } from "../ui/button";
+import { NoteGrid } from "../ui/note-grid";
 import { Segments } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
 import { Card, Hint, SMALL } from "./card";
@@ -83,22 +82,16 @@ function KeySheet({ value, notation, onChoose, onClose }: KeySheetProps) {
             value={mode}
             onChange={setMode}
           />
-          <div className="grid grid-cols-3 gap-2">
-            {NOTES.map((note, index) => (
-              <button
-                key={note}
-                type="button"
-                aria-pressed={tonic(value) === index && isMinor(value) === (mode === "m")}
-                onClick={() => {
-                  onChoose(note + mode);
-                  close();
-                }}
-                className="key min-h-16 rounded-xl text-2xl leading-none font-semibold tracking-tight aria-pressed:key-lit"
-              >
-                {spell(note + mode, notation)}
-              </button>
-            ))}
-          </div>
+          <NoteGrid
+            label="Tono"
+            value={isMinor(value) === (mode === "m") ? value : ""}
+            mode={mode}
+            notation={notation}
+            onChoose={(key) => {
+              onChoose(key);
+              close();
+            }}
+          />
         </div>
       )}
     </Sheet>

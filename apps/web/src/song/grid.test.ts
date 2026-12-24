@@ -4,6 +4,7 @@ import {
   barAt,
   bars,
   mainTempo,
+  marked,
   metered,
   nudged,
   pulse,
@@ -127,6 +128,12 @@ describe("marcar el tempo con el dedo", () => {
   it("en un 6/8 se marca de a tres corcheas", () => {
     const found = tapped(taps(60, 16), { ...steady, beatsPerBar: 6, beatUnit: 8 });
     expect(found && pulse(found)).toBeCloseTo(60);
+  });
+
+  it("sin ninguna canción abajo alcanza con cuatro golpes, y da un número redondo", () => {
+    expect(marked(taps(72, 3))).toBeNull();
+    expect(marked(taps(72, 12))).toBe(72);
+    expect([marked(taps(9, 4)), marked(taps(900, 4))]).toEqual([30, 300]);
   });
 
   it("con pocos golpes, o sin pulso, no dice nada", () => {

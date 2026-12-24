@@ -1,0 +1,103 @@
+import { ArrowDown, ArrowUp, SlidersHorizontal, Trash2 } from "lucide-react";
+import { SMALL } from "../adjust/card";
+import { type Notation, spell } from "../song/chords";
+import type { Entry } from "../song/setlist";
+import { Button } from "../ui/button";
+import { Sheet } from "../ui/sheet";
+import { minutes } from "../ui/time";
+import { type About, HYMN } from "./about";
+import { MomentFields } from "./moment-fields";
+import { TextBox } from "./text-box";
+
+interface EntrySheetProps {
+  entry: Entry;
+  about: About | undefined;
+  notation: Notation;
+  /** En qué lugar está, y cuántas hay. */
+  place: number;
+  count: number;
+  onChange: (entry: Entry) => void;
+  onMove: (to: number) => void;
+  onRemove: () => void;
+  onClose: () => void;
+}
+
+/** Lo que se puede cambiar de un renglón del repertorio. */
+export function EntrySheet(props: EntrySheetProps) {
+  const { entry, about, notation, place, count, onChange, onMove, onRemove, onClose } = props;
+  const moment = "moment" in entry;
+  const key = about && spell(about.key, notation);
+  const detail = about
+    ? [key, about.tempo, minutes(about.seconds)].filter(Boolean).join(" · ")
+    : "No está en este equipo: puede que la hayan borrado.";
+  return (
+    <Sheet title={about?.title ?? entry.title} {...(!moment && { detail })} onClose={onClose}>
+      {(close) => (
+        <div className="space-y-5">
+          {moment && (
+            <>
+              <MomentFields
+                value={entry.moment}
+                notation={notation}
+                onChange={(moment) => onChange({ ...entry, moment })}
+              />
+              <TextBox
+                label="Cómo se llama"
+                value={entry.title}
+                placeholder="Por ejemplo, Oración"
+                longest={60}
+                onChange={(title) => onChange({ ...entry, title })}
+              />
+            </>
+          )}
+          <TextBox
+            label="Para acordarse"
+            value={entry.note}
+            placeholder="Por ejemplo, empieza la voz sola"
+            longest={120}
+            onChange={(note) => onChange({ ...entry, note })}
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              icon={ArrowUp}
+              className={SMALL}
+              disabled={place === 0}
+              onClick={() => onMove(place - 1)}
+            >
+              Subir
+            </Button>
+            <Button
+              icon={ArrowDown}
+              className={SMALL}
+              disabled={place === count - 1}
+              onClick={() => onMove(place + 1)}
+            >
+              Bajar
+            </Button>
+            {about && !moment && entry.song !== HYMN && (
+              <a
+                href={`#ajustar/${entry.song}`}
+                className={`key col-span-2 inline-flex items-center justify-center gap-3 font-semibold tracking-tight ${SMALL}`}
+              >
+                <SlidersHorizontal aria-hidden className="size-5" />
+                Ajustar la canción
+              </a>
+            )}
+          </div>
+          <button
+            type="button"
+            data-tone="no"
+            onClick={() => {
+              close();
+              onRemove();
+            }}
+            className="flex min-h-11 w-full items-center justify-center gap-2.5 font-semibold text-bright"
+          >
+            <Trash2 aria-hidden className="size-5" />
+            Sacar del repertorio
+          </button>
+        </div>
+      )}
+    </Sheet>
+  );
+}

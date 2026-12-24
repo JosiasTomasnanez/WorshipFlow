@@ -14,7 +14,7 @@ export interface Played {
 /** Una que no termina ocupa siempre lo mismo, y no tiene nada grabado para dibujar. */
 const ENDLESS = { kind: "endless", bars: 2, wave: [], seconds: 0 } as const;
 
-interface Glance {
+export interface Glance {
   key: string;
   tempo: number;
   /** Lo que dura, con las partes en el orden que armaron. */
@@ -51,6 +51,9 @@ export function glance(recording: Recording): Glance {
           : null,
   };
 }
+
+/** Con más de estas, buscarla escribiendo es más rápido que deslizar la lista. */
+export const MANY = 8;
 
 /** Sin acentos ni mayúsculas: apurado, nadie los pone. */
 const simple = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
