@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No pide permiso de internet: la app trae todo adentro y no puede mandar nada afuera. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.worshipflow">
+  <!-- Es para mostrarles la pantalla a los demás equipos del mismo wifi, si se elige compartirla. La app trae
+       todo adentro y no sale a internet: `Main` se lo prohíbe a la página. -->
+  <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 

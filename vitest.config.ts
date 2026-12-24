@@ -17,6 +17,15 @@ export default defineConfig({
         test: { name: "scripts", root: "scripts", environment: "node", include: ["*.test.mjs"] },
       },
       {
+        // Lo que se puede probar sin un celular. Necesita Java.
+        test: {
+          name: "android",
+          root: "apps/android/test",
+          environment: "node",
+          include: ["*.test.mjs"],
+        },
+      },
+      {
         // Las pruebas propias de LibreTracks, tal como vienen.
         test: {
           name: "libretracks",

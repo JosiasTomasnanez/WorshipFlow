@@ -1,4 +1,6 @@
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { leader } from "../band/leader";
+import { ShareSheet } from "../band/share-panel";
 import { formsOf } from "../home/glance";
 import { OrderSheet } from "../setlist/order-sheet";
 import { turn } from "../song/arrangement";
@@ -14,6 +16,7 @@ import { Arranger, type Tab } from "./arranger";
 import { Chart, Peek } from "./chart";
 import { Controls } from "./controls";
 import { Counter } from "./counter";
+import { DetailTabs, useWishes } from "./detail-tabs";
 import { EndlessPanel } from "./endless-panel";
 import { keyFor, shortcutFor, songFor } from "./keys";
 import { type Around, comingIn, type Lineup } from "./lineup";
@@ -27,7 +30,7 @@ import type { Program } from "./program";
 import { SongMap } from "./song-map";
 import { SongSheet } from "./song-sheet";
 import type { Stage } from "./stage";
-import { type Panel, TopBar } from "./top-bar";
+import { type Panel, PanelTabs, TopBar } from "./top-bar";
 import type { Desk } from "./use-desk";
 import { type Occasion, useOrders } from "./use-orders";
 import { useStage } from "./use-stage";
@@ -50,8 +53,6 @@ interface LiveSongProps extends Playable {
   onManner?: ((manner: Manner) => void) | undefined;
   /** En un repertorio, cómo va siempre esta canción. */
   usual?: Manner | undefined;
-  /** Los botones para pasar de los datos de la canción a la lista. */
-  tabs?: ReactNode;
   /** Es una pantalla más de la app, y se puede volver al inicio. */
   home: boolean;
   /** Se entró solo para armar las partes y el orden. Al terminar se vuelve a la pantalla de antes. */
@@ -69,7 +70,7 @@ export interface Only {
 export function LiveSong(props: LiveSongProps) {
   const { song: whole, saved, which, save, load, remedy, adjust, program, desk } = props;
   const { recorded, manner, usual, onManner } = props;
-  const { lineup, onOrders, setlist, tabs, home, only } = props;
+  const { lineup, onOrders, setlist, home, only } = props;
   const orders = useOrders({
     ...{ whole, saved, which, save, onOrders, setlist },
     only: only && (() => desk.back(only.back)),
@@ -105,6 +106,10 @@ export function LiveSong(props: LiveSongProps) {
     ? { lineup, program, coming, onList: () => setTab("list") }
     : null;
 
+  useEffect(
+    () => leader?.host.show({ song, order: called, lineup, program }),
+    [song, called, lineup, program],
+  );
   useFrame(() => {
     const next = stage?.view();
     if (next && JSON.stringify(next) !== JSON.stringify(view)) setSeen({ song, view: next });
@@ -137,6 +142,15 @@ export function LiveSong(props: LiveSongProps) {
     return () => removeEventListener("keydown", onKey);
   }, [stage, tab, arranging, sounding, view.asleep, mix, setMix, program, around, setPanel]);
   const section = song.sections[view.section] as Section;
+  const wishes = useWishes();
+  const tabs = tab && (
+    <DetailTabs
+      listed={lineup !== undefined}
+      moment={moment !== undefined}
+      value={tab}
+      onChange={setTab}
+    />
+  );
   return (
     <main data-tone={section.kind} className="h-full bg-ground text-ink select-none">
       <Guard
@@ -191,16 +205,20 @@ export function LiveSong(props: LiveSongProps) {
                 place={lineup && { at: program.at + 1, of: lineup.rows.length }}
                 home={home}
                 onLeave={stopped ? () => leave() : undefined}
-                panel={panel}
-                onPanel={setPanel}
-                mixAlert={
-                  view.unreadable.length > 0
-                    ? "hay una pista que no se pudo leer"
-                    : isHushed(mix) && "hay algo callado"
-                }
-                padded={view.pad !== null}
                 onDetails={() => setTab(lineup ? "list" : "song")}
-              />
+                alert={wishes && "piden manejar"}
+              >
+                <PanelTabs
+                  panel={panel}
+                  onPanel={setPanel}
+                  mixAlert={
+                    view.unreadable.length > 0
+                      ? "hay una pista que no se pudo leer"
+                      : isHushed(mix) && "hay algo callado"
+                  }
+                  padded={view.pad !== null}
+                />
+              </TopBar>
               <SongMap
                 label="Partes de la canción"
                 song={song}
@@ -288,6 +306,7 @@ export function LiveSong(props: LiveSongProps) {
             song={song}
             moment={moment && momentText(moment, notation)}
             tabs={tabs}
+            listed={lineup !== undefined}
             order={called ?? song !== whole}
             quiet={quiet}
             onArrange={() => orders.arrange(which)}
@@ -314,6 +333,9 @@ export function LiveSong(props: LiveSongProps) {
             onReset={() => setMix(resetLevels(mix, song))}
             onClose={() => setTab(null)}
           />
+        )}
+        {tab === "band" && leader && (
+          <ShareSheet leader={leader} tabs={tabs} onClose={() => setTab(null)} />
         )}
         {orders.listed && (
           <OrderSheet

@@ -272,6 +272,27 @@
     --controls: max-content;
   }
 
+  /* Quien solo mira no tiene botones: ese lugar es para la letra. */
+  &[data-bare] {
+    grid-template-areas: "top" "map" "panel";
+    grid-template-rows: auto auto minmax(0, 1fr);
+
+    @variant flat {
+      grid-template-areas: "map top" "panel panel";
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    @variant tall {
+      grid-template-areas: "top" "map" "panel" "next";
+      grid-template-rows: auto auto minmax(0, 1fr) 16.5rem;
+    }
+
+    @variant desk {
+      grid-template-areas: "top top" "map map" "panel next";
+      grid-template-rows: auto auto minmax(0, 1fr);
+    }
+  }
+
   /* La mezcla y los pads usan también el lugar de lo que sigue. */
   &:not([data-panel="chart"]) {
     @variant tall {

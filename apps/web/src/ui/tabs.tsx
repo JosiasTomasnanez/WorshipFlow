@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import { AlertDot } from "./alert-dot";
 
 interface TabsProps<T extends string> {
   label: string;
@@ -30,14 +31,7 @@ export function Tabs<T extends string>({ label, tabs, value, onChange }: TabsPro
         >
           <Icon aria-hidden className="size-4.5 desk:size-5" />
           {name}
-          {alert && (
-            <span
-              data-tone="careful"
-              className="absolute top-1 right-2.5 size-2 rounded-full bg-bright"
-            >
-              <span className="sr-only">: {alert}</span>
-            </span>
-          )}
+          {alert && <AlertDot className="absolute top-1 right-2.5">{alert}</AlertDot>}
         </button>
       ))}
     </nav>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { deviceName } from "../ui/device";
 import { ClockWatch } from "./clock-watch";
-import { deviceName, type Environment } from "./environment";
+import type { Environment } from "./environment";
 import type { Measurements, Stretch } from "./measure";
 import { report } from "./report";
 import { compareSides, judge, missing } from "./verdict";

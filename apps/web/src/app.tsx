@@ -1,6 +1,7 @@
 import { type ComponentType, useEffect, useSyncExternalStore } from "react";
 import { About } from "./about";
 import { AdjustScreen } from "./adjust/adjust-screen";
+import { BandScreen } from "./band/band-screen";
 import { CheckScreen } from "./check/check-screen";
 import { Home } from "./home/home";
 import { DemoLive } from "./live/demo-live";
@@ -28,6 +29,7 @@ const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   repertorio: SetlistScreen,
   repertorios: SetlistsScreen,
   vivo: SetlistLive,
+  banda: BandScreen,
   prueba: CheckScreen,
   pianista: DemoLive,
   acerca: About,

@@ -1,0 +1,97 @@
+/** El equipo que dirige y los que lo miran, con el servidor de la app de Android en el medio. */
+import { execFileSync } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { networkInterfaces, tmpdir } from "node:os";
+import path from "node:path";
+import type { Browser, BrowserContextOptions, Page } from "@playwright/test";
+import { type Desk, startDesk } from "../../android/test/desk.ts";
+
+/**
+ * La de esta computadora, y no `localhost`: al navegador de cada músico le llega sin `https`, y le faltan
+ * todas las cosas que eso no deja hacer.
+ */
+const ADDRESS =
+  Object.values(networkInterfaces())
+    .flat()
+    .find((one) => one && !one.internal && one.family === "IPv4")?.address ?? "127.0.0.1";
+
+/** A cualquier otro lado no hay cómo llegar: en ese wifi puede no haber internet. */
+const NOWHERE_ELSE = { server: "http://localhost:9", bypass: ADDRESS };
+
+let folder: string | undefined;
+
+/** La página como va adentro de la app de Android. */
+function built(): string {
+  if (folder) return folder;
+  folder = mkdtempSync(path.join(tmpdir(), "banda-pagina-"));
+  const web = path.resolve(import.meta.dirname, "..");
+  const options = ["--mode", "android", "--outDir", folder, "--emptyOutDir", "--logLevel", "warn"];
+  execFileSync("npx", ["vite", "build", web, ...options], { stdio: "inherit" });
+  return folder;
+}
+
+export interface Band {
+  desk: Desk;
+  /** Entra otro equipo, en su propio navegador. */
+  follow(options?: { code?: string; name?: string; as?: BrowserContextOptions }): Promise<Page>;
+  stop(): Promise<void>;
+}
+
+/** Le da a esa página lo que tendría adentro de la app. Va antes de abrirla. */
+export async function lead(page: Page, browser: Browser): Promise<Band> {
+  const desk = await startDesk(built(), (line) => {
+    page
+      .evaluate((news) => postMessage(news, "*"), line)
+      .catch(() => {
+        // Se cerró: ya no hay a quién contarle.
+      });
+  });
+  await page.exposeFunction("desk", (what: "send" | "drop" | "close", who: number, more: never) =>
+    desk[what](who, more),
+  );
+  await page.addInitScript(
+    ({ port, ahead, address }) => {
+      const { desk } = globalThis as unknown as { desk: (...order: unknown[]) => void };
+      let on = false;
+      Object.assign(globalThis, {
+        bandServer: {
+          open() {
+            on = true;
+            return port;
+          },
+          close() {
+            if (on) desk("close");
+            on = false;
+          },
+          addresses: () => address,
+          send: (who: number, message: string) => desk("send", who, message),
+          drop: (who: number, code: number) => desk("drop", who, code),
+          clock: () => performance.timeOrigin + performance.now() + ahead,
+        },
+      });
+    },
+    { port: desk.port, ahead: desk.ahead, address: ADDRESS },
+  );
+  const contexts: { close(): Promise<void> }[] = [];
+  return {
+    desk,
+    async follow({ code = "", name = "", as = {} } = {}) {
+      const context = await browser.newContext({ proxy: NOWHERE_ELSE, ...as });
+      contexts.push(context);
+      const other = await context.newPage();
+      other.on("pageerror", (error) => {
+        throw error;
+      });
+      other.on("console", (message) => {
+        if (message.type() === "error") throw new Error(message.text());
+      });
+      await other.goto(`http://${ADDRESS}:${desk.port}/#${code}`);
+      if (name) await other.getByRole("textbox", { name: /^Tu nombre/ }).fill(name);
+      return other;
+    },
+    async stop() {
+      for (const context of contexts) await context.close();
+      desk.stop();
+    },
+  };
+}

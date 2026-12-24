@@ -1,4 +1,5 @@
-import { ArrowRight, FolderPlus, Gauge, Info, Piano } from "lucide-react";
+import { ArrowRight, FolderPlus, Gauge, Info, Piano, Users } from "lucide-react";
+import { leader } from "../band/leader";
 import { demoSong } from "../song/demo";
 import { Wave } from "../ui/wave";
 import { Install, SavedOffline } from "./status";
@@ -18,6 +19,17 @@ const ENTRIES = [
     title: "Modo pianista",
     detail: "Probalo con un himno de ejemplo",
   },
+  ...(leader
+    ? [
+        {
+          href: "#banda",
+          tone: "interlude",
+          icon: Users,
+          title: "Banda conectada",
+          detail: "Los demás ven la misma pantalla en su celu",
+        },
+      ]
+    : []),
   {
     href: "#prueba",
     tone: "verse",
@@ -32,7 +44,7 @@ const ENTRIES = [
     title: "Acerca de",
     detail: "Qué es, licencia y agradecimientos",
   },
-] as const;
+];
 
 const { sections } = demoSong("full");
 
@@ -69,7 +81,9 @@ export const Welcome = () => (
       </div>
     </div>
 
-    <nav className="grid gap-2.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4 flat:grid-cols-1 flat:gap-2">
+    <nav
+      className={`grid gap-2.5 sm:grid-cols-2 sm:gap-4 flat:grid-cols-1 flat:gap-2 ${leader ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}
+    >
       {ENTRIES.map(({ href, tone, icon: Icon, title, detail }) => (
         <a
           key={href}

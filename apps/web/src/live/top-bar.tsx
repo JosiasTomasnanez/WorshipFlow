@@ -1,6 +1,8 @@
 import { ArrowLeft, ChevronDown, SlidersVertical, TextInitial, Waves } from "lucide-react";
+import type { ReactNode } from "react";
 import { type Notation, spell } from "../song/chords";
 import { lasting, type Song } from "../song/demo";
+import { AlertDot } from "../ui/alert-dot";
 import { Name } from "../ui/name";
 import { Tabs } from "../ui/tabs";
 import { minutes } from "../ui/time";
@@ -25,25 +27,20 @@ interface TopBarProps {
   /** Es una pantalla más de la app, y se puede volver al inicio. */
   home: boolean;
   /** Cómo volver. Con la música sonando no se puede: la flecha queda en su lugar, pero apagada. */
-  onLeave: (() => void) | undefined;
-  panel: Panel;
-  onPanel: (panel: Panel) => void;
-  /** Algo de la mezcla que conviene saber sin entrar. */
-  mixAlert: string | false;
-  /** Suena el pad. */
-  padded: boolean;
+  onLeave?: (() => void) | undefined;
   onDetails: () => void;
+  /** Algo de lo que se abre tocando el título, que conviene saber sin entrar. */
+  alert?: string | false;
+  /** Lo que va a la derecha. */
+  children: ReactNode;
 }
 
 export function TopBar(props: TopBarProps) {
-  const { song, notation, seconds, order, place, home, onLeave, panel, onPanel, onDetails } = props;
+  const { song, notation, seconds, order, place, home, onLeave, onDetails, children } = props;
+  const { alert = false } = props;
   const total = lasting(song);
   // En un momento con el pad solo no hay ningún pulso.
   const pulse = total > 0 || song.sections.some(({ endless }) => endless !== "pad");
-  const alerts: Partial<Record<Panel, string | false>> = {
-    mix: props.mixAlert,
-    pads: props.padded && "suena el pad",
-  };
   return (
     <header className="flex min-w-0 items-center gap-2 [grid-area:top] flat:flex-wrap flat:gap-y-1.5 desk:gap-4">
       {home && (
@@ -80,7 +77,10 @@ export function TopBar(props: TopBarProps) {
             <Name title snug>
               {song.title}
             </Name>
-            <ChevronDown aria-hidden className="size-4.5 shrink-0 text-soft" />
+            <span className="relative shrink-0">
+              <ChevronDown aria-hidden className="size-4.5 text-soft" />
+              {alert && <AlertDot className="absolute -top-1 -right-1">{alert}</AlertDot>}
+            </span>
           </button>
         </h1>
         {/* De lo que más importa a lo que menos: lo que no entra pasa a otro renglón, que no se ve. */}
@@ -122,12 +122,31 @@ export function TopBar(props: TopBarProps) {
           )}
         </p>
       </div>
-      <Tabs
-        label="Vistas"
-        tabs={PANELS.map((tab) => ({ ...tab, alert: alerts[tab.id] ?? false }))}
-        value={panel}
-        onChange={onPanel}
-      />
+      {children}
     </header>
+  );
+}
+
+interface PanelTabsProps {
+  panel: Panel;
+  onPanel: (panel: Panel) => void;
+  /** Algo de la mezcla que conviene saber sin entrar. */
+  mixAlert: string | false;
+  /** Suena el pad. */
+  padded: boolean;
+}
+
+export function PanelTabs({ panel, onPanel, mixAlert, padded }: PanelTabsProps) {
+  const alerts: Partial<Record<Panel, string | false>> = {
+    mix: mixAlert,
+    pads: padded && "suena el pad",
+  };
+  return (
+    <Tabs
+      label="Vistas"
+      tabs={PANELS.map((tab) => ({ ...tab, alert: alerts[tab.id] ?? false }))}
+      value={panel}
+      onChange={onPanel}
+    />
   );
 }

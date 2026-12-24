@@ -21,14 +21,14 @@ import { keepPlace, placeIn, setlists } from "../song/setlists";
 import { useAllSetlists, useAllSongs } from "../song/use-saved";
 import { useHeldWorkshop } from "../song/workshop";
 import { Page, Title } from "../ui/page";
-import { Segments } from "../ui/segments";
 import { type FindPlayables, playablesIn, usualManner } from "./acts";
+import { DetailTabs } from "./detail-tabs";
 import { comingIn, type Lineup, type Row } from "./lineup";
 import { ListSheet } from "./list-sheet";
 import { LiveSong } from "./live-song";
 import type { Playable } from "./playable";
 import { type Act, Program } from "./program";
-import { type Tab, useDesk } from "./use-desk";
+import { useDesk } from "./use-desk";
 
 /** Un repertorio, para tocarlo de corrido. */
 export function SetlistLive({ id }: { id: string }) {
@@ -160,17 +160,6 @@ function Playing({ loaded, rest, songs, find }: PlayingProps) {
   }, [id, setlist, entries, playables, acts, now]);
 
   const playable = playables[at] as Playable;
-  const tabs = (
-    <Segments<Tab>
-      label="Qué se ve"
-      options={[
-        { value: "list", name: "Repertorio" },
-        { value: "song", name: isMoment(playable.song) ? "Este momento" : "Esta canción" },
-      ]}
-      value={desk.tab ?? "list"}
-      onChange={desk.setTab}
-    />
-  );
   return (
     <>
       <LiveSong
@@ -190,7 +179,6 @@ function Playing({ loaded, rest, songs, find }: PlayingProps) {
         }}
         usual={usual}
         onManner={usual && choose}
-        tabs={tabs}
         home
       />
       {desk.tab === "list" && (
@@ -199,7 +187,14 @@ function Playing({ loaded, rest, songs, find }: PlayingProps) {
           program={program}
           coming={comingIn(lineup, program)}
           notation={desk.notation}
-          tabs={tabs}
+          tabs={
+            <DetailTabs
+              listed
+              moment={isMoment(playable.song)}
+              value="list"
+              onChange={desk.setTab}
+            />
+          }
           onAdd={entries.length < MOST ? () => setAdding(true) : undefined}
           onEdit={() => desk.leave(`#repertorio/${id}`)}
           onClose={() => desk.setTab(null)}

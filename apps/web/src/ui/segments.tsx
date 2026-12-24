@@ -1,9 +1,16 @@
 import type { ReactNode } from "react";
+import { AlertDot } from "./alert-dot";
 
 interface SegmentsProps<T extends string> {
   label: string;
   /** Con un dibujo, el nombre lo oye quien usa un lector de pantalla. */
-  options: readonly { value: T; name: string; picture?: ReactNode }[];
+  options: readonly {
+    value: T;
+    name: string;
+    picture?: ReactNode;
+    /** Hay algo ahí que conviene saber sin entrar: se marca con un punto. */
+    alert?: string | false;
+  }[];
   value: T;
   onChange: (value: T) => void;
   className?: string;
@@ -24,9 +31,12 @@ export function Segments<T extends string>(props: SegmentsProps<T>) {
           aria-pressed={option.value === value}
           aria-label={option.picture ? option.name : undefined}
           onClick={() => onChange(option.value)}
-          className="min-h-9 flex-1 rounded-lg px-3 text-sm font-semibold text-soft transition-colors aria-pressed:bg-white/14 aria-pressed:text-ink"
+          className="relative min-h-9 flex-1 rounded-lg px-3 text-sm font-semibold text-soft transition-colors aria-pressed:bg-white/14 aria-pressed:text-ink"
         >
           {option.picture ?? option.name}
+          {option.alert && (
+            <AlertDot className="absolute top-1.5 right-1.5">{option.alert}</AlertDot>
+          )}
         </button>
       ))}
     </fieldset>

@@ -1,3 +1,4 @@
+import { deviceName, isApple } from "../ui/device";
 import { offline } from "../ui/offline";
 import { shell } from "../ui/shell";
 
@@ -68,31 +69,4 @@ const canStoreFiles = async () => (await attempt(() => navigator.storage.getDire
 async function freeSpace(): Promise<number | null> {
   const estimate = await attempt(() => navigator.storage.estimate());
   return estimate?.quota === undefined ? null : estimate.quota - (estimate.usage ?? 0);
-}
-
-/** Los iPad se presentan como Mac; los delata la pantalla táctil. */
-const isApple = (agent: string, touch: number) =>
-  /iPhone|iPad/.test(agent) || (/Macintosh/.test(agent) && touch > 1);
-
-export function deviceName(agent: string, touch: number): string {
-  const system = /iPhone/.test(agent)
-    ? "iPhone"
-    : isApple(agent, touch)
-      ? "iPad"
-      : (/Android \d+/.exec(agent)?.[0] ??
-        (/Windows/.test(agent) ? "Windows" : /Mac/.test(agent) ? "Mac" : "Linux"));
-  // El orden importa: casi todos dicen ser también Chrome o Safari.
-  const browsers: [string, RegExp][] = [
-    ["Edge", /Edg(?:A|iOS)?\/(\d+)/],
-    ["Opera", /OPR\/(\d+)/],
-    ["Samsung Internet", /SamsungBrowser\/(\d+)/],
-    ["Firefox", /(?:Firefox|FxiOS)\/(\d+)/],
-    ["Chrome", /(?:Chrome|CriOS)\/(\d+)/],
-    ["Safari", /Version\/([\d.]+)/],
-  ];
-  for (const [name, pattern] of browsers) {
-    const version = pattern.exec(agent)?.[1];
-    if (version) return `${system}, ${name} ${version}`;
-  }
-  return system;
 }

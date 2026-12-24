@@ -47,6 +47,21 @@ export const factsIn = ({ key, tempo, seconds }: Facts, { shift, speed }: Manner
   seconds: seconds / speed,
 });
 
+/** La canción escrita en otro tono: los acordes, y nada más. Suena donde sonaba. */
+export function written(song: Song, shift: number): Song {
+  if (shift === 0) return song;
+  const key = raised(song.key, shift);
+  return {
+    ...song,
+    key,
+    sections: song.sections.map((section) => ({
+      ...section,
+      lines: section.lines.map((line) => ({ ...line, text: raisedLine(line.text, shift, key) })),
+      chords: section.chords.map((chords) => raisedChords(chords, shift, key)),
+    })),
+  };
+}
+
 /**
  * La misma canción, en otro tono y a otro tempo. Los compases son los mismos: lo que se haya armado con ella
  * vale igual. Va antes de darle un orden, porque ahí se hacen cuentas con cuadros enteros.
@@ -54,8 +69,8 @@ export const factsIn = ({ key, tempo, seconds }: Facts, { shift, speed }: Manner
 export function inManner(song: Song, manner: Manner): Song {
   if (isRecorded(manner)) return song;
   const { shift, speed } = manner;
-  const { sections, timeline } = song;
-  const key = raised(song.key, shift);
+  const { timeline } = song;
+  const { key, sections } = written(song, shift);
   /** Dónde queda un cuadro de la grabación. Es la misma cuenta que en `wf-stretch`. */
   const now = (frame: number) => Math.round(frame / speed);
   return {
@@ -66,8 +81,6 @@ export function inManner(song: Song, manner: Manner): Song {
       ...section,
       start: now(section.start),
       end: now(section.end),
-      lines: section.lines.map((line) => ({ ...line, text: raisedLine(line.text, shift, key) })),
-      chords: section.chords.map((chords) => raisedChords(chords, shift, key)),
     })),
     timeline: {
       ...timeline,

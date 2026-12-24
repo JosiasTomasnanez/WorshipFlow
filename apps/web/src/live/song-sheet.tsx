@@ -4,7 +4,7 @@ import { lasting, type Song } from "../song/demo";
 import { tonic } from "../song/key";
 import { described, type Manner } from "../song/manner";
 import { Button } from "../ui/button";
-import { Segments } from "../ui/segments";
+import { NotationChoice } from "../ui/notation-choice";
 import { Sheet } from "../ui/sheet";
 import { Switch } from "../ui/switch";
 import { minutes } from "../ui/time";
@@ -24,8 +24,10 @@ interface SongSheetProps {
   song: Song;
   /** Si es un momento sin canción, qué suena. No hay nada que ordenar ni que corregir. */
   moment?: string | undefined;
-  /** Para pasar a la lista, si es de un repertorio. */
+  /** Para pasar a la lista o a la banda. */
   tabs?: ReactNode;
+  /** Es de un repertorio. */
+  listed: boolean;
   /** Si no va como siempre, en qué orden. Si no, si es distinto al de la grabación. */
   order: string | boolean;
   /** No suena nada. Cambiar algo es abrir la canción de nuevo, y con la música andando no se puede. */
@@ -54,7 +56,7 @@ interface SongSheetProps {
 
 /** Los datos de la canción y cómo se maneja todo. No hace falta para tocar. */
 export function SongSheet(props: SongSheetProps) {
-  const { song, moment, tabs, order, quiet, onArrange, onOrder, manner, onManner } = props;
+  const { song, moment, tabs, listed, order, quiet, onArrange, onOrder, manner, onManner } = props;
   const { onAdjust, click, onClickChange } = props;
   const { padPlan, onPadPlan, loaded, notation, onNotation, onReset, onClose } = props;
   const [reset, setReset] = useState(false);
@@ -135,15 +137,7 @@ export function SongSheet(props: SongSheetProps) {
           )}
 
           <Part title="Acordes">
-            <Segments
-              label="Cómo se escriben los acordes"
-              options={(["letters", "latin"] as const).map((value) => ({
-                value,
-                name: ["C", "D", "E"].map((chord) => spell(chord, value)).join("  "),
-              }))}
-              value={notation}
-              onChange={onNotation}
-            />
+            <NotationChoice value={notation} onChange={onNotation} />
           </Part>
 
           <Part title="Mezcla">
@@ -164,7 +158,7 @@ export function SongSheet(props: SongSheetProps) {
 
           <Part title="Qué hace cada cosa">
             <p className="mb-3 text-sm text-soft">A la derecha, cómo se llama en Secuencias.</p>
-            <HelpList entries={tabs ? [...LIST_HELP, ...LIVE_HELP] : LIVE_HELP} />
+            <HelpList entries={listed ? [...LIST_HELP, ...LIVE_HELP] : LIVE_HELP} />
           </Part>
 
           <Part title="En la mezcla">
@@ -173,7 +167,7 @@ export function SongSheet(props: SongSheetProps) {
 
           <Part title="Con teclado o pedal">
             <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2.5">
-              {[...SHORTCUTS, ...(tabs ? SONG_KEYS : []), ...VIEW_KEYS].map(({ label, does }) => (
+              {[...SHORTCUTS, ...(listed ? SONG_KEYS : []), ...VIEW_KEYS].map(({ label, does }) => (
                 <div key={label} className="contents">
                   <dt className="justify-self-start rounded-md bg-raised px-2 py-1 font-mono text-sm inset-ring inset-ring-line">
                     {label}

@@ -16,14 +16,17 @@ interface ListSheetProps {
   tabs: ReactNode;
   /** Sumar una que no estaba. Sin esto, no entra ninguna más. */
   onAdd?: (() => void) | undefined;
-  /** Cambiar el orden o sacar canciones, con todo parado. */
-  onEdit: () => void;
+  /** Cambiar el orden o sacar canciones, con todo parado. Sin esto no se cambia nada. */
+  onEdit?: (() => void) | undefined;
+  /** Se maneja desde otro equipo. */
+  watching?: boolean;
   onClose: () => void;
 }
 
 /** El repertorio a mano mientras se toca: por dónde van, qué viene, y a cuál se quiere pasar. */
 export function ListSheet(props: ListSheetProps) {
   const { lineup, program, coming, notation, tabs, onAdd, onEdit, onClose } = props;
+  const { watching = false } = props;
   const { at, next, sounding } = program;
   const list = useRef<HTMLOListElement>(null);
   // En una lista larga, la que está sonando puede quedar más abajo.
@@ -49,7 +52,7 @@ export function ListSheet(props: ListSheetProps) {
                 >
                   <button
                     type="button"
-                    disabled={!song}
+                    disabled={!song || watching}
                     aria-current={here || undefined}
                     onClick={() => {
                       program.pick(index);
@@ -91,7 +94,7 @@ export function ListSheet(props: ListSheetProps) {
               );
             })}
           </ol>
-          <div className="grid gap-2">
+          <div className="grid gap-2 empty:hidden">
             {onAdd && (
               <Button
                 icon={ListPlus}
@@ -102,17 +105,19 @@ export function ListSheet(props: ListSheetProps) {
                 Otra canción
               </Button>
             )}
-            <Button
-              icon={Pencil}
-              disabled={sounding}
-              onClick={onEdit}
-              className="min-h-12! text-base!"
-            >
-              {sounding ? "Se cambia con la música en pausa" : "Cambiar el repertorio"}
-            </Button>
+            {onEdit && (
+              <Button
+                icon={Pencil}
+                disabled={sounding}
+                onClick={onEdit}
+                className="min-h-12! text-base!"
+              >
+                {sounding ? "Se cambia con la música en pausa" : "Cambiar el repertorio"}
+              </Button>
+            )}
           </div>
           {/* Siempre en el mismo lugar: al elegir otra, los renglones no se corren abajo del dedo. */}
-          {sounding && coming && (
+          {sounding && coming && !watching && (
             <div className="sticky bottom-0 -mb-4 bg-ground pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
               <PassNow coming={coming} program={program} />
             </div>

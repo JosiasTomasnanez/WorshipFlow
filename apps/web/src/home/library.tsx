@@ -1,5 +1,6 @@
-import { ChevronRight, Gauge, Info, Piano, Plus, SlidersHorizontal } from "lucide-react";
+import { ChevronRight, Gauge, Info, Piano, Plus, SlidersHorizontal, Users } from "lucide-react";
 import { useMemo, useState } from "react";
+import { leader } from "../band/leader";
 import { type About, everySong } from "../setlist/about";
 import { FirstSetlist, SetlistRow } from "../setlist/setlist-row";
 import { NEW } from "../setlist/use-setlist-edit";
@@ -16,10 +17,11 @@ import { Install, SavedOffline } from "./status";
 import { Strip } from "./strip";
 
 const OTHERS = [
+  ...(leader ? [{ href: "#banda", icon: Users, title: "Banda conectada" }] : []),
   { href: "#pianista", icon: Piano, title: "Himno de ejemplo" },
   { href: "#prueba", icon: Gauge, title: "Probar este equipo" },
   { href: "#acerca", icon: Info, title: "Acerca de" },
-] as const;
+];
 
 interface LibraryProps {
   songs: readonly Recording[];
@@ -75,7 +77,9 @@ export function Library({ songs, setlists }: LibraryProps) {
         )}
       </section>
 
-      <nav className="mt-auto grid gap-2 pt-2 sm:grid-cols-3 sm:gap-3">
+      <nav
+        className={`mt-auto grid gap-2 pt-2 sm:gap-3 ${leader ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}
+      >
         {OTHERS.map(({ href, icon: Icon, title }) => (
           <a
             key={href}

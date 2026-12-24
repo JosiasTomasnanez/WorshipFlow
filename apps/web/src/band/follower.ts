@@ -5,7 +5,7 @@ import type { Song } from "../song/demo";
 import { SharedClock } from "./clock";
 import { forward, type Moment } from "./forward";
 import { factsOf, type ListTap, songHands, type Tap, type With } from "./taps";
-import type { Down, Now, Turn, Up } from "./wire";
+import { type Down, type Now, type Turn, type Up, WRONG_CODE } from "./wire";
 
 /** Quién mira, para el que dirige. */
 export interface Me {
@@ -25,8 +25,6 @@ const OPEN = 1;
 /** `refused` es que el código no era. Con `lost` se cortó, y se está probando de nuevo. */
 export type Link = "joining" | "in" | "lost" | "refused";
 
-/** Con este número avisa el otro equipo que el código no es. */
-export const WRONG_CODE = 4001;
 /** Cada cuánto se compara la hora, en milisegundos. */
 const ASK_EVERY = 2500;
 /** Y cuántas veces seguidas: la primera despierta al wifi del otro equipo, y las demás van más rápido. */

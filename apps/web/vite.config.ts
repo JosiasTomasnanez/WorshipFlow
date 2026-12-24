@@ -44,22 +44,29 @@ const asPublished: Plugin = {
   },
 };
 
+/** La que ven los demás músicos en su navegador. La da la app de Android, por el wifi. */
+const BAND = "banda.html";
+
 /**
  * Adentro de la app de Android no hay un servidor que mande cabeceras: la política va en la página. Lo
  * de `frame-ancestors` ahí no se puede, y tampoco hace falta.
  */
 const withPolicy: Plugin = {
   name: "politica-en-la-pagina",
-  transformIndexHtml: () => [
-    {
-      tag: "meta",
-      attrs: {
-        "http-equiv": "Content-Security-Policy",
-        content: policy.replace(/;\s*frame-ancestors[^;]*/, ""),
+  transformIndexHtml: (_, { path: page }) => {
+    const base = policy.replace(/;\s*frame-ancestors[^;]*/, "");
+    // Esa habla con el equipo que se la dio, y deja la pantalla encendida con un video que lleva adentro.
+    const own = page.endsWith(BAND)
+      ? `${base.replace("connect-src 'self'", "connect-src 'self' ws:")}; media-src data:`
+      : base;
+    return [
+      {
+        tag: "meta",
+        attrs: { "http-equiv": "Content-Security-Policy", content: own },
+        injectTo: "head-prepend",
       },
-      injectTo: "head-prepend",
-    },
-  ],
+    ];
+  },
 };
 
 interface License {
@@ -151,5 +158,10 @@ export default defineConfig(({ mode }) => ({
     target: ["chrome111", "safari16.4", "firefox128"],
     // En KB. Se guarda entera para abrir sin internet: partirla no ahorra nada.
     chunkSizeWarningLimit: 700,
+    rolldownOptions: {
+      input: ["index.html", ...(mode === "android" ? [BAND] : [])].map((page) =>
+        fileURLToPath(new URL(page, import.meta.url)),
+      ),
+    },
   },
 }));

@@ -12,7 +12,7 @@ const places = new Map<string, number>();
  */
 export function useSamePlace(name?: string) {
   useLayoutEffect(() => {
-    const place: string = name ?? history.state?.place ?? crypto.randomUUID();
+    const place: string = name ?? history.state?.place ?? String(Math.random());
     if (!name && history.state?.place !== place) {
       history.replaceState({ ...history.state, place }, "");
     }

@@ -6,8 +6,9 @@ import { look, QUIET, type Source, STILL } from "../live/look";
 import type { Opened } from "../live/opened";
 import { demoSong, type Song } from "../song/demo";
 import type { Pass } from "../song/setlist";
-import { Follower, type Me, type Socket, WRONG_CODE } from "./follower";
+import { Follower, type Me, type Socket } from "./follower";
 import { Host, type Scene } from "./host";
+import { WRONG_CODE } from "./wire";
 
 const first = demoSong("short");
 const second: Song = { ...demoSong("short"), id: "otra", title: "Otra" };

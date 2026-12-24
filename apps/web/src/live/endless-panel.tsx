@@ -20,13 +20,16 @@ interface EndlessPanelProps {
   /** Lo que había que acordarse, si es un momento sin canción. */
   note?: string | undefined;
   notation: Notation;
+  /** Se maneja desde otro equipo. */
+  watching?: boolean;
 }
 
 /**
  * Lo que se ve en una parte sin final: qué suena y cómo se sigue. En un celu va también la letra de la que
  * viene, para prepararse; en una pantalla más grande ya está al lado.
  */
-export function EndlessPanel({ song, view, coming, note, notation }: EndlessPanelProps) {
+export function EndlessPanel(props: EndlessPanelProps) {
+  const { song, view, coming, note, notation, watching = false } = props;
   const section = song.sections[view.section] as Section;
   const next = view.next === null ? undefined : song.sections[view.next];
   const more = next !== undefined || coming !== null;
@@ -45,11 +48,11 @@ export function EndlessPanel({ song, view, coming, note, notation }: EndlessPane
             {SOUNDING[section.endless as What]}
           </p>
           <p className="mt-0.5 leading-snug text-pretty text-soft flat:text-balance tall:mt-2 tall:text-xl desk:mt-2 desk:text-xl">
-            {silent
+            {silent && !watching
               ? "Falta el tono de la canción: prendé el pad a mano, en «Pads»."
               : more
-                ? "Hasta que toques «Siguiente ya»."
-                : "Hasta que toques «Terminar»."}
+                ? `Hasta que ${watching ? "toquen" : "toques"} «Siguiente ya».`
+                : `Hasta que ${watching ? "toquen" : "toques"} «Terminar».`}
           </p>
           {note && (
             <p className="mt-1 line-clamp-3 leading-snug text-pretty wrap-anywhere tall:mt-4 tall:text-2xl desk:mt-4 desk:text-2xl">

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { leader } from "../band/leader";
 import type { Song } from "../song/demo";
 import { useFrame } from "../ui/use-frame";
 import { type Click, PLAIN, saveClick, savedClick } from "./click";
@@ -31,13 +32,17 @@ export function useStage(song: Song, load: LoadDeck, { fixed, program: list }: S
   // Al cambiar de versión, la de antes todavía está un instante: de esta no se sabe nada.
   const { stage = null, loading = null, problem = null } = program.opened(song) ?? {};
 
-  useFrame(() => program.tick());
+  const tick = useCallback(() => {
+    program.tick();
+    leader?.tick();
+  }, [program]);
+  useFrame(tick);
   // Con otra app adelante la pantalla no se dibuja, y lo que va solo tiene que pasar igual.
   useEffect(() => {
     if (!stage) return;
-    const timer = setInterval(() => program.tick(), 250);
+    const timer = setInterval(tick, 250);
     return () => clearInterval(timer);
-  }, [program, stage]);
+  }, [tick, stage]);
 
   // Una llamada o un aviso pueden dejar el audio en pausa: lo despierta el próximo toque, o el pedal.
   useEffect(() => {

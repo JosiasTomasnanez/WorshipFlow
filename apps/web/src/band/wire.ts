@@ -53,6 +53,9 @@ export type Up =
 /** Un nombre más largo que esto no entra en la lista. */
 export const LONGEST_NAME = 24;
 
+/** Con este número se despide a quien no puso bien el código. */
+export const WRONG_CODE = 4001;
+
 const text = (value: unknown, longest: number) =>
   typeof value === "string" ? value.trim().slice(0, longest) : "";
 

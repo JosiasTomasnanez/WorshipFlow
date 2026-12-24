@@ -1,0 +1,155 @@
+import { type ReactNode, useEffect, useSyncExternalStore } from "react";
+import { Button } from "../ui/button";
+import { PANEL } from "../ui/page";
+import { Sheet } from "../ui/sheet";
+import { Switch } from "../ui/switch";
+import type { Leader } from "./leader";
+import { Qr } from "./qr";
+
+/** Cada cuánto se mira si el equipo se conectó a otra red, en milisegundos. */
+const LOOK_AGAIN = 2000;
+
+/** Compartir la pantalla con la banda: cómo entran los demás, quiénes están y quién puede manejar. */
+export function SharePanel({ leader }: { leader: Leader }) {
+  useSyncExternalStore(leader.subscribe, leader.version);
+  useEffect(() => {
+    leader.refresh();
+    const timer = setInterval(leader.refresh, LOOK_AGAIN);
+    return () => clearInterval(timer);
+  }, [leader]);
+  const { on, failed, addresses } = leader;
+  const [address, ...others] = addresses;
+  return (
+    <div className="space-y-6">
+      <div>
+        <Switch label="Compartir por el wifi" on={on} onChange={(next) => leader.share(next)} />
+        <p className="mt-1 max-w-prose text-soft text-pretty">
+          Los demás ven la letra, los acordes y la parte que viene, al mismo tiempo que vos. La
+          abren en el navegador del celu, sin instalar nada. El sonido sale solo de este equipo.
+        </p>
+        {failed && (
+          <p role="alert" data-tone="careful" className="mt-3 text-bright">
+            Este equipo no dejó compartir. Cerrá la app, abrila de nuevo y probá otra vez.
+          </p>
+        )}
+      </div>
+      {on && (address ? <Door leader={leader} address={address} others={others} /> : <NoNetwork />)}
+      {on && <Guests leader={leader} />}
+    </div>
+  );
+}
+
+const NoNetwork = () => (
+  <section role="status" data-tone="careful" className={PANEL}>
+    <h2 className="text-xl font-bold tracking-tight text-bright">Este equipo no tiene wifi</h2>
+    <p className="mt-2 text-soft text-pretty">
+      Conectalo al mismo que los demás. Si no hay ninguno, prendé la «Zona wifi» en los ajustes de
+      este celu y que se conecten ahí. No hace falta internet.
+    </p>
+  </section>
+);
+
+interface DoorProps {
+  leader: Leader;
+  address: string;
+  others: readonly string[];
+}
+
+function Door({ leader, address, others }: DoorProps) {
+  const { code } = leader;
+  return (
+    <section aria-label="Cómo entran los demás" className={`${PANEL} space-y-5`}>
+      <ol className="space-y-1 text-lg leading-snug">
+        <Step number={1}>Que se conecten al mismo wifi que este equipo.</Step>
+        <Step number={2}>Que apunten la cámara acá y abran el link.</Step>
+      </ol>
+      <div className="flex flex-wrap items-center gap-x-7 gap-y-5">
+        <Qr address={`http://${address}/#${code}`} />
+        <div>
+          <p className="text-soft">Sin cámara, se escribe en el navegador:</p>
+          <p className="mt-1 font-mono text-xl font-semibold tracking-tight select-text sm:text-2xl">
+            {address}
+          </p>
+          <p className="mt-3 text-soft">y el código:</p>
+          <p className="mt-1 font-mono text-4xl font-semibold tracking-widest">{code}</p>
+          {others.length > 0 && (
+            <p className="mt-3 max-w-xs text-sm text-soft text-pretty">
+              {`Si no abre, probá con ${others.join(" o con ")}.`}
+            </p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const Step = ({ number, children }: { number: number; children: ReactNode }) => (
+  <li className="flex gap-3">
+    <span aria-hidden className="font-mono text-soft">
+      {number}
+    </span>
+    <span className="text-pretty">{children}</span>
+  </li>
+);
+
+function Guests({ leader }: { leader: Leader }) {
+  const { host } = leader;
+  const { guests } = host;
+  return (
+    <section aria-label="Quiénes están" className="space-y-3">
+      <h2 className="text-xl font-bold tracking-tight">
+        {guests.length === 0
+          ? "Todavía no entró nadie"
+          : guests.length === 1
+            ? "Hay 1 mirando"
+            : `Hay ${guests.length} mirando`}
+      </h2>
+      {guests.length > 0 && (
+        <>
+          <p className="max-w-prose text-soft text-pretty">
+            Prendé el de quien pueda manejar la música desde su equipo, por ejemplo el director.
+          </p>
+          <ul className="grid gap-2">
+            {guests.map(({ id, token, name, device, may, wishes }) => (
+              <li
+                key={id}
+                data-tone={wishes ? "careful" : "ready"}
+                className={`rounded-2xl px-4 py-1 inset-ring ${wishes ? "inset-ring-bright" : "inset-ring-line"}`}
+              >
+                <Switch
+                  label={name || device}
+                  detail={wishes ? "pide manejar" : may ? "puede manejar" : name && device}
+                  on={may}
+                  onChange={(next) => host.allow(token, next)}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <Button onClick={() => leader.renew()} className="min-h-12! w-full text-base!">
+        Cambiar el código
+      </Button>
+      <p className="text-sm text-soft">Salen todos, y entran de nuevo los que tengan el nuevo.</p>
+    </section>
+  );
+}
+
+interface ShareSheetProps {
+  leader: Leader;
+  /** Para pasar a lo demás que se abre tocando el título. */
+  tabs: ReactNode;
+  onClose: () => void;
+}
+
+/** Lo mismo, sin salir de la canción. */
+export const ShareSheet = ({ leader, tabs, onClose }: ShareSheetProps) => (
+  <Sheet title="Banda conectada" onClose={onClose} letKeys>
+    {() => (
+      <>
+        {tabs}
+        <SharePanel leader={leader} />
+      </>
+    )}
+  </Sheet>
+);

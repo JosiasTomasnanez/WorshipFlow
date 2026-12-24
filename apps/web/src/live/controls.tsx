@@ -44,21 +44,29 @@ interface ControlsProps {
   around: Around | null;
 }
 
-/** Solo lo que sirve en cada momento. Lo que se usa tocando está siempre en el mismo lugar. */
 export function Controls({ song, view, stage, onArrange, around, ...opening }: ControlsProps) {
   if (!stage && around?.program.running) return <Arriving {...opening} around={around} />;
   if (!stage) return <Opening {...opening} around={around} bare={isMoment(song)} />;
-  const { mode, ending, asleep } = view;
-  const now = { song, view, stage, around };
-  if (asleep) return <Asleep stage={stage} />;
-  if (mode === "padOnly") return <Rescue {...now} />;
-  if (mode === "playing" && ending) return <Ending stage={stage} />;
-  if (mode === "playing" || mode === "countIn") return <Playing {...now} />;
-  return <Resting {...now} onArrange={onArrange} />;
+  if (view.asleep) return <Asleep stage={stage} />;
+  return <Actions {...{ song, view, stage, around, onArrange }} />;
 }
 
 interface ActionsProps extends Pick<ControlsProps, "song" | "view" | "around"> {
   stage: SongHands;
+}
+
+interface RestingProps extends ActionsProps {
+  /** Sin esto, no se puede armar el orden desde acá. */
+  onArrange?: () => void;
+}
+
+/** Solo lo que sirve en cada momento. Lo que se usa tocando está siempre en el mismo lugar. */
+export function Actions({ onArrange, ...now }: RestingProps) {
+  const { mode, ending } = now.view;
+  if (mode === "padOnly") return <Rescue {...now} />;
+  if (mode === "playing" && ending) return <Ending stage={now.stage} />;
+  if (mode === "playing" || mode === "countIn") return <Playing {...now} />;
+  return <Resting {...now} {...(onArrange && { onArrange })} />;
 }
 
 function Playing({ song, view, stage, around }: ActionsProps) {
@@ -247,8 +255,6 @@ const Asleep = ({ stage }: { stage: SongHands }) => (
   </Row>
 );
 
-type RestingProps = ActionsProps & Pick<ControlsProps, "onArrange">;
-
 function Resting({ song, view, stage, around, onArrange }: RestingProps) {
   const { mode, section, bar, pad } = view;
   const beginning = section === 0 && bar === 0;
@@ -280,7 +286,7 @@ function Resting({ song, view, stage, around, onArrange }: RestingProps) {
       {around ? (
         <List around={around} />
       ) : (
-        <LiveButton icon={ListOrdered} name="Orden" onTap={onArrange} />
+        onArrange && <LiveButton icon={ListOrdered} name="Orden" onTap={onArrange} />
       )}
     </Row>
   );

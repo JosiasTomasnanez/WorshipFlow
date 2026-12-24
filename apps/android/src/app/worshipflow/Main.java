@@ -39,6 +39,9 @@ public final class Main extends Activity {
 
   private WebView web;
 
+  /** Los demás equipos del wifi que están mirando. */
+  private BandBridge band;
+
   /** Lo armado, la mezcla y cómo se ven los acordes. */
   private SharedPreferences memory;
 
@@ -63,10 +66,14 @@ public final class Main extends Activity {
     web.setWebViewClient(new Pages());
     web.setWebChromeClient(new Files());
     web.addJavascriptInterface(new Shell(), "shell");
+    band = new BandBridge(web, Uri.parse("https://" + HOST), getAssets()::open);
+    web.addJavascriptInterface(band, "bandServer");
     WebSettings settings = web.getSettings();
     settings.setJavaScriptEnabled(true);
     settings.setDomStorageEnabled(true);
     settings.setMediaPlaybackRequiresUserGesture(false);
+    // La red se usa solamente para atender a los equipos del wifi. La página no puede salir a internet.
+    settings.setBlockNetworkLoads(true);
     // La pantalla ya mide sus letras para que entren: agrandadas desde afuera quedarían cortadas.
     settings.setTextZoom(100);
     setContentView(web);
@@ -109,6 +116,7 @@ public final class Main extends Activity {
   @Override
   protected void onDestroy() {
     sounding(false);
+    band.close();
     web.destroy();
     super.onDestroy();
   }

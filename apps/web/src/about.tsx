@@ -15,10 +15,10 @@ const Link = ({ href, children }: { href: string; children: ReactNode }) => (
 );
 
 /** Cada versión publicada apunta a su propio código, como pide la AGPL. La pone el despliegue. */
-const SOURCE: string | undefined = import.meta.env.VITE_SOURCE_URL;
+export const SOURCE: string | undefined = import.meta.env.VITE_SOURCE_URL;
 
 /** Un texto largo que viene con la app, y que se trae recién cuando alguien lo abre. */
-function LongText({ title, file }: { title: string; file: string }) {
+export function LongText({ title, file }: { title: string; file: string }) {
   const [text, setText] = useState<string | null>(null);
   const load = async () => {
     try {
