@@ -22,7 +22,8 @@ export interface TrackProgress {
 
 export interface LoadProgress {
   title: string;
-  step: "tracks" | "listening";
+  /** `copying` es que vino de otro equipo, ya lista. */
+  step: "tracks" | "listening" | "copying";
   tracks: readonly TrackProgress[];
 }
 

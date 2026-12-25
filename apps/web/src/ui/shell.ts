@@ -11,6 +11,12 @@ interface Shell extends Pick<Storage, "getItem" | "setItem" | "removeItem"> {
   sounding(on: boolean): void;
   /** Mientras tanto, el botón «atrás» no hace nada. */
   hold(on: boolean): void;
+  /** Pregunta dónde guardar un archivo. La respuesta llega como un mensaje: «saving yes» o «saving no». */
+  save(name: string): void;
+  /** Le suma un pedazo, en base 64. Dice si pudo. */
+  write(piece: string): boolean;
+  /** Termina de guardarlo, o si algo falló lo borra. Dice si quedó. */
+  saved(whole: boolean): boolean;
 }
 
 /** `null` en cualquier otro navegador. */

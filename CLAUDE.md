@@ -27,7 +27,7 @@ y no tiene que faltar, en `docs/comparacion.md`.
 | `crates/wf-demo`     | Himno de ejemplo: genera sus 16 pistas                     |
 | `crates/wf-band`     | La banda de la app: toca una canción a partir de sus acordes, con instrumentos grabados |
 | `crates/wf-wasm`     | El motor y el lector, compilados para el navegador         |
-| `apps/web/src`       | `audio/` puente con el motor, `song/` la canción, su orden y dónde se guarda, `home/` inicio y lista, `load/` cargar, `score/` armar una con los acordes, `adjust/` revisar, `setlist/` armar repertorios, `live/` modo pianista, `band/` la banda conectada, `voice/` la voz que anuncia las partes, `check/` prueba del equipo |
+| `apps/web/src`       | `audio/` puente con el motor, `song/` la canción, su orden y dónde se guarda, `home/` inicio y lista, `load/` cargar, `score/` armar una con los acordes, `adjust/` revisar, `setlist/` armar repertorios, `copy/` llevar una canción a otro equipo, `live/` modo pianista, `band/` la banda conectada, `voice/` la voz que anuncia las partes, `check/` prueba del equipo |
 | `apps/web/sw`        | Guarda la app para abrirla sin internet. Corre aparte de la página |
 | `apps/web/maqueta`   | El modo pianista como página suelta, para mostrar          |
 | `apps/android`       | La app web como APK. Suma lo que un navegador no da: seguir sonando con otra app adelante y atender a la banda por el wifi |
@@ -129,5 +129,8 @@ scripts/sign-apk.sh         # lo firma. Sin la clave en `ANDROID_KEY`, con una d
   primera vocal de cada una cae justo en el golpe.
 - Adentro un acorde se escribe de una sola manera (`song/spelling.ts`), venga como venga: si no, la banda, el
   cambio de tono y la pantalla lo entenderían distinto.
+- Una canción que llega de otro equipo (`copy/`) se revisa entera antes de reemplazar a la que está: el archivo
+  pudo cortarse en el camino o cambiarlo cualquiera. Lo que se sume a `Recording` se suma también en
+  `copy/format.ts`; el tipo lo exige.
 - Los archivos de prueba se generan en el momento, con código o con ffmpeg.
 - Para medir velocidad: `cargo run --release -p wf-encode --example speed`.

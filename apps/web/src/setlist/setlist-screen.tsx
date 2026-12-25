@@ -5,11 +5,14 @@ import {
   type LucideIcon,
   Play,
   Share2,
+  Smartphone,
   Trash2,
   Waves,
 } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { Field } from "../adjust/field";
+import { CopySheet } from "../copy/copy-sheet";
+import { copySetlist } from "../copy/make-copy";
 import { arrangeAt } from "../live/parts-screen";
 import { added, calledIn, offered, retitled, without } from "../song/arrangements";
 import { savedNotation } from "../song/chords";
@@ -74,7 +77,7 @@ export const NoSetlist = () => (
 
 /** El panel que está abierto, y sobre qué renglón. */
 type Open =
-  | { panel: "pick" | "moment" | "remove" }
+  | { panel: "pick" | "moment" | "copy" | "remove" }
   | { panel: "entry" | "manner" | "order" | "pass"; entry: string }
   | null;
 
@@ -221,6 +224,9 @@ function Edit({ loaded, songs: found }: { loaded: Setlist; songs: readonly Recor
           <Aside icon={Share2} onClick={() => shareText(text()).then(setShared)}>
             {shared === "copied" ? "Copiado" : "Mandar la lista"}
           </Aside>
+          <Aside icon={Smartphone} onClick={() => setOpen({ panel: "copy" })}>
+            Llevarlo a otro equipo
+          </Aside>
           <Aside
             icon={Copy}
             onClick={async () => {
@@ -240,6 +246,14 @@ function Edit({ loaded, songs: found }: { loaded: Setlist; songs: readonly Recor
         <pre className={`font-sans whitespace-pre-wrap select-text ${PANEL}`}>{text()}</pre>
       )}
 
+      {open?.panel === "copy" && (
+        <CopySheet
+          title="Llevarlo a otro equipo"
+          detail="El repertorio y todas sus canciones van en un archivo, con las pistas, la letra y la mezcla."
+          make={(options) => copySetlist(setlist, now, options)}
+          onClose={close}
+        />
+      )}
       {open?.panel === "pick" && (
         <PickSheet
           songs={every}

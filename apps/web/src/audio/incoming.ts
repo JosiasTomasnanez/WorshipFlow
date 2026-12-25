@@ -1,3 +1,4 @@
+import { crc32 } from "./crc";
 import type { OpenFile } from "./media-host";
 import { openFile, removeFile, storageError, storedFile } from "./storage";
 
@@ -12,7 +13,7 @@ export interface Incoming {
 declare const FileReaderSync: new () => { readAsArrayBuffer(blob: Blob): ArrayBuffer };
 
 /** Cada lectura le cuesta al navegador un viaje a otro proceso: conviene traer de a bastante. */
-const BLOCK = 1 << 20;
+export const BLOCK = 1 << 20;
 
 /** Un archivo que solo se lee. No se copia entero a la memoria, porque puede ser enorme. */
 class Chosen implements OpenFile {
@@ -130,6 +131,47 @@ function write(file: OpenFile, bytes: Uint8Array, at: number) {
     // Con el equipo lleno, algunos navegadores no fallan: escriben de menos.
     if (written <= 0) throw new DOMException("no entra", "QuotaExceededError");
     done += written;
+  }
+}
+
+/** Cuánto ocupa un archivo, y la suma para saber si es el mismo. */
+export interface Summed {
+  size: number;
+  crc: number;
+}
+
+/** Guarda una pista tal como viene, sin leer qué dice. Si llega cortada, la suma va a dar otra cosa. */
+export async function bring(
+  { blob, unpacked }: Incoming,
+  to: string,
+  onProgress: (part: number) => void,
+): Promise<Summed> {
+  const plain =
+    unpacked === null
+      ? blob.stream()
+      : blob.stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  const reader = (plain as ReadableStream<Uint8Array>).getReader();
+  const all = unpacked ?? blob.size;
+  const file = await openFile(to, true);
+  let [size, crc] = [0, 0];
+  try {
+    for (;;) {
+      const { done, value } = await reader.read().catch(() => ({ done: true, value: undefined }));
+      if (done || !value) break;
+      // Dice que ocupa mucho menos de lo que ocupa: no se le llena el equipo por eso.
+      if (size + value.length > all) break;
+      write(file, value, size);
+      size += value.length;
+      crc = crc32(value, crc);
+      onProgress(size / all);
+    }
+    file.flush();
+    return { size, crc };
+  } catch (error) {
+    throw storageError(error);
+  } finally {
+    reader.cancel().catch(() => {});
+    file.close();
   }
 }
 

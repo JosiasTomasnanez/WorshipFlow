@@ -1,5 +1,14 @@
+import { crc32 } from "./crc";
 import { download } from "./download";
-import { type Incoming, inMemory, openIncoming, openShared } from "./incoming";
+import {
+  BLOCK,
+  bring,
+  type Incoming,
+  inMemory,
+  openIncoming,
+  openShared,
+  type Summed,
+} from "./incoming";
 import {
   type BandScore,
   type BandTrack,
@@ -50,7 +59,10 @@ export type MediaRequest =
       has: Recorded;
     }
   // Para armarla con sus acordes.
-  | { type: "band"; score: BandScore; track: BandTrack; file: string };
+  | { type: "band"; score: BandScore; track: BandTrack; file: string }
+  // Para llevarla a otro equipo.
+  | { type: "sum"; file: string }
+  | { type: "bring"; source: Incoming; file: string };
 
 export type MediaReply =
   | { id: number; result: unknown }
@@ -286,6 +298,22 @@ async function handle(request: MediaRequest, id: number): Promise<unknown> {
         return { ...played, outline: host.list(0) };
       });
     }
+    case "sum": {
+      const file = await openShared(request.file);
+      const size = file.getSize();
+      const block = new Uint8Array(BLOCK);
+      let crc = 0;
+      for (let at = 0; at < size; ) {
+        const read = file.read(block, { at });
+        if (read === 0) throw new StorageError("missing", null, "se cortó");
+        crc = crc32(block.subarray(0, read), crc);
+        at += read;
+        onProgress(at / size);
+      }
+      return { size, crc } satisfies Summed;
+    }
+    case "bring":
+      return bring(request.source, request.file, onProgress);
   }
 }
 

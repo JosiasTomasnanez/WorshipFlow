@@ -1,12 +1,16 @@
 /** Las canciones cargadas en este equipo. */
 import { TEMPORARY } from "../audio/incoming";
 import { removeOthers } from "../audio/storage";
-import type { Outlines, Recording } from "./recording";
+import type { Outlines, Recording, Track } from "./recording";
 import { read, Shelf } from "./store";
 import { VERSIONS } from "./versions";
 
 const FILES = "cancion-";
 export const trackFile = (id: string, track: number) => `${FILES}${id}-${track}.flac`;
+
+/** Desde qué número van las pistas nuevas de una canción que ya estaba: las de antes no se pisan. */
+export const nextTrack = (tracks: readonly Pick<Track, "file">[]) =>
+  1 + Math.max(-1, ...tracks.map(({ file }) => Number(/-(\d+)\.flac$/.exec(file)?.[1] ?? -1)));
 
 const byTitle = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
 

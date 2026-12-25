@@ -47,18 +47,18 @@ export const samePattern = (one: Omit<Pattern, "name">, other: Omit<Pattern, "na
 export const sameMarking = (one: Marking, other: Marking) =>
   one.sound === other.sound && one.accent === other.accent && samePattern(one, other);
 
-const KEY = "click";
+export const CLICK = "click";
 
 /** Cómo suena y cuánto cuenta vale para todas las canciones: es de quien toca. Qué golpes marca, no. */
 export function saveClick(song: Pick<Song, "id">, click: Click) {
   const { sound, accent, count, every, split } = click;
-  remember(KEY, { sound, accent, count });
-  remember(`${KEY} ${song.id}`, samePattern(click, PLAIN) ? null : { every, split });
+  remember(CLICK, { sound, accent, count });
+  remember(`${CLICK} ${song.id}`, samePattern(click, PLAIN) ? null : { every, split });
 }
 
 export function savedClick(song: Pick<Song, "id" | "beatsPerBar" | "beatUnit">): Click {
-  const all = read(KEY);
-  const own = read(`${KEY} ${song.id}`);
+  const all = read(CLICK);
+  const own = read(`${CLICK} ${song.id}`);
   const chosen = { every: own.every, split: own.split } as Omit<Pattern, "name">;
   // Si después le corrigieron el compás, lo que se había elegido puede no servir más.
   const found = patterns(song).find((one) => samePattern(one, chosen)) ?? PLAIN;
@@ -72,7 +72,7 @@ export function savedClick(song: Pick<Song, "id" | "beatsPerBar" | "beatUnit">):
 }
 
 /** Lo que se guardó de una canción que ya no está. */
-export const forgetClick = (id: string) => remember(`${KEY} ${id}`, null);
+export const forgetClick = (id: string) => remember(`${CLICK} ${id}`, null);
 
 function read(key: string): Record<string, unknown> {
   const saved = recall(key);

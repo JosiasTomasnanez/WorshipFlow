@@ -8,10 +8,12 @@ import {
   ListMusic,
   type LucideIcon,
   Plus,
+  Smartphone,
   WifiOff,
 } from "lucide-react";
 import { type DragEvent, type ReactNode, useEffect, useId, useState } from "react";
 import { NEW } from "../score/draft";
+import { headline, type Setlist } from "../song/setlist";
 import { BackLink } from "../ui/back-link";
 import { Button } from "../ui/button";
 import { PANEL, Page, Title } from "../ui/page";
@@ -20,7 +22,7 @@ import { useStayPut } from "../ui/use-stay-put";
 import { useWakeLock } from "../ui/use-wake-lock";
 import { type Chosen, dropped, type Refused } from "./collect";
 import { REFUSED } from "./reasons";
-import { type Outcome, useLoader } from "./use-loader";
+import { type Loader, type Outcome, useLoader } from "./use-loader";
 import { Working } from "./working";
 
 /**
@@ -48,12 +50,10 @@ export function LoadScreen({ id }: { id: string }) {
   /** Se la revisa, y de ahí se vuelve al repertorio. */
   const review = (song: string) => `#ajustar/${song}${setlist.replace("#", "/")}`;
 
-  // Lo más común: una sola canción, sin nada que contar. Se va derecho a revisarla.
-  const [only] = state.step === "done" && state.refused.length === 0 ? state.outcomes : [];
-  const ready = state.step === "done" && state.outcomes.length === 1 ? only?.song?.id : undefined;
+  const ready = state.step === "done" ? straightTo(state, review) : null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: se sale una sola vez, cuando está lista.
   useEffect(() => {
-    if (ready) leave(review(ready));
+    if (ready) leave(ready);
   }, [ready]);
 
   if (state.step === "choose") {
@@ -72,15 +72,17 @@ export function LoadScreen({ id }: { id: string }) {
       </Page>
     );
   }
+  if (state.step === "asking") return <Clash {...state} back={back} onCancel={cancel} />;
   if (state.step === "loading") {
     const { at, of, now } = state;
     const thinking = now.step === "listening";
     const count = now.tracks.length === 1 ? "la pista" : `las ${now.tracks.length} pistas`;
+    const preparing = `${now.step === "copying" ? "Copiando" : "Preparando"} ${count}`;
     return (
       <Working
         above={of > 1 ? `Canción ${at + 1} de ${of}` : undefined}
         title={now.title}
-        doing={thinking ? "Buscando el tempo, el tono y las partes" : `Preparando ${count}`}
+        doing={thinking ? "Buscando el tempo, el tono y las partes" : preparing}
         tracks={now.tracks}
         thinking={thinking}
         onCancel={cancel}
@@ -90,6 +92,67 @@ export function LoadScreen({ id }: { id: string }) {
   }
   if (ready) return null;
   return <Results {...state} again={again} back={back} setlist={setlist} review={review} />;
+}
+
+/**
+ * Lo más común: una sola canción o un solo repertorio, sin nada que contar. Se va derecho ahí. `null` es que hay
+ * algo para leer antes.
+ */
+function straightTo(
+  { outcomes, refused, setlists }: Extract<Loader, { step: "done" }>,
+  review: (song: string) => string,
+): string | null {
+  if (refused.length > 0 || outcomes.some(({ song }) => !song)) return null;
+  const [setlist, another] = setlists;
+  if (setlist) return another ? null : `#repertorio/${setlist.id}`;
+  const [only] = outcomes;
+  return only?.song && outcomes.length === 1 ? review(only.song.id) : null;
+}
+
+interface ClashProps {
+  names: readonly string[];
+  answer: (replace: boolean) => void;
+  onCancel: () => void;
+  back: ReactNode;
+}
+
+/** Lo que trajeron de otro equipo acá ya está, y le cambiaron algo de un lado o del otro. */
+function Clash({ names, answer, onCancel, back }: ClashProps) {
+  const [name] = names;
+  const one = names.length === 1;
+  return (
+    <Page back={back}>
+      <Title arrived>
+        {one ? `«${name}» ya está en este equipo` : "Algunas ya están en este equipo"}
+      </Title>
+      <p className="-mt-2 max-w-prose text-lg text-soft">
+        {one
+          ? "Pero no es igual a la que trajiste. ¿Con cuál te quedás?"
+          : "Pero no son iguales a las que trajiste. ¿Con cuáles te quedás?"}
+      </p>
+      {!one && (
+        <ul className={`grid gap-2 text-lg ${PANEL}`}>
+          {names.map((name, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: dos pueden llamarse igual, y la lista no cambia.
+            <li key={index} className="wrap-anywhere">
+              {name}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="grid gap-3 sm:max-w-md">
+        <Button main onClick={() => answer(true)}>
+          {one ? "Con la que traje" : "Con las que traje"}
+        </Button>
+        <Button onClick={() => answer(false)}>
+          {one ? "Con la de este equipo" : "Con las de este equipo"}
+        </Button>
+        <Button onClick={onCancel} className="min-h-12! text-base!">
+          Cancelar
+        </Button>
+      </div>
+    </Page>
+  );
 }
 
 interface ChooseProps {
@@ -147,6 +210,9 @@ function Choose({ onChoose, score, back }: ChooseProps) {
         </Fact>
         <Fact icon={Files}>
           Sirven WAV, AIFF, FLAC, MP3 y M4A. Con varios ZIP, carga una canción atrás de la otra.
+        </Fact>
+        <Fact icon={Smartphone}>
+          Para traer una de otro equipo, allá entrá a ajustarla y tocá «Llevarla a otro equipo».
         </Fact>
       </ul>
       <section
@@ -226,6 +292,8 @@ const Pick = ({ id, icon: Icon, main, folder, onPick, children }: PickProps) => 
 interface ResultsProps {
   outcomes: readonly Outcome[];
   refused: readonly Refused[];
+  /** Los que vinieron de otro equipo. */
+  setlists: readonly Setlist[];
   again: () => void;
   back: ReactNode;
   /** La dirección del repertorio en el que quedaron. */
@@ -234,21 +302,35 @@ interface ResultsProps {
   review: (song: string) => string;
 }
 
-function Results({ outcomes, refused, again, back, setlist, review }: ResultsProps) {
+function Results({ outcomes, refused, setlists, again, back, setlist, review }: ResultsProps) {
+  const [now] = useState(() => new Date());
   const ready = outcomes.filter(({ song }) => song);
   const failed = outcomes.filter(({ song }) => !song);
-  const title =
-    ready.length === 0
-      ? "No se pudo cargar"
+  const nothing = ready.length + setlists.length === 0;
+  const title = nothing
+    ? "No se pudo cargar"
+    : setlists.length > 0
+      ? "Ya está en este equipo"
       : ready.length === 1
         ? "Se cargó una canción"
         : `Se cargaron ${ready.length} canciones`;
   return (
-    <Page tone={ready.length === 0 ? "no" : undefined} back={back}>
+    <Page tone={nothing ? "no" : undefined} back={back}>
       <Title arrived>{title}</Title>
+      {setlists.map((one) => (
+        <a
+          key={one.id}
+          href={`#repertorio/${one.id}`}
+          className="key-lit flex items-center gap-4 rounded-2xl p-4 text-lg leading-tight font-semibold tracking-tight"
+        >
+          <ListMusic aria-hidden className="size-6 shrink-0" />
+          <span className="min-w-0 flex-1">{headline(one, now).title}</span>
+          <ArrowRight aria-hidden className="size-5 shrink-0" />
+        </a>
+      ))}
       {ready.length > 0 && (
         <ul className="grid gap-2.5">
-          {ready.map(({ title, song }) => (
+          {ready.map(({ title, song, kept }) => (
             <li key={song?.id}>
               <a
                 href={review(song?.id ?? "")}
@@ -257,7 +339,11 @@ function Results({ outcomes, refused, again, back, setlist, review }: ResultsPro
                 <span className="min-w-0 flex-1">
                   {title}
                   <span className="mt-1 block text-[0.9375rem] font-normal tracking-normal text-soft">
-                    {setlist ? "Ya está en el repertorio. Revisala" : "Revisar y tocar"}
+                    {setlist
+                      ? "Ya está en el repertorio. Revisala"
+                      : kept
+                        ? "Ya estaba en este equipo"
+                        : "Revisar y tocar"}
                   </span>
                 </span>
                 <ArrowRight aria-hidden className="size-5 shrink-0 text-soft" />
@@ -280,8 +366,8 @@ function Results({ outcomes, refused, again, back, setlist, review }: ResultsPro
           ))}
         </ul>
       )}
-      <Button main={ready.length === 0} icon={Plus} onClick={again} className="self-start">
-        {ready.length === 0 ? "Elegir otra vez" : "Cargar otra"}
+      <Button main={nothing} icon={Plus} onClick={again} className="self-start">
+        {nothing ? "Elegir otra vez" : "Cargar otra"}
       </Button>
     </Page>
   );

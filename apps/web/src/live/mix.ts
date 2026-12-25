@@ -313,7 +313,7 @@ export function withoutSolo(mix: Mix): Mix {
   return { ...mix, groups: mix.groups.map(off), tracks: mix.tracks.map(off) };
 }
 
-const KEY = "mezcla";
+export const MIX = "mezcla";
 
 /** Lo que depende de quién toca, y no de cómo se grabó cada canción. */
 const COMMON = new Set(["click", "pad", "guide"]);
@@ -333,9 +333,9 @@ const pack = ({ left, right }: Route) => [left, right];
  * Lo que está solo no se guarda: al volver parecería que falta la banda.
  */
 export function saveMix(song: Song, { master, voice, groups, tracks }: Mix) {
-  const all = channelsOf(KEY);
+  const all = channelsOf(MIX);
   // Lo que ahora no está en la mezcla queda guardado: la voz de la canción, si anuncia la de la app.
-  const own: Saved = { ...channelsOf(`${KEY} ${song.id}`) };
+  const own: Saved = { ...channelsOf(`${MIX} ${song.id}`) };
   for (const { id, level, muted, route, stems, original } of groups) {
     const members = tracks.filter((track) => stems.includes(track.stems[0] as number));
     const together = members.every((track) => sameRoute(track.route, route));
@@ -349,22 +349,22 @@ export function saveMix(song: Song, { master, voice, groups, tracks }: Mix) {
       own[track.id] = { level, muted, ...(!together && { route: pack(route) }) };
     }
   }
-  remember(KEY, { master, channels: all });
+  remember(MIX, { master, channels: all });
   const chosen = isGuided(song) && voice === "app";
-  remember(`${KEY} ${song.id}`, { channels: own, ...(chosen && { voice }) });
+  remember(`${MIX} ${song.id}`, { channels: own, ...(chosen && { voice }) });
 }
 
 /** Quién anuncia en esta canción. Si trae su voz, es esa mientras no se elija otra cosa. */
 function savedVoice(song: Song): Voice | undefined {
-  const saved = recall(`${KEY} ${song.id}`);
+  const saved = recall(`${MIX} ${song.id}`);
   return isRecord(saved) && saved.voice === "app" ? "app" : undefined;
 }
 
 /** La mezcla de la última vez, o la de fábrica para lo que no esté. */
 export function savedMix(song: Song, voice = savedVoice(song)): Mix {
   const mix = freshMix(song, voice);
-  const all = channelsOf(KEY);
-  const own = channelsOf(`${KEY} ${song.id}`);
+  const all = channelsOf(MIX);
+  const own = channelsOf(`${MIX} ${song.id}`);
   const restore = (one: Channel, volume: unknown, side: Route | undefined): Channel => ({
     ...one,
     ...(isRecord(volume) && {
@@ -388,7 +388,7 @@ export function savedMix(song: Song, voice = savedVoice(song)): Mix {
     const family = groups.find((group) => group.stems.includes(track.stems[0] as number));
     return restore(track, own[track.id], sideOf(own[track.id]) ?? family?.route);
   });
-  const general = recall(KEY);
+  const general = recall(MIX);
   return {
     ...mix,
     master: isRecord(general) && isLevel(general.master) ? general.master : mix.master,
@@ -411,7 +411,7 @@ export function withVoice(mix: Mix, song: Song, voice: Voice): Mix {
 }
 
 /** Lo que se guardó de una canción que ya no está. */
-export const forgetMix = (id: string) => remember(`${KEY} ${id}`, null);
+export const forgetMix = (id: string) => remember(`${MIX} ${id}`, null);
 
 const isRecord = (value: unknown): value is Saved => typeof value === "object" && value !== null;
 const isLevel = (value: unknown): value is number =>

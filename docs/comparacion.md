@@ -55,10 +55,10 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 
 | En Playback | Acá |
 | --- | --- |
-| Cargar canciones propias | Ya está, desde un ZIP, una carpeta o los archivos sueltos. Reconoce sola las pistas, el tempo, el tono y las partes. Quedan en ese equipo hasta que esté la biblioteca |
+| Cargar canciones propias | Ya está, desde un ZIP, una carpeta o los archivos sueltos. Reconoce sola las pistas, el tempo, el tono y las partes. Quedan en ese equipo, y se llevan a otro en un archivo |
 | Buscar y acomodar la lista | Ya está: se busca por nombre, autor, tono o tempo, y se acomoda por nombre, tono, tempo o hace cuánto no se toca. Falta separarlas por tema |
 | Biblioteca en la nube, con permisos | Etapa 2 |
-| Repertorios: orden, notas, duplicar, descargar todo | Ya está, por fecha. No hay nada que descargar: lo que se arma ya está en ese equipo. En la Etapa 2 se comparte entre varios |
+| Repertorios: orden, notas, duplicar, descargar todo | Ya está, por fecha. No hay nada que descargar: lo que se arma ya está en ese equipo. A otro se lo lleva en un archivo, con todas sus canciones; en la Etapa 2, por la nube |
 | Transiciones: seguir sola, encimar, esperar con el pad | Ya está: **Espera**, **Sigue sola**, **Pegada** o **Fundido**. Se puede cambiar de idea mientras suena la última parte |
 | Click y pad sin canción, para un momento espontáneo | Ya está, como un ítem más del repertorio: para una oración, o para una canción que tocan sin pistas |
 | Manejarlo desde otro equipo | Ya está, si dirige la app de Android: quien tiene permiso ve los mismos botones en su celu |

@@ -3,7 +3,7 @@ import { checkRoom } from "../audio/room";
 import { keepFiles } from "../audio/storage";
 import { Team } from "../audio/team";
 import type { TrackProgress } from "../load/load-song";
-import { addSong, LOADING, outlinesOf, sweep, trackFile } from "../song/library";
+import { addSong, LOADING, nextTrack, outlinesOf, sweep, trackFile } from "../song/library";
 import { pack, type Recording } from "../song/recording";
 import { type Score, toBand } from "../song/score";
 import { bytesOf, compose, EVERYONE, PLAYERS, type Played, RATE } from "./compose";
@@ -41,7 +41,6 @@ export const buildSong = (written: Written, options: BuildOptions = {}): Promise
     build(written, options),
   );
 
-const numberOf = (file: string) => Number(/-(\d+)\.flac$/.exec(file)?.[1] ?? -1);
 const same = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
 
 async function build(written: Written, options: BuildOptions): Promise<Recording> {
@@ -55,7 +54,7 @@ async function build(written: Written, options: BuildOptions): Promise<Recording
   const known = await reusable(written, before);
   const band = EVERYONE.filter((who) => score.band.includes(who));
   // Los archivos de antes no se pisan: hasta que estén todos los nuevos, la canción es la que era.
-  const next = 1 + Math.max(-1, ...(before?.tracks ?? []).map(({ file }) => numberOf(file)));
+  const next = nextTrack(before?.tracks ?? []);
   const played = band.map(
     (who, index): Played =>
       known.get(who) ?? { who, file: trackFile(id, next + index), outline: new Uint8Array() },

@@ -65,6 +65,9 @@ Los repertorios ya andan, por ahora en cada equipo por separado:
 - Con muchas canciones se las busca por nombre, autor, tono o tempo, y se las acomoda también por hace cuánto
   no se tocan.
 
+- **Llevar una canción o un repertorio a otro equipo** en un archivo: van las pistas, la letra, las partes, los
+  órdenes y la mezcla. Allá se abre como cualquier canción y queda igual. También sirve de respaldo.
+
 Falta:
 
 - Separar las canciones por tema.

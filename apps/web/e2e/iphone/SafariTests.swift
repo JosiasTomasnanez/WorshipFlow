@@ -314,6 +314,23 @@ final class Online: PhoneTest {
         photo("tocando en otro tono")
     }
 
+    /// Para llevarla a otro equipo, el iPhone ofrece guardarla en Archivos o mandarla.
+    func testCopy() {
+        openInSafari("cargar", port: 4174)
+        waitUntilLoaded()
+        tap("Llevarla a otro equipo")
+        let save = button(startingWith: "Guardar el archivo")
+        XCTAssertTrue(save.waitForExistence(timeout: 90), "no preparó el archivo")
+        photo("para guardar")
+        tap(save.label)
+        photo("a dónde va")
+        choose("Save to Files")
+        photo("guardar en Archivos")
+        choose("Save")
+        tap("Listo", within: 60)
+        photo("copia guardada")
+    }
+
     /// Sin las pistas: se pega la letra con los acordes, y la toca la banda de la app.
     func testScore() {
         let sheet = """
@@ -382,7 +399,10 @@ final class Online: PhoneTest {
         let files = safari.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH 'Choose File'")).firstMatch
         if files.waitForExistence(timeout: 5) { files.tap() }
-        let song = safari.cells.matching(NSPredicate(format: "label BEGINSWITH 'Firme'")).firstMatch
+        // La otra «Firme» es la que guarda `testCopy`.
+        let song = safari.cells.matching(
+            NSPredicate(format: "label BEGINSWITH 'Firme' AND NOT label CONTAINS 'WorshipFlow'")
+        ).firstMatch
         let phone = safari.cells.matching(NSPredicate(format: "label BEGINSWITH 'On My'")).firstMatch
         // Abre en lo último que se usó. El segundo toque a «Browse» vuelve a la lista de lugares.
         for _ in 1...3 where !song.waitForExistence(timeout: 5) {
@@ -398,6 +418,15 @@ final class Online: PhoneTest {
     }
 
     private func playOwnSong() {
+        waitUntilLoaded()
+        tapFirst("Tocar", as: .link)
+        load()
+        tap("Empezar", within: 60)
+        seePlaying()
+        photo("tocando la propia")
+    }
+
+    private func waitUntilLoaded() {
         let start = Date()
         // Como el renglón crece con el nombre, para el iPhone no es un `textField`.
         let title = page.descendants(matching: .any)
@@ -406,11 +435,6 @@ final class Online: PhoneTest {
         tell("Cargó una canción de 4 pistas en \(Int(Date().timeIntervalSince(start))) s")
         XCTAssertEqual(title.value as? String, "Firme")
         photo("cargada")
-        tapFirst("Tocar", as: .link)
-        load()
-        tap("Empezar", within: 60)
-        seePlaying()
-        photo("tocando la propia")
     }
 
     /// La agrega a la pantalla de inicio, que es como se recomienda usarla.

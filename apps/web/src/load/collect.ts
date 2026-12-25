@@ -1,4 +1,6 @@
 import type { Incoming } from "../audio/incoming";
+import { CopyError, type CopyProblem, INDEX, LONGEST_INDEX, readCopy } from "../copy/format";
+import type { Arrived } from "../copy/restore";
 import { unzip, ZipError, type ZipProblem } from "./zip";
 
 /** Algo que se eligió o se arrastró. Si vino dentro de una carpeta, `path` la incluye. */
@@ -25,11 +27,13 @@ export interface Refused {
    * `packed` es un RAR o parecido: hay que abrirlo antes. `other` no es nada que se pueda usar. `away` es
    * que el equipo no lo pudo traer: suele estar en la nube, o lo movieron.
    */
-  problem: ZipProblem | "packed" | "other" | "away";
+  problem: ZipProblem | CopyProblem | "packed" | "other" | "away";
 }
 
 export interface Collected {
   bundles: Bundle[];
+  /** Lo que se armó con la app en otro equipo. */
+  copies: Arrived[];
   refused: Refused[];
 }
 
@@ -52,6 +56,7 @@ const pieceOf = (name: string) =>
 /** Separa en canciones lo que se eligió: ZIP, carpetas y archivos sueltos. */
 export async function collect(chosen: readonly Chosen[]): Promise<Collected> {
   const refused: Refused[] = [];
+  const copies: Arrived[] = [];
   const groups = new Map<string, Bundle>();
   const add = (key: string, name: string, tracks: readonly Loose[]) => {
     const group = groups.get(key) ?? { name, tracks: [] };
@@ -63,7 +68,13 @@ export async function collect(chosen: readonly Chosen[]): Promise<Collected> {
     const name = last(path);
     const tracks: Loose[] = [];
     try {
-      for (const { path: inner, source } of await unzip(file, isWanted)) {
+      const entries = await unzip(file, isWanted);
+      const index = entries.find(isIndex);
+      if (index) {
+        copies.push(await arrived(index, entries));
+        return;
+      }
+      for (const { path: inner, source } of entries) {
         if (ZIP.test(inner)) {
           if (depth > 0) await open(inner, await whole(source), depth - 1);
         } else if (OTHER_AUDIO.test(inner)) {
@@ -74,7 +85,7 @@ export async function collect(chosen: readonly Chosen[]): Promise<Collected> {
       const piece = pieceOf(name);
       if (tracks.length > 0) add(piece ?? path, piece ?? name.replace(ZIP, ""), tracks);
     } catch (error) {
-      if (!(error instanceof ZipError)) throw error;
+      if (!(error instanceof ZipError || error instanceof CopyError)) throw error;
       refused.push({ name, problem: error.problem });
     }
   };
@@ -91,20 +102,48 @@ export async function collect(chosen: readonly Chosen[]): Promise<Collected> {
       else add(`/${folder}`, folder, [{ path, source }]);
     }
   };
+  // Algunas computadoras abren solas lo que se baja: en vez del ZIP queda una carpeta.
+  const plain = chosen.map(({ path, file }) => ({ path, source: { blob: file, unpacked: null } }));
+  const opened = plain.filter((one) => isIndex(one) && folderOf(one.path) !== "");
+  const inCopy = (path: string) =>
+    opened.some((index) => path.startsWith(`${folderOf(index.path)}/`));
+  for (const index of opened) {
+    await arrived(index, plain).then(
+      (copy) => copies.push(copy),
+      (error) => {
+        if (!(error instanceof CopyError)) throw error;
+        refused.push({ name: last(folderOf(index.path)), problem: error.problem });
+      },
+    );
+  }
   for (const one of chosen) {
-    if (LITTER.test(one.path)) continue;
+    if (LITTER.test(one.path) || inCopy(one.path)) continue;
     await sort(one).catch((error) => {
       if (!(error instanceof DOMException)) throw error;
       refused.push({ name: last(one.path), problem: "away" });
     });
   }
-  return { bundles: [...groups.values()].flatMap(songs).map(tidy), refused };
+  return { bundles: [...groups.values()].flatMap(songs).map(tidy), copies, refused };
+}
+
+const isIndex = ({ path }: Loose) => last(path) === INDEX;
+
+/** Una copia hecha con la app. Si la volvieron a comprimir, puede haber quedado adentro de una carpeta. */
+async function arrived(index: Loose, all: readonly Loose[]): Promise<Arrived> {
+  const home = index.path.slice(0, -INDEX.length);
+  const content = await whole(index.source);
+  if (content.size > LONGEST_INDEX) throw new CopyError("damaged");
+  const copy = readCopy(await content.text());
+  const inside = all.filter(({ path }) => path.startsWith(home));
+  const sources = new Map(inside.map(({ path, source }) => [path.slice(home.length), source]));
+  return { ...copy, sources };
 }
 
 const isEmpty = ({ blob, unpacked }: Incoming) => (unpacked ?? blob.size) === 0;
 
 const isWanted = (path: string) =>
-  !LITTER.test(path) && [AUDIO, OTHER_AUDIO, ZIP].some((kind) => kind.test(path));
+  !LITTER.test(path) &&
+  (last(path) === INDEX || [AUDIO, OTHER_AUDIO, ZIP].some((kind) => kind.test(path)));
 
 /** Un ZIP adentro de otro. */
 async function whole({ blob, unpacked }: Incoming): Promise<Blob> {

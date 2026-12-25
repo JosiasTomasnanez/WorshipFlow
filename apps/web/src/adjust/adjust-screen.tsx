@@ -1,5 +1,7 @@
-import { Check, Play, Trash2 } from "lucide-react";
+import { Check, Play, Smartphone, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { CopySheet } from "../copy/copy-sheet";
+import { copySong } from "../copy/make-copy";
 import { forgetClick } from "../live/click";
 import { forgetMix } from "../live/mix";
 import { forgetPadPlan } from "../live/pad-plan";
@@ -48,7 +50,7 @@ function Adjust({ loaded, from }: AdjustProps) {
   const listen = useListen(recording);
   useHeldWorkshop(listen.on);
   const [notation] = useState(savedNotation);
-  const [removing, setRemoving] = useState(false);
+  const [open, setOpen] = useState<"copy" | "remove" | null>(null);
   const setlists = useSetlists() ?? [];
   const { id, title, credits, score } = recording;
   const shared = { recording, edit, listen, notation };
@@ -132,18 +134,40 @@ function Adjust({ loaded, from }: AdjustProps) {
           )}
         </div>
       </div>
-      <button
-        type="button"
-        data-tone="no"
-        aria-haspopup="dialog"
-        onClick={() => setRemoving(true)}
-        className="inline-flex min-h-11 items-center gap-2.5 self-center px-4 font-semibold text-bright"
-      >
-        <Trash2 aria-hidden className="size-5" />
-        Borrar la canción
-      </button>
+      <div className="flex flex-wrap items-center justify-center gap-x-4">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => {
+            listen.stop();
+            setOpen("copy");
+          }}
+          className="inline-flex min-h-11 items-center gap-2.5 px-4 font-semibold text-soft hover:text-ink"
+        >
+          <Smartphone aria-hidden className="size-5" />
+          Llevarla a otro equipo
+        </button>
+        <button
+          type="button"
+          data-tone="no"
+          aria-haspopup="dialog"
+          onClick={() => setOpen("remove")}
+          className="inline-flex min-h-11 items-center gap-2.5 px-4 font-semibold text-bright"
+        >
+          <Trash2 aria-hidden className="size-5" />
+          Borrar la canción
+        </button>
+      </div>
       <ListenBar recording={recording} listen={listen} />
-      {removing && (
+      {open === "copy" && (
+        <CopySheet
+          title="Llevarla a otro equipo"
+          detail="La canción va entera en un archivo: las pistas, la letra, las partes y la mezcla."
+          make={(options) => copySong(id, options)}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {open === "remove" && (
         <RemoveSheet
           title={title}
           used={using(setlists, id).length}
@@ -158,7 +182,7 @@ function Adjust({ loaded, from }: AdjustProps) {
             // En la lista ya no está, y con «atrás» no se puede volver a ella.
             location.replace("#inicio");
           }}
-          onClose={() => setRemoving(false)}
+          onClose={() => setOpen(null)}
         />
       )}
     </Page>

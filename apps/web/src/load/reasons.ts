@@ -1,6 +1,7 @@
 import { explain } from "../audio/explain";
 import { MediaError } from "../audio/media";
 import { NoRoom } from "../audio/room";
+import { CopyError } from "../copy/format";
 import type { LeftOut } from "../song/recording";
 import type { Refused } from "./collect";
 import { NothingToPlay } from "./load-song";
@@ -12,6 +13,8 @@ export const REFUSED: Record<Refused["problem"], string> = {
   strange: "Está comprimido de otra forma. Abrilo primero y elegí las pistas que trae.",
   packed: "Es un RAR o algo parecido. Abrilo primero y elegí las pistas que trae.",
   other: "No es un audio que se pueda leer. Sirven WAV, AIFF, FLAC, MP3 y M4A.",
+  damaged: "Llegó incompleta o dañada. Pasala de nuevo desde el otro equipo.",
+  newer: "La hizo una versión más nueva de la app. Actualizá la de este equipo y probá otra vez.",
   away: "No se pudo leer. Si está en la nube, bajalo primero a este equipo.",
 };
 
@@ -27,6 +30,7 @@ export function unloaded(error: unknown): string {
   if (error instanceof NothingToPlay) {
     return "No se pudo leer ninguna pista. Si están en la nube, bajalas primero a este equipo.";
   }
+  if (error instanceof CopyError) return REFUSED[error.problem];
   if (error instanceof NoRoom) {
     return `No entra en este equipo: hacen falta unos ${error.needed} MB libres. Borrá algo y probá de nuevo.`;
   }

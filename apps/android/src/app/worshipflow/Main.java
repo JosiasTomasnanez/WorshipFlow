@@ -16,6 +16,7 @@ import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebMessage;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -34,8 +35,9 @@ import java.util.List;
 public final class Main extends Activity {
   /** Android reserva este nombre para archivos de la app: ninguna página de internet lo puede usar. */
   private static final String HOST = "appassets.androidplatform.net";
-  /** Con este número vuelven los archivos elegidos. */
+  /** Con estos números vuelven los archivos elegidos, y el lugar donde guardar uno. */
   private static final int CHOOSING = 1;
+  private static final int SAVING = 2;
 
   private WebView web;
 
@@ -50,6 +52,9 @@ public final class Main extends Activity {
 
   /** La página está esperando que elijan archivos. */
   private ValueCallback<Uri[]> waiting;
+
+  /** El que se está guardando afuera de la app. Lo escribe la página, de a pedazos. */
+  private Saving saving;
 
   @Override
   protected void onCreate(Bundle state) {
@@ -95,6 +100,21 @@ public final class Main extends Activity {
   protected void onActivityResult(int request, int result, Intent data) {
     super.onActivityResult(request, result, data);
     if (request == CHOOSING) chosen(data == null ? null : files(data));
+    if (request == SAVING) place(data == null ? null : data.getData());
+  }
+
+  /** Ya eligieron dónde va, o se arrepintieron: hay que contestarle a la página en los dos casos. */
+  private synchronized void place(Uri file) {
+    dropSaving();
+    if (file != null) saving = Saving.open(getContentResolver(), file);
+    WebMessage answer = new WebMessage(saving == null ? "saving no" : "saving yes");
+    web.postWebMessage(answer, Uri.parse("https://" + HOST));
+  }
+
+  /** Lo que quedó por la mitad no sirve. */
+  private synchronized void dropSaving() {
+    if (saving != null) saving.close(false);
+    saving = null;
   }
 
   /** Hay que contestar siempre, aunque no hayan elegido nada: si no, el botón no vuelve a andar. */
@@ -116,6 +136,7 @@ public final class Main extends Activity {
   @Override
   protected void onDestroy() {
     sounding(false);
+    dropSaving();
     band.close();
     web.destroy();
     super.onDestroy();
@@ -239,6 +260,38 @@ public final class Main extends Activity {
     @JavascriptInterface
     public void hold(boolean on) {
       held = on;
+    }
+
+    /** Pregunta dónde. La respuesta le llega a la página como un mensaje. */
+    @JavascriptInterface
+    public void save(String name) {
+      Intent choose = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+          .addCategory(Intent.CATEGORY_OPENABLE)
+          .setType("application/zip")
+          .putExtra(Intent.EXTRA_TITLE, name);
+      runOnUiThread(() -> {
+        try {
+          startActivityForResult(choose, SAVING);
+        } catch (ActivityNotFoundException none) {
+          place(null);
+        }
+      });
+    }
+
+    @JavascriptInterface
+    public boolean write(String piece) {
+      synchronized (Main.this) {
+        return saving != null && saving.write(piece);
+      }
+    }
+
+    @JavascriptInterface
+    public boolean saved(boolean whole) {
+      synchronized (Main.this) {
+        boolean done = saving != null && saving.close(whole);
+        saving = null;
+        return done;
+      }
     }
 
     @JavascriptInterface

@@ -108,13 +108,19 @@ async function open() {
 /** Toca algo de otra app, buscándolo por lo que dice. */
 async function tap(text, patience = 15_000) {
   const until = Date.now() + patience;
+  // Un botón puede decir «Save» y mostrarse «SAVE».
+  const wanted = text.toLowerCase();
   while (Date.now() < until) {
     const screen = await shell(
       "uiautomator dump /sdcard/pantalla.xml >/dev/null 2>&1; cat /sdcard/pantalla.xml",
     );
     const found = screen
       .match(/<node [^>]*>/g)
-      ?.find((one) => one.includes(`text="${text}"`) || one.includes(`content-desc="${text}"`));
+      ?.find((one) =>
+        ["text", "content-desc"].some((which) =>
+          one.toLowerCase().includes(`${which}="${wanted}"`),
+        ),
+      );
     const edges = found
       ?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)
       ?.slice(1)
@@ -139,6 +145,14 @@ async function clock() {
     .innerText();
   const [, minutes, seconds] = /(\d+):(\d\d)\s*\//.exec(text) ?? [];
   return Number(minutes) * 60 + Number(seconds);
+}
+
+/** Con «atrás», hasta volver a la app: la primera vez puede cerrar solo el teclado. */
+async function comeBack() {
+  for (let times = 0; times < 4 && !(await inFront()).includes(APP); times++) {
+    await shell("input keyevent BACK");
+    await wait(1500);
+  }
 }
 
 async function load() {
@@ -252,6 +266,57 @@ await step("Tocarla en otro tono", async () => {
   await button("Pausa").click();
   await wait(DOUBLE_TAP);
   await button("Volver al inicio").click();
+  await listed();
+});
+
+await step("Llevar una canción a otro equipo, en un archivo", async () => {
+  const copy = "Firme (WorshipFlow).zip";
+  await page.getByRole("link", { name: "Ajustar Firme" }).click();
+  await button("Llevarla a otro equipo").click();
+  const save = button(/^Guardar el archivo/);
+  await save.click();
+  await wait(3000);
+  check("pregunta dónde guardarla", /documentsui/i.test(await inFront()), await inFront());
+  await photo("guardar-copia");
+  // Arrepentirse no puede dejar el botón muerto.
+  await comeBack();
+  await page.getByText("No se guardó").waitFor();
+  await save.click();
+  await wait(3000);
+  const kept = page.getByText("quedó guardado donde elegiste");
+  const saved = () =>
+    kept.waitFor({ timeout: 10_000 }).then(
+      () => true,
+      () => false,
+    );
+  await tap("Save");
+  if (!(await saved())) {
+    await tap("Show roots");
+    await tap("Downloads");
+    await tap("Save");
+  }
+  check("se guarda en el celular", await saved());
+  await photo("copia-guardada");
+  console.log(`    ${await shell(`ls -l "/sdcard/Download/${copy}"`)}`);
+
+  // Sin ella en el celular, vuelve entera desde el archivo: la app revisa cada pista antes de darla por buena.
+  await button("Listo").click();
+  await button("Borrar la canción").click();
+  await button("Borrar").click();
+  await page.getByRole("link", { name: /Modo pianista/ }).waitFor();
+  await page.goto(`${PAGE}#cargar`);
+  await page.getByText("Elegir archivos").click();
+  await wait(3000);
+  if (!(await tap(copy, 8000))) {
+    await tap("Show roots");
+    await tap("Downloads");
+    await tap(copy);
+  }
+  const field = page.getByRole("textbox", { name: "Nombre de la canción" });
+  await field.waitFor({ timeout: 120_000 });
+  check("vuelve desde el archivo", (await field.inputValue()) === "Firme");
+  await photo("copia-traida");
+  await page.goto(`${PAGE}#inicio`);
   await listed();
 });
 
