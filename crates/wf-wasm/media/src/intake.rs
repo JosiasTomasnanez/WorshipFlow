@@ -12,8 +12,8 @@ use wf_band::sounds::{Broken, Sounds};
 use wf_band::{play, Track, SAMPLE_RATE};
 use wf_decode::{DecodeError, Source, StemReader};
 use wf_encode::FlacWriter;
-use wf_intake::listen::{self, ClickAnalysis, GuideAnalysis, KeyAnalysis};
 use wf_intake::{keep, names, piece, small, Outline, FOR_GUIDES, FOR_MUSIC};
+use wf_listen::{Guide, Key, Pulse};
 use wf_stretch::{change, Cut, Has, Manner};
 
 use crate::File;
@@ -94,10 +94,10 @@ enum Reply {
 
 #[derive(Serialize)]
 struct Heard {
-    click: Option<ClickAnalysis>,
-    guide: Option<GuideAnalysis>,
-    tempo: Option<ClickAnalysis>,
-    key: Option<KeyAnalysis>,
+    click: Option<Pulse>,
+    guide: Option<Guide>,
+    tempo: Option<Pulse>,
+    key: Option<Key>,
 }
 
 /// Reserva lugar para escribir un pedido, y devuelve dónde. Con 0, dónde quedó la respuesta.
@@ -177,16 +177,16 @@ fn answer(request: Request, lists: [Vec<f32>; LISTS]) -> Result<Reply, &'static 
         Request::Listen { rate, together } => {
             let [click, guide, band, harmony] = lists;
             let (slow, fast) = (rate / FOR_MUSIC, rate / FOR_GUIDES);
-            let heard = if together {
-                listen::guides_together(&click, fast)
+            let (pulse, said) = if together {
+                wf_listen::guides_together(&click, fast)
             } else {
-                listen::guides(&click, &guide, fast)
+                wf_listen::guides(&click, &guide, fast)
             };
             Reply::Listen(Box::new(Heard {
-                click: heard.click,
-                guide: heard.guide,
-                tempo: (!band.is_empty()).then(|| listen::tempo(&band, slow)),
-                key: (!harmony.is_empty()).then(|| listen::key(&harmony, slow)),
+                click: pulse,
+                guide: (together || !guide.is_empty()).then_some(said),
+                tempo: (!band.is_empty()).then(|| wf_listen::tempo(&band, slow)),
+                key: (!harmony.is_empty()).then(|| wf_listen::key(&harmony, slow)),
             }))
         }
         Request::Cuts { files, speed } => {

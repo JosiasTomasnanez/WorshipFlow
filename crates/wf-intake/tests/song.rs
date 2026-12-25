@@ -7,7 +7,7 @@ use std::sync::{Arc, LazyLock};
 
 use wf_decode::StemReader;
 use wf_demo::{Demo, SAMPLE_RATE};
-use wf_intake::{keep, listen, piece, small, Kept, Refused};
+use wf_intake::{keep, piece, small, Kept, Refused};
 use wf_intake::{FOR_GUIDES, FOR_MUSIC, OUTLINE_PER_SECOND};
 
 const CLICK: usize = 0;
@@ -238,9 +238,8 @@ fn recognizes_the_example() {
     let click = wav(&DEMO.render(CLICK), 2, 16, SAMPLE_RATE);
     let kept =
         keep(Arc::new(click), &mut Vec::new(), SAMPLE_RATE, FOR_GUIDES, &mut |_| ()).unwrap();
-    let heard = listen::guides(&kept.small, &[], SAMPLE_RATE / FOR_GUIDES);
-    println!("{heard:?}");
-    let click = heard.click.unwrap();
+    let click = wf_listen::click(&kept.small, SAMPLE_RATE / FOR_GUIDES).unwrap();
+    println!("{click:?}");
     assert!(click.downbeat_known);
     assert_eq!(click.segments.len(), 1);
     let segment = &click.segments[0];
@@ -256,11 +255,11 @@ fn recognizes_the_example() {
         }
         sum
     };
-    let key = listen::key(&mix(&[BASS, 7, 8, PIANO, CHOIR]), SAMPLE_RATE / FOR_MUSIC);
+    let key = wf_listen::key(&mix(&[BASS, 7, 8, PIANO, CHOIR]), SAMPLE_RATE / FOR_MUSIC);
     println!("{key:?}");
-    assert_eq!(key.key.as_deref(), Some("D"));
+    assert_eq!(key.key, Some("D"));
 
-    let tempo = listen::tempo(&mix(&[1, 2, 3, 4, BASS, PIANO]), SAMPLE_RATE / FOR_MUSIC);
+    let tempo = wf_listen::tempo(&mix(&[1, 2, 3, 4, BASS, PIANO]), SAMPLE_RATE / FOR_MUSIC);
     println!("{tempo:?}");
     let segment = &tempo.segments[0];
     assert!((segment.bpm - 84.0).abs() < 0.1, "{}", segment.bpm);

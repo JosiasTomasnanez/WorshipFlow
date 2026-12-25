@@ -597,11 +597,11 @@ name = "wf-band"
 version = "0.1.0"
 dependencies = [
  "hound",
- "libretracks-analysis",
  "serde",
  "serde_json",
  "symphonia",
  "thiserror",
+ "wf-listen",
 ]
 
 [[package]]
@@ -617,10 +617,10 @@ dependencies = [
 name = "wf-demo"
 version = "0.1.0"
 dependencies = [
- "libretracks-analysis",
  "serde",
  "serde_json",
  "wf-encode",
+ "wf-listen",
 ]
 
 [[package]]
@@ -649,13 +649,20 @@ name = "wf-intake"
 version = "0.1.0"
 dependencies = [
  "hound",
- "libretracks-analysis",
- "libretracks-core",
  "thiserror",
  "wf-decode",
  "wf-demo",
  "wf-encode",
+ "wf-listen",
  "wf-stretch",
+]
+
+[[package]]
+name = "wf-listen"
+version = "0.1.0"
+dependencies = [
+ "rustfft",
+ "serde",
 ]
 
 [[package]]
@@ -689,6 +696,7 @@ dependencies = [
  "wf-encode",
  "wf-feeder",
  "wf-intake",
+ "wf-listen",
  "wf-stretch",
 ]
 

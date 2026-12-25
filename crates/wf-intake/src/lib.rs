@@ -5,7 +5,6 @@
 //! un solo canal si los dos son iguales. De paso se la escucha, para dibujarla y para reconocer el
 //! tempo y el tono.
 
-pub mod listen;
 pub mod names;
 
 use std::io;

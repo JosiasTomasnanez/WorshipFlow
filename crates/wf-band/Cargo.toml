@@ -16,4 +16,4 @@ thiserror.workspace = true
 
 [dev-dependencies]
 hound = "3.5"
-libretracks-analysis = { path = "../../vendor/libretracks/crates/libretracks-analysis" }
+wf-listen = { path = "../wf-listen" }

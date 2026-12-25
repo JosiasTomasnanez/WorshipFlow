@@ -1,7 +1,5 @@
 //! Qué es cada pista, por el nombre de su archivo.
 
-use libretracks_core::track_matching::match_stems;
-
 /// Con qué nombres se encuentra cada familia, en español y en inglés. Si un nombre entra en dos, gana la
 /// que coincide en más palabras, y después la que está primero.
 const FAMILIES: &[(&str, &[&str])] = &[
@@ -376,14 +374,153 @@ const FAMILIES: &[(&str, &[&str])] = &[
     ),
 ];
 
+/// Palabras que acompañan a un instrumento. Solas alcanzan, pero si hay otra gana la otra: «Electric Violin» es un
+/// violín.
+const WEAK: &[&str] = &[
+    "acoustic",
+    "acustica",
+    "electric",
+    "electrica",
+    "alto",
+    "tenor",
+    "soprano",
+    "synth",
+    "loop",
+    "room",
+];
+
 /// La familia de cada archivo, o `None` si el nombre no dice nada. `song` es el nombre de la canción, si
 /// se sabe: así «Guitarras del cielo» no manda todo a las guitarras.
 pub fn families(files: &[&str], song: Option<&str>) -> Vec<Option<&'static str>> {
-    let targets: Vec<&[&str]> = FAMILIES.iter().map(|(_, names)| *names).collect();
-    match_stems(files, song, &targets)
-        .into_iter()
-        .map(|found| found.map(|family| FAMILIES[family].0))
+    let song = song.map(|song| words(song, false)).unwrap_or_default();
+    let names: Vec<[Vec<String>; 2]> = files
+        .iter()
+        .map(|file| {
+            let name = without_ending(file);
+            [true, false].map(|inside| words(name, inside))
+        })
+        .collect();
+    // Lo que está en todos los archivos es el nombre de la canción o del disco.
+    let shared = |which: usize, word: &String| {
+        names.len() > 1 && names.iter().all(|name| name[which].contains(word))
+    };
+    names
+        .iter()
+        .map(|name| {
+            let found = [0, 1].map(|which| {
+                let own = present(without(&name[which], &song));
+                let own: Vec<String> =
+                    own.into_iter().filter(|word| !shared(which, word)).collect();
+                // «Guitarra 1» y «Guitarra 2»: lo que comparten es justamente lo que son.
+                let nothing = !own.iter().any(|word| word.chars().any(char::is_alphabetic));
+                family_of(if nothing { &name[which] } else { &own })
+            });
+            // Con lo que coincide en más palabras. Si es igual, la familia que está primero.
+            let best = found
+                .into_iter()
+                .flatten()
+                .max_by_key(|(size, family)| (*size, std::cmp::Reverse(*family)));
+            best.map(|(_, family)| FAMILIES[family].0)
+        })
         .collect()
+}
+
+/// La familia que mejor coincide, y con cuánto.
+fn family_of(name: &[String]) -> Option<(usize, usize)> {
+    let mut best: Option<(usize, usize)> = None;
+    for (family, (_, phrases)) in FAMILIES.iter().enumerate() {
+        for phrase in *phrases {
+            let phrase_words = words(phrase, false);
+            let there = name.windows(phrase_words.len()).any(|some| {
+                some.iter().zip(&phrase_words).all(|(one, other)| singular(one) == singular(other))
+            });
+            // Una palabra débil vale menos que cualquier otra.
+            let size = 2 * phrase_words.len() - usize::from(WEAK.contains(phrase));
+            if there && best.is_none_or(|(most, _)| size > most) {
+                best = Some((size, family));
+            }
+        }
+    }
+    best
+}
+
+fn without_ending(file: &str) -> &str {
+    let name = file.rsplit(['/', '\\']).next().unwrap_or(file);
+    match name.rsplit_once('.') {
+        Some((name, ending)) if !name.is_empty() && ending.len() <= 4 => name,
+        _ => name,
+    }
+}
+
+/// Sin lo que el nombre dice que no está: «Drums (No Click)» es la batería.
+fn present(name: Vec<String>) -> Vec<String> {
+    let denied = |place: usize| {
+        let no = |word: &String| ["no", "sin", "without"].contains(&word.as_str());
+        no(&name[place]) || place.checked_sub(1).is_some_and(|before| no(&name[before]))
+    };
+    (0..name.len()).filter(|place| !denied(*place)).map(|place| name[place].clone()).collect()
+}
+
+/// Las palabras de un nombre, en minúsculas y sin acentos. Los números van aparte: «EG1» es «eg» y «1». Con
+/// `inside`, también separa las que se distinguen por una mayúscula, como «HiHat».
+fn words(name: &str, inside: bool) -> Vec<String> {
+    let letters: Vec<char> =
+        name.chars().filter(|letter| !('\u{300}'..='\u{36f}').contains(letter)).collect();
+    let mut all = vec![String::new()];
+    for (place, letter) in letters.iter().enumerate() {
+        let before = place.checked_sub(1).map(|place| letters[place]);
+        let after = letters.get(place + 1);
+        let starts = before.is_some_and(|before| {
+            let number = before.is_ascii_digit() != letter.is_ascii_digit();
+            let capital = letter.is_uppercase()
+                && (before.is_lowercase()
+                    || (before.is_uppercase() && after.is_some_and(|after| after.is_lowercase())));
+            number || (inside && capital)
+        });
+        if starts || !letter.is_alphanumeric() {
+            all.push(String::new());
+        }
+        if letter.is_alphanumeric() {
+            if let Some(word) = all.last_mut() {
+                word.extend(letter.to_lowercase().map(plain));
+            }
+        }
+    }
+    all.retain(|word| !word.is_empty());
+    all
+}
+
+/// La letra sin su acento.
+fn plain(letter: char) -> char {
+    match letter {
+        'á' | 'à' | 'ä' | 'â' | 'ã' => 'a',
+        'é' | 'è' | 'ë' | 'ê' => 'e',
+        'í' | 'ì' | 'ï' | 'î' => 'i',
+        'ó' | 'ò' | 'ö' | 'ô' | 'õ' => 'o',
+        'ú' | 'ù' | 'ü' | 'û' => 'u',
+        'ñ' => 'n',
+        'ç' => 'c',
+        other => other,
+    }
+}
+
+/// «Pads» y «pad» son lo mismo. Los plurales que cambian más que eso están en la lista.
+fn singular(word: &str) -> &str {
+    match word.strip_suffix('s') {
+        Some(one) if one.len() > 1 && !one.ends_with('s') => one,
+        _ => word,
+    }
+}
+
+/// El nombre, sin el de la canción si está entero.
+fn without(name: &[String], song: &[String]) -> Vec<String> {
+    let place = (!song.is_empty())
+        .then(|| name.windows(song.len()).position(|some| some == song))
+        .flatten();
+    match place {
+        Some(place) => [&name[..place], &name[place + song.len()..]].concat(),
+        None => name.to_vec(),
+    }
 }
 
 #[cfg(test)]
@@ -433,5 +570,29 @@ mod tests {
         assert_eq!(found, [Some("click"), Some("bass"), Some("voices")]);
         let alone = families(&["Arpa del cielo - Piano.wav"], Some("Arpa del cielo"));
         assert_eq!(alone, [Some("keys")]);
+        let nothing = families(&["Arpa del cielo 7.wav", "Arpa del cielo - Bajo.wav"], None);
+        assert_eq!(nothing[1], Some("bass"));
+        let unknown = families(&["Arpa - Pista 7.wav", "Arpa - Bajo.wav"], None);
+        assert_eq!(unknown, [None, Some("bass")]);
+        // Lo que tienen en común puede ser justamente lo que son.
+        assert_eq!(families(&["Guitarra 1.wav", "Guitarra 2.wav"], None), [Some("guitar"); 2]);
+    }
+
+    #[test]
+    fn an_adjective_is_not_the_instrument() {
+        for (expected, file) in [
+            ("strings", "Electric Violin.wav"),
+            ("strings", "Violín eléctrico.wav"),
+            ("winds", "Tenor Sax.wav"),
+            ("keys", "Synth Organ.wav"),
+            ("bass", "Acoustic Bass.wav"),
+            ("guitar", "Electric.wav"),
+            ("synth", "SYNTH 2.wav"),
+            ("voices", "Alto.wav"),
+            ("drums", "Drums (No Click).wav"),
+            ("bass", "Bajo sin click.wav"),
+        ] {
+            assert_eq!(family(file), expected, "{file}");
+        }
     }
 }

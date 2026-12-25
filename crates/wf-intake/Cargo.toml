@@ -9,8 +9,6 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-libretracks-analysis = { path = "../../vendor/libretracks/crates/libretracks-analysis" }
-libretracks-core = { path = "../../vendor/libretracks/crates/libretracks-core" }
 thiserror.workspace = true
 wf-decode = { path = "../wf-decode" }
 wf-encode = { path = "../wf-encode" }
@@ -18,4 +16,5 @@ wf-stretch = { path = "../wf-stretch" }
 
 [dev-dependencies]
 wf-demo = { path = "../wf-demo" }
+wf-listen = { path = "../wf-listen" }
 hound = "3.5"

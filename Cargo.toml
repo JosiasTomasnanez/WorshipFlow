@@ -8,6 +8,7 @@ members = [
     "crates/wf-engine",
     "crates/wf-feeder",
     "crates/wf-intake",
+    "crates/wf-listen",
     "crates/wf-stretch",
     "crates/wf-wasm/engine",
     "crates/wf-wasm/media",

@@ -1,7 +1,6 @@
 //! La banda completa, con los instrumentos de verdad. Nadie la escucha antes de publicarla, así que se
 //! controla midiendo.
 
-use libretracks_analysis::{analyze_key, analyze_music_tempo};
 use wf_band::loudness::lufs;
 use wf_band::score::{Given, Part, Score, Sheet, Style};
 use wf_band::sounds::{Broken, Sounds};
@@ -148,14 +147,14 @@ fn the_app_hears_the_same_tempo_and_key() {
         sound.chunks_exact(2).map(|frame| (frame[0] + frame[1]) / 2.0).collect()
     };
     let sheet = song(Style::Steady, (4, 4), 96.0);
-    let tempo = analyze_music_tempo(&mono(&played(&sounds, &sheet, Track::Drums)), SAMPLE_RATE, 4);
+    let tempo = wf_listen::tempo(&mono(&played(&sounds, &sheet, Track::Drums)), SAMPLE_RATE);
     assert!((tempo.segments[0].bpm - 96.0).abs() < 0.5, "{}", tempo.segments[0].bpm);
     let mut chords = vec![0.0; sheet.frames() as usize];
     for track in [Track::Bass, Track::Acoustic, Track::Piano, Track::Organ, Track::Strings] {
         let sound = mono(&played(&sounds, &sheet, track));
         chords.iter_mut().zip(sound).for_each(|(total, sample)| *total += sample);
     }
-    assert_eq!(analyze_key(&chords, SAMPLE_RATE).key.as_deref(), Some("G"));
+    assert_eq!(wf_listen::key(&chords, SAMPLE_RATE).key, Some("G"));
 }
 
 #[test]

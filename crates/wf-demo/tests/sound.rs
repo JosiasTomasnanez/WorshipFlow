@@ -1,6 +1,5 @@
 //! Nadie escucha estas pistas antes de publicarlas, así que se controlan midiendo.
 
-use libretracks_analysis::{analyze_click, analyze_key, analyze_music_tempo};
 use wf_demo::{Demo, SAMPLE_RATE};
 
 fn mono(samples: &[f32]) -> Vec<f32> {
@@ -45,22 +44,21 @@ fn every_stem_sounds_and_none_is_broken() {
 #[test]
 fn sounds_like_what_the_sheet_says() {
     let demo = Demo::new(true);
-    let click = analyze_click(&mono(&stem(&demo, "click")), SAMPLE_RATE, 4);
-    assert!(click.warnings.is_empty(), "{:?}", click.warnings);
-    assert_eq!(click.segments.len(), 1);
-    assert!((click.segments[0].bpm - 84.0).abs() < 0.05, "{}", click.segments[0].bpm);
-    assert_eq!(click.segments[0].signature(), "4/4");
+    let click = wf_listen::click(&mono(&stem(&demo, "click")), SAMPLE_RATE).unwrap();
+    assert!(click.downbeat_known);
+    let [pulse] = &click.segments[..] else { panic!("{:?}", click.segments) };
+    assert_eq!((pulse.bpm, pulse.beats_per_bar, pulse.beat_unit), (84.0, 4, 4));
 
     for id in ["piano", "strings", "acoustic", "organ"] {
-        let key = analyze_key(&mono(&stem(&demo, id)), SAMPLE_RATE);
-        assert_eq!(key.key.as_deref(), Some("D"), "{id}");
+        let key = wf_listen::key(&mono(&stem(&demo, id)), SAMPLE_RATE);
+        assert_eq!(key.key, Some("D"), "{id}");
     }
 
     let mut drums = stem(&demo, "kick");
     for id in ["snare", "hats"] {
         drums.iter_mut().zip(stem(&demo, id)).for_each(|(total, sample)| *total += sample);
     }
-    let tempo = analyze_music_tempo(&mono(&drums), SAMPLE_RATE, 4);
+    let tempo = wf_listen::tempo(&mono(&drums), SAMPLE_RATE);
     assert!((tempo.segments[0].bpm - 84.0).abs() < 0.5, "{}", tempo.segments[0].bpm);
 }
 

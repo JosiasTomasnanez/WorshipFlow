@@ -22,4 +22,5 @@ wf-demo = { path = "../../wf-demo" }
 wf-encode = { path = "../../wf-encode" }
 wf-feeder = { path = "../../wf-feeder" }
 wf-intake = { path = "../../wf-intake" }
+wf-listen = { path = "../../wf-listen" }
 wf-stretch = { path = "../../wf-stretch" }
