@@ -1,4 +1,13 @@
-import { ChevronRight, Gauge, Info, Piano, Plus, SlidersHorizontal, Users } from "lucide-react";
+import {
+  ChevronRight,
+  Gauge,
+  Info,
+  ListChecks,
+  Piano,
+  Plus,
+  SlidersHorizontal,
+  Users,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { leader } from "../band/leader";
 import { type About, everySong } from "../setlist/about";
@@ -18,6 +27,7 @@ import { Strip } from "./strip";
 
 const OTHERS = [
   ...(leader ? [{ href: "#banda", icon: Users, title: "Banda conectada" }] : []),
+  { href: "#antes", icon: ListChecks, title: "Antes de tocar" },
   { href: "#pianista", icon: Piano, title: "Himno de ejemplo" },
   { href: "#prueba", icon: Gauge, title: "Probar este equipo" },
   { href: "#acerca", icon: Info, title: "Acerca de" },
@@ -78,7 +88,7 @@ export function Library({ songs, setlists }: LibraryProps) {
       </section>
 
       <nav
-        className={`mt-auto grid gap-2 pt-2 sm:gap-3 ${leader ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}
+        className={`mt-auto grid gap-2 pt-2 sm:gap-3 sm:grid-cols-2 ${leader ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}
       >
         {OTHERS.map(({ href, icon: Icon, title }) => (
           <a

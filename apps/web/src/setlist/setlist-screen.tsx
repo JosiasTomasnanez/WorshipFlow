@@ -1,6 +1,7 @@
 import {
   CalendarDays,
   Copy,
+  ListChecks,
   ListPlus,
   type LucideIcon,
   Play,
@@ -221,6 +222,10 @@ function Edit({ loaded, songs: found }: { loaded: Setlist; songs: readonly Recor
 
       {some && (
         <div className="flex flex-wrap gap-x-5 gap-y-1 border-t border-line pt-3">
+          <a href={`#antes/${id}`} className={ASIDE}>
+            <ListChecks aria-hidden className="size-5" />
+            ¿Está todo listo?
+          </a>
           <Aside icon={Share2} onClick={() => shareText(text()).then(setShared)}>
             {shared === "copied" ? "Copiado" : "Mandar la lista"}
           </Aside>
@@ -388,13 +393,15 @@ interface AsideProps {
   children: ReactNode;
 }
 
+const ASIDE = "inline-flex min-h-11 items-center gap-2.5 font-semibold text-soft hover:text-ink";
+
 /** Lo que se hace de vez en cuando. */
 const Aside = ({ icon: Icon, tone, onClick, children }: AsideProps) => (
   <button
     type="button"
     data-tone={tone}
     onClick={onClick}
-    className={`inline-flex min-h-11 items-center gap-2.5 font-semibold ${tone ? "text-bright" : "text-soft hover:text-ink"}`}
+    className={tone ? "inline-flex min-h-11 items-center gap-2.5 font-semibold text-bright" : ASIDE}
   >
     <Icon aria-hidden className="size-5" />
     {children}

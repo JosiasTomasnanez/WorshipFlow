@@ -1,6 +1,7 @@
 package app.worshipflow;
 
 import android.app.Activity;
+import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ContentResolver;
@@ -8,6 +9,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.graphics.Bitmap;
+import android.media.AudioAttributes;
+import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
@@ -290,11 +293,64 @@ public final class Main extends Activity {
     }
   }
 
+  /** Por dónde sale la música. Hasta Android 12 no lo dice: se mira qué hay conectado, y el cable va primero. */
+  private static String output(AudioManager audio) {
+    if (Build.VERSION.SDK_INT >= 33) {
+      AudioAttributes music =
+          new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build();
+      List<AudioDeviceInfo> used = audio.getAudioDevicesForAttributes(music);
+      return used.isEmpty() ? "other" : kind(used.get(0));
+    }
+    List<String> kinds = new ArrayList<>();
+    for (AudioDeviceInfo device : audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+      kinds.add(kind(device));
+    }
+    for (String kind : new String[] {"wired", "usb", "bluetooth", "speaker"}) {
+      if (kinds.contains(kind)) return kind;
+    }
+    return "other";
+  }
+
+  private static String kind(AudioDeviceInfo device) {
+    switch (device.getType()) {
+      case AudioDeviceInfo.TYPE_WIRED_HEADPHONES:
+      case AudioDeviceInfo.TYPE_WIRED_HEADSET:
+      case AudioDeviceInfo.TYPE_LINE_ANALOG:
+        return "wired";
+      case AudioDeviceInfo.TYPE_USB_DEVICE:
+      case AudioDeviceInfo.TYPE_USB_HEADSET:
+      case AudioDeviceInfo.TYPE_USB_ACCESSORY:
+        return "usb";
+      case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP:
+      case AudioDeviceInfo.TYPE_BLE_HEADSET:
+      case AudioDeviceInfo.TYPE_BLE_SPEAKER:
+        return "bluetooth";
+      case AudioDeviceInfo.TYPE_BUILTIN_SPEAKER:
+        return "speaker";
+      default:
+        return "other";
+    }
+  }
+
   /** Lo que la página le puede pedir al celular. Del otro lado está `apps/web/src/ui/shell.ts`. */
   final class Shell {
     @JavascriptInterface
     public String device() {
       return Build.MANUFACTURER + " " + Build.MODEL;
+    }
+
+    /** Volumen, por dónde sale y si suenan los avisos de otras apps, como «90 wired quiet». */
+    @JavascriptInterface
+    public String sound() {
+      AudioManager audio = getSystemService(AudioManager.class);
+      int most = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+      int volume = audio.isVolumeFixed()
+          ? 100
+          : Math.round(100f * audio.getStreamVolume(AudioManager.STREAM_MUSIC) / most);
+      boolean quiet = audio.getRingerMode() != AudioManager.RINGER_MODE_NORMAL
+          || getSystemService(NotificationManager.class).getCurrentInterruptionFilter()
+              > NotificationManager.INTERRUPTION_FILTER_ALL;
+      return volume + " " + output(audio) + (quiet ? " quiet" : " loud");
     }
 
     @JavascriptInterface

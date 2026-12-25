@@ -15,7 +15,8 @@ interface PageProps {
 
 /** Una pantalla que no es para tocar: se lee de arriba abajo y se desliza. */
 export function Page(props: PageProps) {
-  const { tone, wide = false, back = <BackLink />, action, children } = props;
+  const { tone, wide = false, action, children } = props;
+  const back = props.back ?? <BackLink />;
   useSamePlace();
   return (
     <main data-tone={tone} className="min-h-dvh bg-ground text-ink">
@@ -23,12 +24,12 @@ export function Page(props: PageProps) {
         className={`screen-pad mx-auto flex min-h-dvh flex-col gap-6 flat:gap-3 ${wide ? "max-w-6xl" : "max-w-3xl"}`}
       >
         {action ? (
-          <header className="sticky top-0 z-10 -my-2 flex items-center justify-between gap-4 bg-ground py-2">
+          <header className="-order-3 sticky top-0 z-10 -my-2 flex items-center justify-between gap-4 bg-ground py-2">
             {back}
             {action}
           </header>
         ) : (
-          back
+          <div className="-order-3">{back}</div>
         )}
         {children}
       </div>
