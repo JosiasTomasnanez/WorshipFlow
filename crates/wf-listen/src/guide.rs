@@ -8,9 +8,9 @@ use crate::spectrum::{bands, Spectrum};
 /// Una frase de la voz guía.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Announcement {
-    pub start_seconds: f64,
-    pub end_seconds: f64,
+pub struct Phrase {
+    pub start: f64,
+    pub end: f64,
     /// Las que dicen lo mismo tienen el mismo número.
     pub group: usize,
 }
@@ -18,7 +18,7 @@ pub struct Announcement {
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Guide {
-    pub announcements: Vec<Announcement>,
+    pub phrases: Vec<Phrase>,
 }
 
 /// Un silencio más corto que esto está adentro de una palabra.
@@ -37,16 +37,16 @@ pub fn listen(sound: &[f32], rate: u32, hidden: &[(f64, f64)]) -> Guide {
     let words: Vec<Vec<Frame>> =
         phrases.iter().map(|&(from, to)| voice.word(sound, from, to)).collect();
     let groups = grouped(&words);
-    let announcements = phrases
+    let phrases = phrases
         .iter()
         .zip(groups)
-        .map(|(&(from, to), group)| Announcement {
-            start_seconds: from as f64 * STEP,
-            end_seconds: to as f64 * STEP,
+        .map(|(&(from, to), group)| Phrase {
+            start: from as f64 * STEP,
+            end: to as f64 * STEP,
             group,
         })
         .collect();
-    Guide { announcements }
+    Guide { phrases }
 }
 
 const BANDS: usize = 18;
@@ -309,20 +309,12 @@ mod tests {
         for hiss in [0.0, 0.005] {
             let (mut tape, starts) = song(0.8, |n| [0.4, 0.3, 0.5][n % 3]);
             tape.hiss(hiss);
-            let said = guides(&[], &tape.0, RATE).1.announcements;
+            let said = guides(&[], &tape.0, RATE).1.phrases;
             assert_eq!(said.len(), 20, "{said:?}");
             let names: Vec<_> = said.iter().step_by(4).collect();
             for (name, start) in names.iter().zip(starts) {
-                assert!(
-                    (name.start_seconds - start).abs() < 0.03,
-                    "{} {start}",
-                    name.start_seconds
-                );
-                assert!(
-                    (name.end_seconds - start - 0.33).abs() < 0.05,
-                    "{}",
-                    name.end_seconds - start
-                );
+                assert!((name.start - start).abs() < 0.03, "{} {start}", name.start);
+                assert!((name.end - start - 0.33).abs() < 0.05, "{}", name.end - start);
             }
             let groups: Vec<_> = names.iter().map(|name| name.group).collect();
             assert_eq!((groups[0], groups[1]), (groups[2], groups[3]));
@@ -333,7 +325,7 @@ mod tests {
 
     #[test]
     fn nobody_speaks() {
-        assert!(guides(&[], &[], RATE).1.announcements.is_empty());
-        assert!(guides(&[], &vec![0.0; 90_000], RATE).1.announcements.is_empty());
+        assert!(guides(&[], &[], RATE).1.phrases.is_empty());
+        assert!(guides(&[], &vec![0.0; 90_000], RATE).1.phrases.is_empty());
     }
 }

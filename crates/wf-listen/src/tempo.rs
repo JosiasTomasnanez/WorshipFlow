@@ -24,7 +24,7 @@ const LOW: f32 = 160.0;
 const FEEBLE: f64 = 0.1;
 
 pub fn listen(sound: &[f32], rate: u32) -> Pulse {
-    let nothing = Pulse { segments: Vec::new(), beat_count: 0, downbeat_known: false };
+    let nothing = Pulse { segments: Vec::new(), beats: 0, sure: false };
     let changes = Changes::new(sound, rate);
     let Some((beat, strength)) = changes.pace() else { return nothing };
     let beats = changes.beats(beat);
@@ -37,8 +37,8 @@ pub fn listen(sound: &[f32], rate: u32) -> Pulse {
         .windows(2)
         .map(|two| Bar { start: two[0], end: two[1], meter: found.way.meter })
         .collect();
-    let beat_count = bars.len() * found.way.meter.beats as usize;
-    Pulse { segments: segments(&bars, LOOSE), beat_count, downbeat_known: false }
+    let beats = bars.len() * found.way.meter.beats as usize;
+    Pulse { segments: segments(&bars, LOOSE), beats, sure: false }
 }
 
 /// Una manera de contar la canción: en qué lugares del compás se espera que pase algo. El compás se divide en
@@ -581,9 +581,9 @@ mod tests {
             let heard = tempo(&band(bar, slots, drums, 24), RATE);
             let [only] = &heard.segments[..] else { panic!("{bpm}: {:?}", heard.segments) };
             assert_eq!((only.bpm, only.beats_per_bar, only.beat_unit), (bpm, beats, unit));
-            let off = (only.start_seconds - 0.5) / bar;
+            let off = (only.start - 0.5) / bar;
             assert!((off - off.round()).abs() * bar < 0.015, "{bpm}: {off}");
-            assert!(heard.beat_count > 60 && !heard.downbeat_known);
+            assert!(heard.beats > 60 && !heard.sure);
         }
     }
 
@@ -591,8 +591,8 @@ mod tests {
     fn a_held_note_has_no_pulse() {
         let mut tape = Tape::new(40.0);
         tape.add(0.0, 40.0, |time| 0.2 * (TAU * 220.0 * time).sin());
-        assert_eq!(tempo(&tape.0, RATE).beat_count, 0);
-        assert_eq!(tempo(&[], RATE).beat_count, 0);
-        assert_eq!(tempo(&vec![0.0; 300_000], RATE).beat_count, 0);
+        assert_eq!(tempo(&tape.0, RATE).beats, 0);
+        assert_eq!(tempo(&[], RATE).beats, 0);
+        assert_eq!(tempo(&vec![0.0; 300_000], RATE).beats, 0);
     }
 }

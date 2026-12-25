@@ -45,7 +45,6 @@ export function LongText({ title, file }: { title: string; file: string }) {
   );
 }
 
-/** La licencia de LibreTracks pide que su atribución esté a la vista en esta pantalla. */
 export function About() {
   const song = demoSong("full");
   return (
@@ -64,17 +63,6 @@ export function About() {
             Copyright © 2026 de quienes participan en WorshipFlow. Se entrega sin ninguna garantía.
             Lo podés copiar, cambiar y compartir, siempre con su código y con la misma licencia: la
             AGPL, versión 3 o posterior. {SOURCE && <Link href={SOURCE}>Ver el código</Link>}
-          </p>
-        </section>
-        <section className="max-w-prose space-y-3 text-lg text-soft">
-          <h2 className="text-2xl font-bold tracking-tight text-ink">Basado en LibreTracks</h2>
-          <p>
-            Based on <Link href="https://github.com/otonielpv/LibreTracks">LibreTracks</Link> by
-            Otoniel Pérez Velarde.
-          </p>
-          <p>
-            De ahí salen el análisis de tempo y tono, las reglas de salto y la lectura de letras con
-            acordes. WorshipFlow es un proyecto aparte: su autor no lo revisó ni lo respalda.
           </p>
         </section>
         <section className="max-w-prose space-y-3 text-lg text-soft">

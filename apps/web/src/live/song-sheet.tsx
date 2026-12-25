@@ -196,8 +196,7 @@ export function SongSheet(props: SongSheetProps) {
 
           {/* Quien solo recibe la maqueta no tiene la pantalla «Acerca de». */}
           <p className="text-sm text-soft text-pretty">
-            WorshipFlow es software libre (AGPL-3.0). Basado en LibreTracks, de Otoniel Pérez
-            Velarde: github.com/otonielpv/LibreTracks
+            WorshipFlow es software libre (AGPL-3.0), sin ninguna garantía.
           </p>
         </>
       )}

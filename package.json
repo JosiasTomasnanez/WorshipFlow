@@ -21,8 +21,7 @@
     "format": "biome check --write",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "check:repo": "node scripts/check-repo.mjs",
-    "check:vendor": "scripts/vendor-libretracks.sh --check"
+    "check:repo": "node scripts/check-repo.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",

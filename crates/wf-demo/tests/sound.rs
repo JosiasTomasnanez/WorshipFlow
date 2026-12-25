@@ -45,7 +45,7 @@ fn every_stem_sounds_and_none_is_broken() {
 fn sounds_like_what_the_sheet_says() {
     let demo = Demo::new(true);
     let click = wf_listen::click(&mono(&stem(&demo, "click")), SAMPLE_RATE).unwrap();
-    assert!(click.downbeat_known);
+    assert!(click.sure);
     let [pulse] = &click.segments[..] else { panic!("{:?}", click.segments) };
     assert_eq!((pulse.bpm, pulse.beats_per_bar, pulse.beat_unit), (84.0, 4, 4));
 

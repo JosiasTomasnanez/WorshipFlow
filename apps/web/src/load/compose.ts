@@ -1,6 +1,6 @@
 import { LONGEST } from "../song/arrangement";
 import { mainTempo, pulse, scaled, type Tempo, trim } from "../song/grid";
-import type { ClickAnalysis, Heard } from "../song/heard";
+import type { Heard, HeardPulse } from "../song/heard";
 import { usualName } from "../song/key";
 import {
   drawing,
@@ -40,19 +40,8 @@ const FEWEST_BEATS = 8;
 /** Lo que puede errar el nombre de un archivo, que suele redondear. */
 const CLOSE = 0.03;
 
-const usable = (analysis: ClickAnalysis | null): readonly Tempo[] | null =>
-  analysis && analysis.beatCount >= FEWEST_BEATS && analysis.segments.length > 0
-    ? analysis.segments.map(
-        ({ startSeconds: start, bpm, beatsPerBar, beatUnit, bars, endBpm }): Tempo => ({
-          start,
-          bpm,
-          beatsPerBar,
-          beatUnit,
-          bars,
-          ...(endBpm !== undefined && { endBpm }),
-        }),
-      )
-    : null;
+const usable = (pulse: HeardPulse | null): readonly Tempo[] | null =>
+  pulse && pulse.beats >= FEWEST_BEATS && pulse.segments.length > 0 ? pulse.segments : null;
 
 /** Un click en corcheas suena al doble de lo que se cuenta. Si el nombre dice el tempo, eso vale. */
 function agreeing(tempo: readonly Tempo[], bpm: number | null): readonly Tempo[] {

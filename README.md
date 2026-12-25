@@ -2,9 +2,6 @@
 
 Pistas, click, pad y letra en vivo para la iglesia. Se abre en el navegador de cualquier equipo, se instala como una app y sigue funcionando sin internet.
 
-> Basado en [LibreTracks](https://github.com/otonielpv/LibreTracks), de Otoniel Pérez Velarde.
-> *Based on LibreTracks by Otoniel Pérez Velarde.*
-
 **Estado:** ya se cargan canciones propias, se arman repertorios y se tocan sin internet. Falta probarla en más equipos y con más canciones reales antes de confiarle una reunión.
 
 ## Qué hace
@@ -47,7 +44,7 @@ npm install
 
 | Comando | Qué hace |
 |---|---|
-| `cargo test --workspace` | Pruebas del motor de audio y de las piezas de LibreTracks |
+| `cargo test --workspace` | Pruebas del motor de audio y de lo que escucha las canciones |
 | `npm run wasm` | Compila el motor para el navegador. Va antes que los dos que siguen |
 | `npm run dev` | Abre la app en `localhost:5173` |
 | `npm test` | Pruebas de la parte web |
@@ -62,3 +59,5 @@ Cada cambio se prueba solo en GitHub. Cómo se publica está en [docs/publicar.m
 ## Licencia
 
 [AGPL-3.0-or-later](./LICENSE). Los créditos completos están en [NOTICE.md](./NOTICE.md).
+
+Las primeras versiones usaban piezas de [LibreTracks](https://github.com/otonielpv/LibreTracks), de Otoniel Pérez Velarde. Quedaron en la rama `con-libretracks`, que ya no se actualiza.

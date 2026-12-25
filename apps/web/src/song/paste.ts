@@ -225,6 +225,16 @@ const PLACES: Record<string, string> = {
   b: "Puente",
 };
 
+/** «start_of_chorus», o corto: «soc». */
+const OPENS = /^(?:start_of_(.+)|so([a-z]))$/;
+/** Lo que no es letra: dibujos de guitarra y acordes por golpe. */
+const DRAWN = new Map<string, "tab" | "grid">([
+  ["t", "tab"],
+  ["tab", "tab"],
+  ["g", "grid"],
+  ["grid", "grid"],
+]);
+
 /** Lo que dicen las órdenes entre llaves, como títulos. */
 function fromDirectives(rows: readonly string[]): Written[] {
   if (!rows.some((row) => DIRECTIVE.test(row))) return [...rows];
@@ -238,10 +248,10 @@ function fromDirectives(rows: readonly string[]): Written[] {
       return [inside === "grid" ? row.replace(/(^|\s)\.(?=\s|$)/g, "$1 ") : row];
     }
     const name = command.toLowerCase();
-    if (/^(?:start_of_|so)(?:tab|t$)/.test(name)) inside = "tab";
-    else if (/^(?:start_of_|so)(?:grid|g$)/.test(name)) inside = "grid";
-    else if (name.startsWith("start_of_") || /^so[a-z]$/.test(name)) {
-      const place = name.replace(/^(?:start_of_|so)/, "");
+    const place = OPENS.exec(name)?.slice(1).find(Boolean);
+    const drawn = place && DRAWN.get(place);
+    if (drawn) inside = drawn;
+    else if (place) {
       const [, quoted] = /label\s*=\s*"([^"]*)"/.exec(value) ?? [];
       const label = quoted ?? (/=/.test(value) ? "" : value);
       const title = titled(label || (PLACES[place] ?? calm(place.replaceAll("_", " "))), 1);

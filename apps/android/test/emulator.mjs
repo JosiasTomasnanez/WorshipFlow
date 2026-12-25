@@ -671,10 +671,7 @@ await step("Lo armado queda guardado", async () => {
 
 await step("Un enlace de afuera se abre afuera", async () => {
   await page.goto(`${PAGE}#acerca`);
-  const link = page
-    .getByRole("link")
-    .filter({ hasText: /LibreTracks/ })
-    .first();
+  const link = page.getByRole("link", { name: "Ver el código" });
   // La app queda atrás con el toque, y ya no contesta que lo recibió. Lo que vale es qué hay adelante.
   await link.click({ timeout: 10_000 }).catch(() => {});
   await wait(4000);

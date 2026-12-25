@@ -12,12 +12,8 @@ members = [
     "crates/wf-stretch",
     "crates/wf-wasm/engine",
     "crates/wf-wasm/media",
-    "vendor/libretracks/crates/libretracks-core",
-    "vendor/libretracks/crates/libretracks-analysis",
-    "vendor/libretracks/crates/libretracks-audio",
 ]
 
-# Las piezas de LibreTracks heredan estos campos: sus Cargo.toml no se tocan.
 [workspace.package]
 edition = "2021"
 license = "AGPL-3.0-or-later"
@@ -50,7 +46,7 @@ debug = "line-tables-only"
 opt-level = 3
 debug = false
 
-[profile.dev.package.libretracks-analysis]
+[profile.dev.package.wf-listen]
 opt-level = 3
 
 # Lo que se descarga el celular: igual de rápido, sin los nombres internos.

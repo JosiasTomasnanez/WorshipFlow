@@ -21,9 +21,9 @@ fn main() {
         wf_listen::guides(&click, &guide, RATE / FOR_GUIDES)
     };
     if let Some(pulse) = pulse {
-        println!("{:#?} acento: {}", pulse.segments, pulse.downbeat_known);
+        println!("{:#?} acento: {}", pulse.segments, pulse.sure);
     }
-    for one in said.announcements {
-        println!("{:.2} a {:.2}: grupo {}", one.start_seconds, one.end_seconds, one.group);
+    for one in said.phrases {
+        println!("{:.2} a {:.2}: grupo {}", one.start, one.end, one.group);
     }
 }

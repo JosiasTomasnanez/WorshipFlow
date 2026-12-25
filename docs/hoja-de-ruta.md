@@ -108,7 +108,6 @@ Falta:
 - **Voz guía** grabada por el equipo, en lugar de la que trae la app.
 - **Cambios por parte:** que un instrumento suba, baje o se calle solo al llegar al coro.
 - **Chequeo previo:** archivos, batería y prueba de izquierda y derecha.
-- **Plan B:** exportar el repertorio para abrirlo en LibreTracks.
 
 **Lista cuando:** quien toca el piano hace un ensayo completo sin ayuda.
 

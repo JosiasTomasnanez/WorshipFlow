@@ -1001,7 +1001,7 @@ describe("cargar una canción nueva", () => {
       beatsPerBar: 4,
       beatUnit: 4,
     });
-    expect(heard.click?.segments[0]?.startSeconds).toBeCloseTo(0, 2);
+    expect(heard.click?.segments[0]?.start).toBeCloseTo(0, 2);
     expect(heard.guide).toBeNull();
     expect(heard.key?.key).toBe("D");
   });

@@ -9,10 +9,9 @@ y no tiene que faltar, en `docs/comparacion.md`.
 - **Nada de canciones en el repositorio.** Ni audio, ni letras, ni claves: es público.
   `npm run check:repo` lo controla. La única excepción es el himno de ejemplo, de dominio público.
 - **Nada personal.** No nombrar a la iglesia, a su gente ni a sus equipos en archivos ni commits.
-- **`vendor/` no se edita.** Es una copia fija de LibreTracks. Se actualiza con
-  `scripts/vendor-libretracks.sh` y se verifica con `npm run check:vendor`.
-- **Se mantiene la atribución a LibreTracks** (README, `NOTICE.md` y pantalla "Acerca de"): la pide
-  su licencia.
+- **No se copia código de otros programas.** Lo que se usa de afuera es una biblioteca con su licencia, que
+  aparece en «Acerca de». Las primeras versiones usaban piezas de LibreTracks: están en la rama
+  `con-libretracks`, que no se toca, y no se vuelve a mirar su código para escribir el nuestro.
 
 ## Estructura
 
@@ -20,7 +19,8 @@ y no tiene que faltar, en `docs/comparacion.md`.
 | -------------------- | ---------------------------------------------------------- |
 | `crates/wf-decode`   | Lee pistas por partes y salta a la muestra exacta          |
 | `crates/wf-encode`   | Guarda pistas en FLAC con índice completo                  |
-| `crates/wf-intake`   | Recibe una canción nueva: la convierte si hace falta y reconoce pistas, tempo, tono y partes |
+| `crates/wf-intake`   | Recibe una canción nueva: la convierte si hace falta y reconoce qué es cada pista |
+| `crates/wf-listen`   | La escucha: tempo, compás y uno, tono, y cuándo habla la voz guía |
 | `crates/wf-stretch`  | Hace otra versión de una pista, en otro tono o a otro tempo |
 | `crates/wf-engine`   | Reloj, saltos, mezcla y click. Corre en el hilo de audio   |
 | `crates/wf-feeder`   | Llena los buffers del motor desde otro hilo, en el orden armado |
@@ -31,21 +31,19 @@ y no tiene que faltar, en `docs/comparacion.md`.
 | `apps/web/sw`        | Guarda la app para abrirla sin internet. Corre aparte de la página |
 | `apps/web/maqueta`   | El modo pianista como página suelta, para mostrar          |
 | `apps/android`       | La app web como APK. Suma lo que un navegador no da: seguir sonando con otra app adelante, abrir una canción desde WhatsApp y atender a la banda por el wifi |
-| `vendor/libretracks` | Análisis de tempo y tono, reglas de salto, letra y acordes |
 
 ## Comandos
 
 ```bash
-cargo test --workspace      # motor y piezas de LibreTracks; necesita ffmpeg y los instrumentos
+cargo test --workspace      # motor y lo que escucha; necesita ffmpeg y los instrumentos
 node scripts/build-instruments.mjs   # baja los instrumentos de la banda. `npm run wasm` ya lo hace
 node scripts/build-voice.mjs         # arma la voz guía, unos 2 minutos. `npm run wasm` ya lo hace
-cargo clippy -p <crate> --all-targets
-cargo fmt -p <crate>        # nunca `cargo fmt --all`: tocaría vendor/
+cargo clippy --workspace --all-targets && cargo fmt --all
 npm run wasm                # compila los módulos; hace falta antes de `npm test` y `npm run dev`
-npm test                    # interfaz, charts y el servidor de la banda, que necesita Java
+npm test                    # interfaz y el servidor de la banda, que necesita Java
 npm run build && npm run test:e2e -- --trace off   # en un navegador, con sonido y sin internet
 npm run lint                # `npm run format` corrige lo que se puede
-npm run check:repo && npm run check:vendor
+npm run check:repo
 scripts/build-apk.sh        # necesita el SDK de Android; si no está, que lo haga GitHub con `[android]`
 scripts/sign-apk.sh         # lo firma. Sin la clave en `ANDROID_KEY`, con una de descarte
 ```
@@ -133,4 +131,6 @@ scripts/sign-apk.sh         # lo firma. Sin la clave en `ANDROID_KEY`, con una d
   pudo cortarse en el camino o cambiarlo cualquiera. Lo que se sume a `Recording` se suma también en
   `copy/format.ts`; el tipo lo exige.
 - Los archivos de prueba se generan en el momento, con código o con ffmpeg.
+- Lo que se reconoce de una canción es una propuesta: la pantalla lo muestra y se corrige. Si no hay cómo saberlo,
+  `wf-listen` lo dice y no inventa.
 - Para medir velocidad: `cargo run --release -p wf-encode --example speed`.

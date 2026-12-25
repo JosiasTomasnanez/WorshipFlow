@@ -14,7 +14,7 @@ mod tempo;
 mod testing;
 
 pub use bars::Segment;
-pub use guide::{Announcement, Guide};
+pub use guide::{Guide, Phrase};
 pub use key::Key;
 use serde::Serialize;
 
@@ -25,9 +25,9 @@ pub struct Pulse {
     /// Los tramos, en orden. Cada uno llega hasta donde empieza el próximo.
     pub segments: Vec<Segment>,
     /// Cuántos golpes se escucharon. Con pocos, puede ser cualquier cosa.
-    pub beat_count: usize,
+    pub beats: usize,
     /// Se sabe cuál es el uno. Si no, es una suposición.
-    pub downbeat_known: bool,
+    pub sure: bool,
 }
 
 /// El tempo, el compás y dónde cae el uno, por la pista del click.
@@ -50,7 +50,7 @@ pub fn guides_together(both: &[f32], rate: u32) -> (Option<Pulse>, Guide) {
 }
 
 fn spoken(guide: &Guide) -> Vec<(f64, f64)> {
-    guide.announcements.iter().map(|one| (one.start_seconds, one.end_seconds)).collect()
+    guide.phrases.iter().map(|one| (one.start, one.end)).collect()
 }
 
 /// El tempo de una canción sin click, por lo que toca la banda. Cuál es el uno es siempre una suposición.

@@ -4,19 +4,7 @@ Copyright © 2026 de quienes participan en WorshipFlow.
 
 WorshipFlow es software libre: se puede copiar, cambiar y compartir bajo los términos de la licencia **AGPL, versión 3 o posterior**. Se entrega sin ninguna garantía. El texto completo está en [LICENSE](./LICENSE).
 
-## LibreTracks
-
-> Basado en LibreTracks, de Otoniel Pérez Velarde
-> *Based on LibreTracks by Otoniel Pérez Velarde*
-> https://github.com/otonielpv/LibreTracks
-
-De ahí salen el análisis de tempo, compás y tono, el reconocimiento de instrumentos por el nombre del archivo, las reglas de salto y la lectura de letras con acordes. La copia está sin cambios en [`vendor/libretracks`](./vendor/libretracks), con su propia licencia y sus [términos adicionales](./vendor/libretracks/LICENSE-EXCEPTIONS.md).
-
-WorshipFlow es un proyecto independiente. El autor de LibreTracks no lo respalda ni participa en él.
-
-Esta atribución es obligatoria según la sección 7(b) de su licencia: tiene que quedar en el README y en la pantalla "Acerca de" de cualquier versión derivada.
-
-## Otros componentes
+## Componentes de otros
 
 La app lleva adentro la lista completa, con la versión y la licencia de cada pieza: está en **Acerca de**, y en `licencias.txt` una vez compilada. Se arma sola con lo que de verdad se usó (`scripts/licenses.mjs` y `apps/web/vite.config.ts`). Las principales:
 
@@ -35,6 +23,10 @@ La app lleva adentro la lista completa, con la versión y la licencia de cada pi
 Los instrumentos son grabaciones de S. Christian Collins, Frank Wen, Michael Cowgill, Sam Gossner y otras personas, que las dejaron libres para cualquier uso. En el repositorio no están: `scripts/build-instruments.mjs` baja la biblioteca al compilar y se queda con las notas que hacen falta. La lista completa de autores va con la app, en `licencias.txt`.
 
 La voz que anuncia las partes no es de una persona: la genera Kokoro, un modelo de uso libre. `scripts/build-voice.mjs` lo baja al compilar y le hace decir cada palabra; en la app van solo las palabras.
+
+## Las primeras versiones
+
+Hasta diciembre de 2026, el análisis de tempo y tono, el reconocimiento de instrumentos y la lectura de letras con acordes eran de [LibreTracks](https://github.com/otonielpv/LibreTracks), de Otoniel Pérez Velarde, con licencia AGPL. Esas piezas se reemplazaron por otras propias. La última versión que las usa está en la rama `con-libretracks`, con su licencia y su atribución.
 
 ## Himno de ejemplo
 

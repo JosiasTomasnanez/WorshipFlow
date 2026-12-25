@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ClickAnalysis, Heard, HeardTempo } from "../song/heard";
+import type { Tempo } from "../song/grid";
+import type { Heard, HeardPulse } from "../song/heard";
 import { POINTS, pack, type Track, UNTITLED } from "../song/recording";
 import { compose, type Ingredients, needsBand, switchedOn, told } from "./compose";
 
@@ -53,10 +54,10 @@ const outline = (from: number, to: number) =>
       return time >= from && time < to ? 0.4 : 0;
     }),
   );
-const pulse = (news: Partial<HeardTempo> = {}, beatCount = 60): ClickAnalysis => ({
-  segments: [{ startSeconds: 0, bpm: 120, beatsPerBar: 4, beatUnit: 4, bars: 20, ...news }],
-  beatCount,
-  downbeatKnown: true,
+const pulse = (news: Partial<Tempo> = {}, beats = 60): HeardPulse => ({
+  segments: [{ start: 0, bpm: 120, beatsPerBar: 4, beatUnit: 4, bars: 20, ...news }],
+  beats,
+  sure: true,
 });
 const nothing: Heard = { click: null, guide: null, tempo: null, key: null };
 
@@ -120,13 +121,9 @@ describe("armar la canción", () => {
   });
 
   it("las partes salen de la voz guía, y sin ella de los instrumentos que entran", () => {
-    const said = (startSeconds: number, group: number) => ({
-      startSeconds,
-      endSeconds: startSeconds + 1.5,
-      group,
-    });
+    const said = (start: number, group: number) => ({ start, end: start + 1.5, group });
     // Se anuncia un compás antes de cada parte.
-    const guide = { announcements: [said(2, 0), said(10, 1), said(18, 0), said(26, 1)] };
+    const guide = { phrases: [said(2, 0), said(10, 1), said(18, 0), said(26, 1)] };
     const spoken = song({ click: pulse(), guide });
     expect(spoken.partsSource).toBe("voice");
     expect(spoken.parts.map(({ bar, name }) => [bar, name])).toEqual([

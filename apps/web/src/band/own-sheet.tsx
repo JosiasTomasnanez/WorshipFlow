@@ -110,9 +110,7 @@ export function OwnSheet(props: OwnSheetProps) {
 
           <Part title="Acerca de">
             <p className="mb-3 text-sm text-soft text-pretty">
-              WorshipFlow es software libre (AGPL-3.0), sin ninguna garantía. Basado en LibreTracks,
-              de Otoniel Pérez Velarde: github.com/otonielpv/LibreTracks
-              {SOURCE && `. El código de esta versión: ${SOURCE.replace("https://", "")}`}
+              {`WorshipFlow es software libre (AGPL-3.0), sin ninguna garantía.${SOURCE ? ` El código de esta versión: ${SOURCE.replace("https://", "")}` : ""}`}
             </p>
             <div className="grid gap-2">
               <LongText title="La licencia (AGPL)" file="/agpl.txt" />

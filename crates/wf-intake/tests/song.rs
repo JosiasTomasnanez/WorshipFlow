@@ -240,11 +240,11 @@ fn recognizes_the_example() {
         keep(Arc::new(click), &mut Vec::new(), SAMPLE_RATE, FOR_GUIDES, &mut |_| ()).unwrap();
     let click = wf_listen::click(&kept.small, SAMPLE_RATE / FOR_GUIDES).unwrap();
     println!("{click:?}");
-    assert!(click.downbeat_known);
+    assert!(click.sure);
     assert_eq!(click.segments.len(), 1);
     let segment = &click.segments[0];
     assert_eq!((segment.bpm, segment.beats_per_bar, segment.beat_unit), (84.0, 4, 4));
-    assert!(segment.start_seconds < 0.002, "{}", segment.start_seconds);
+    assert!(segment.start < 0.002, "{}", segment.start);
 
     let mix = |stems: &[usize]| {
         let mut sum = Vec::new();

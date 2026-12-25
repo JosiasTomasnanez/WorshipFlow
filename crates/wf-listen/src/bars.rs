@@ -7,7 +7,7 @@ use serde::Serialize;
 #[serde(rename_all = "camelCase")]
 pub struct Segment {
     /// Dónde cae el primer uno.
-    pub start_seconds: f64,
+    pub start: f64,
     /// Negras por minuto, aunque el compás se cuente en corcheas.
     pub bpm: f64,
     pub beats_per_bar: u32,
@@ -144,7 +144,7 @@ fn steady(bars: &[Bar], loose: f64) -> Segment {
     let length = 60.0 * meter.quarters() / bpm;
     let start = line.start + (line.length - length) * count / 2.0;
     Segment {
-        start_seconds: start.max(0.0),
+        start: start.max(0.0),
         bpm,
         beats_per_bar: meter.beats,
         beat_unit: meter.unit,
@@ -191,7 +191,7 @@ fn ramp(bars: &[Bar], loose: f64) -> Option<Segment> {
     }
     let tidy = |bpm: f64| (bpm * 10.0).round() / 10.0;
     Some(Segment {
-        start_seconds: first.start,
+        start: first.start,
         bpm: tidy(middle - change / 2.0),
         beats_per_bar: first.meter.beats,
         beat_unit: first.meter.unit,

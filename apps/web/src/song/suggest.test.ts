@@ -1,19 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { Tempo } from "./grid";
-import type { GuideAnalysis } from "./heard";
+import type { HeardGuide } from "./heard";
 import { announcedBar, announcements, partsByEar, partsByVoice } from "./suggest";
 
 /** Un golpe por segundo: es más fácil de contar. */
 const tempo: Tempo = { start: 0, bpm: 60, beatsPerBar: 4, beatUnit: 4, bars: 40 };
 const span = { first: 2, bars: 24, pickup: 0 };
 
-/** Lo que encuentra LibreTracks: cada palabra que tiene silencio alrededor. */
-const guide = (...words: [start: number, end: number, group: number][]): GuideAnalysis => ({
-  announcements: words.map(([startSeconds, endSeconds, group]) => ({
-    startSeconds,
-    endSeconds,
-    group,
-  })),
+/** Lo que se escucha: cada palabra que tiene silencio alrededor. */
+const guide = (...words: [start: number, end: number, group: number][]): HeardGuide => ({
+  phrases: words.map(([start, end, group]) => ({ start, end, group })),
 });
 const [INTRO, TWO, THREE, FOUR, CHORUS] = [0, 1, 2, 3, 4];
 const counted = (start: number, name: number): [number, number, number][] => [

@@ -7,12 +7,6 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin, transformWithOxc } from "vite";
 
-export const alias = {
-  "@libretracks": fileURLToPath(
-    new URL("../../vendor/libretracks/packages/shared/src/charts", import.meta.url),
-  ),
-};
-
 /** Lo que manda `public/_headers` para una dirección: una sola fuente para probar y para publicar. */
 function publishedHeaders(address: string): Record<string, string> {
   const text = readFileSync(new URL("public/_headers", import.meta.url), "utf8");
@@ -172,7 +166,7 @@ export default defineConfig(({ mode }) => ({
     // La app de Android ya trae todo: no hay nada que guardar para cuando no haya internet.
     mode !== "android" && withOfflineCopy,
   ],
-  resolve: { alias },
+
   server: { headers: development },
   worker: { format: "es" },
   build: {

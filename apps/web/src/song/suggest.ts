@@ -1,6 +1,6 @@
 import { kindOf, LONGEST, LONGEST_NAME, type Part } from "./arrangement";
 import { barAt, bars, type Span, type Tempo } from "./grid";
-import type { GuideAnalysis } from "./heard";
+import type { HeardGuide } from "./heard";
 
 /** Algo que dice la voz guía, con todas las veces que lo dice. */
 export interface Spoken {
@@ -14,10 +14,10 @@ export interface Spoken {
 const CHAIN = 1.5;
 
 /** Junta cada nombre con la cuenta que lo sigue. Lo que vale para reconocerlo es lo primero que dice. */
-export function announcements(guide: GuideAnalysis, tempo: readonly Tempo[]): Spoken[] {
+export function announcements(guide: HeardGuide, tempo: readonly Tempo[]): Spoken[] {
   const groups = new Map<number, { start: number; end: number }[]>();
   let last: { start: number; end: number } | null = null;
-  for (const { startSeconds: start, endSeconds: end, group } of guide.announcements) {
+  for (const { start, end, group } of guide.phrases) {
     const [beats = []] = bars(tempo, barAt(tempo, start), 1);
     const beat = beats.length > 1 ? (beats[1] as number) - (beats[0] as number) : 0.7;
     if (last && start - last.end < CHAIN * beat) {

@@ -73,17 +73,13 @@ pub fn pulse(hits: &[Hit], spoken: &[(f64, f64)]) -> Option<Pulse> {
     if hits.len() < 2 * FEWEST {
         return None;
     }
-    let beat_count = hits.len();
+    let beats = hits.len();
     if let Some(ones) = accents(hits, spoken) {
         let bars = counted(hits, &whole(hits, &ones));
-        return Some(Pulse { segments: segments(&bars, LOOSE), beat_count, downbeat_known: true });
+        return Some(Pulse { segments: segments(&bars, LOOSE), beats, sure: true });
     }
-    let (bars, downbeat_known) = guessed(hits, spoken);
-    (!bars.is_empty()).then(|| Pulse {
-        segments: segments(&bars, LOOSE),
-        beat_count,
-        downbeat_known,
-    })
+    let (bars, sure) = guessed(hits, spoken);
+    (!bars.is_empty()).then(|| Pulse { segments: segments(&bars, LOOSE), beats, sure })
 }
 
 fn times<'a>(hits: &'a [Hit], kind: usize) -> impl Iterator<Item = f64> + 'a {
@@ -489,10 +485,10 @@ mod tests {
             let mut tape = Tape::new(120.0);
             bars(&mut tape, 1.37, pace, beats, 20);
             let heard = click(&tape.0, RATE).unwrap();
-            assert!(heard.downbeat_known);
+            assert!(heard.sure);
             let [only] = &heard.segments[..] else { panic!("{pace}: {:?}", heard.segments) };
             assert_eq!(told(only), expected);
-            assert!((only.start_seconds - 1.37).abs() < 0.002, "{pace}: {}", only.start_seconds);
+            assert!((only.start - 1.37).abs() < 0.002, "{pace}: {}", only.start);
         }
     }
 
@@ -521,11 +517,7 @@ mod tests {
         let expected = [(100.0, 4, 4, 12), (100.0, 2, 4, 1), (100.0, 4, 4, 8), (124.0, 4, 4, 10)];
         assert_eq!(found, expected);
         for (segment, start) in heard.segments.iter().zip([0.0, second, third, fourth]) {
-            assert!(
-                (segment.start_seconds - start).abs() < 0.004,
-                "{} {start}",
-                segment.start_seconds
-            );
+            assert!((segment.start - start).abs() < 0.004, "{} {start}", segment.start);
         }
     }
 
@@ -574,7 +566,7 @@ mod tests {
             tape.tick(0.5 + beat * f64::from(n), BEAT);
         }
         let alone = click(&tape.0, RATE).unwrap();
-        assert!(!alone.downbeat_known);
+        assert!(!alone.sure);
         for part in 0..5 {
             // El uno es el tercer golpe de los que suenan.
             let bar = 0.5 + beat * f64::from(2 + 16 * part + 12);
@@ -584,9 +576,9 @@ mod tests {
         }
         let (pulse, said) = guides_together(&tape.0, RATE);
         let pulse = pulse.unwrap();
-        assert_eq!(said.announcements.len(), 20, "{said:?}");
-        assert!(pulse.downbeat_known);
-        let place = (pulse.segments[0].start_seconds - 0.5) / beat;
+        assert_eq!(said.phrases.len(), 20, "{said:?}");
+        assert!(pulse.sure);
+        let place = (pulse.segments[0].start - 0.5) / beat;
         assert!((place.rem_euclid(4.0) - 2.0).abs() < 0.01, "{place}");
     }
 
