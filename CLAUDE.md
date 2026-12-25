@@ -25,8 +25,9 @@ y no tiene que faltar, en `docs/comparacion.md`.
 | `crates/wf-engine`   | Reloj, saltos, mezcla y click. Corre en el hilo de audio   |
 | `crates/wf-feeder`   | Llena los buffers del motor desde otro hilo, en el orden armado |
 | `crates/wf-demo`     | Himno de ejemplo: genera sus 16 pistas                     |
+| `crates/wf-band`     | La banda de la app: toca una canción a partir de sus acordes, con instrumentos grabados |
 | `crates/wf-wasm`     | El motor y el lector, compilados para el navegador         |
-| `apps/web/src`       | `audio/` puente con el motor, `song/` la canción, su orden y dónde se guarda, `home/` inicio y lista, `load/` cargar, `adjust/` revisar, `setlist/` armar repertorios, `live/` modo pianista, `band/` la banda conectada, `check/` prueba del equipo |
+| `apps/web/src`       | `audio/` puente con el motor, `song/` la canción, su orden y dónde se guarda, `home/` inicio y lista, `load/` cargar, `score/` armar una con los acordes, `adjust/` revisar, `setlist/` armar repertorios, `live/` modo pianista, `band/` la banda conectada, `check/` prueba del equipo |
 | `apps/web/sw`        | Guarda la app para abrirla sin internet. Corre aparte de la página |
 | `apps/web/maqueta`   | El modo pianista como página suelta, para mostrar          |
 | `apps/android`       | La app web como APK. Suma lo que un navegador no da: seguir sonando con otra app adelante y atender a la banda por el wifi |
@@ -35,7 +36,8 @@ y no tiene que faltar, en `docs/comparacion.md`.
 ## Comandos
 
 ```bash
-cargo test --workspace      # motor y piezas de LibreTracks; necesita ffmpeg
+cargo test --workspace      # motor y piezas de LibreTracks; necesita ffmpeg y los instrumentos
+node scripts/build-instruments.mjs   # baja los instrumentos de la banda. `npm run wasm` ya lo hace
 cargo clippy -p <crate> --all-targets
 cargo fmt -p <crate>        # nunca `cargo fmt --all`: tocaría vendor/
 npm run wasm                # compila los módulos; hace falta antes de `npm test` y `npm run dev`
@@ -119,5 +121,9 @@ scripts/sign-apk.sh         # lo firma. Sin la clave en `ANDROID_KEY`, con una d
   `song/workshop.ts` deja listos antes y borra cuando no hacen falta. Mientras se toca, no trabaja.
 - **«Entra antes»** (`early`) adelanta el sonido, no el compás: la parte sigue empezando donde dice.
   Si no hay tiempo o no está listo, se entra en el compás. Nunca demora un salto.
+- Los instrumentos de la banda son grabaciones libres que se bajan al compilar: al repositorio no entran. Con
+  qué fuerza se suma cada músico está en `crates/wf-band/entrances.json`, que leen el motor y la pantalla.
+- Adentro un acorde se escribe de una sola manera (`song/spelling.ts`), venga como venga: si no, la banda, el
+  cambio de tono y la pantalla lo entenderían distinto.
 - Los archivos de prueba se generan en el momento, con código o con ffmpeg.
 - Para medir velocidad: `cargo run --release -p wf-encode --example speed`.

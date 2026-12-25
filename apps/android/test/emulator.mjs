@@ -8,6 +8,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { _android, chromium } from "@playwright/test";
 import { apart } from "../../web/e2e/apart.ts";
 import { multitrack } from "../../web/e2e/multitrack.ts";
+import { SHEET } from "../../web/e2e/sheet.ts";
 
 const APP = "app.worshipflow";
 const PAGE = "https://appassets.androidplatform.net/";
@@ -254,13 +255,43 @@ await step("Tocarla en otro tono", async () => {
   await listed();
 });
 
+await step("Armar una canción sin las pistas, con la letra y los acordes", async () => {
+  await page.goto(`${PAGE}#armar/nueva`);
+  await page.getByRole("textbox", { name: "Letra y acordes" }).fill(SHEET);
+  await button("Seguir").click();
+  await photo("armar");
+  await button("Armar la canción").click();
+  const from = Date.now();
+  const play = page.getByRole("link", { name: "Tocar" });
+  await wait(4000);
+  await photo("armando");
+  await play.waitFor({ timeout: 300_000 });
+  const seconds = (Date.now() - from) / 1000;
+  const [, minutes, rest] = /Dura (\d+):(\d\d)/.exec(await page.locator("main").innerText()) ?? [];
+  const length = Number(minutes) * 60 + Number(rest);
+  // Se anota y no se exige: el simulado de GitHub anda mucho más lento que un celular.
+  check("la banda la toca", length > 30, `${length} s de música en ${seconds.toFixed(0)} s`);
+  await photo("armada");
+  await play.click();
+  await load();
+  await button("Empezar").click();
+  await page.getByText("Compás 3 de 4").waitFor();
+  check("suena", true);
+  await photo("tocando-armada");
+  await button("Pausa").click();
+  await wait(DOUBLE_TAP);
+  await button("Volver al inicio").click();
+  await page.getByRole("link", { name: /^Barrilete/ }).waitFor();
+});
+
 await step("Poner otra versión encima no borra las canciones", async () => {
   await device.close();
   [device] = await _android.devices();
   await device.installApk("apps/android/build/worshipflow.apk");
   await open();
   await listed();
-  check("sigue en la lista", true);
+  await page.getByRole("link", { name: /^Barrilete/ }).waitFor();
+  check("siguen en la lista", true);
 });
 
 await step("Tocar", async () => {
@@ -409,6 +440,8 @@ await step("La banda la sigue desde otros equipos", async () => {
   await shell("cmd connectivity airplane-mode disable");
   const address = await page.getByText(/^\d+(\.\d+){3}:\d+$/).innerText();
   const code = await page.getByText(/^\d{4}$/).innerText();
+  // Prender la red hace que Android redibuje todo, y la foto saldría por la mitad.
+  await wait(1500);
   await photo("banda");
 
   const near = reach(address.split(":")[1]).trim();
@@ -440,6 +473,8 @@ await step("La banda la sigue desde otros equipos", async () => {
     check("pasan de compás a la vez", Math.abs(typical) < 100, `${told.join(", ")} ms`);
 
     // Un músico que la abre en el navegador de su celular. La app queda atrás, y sigue atendiendo.
+    // Con el permiso ya dado, Chrome no lo pide encima de la canción.
+    await shell("pm grant com.android.chrome android.permission.POST_NOTIFICATIONS");
     const chrome = await device.launchBrowser();
     const mine = await chrome.newPage();
     mine.setDefaultTimeout(60_000);

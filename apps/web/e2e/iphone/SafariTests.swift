@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// Usa la app como una persona, en un iPhone simulado.
@@ -31,7 +32,7 @@ class PhoneTest: XCTestCase {
     /// Algo que tiene cada pantalla y las demás no. El inicio cambia según haya canciones cargadas o no.
     let signs = [
         "inicio": "Acerca de", "prueba": "Empezar la prueba", "pianista": "Cargar la canción",
-        "cargar": "Elegir archivos",
+        "cargar": "Elegir archivos", "armar/nueva": "Armar una canción",
     ]
 
     func openInSafari(_ screen: String, port: Int = 4173) {
@@ -308,6 +309,61 @@ final class Online: PhoneTest {
         tap("Empezar")
         seePlaying()
         photo("tocando en otro tono")
+    }
+
+    /// Sin las pistas: se pega la letra con los acordes, y la toca la banda de la app.
+    func testScore() {
+        let sheet = """
+            Barrilete
+            Tempo: 120
+
+            Verso
+            D              A
+            Sube con el viento
+            Bm             G
+            sube sin apuro
+
+            Coro
+               G        D
+            Y no se cae más
+               A        D
+            y no se cae más
+            """
+        openInSafari("armar/nueva")
+        let paper = page.textViews["Letra y acordes"].firstMatch
+        XCTAssertTrue(paper.waitForExistence(timeout: 20), "no está el recuadro")
+        UIPasteboard.general.string = sheet
+        let paste = safari.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == 'Paste'")).firstMatch
+        // Bien arriba, que ahí no llega el teclado. El primer toque a veces solo pone el cursor.
+        let top = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15))
+        for _ in 1...3 where !paste.exists {
+            top.press(forDuration: 1.2)
+            _ = paste.waitForExistence(timeout: 5)
+        }
+        photo("para pegar")
+        tapIfThere(paste)
+        Thread.sleep(forTimeInterval: 1)
+        if (paper.value as? String)?.contains("Sube con el viento") != true {
+            tell("No se pudo pegar la letra: se la escribe")
+            paper.typeText(sheet)
+        }
+        // El teclado tapa lo de abajo.
+        tapIfThere(safari.buttons["Done"].firstMatch)
+        tap("Seguir")
+        see("Agregar una parte")
+        photo("para armar")
+        let start = Date()
+        tap("Armar la canción")
+        let play = page.links["Tocar"].firstMatch
+        XCTAssertTrue(play.waitForExistence(timeout: 240), "la banda no terminó de tocarla")
+        tell("Armó una canción con los acordes en \(Int(Date().timeIntervalSince(start))) s")
+        photo("armada")
+        tap("Tocar", as: .link)
+        load()
+        tap("Empezar", within: 60)
+        seePlaying("Verso")
+        photo("tocando la armada")
     }
 
     /// Como la cargaría una persona, con el explorador de archivos del iPhone.

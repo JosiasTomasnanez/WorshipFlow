@@ -5,11 +5,12 @@ Pistas, click, pad y letra en vivo para la iglesia. Se abre en el navegador de c
 > Basado en [LibreTracks](https://github.com/otonielpv/LibreTracks), de Otoniel Pérez Velarde.
 > *Based on LibreTracks by Otoniel Pérez Velarde.*
 
-**Estado:** Etapa 1. Ya se cargan canciones propias y se tocan sin internet. Falta probarla en más equipos y con más canciones reales antes de confiarle una reunión.
+**Estado:** ya se cargan canciones propias, se arman repertorios y se tocan sin internet. Falta probarla en más equipos y con más canciones reales antes de confiarle una reunión.
 
 ## Qué hace
 
 - Carga una canción desde un ZIP, una carpeta o sus archivos sueltos, y reconoce sola los instrumentos, el tempo, el compás, el tono y las partes. Todo se puede corregir.
+- Si no están las pistas, alcanza con la letra y los acordes: los pegás como vengan y la toca una banda de instrumentos grabados, con batería, bajo, guitarras, piano, órgano y cuerdas. Cada parte puede ir más suave o con todo.
 - Reproduce los multitracks de una canción, todos exactamente juntos.
 - Salta a cualquier parte, repite un coro o baja la banda en vivo, justo en el compás.
 - Antes de empezar se elige qué partes van, en qué orden y cuántas veces, y los cortes se pueden hacer a mano. Una canción puede tener varios órdenes, cada uno con su nombre.
@@ -27,6 +28,7 @@ Pistas, click, pad y letra en vivo para la iglesia. Se abre en el navegador de c
 - Biblioteca en la nube: lo que se arma en un equipo aparece en los demás, y se baja para tocar sin internet.
 - La banda conectada también cuando dirige un iPhone o una compu.
 - Voz guía que anuncia lo que viene.
+- Separar los instrumentos de una grabación, para armar las pistas de una canción que no las tiene.
 
 Las etapas están en la [hoja de ruta](./docs/hoja-de-ruta.md), y qué tiene y qué falta al lado de la app de Secuencias, en la [comparación](./docs/comparacion.md).
 

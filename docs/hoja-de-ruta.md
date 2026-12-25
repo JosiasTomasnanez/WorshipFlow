@@ -99,10 +99,18 @@ Falta:
 
 ## Etapa 4: taller de canciones
 
+Ya está:
+
+- **Canción sin pistas.** Con la letra y los acordes, la toca una banda de instrumentos grabados: batería,
+  percusión, bajo, guitarras, piano, órgano y cuerdas. Se elige quiénes tocan, si va tranquila, con ritmo, rápida
+  o como cumbia, y con cuánta fuerza va cada parte. Después es una canción como cualquier otra, con su click, su
+  pad y su mezcla. No es la versión del disco: es una banda que acompaña.
+- La letra con acordes se pega de cualquier lado y se ordena sola: las partes, las que se repiten y el orden.
+
+Falta:
+
 - Separar con IA una canción entera en voz, batería, bajo y resto, en la propia compu.
 - Marcar las secciones solo, escuchando la voz guía del multitrack.
-- Pegar letra con acordes de cualquier lado y que se ordene sola.
-- **Canción sin pistas:** con los acordes y el tempo arma click, voz guía y pad.
 
 **Lista cuando:** de un MP3 se llega a una canción tocable con menos de 10 minutos de trabajo.
 
@@ -116,5 +124,4 @@ Falta:
 
 - Señales para la compu que proyecta la letra y para las luces (MIDI y SMPTE), o proyectarla desde acá.
 - Un segundo equipo tocando en paralelo, que sigue si el primero falla.
-- Banda virtual que toque batería y bajo a partir de los acordes.
 - Grabar ensayos.

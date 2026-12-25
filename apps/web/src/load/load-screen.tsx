@@ -305,6 +305,14 @@ const Sources = ({ onClose }: { onClose: () => void }) => (
   >
     {() => (
       <div className="space-y-6 leading-snug">
+        <Source title="Armarlas con los acordes">
+          Con la letra y sus acordes, la app toca la canción con una banda propia. No suena como la
+          original, pero no cuesta nada y sirve para cualquiera.
+        </Source>
+        <Source title="Las que regalan">
+          Las tiendas suelen regalar alguna canción para que las prueben, y hay artistas que dejan
+          las pistas de un tema en su página. A veces es por pocos días: conviene mirar cada tanto.
+        </Source>
         <Source title="Comprarlas sueltas">
           MultiTracks.com (Secuencias en español) y Loop Community venden canciones sueltas. Se paga
           una vez. Antes de comprar, fijate que dejen descargar los archivos y no solo escucharlos
@@ -317,10 +325,6 @@ const Sources = ({ onClose }: { onClose: () => void }) => (
         <Source title="Grabarlas ustedes">
           Sirve lo que sale de cualquier programa de grabación: un archivo por instrumento, todos
           desde el mismo comienzo. Si se puede, que uno sea el click.
-        </Source>
-        <Source title="Armarlas con los acordes">
-          Con la letra y sus acordes, la app toca la canción con una banda propia. No suena como la
-          original, pero no cuesta nada y sirve para cualquiera.
         </Source>
         <Source title="Con la canción entera">
           También se puede cargar una sola pista. Suena completa, con el click, las partes y la
