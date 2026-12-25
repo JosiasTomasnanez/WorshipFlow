@@ -8,8 +8,9 @@ const executablePath = process.env.E2E_CHROME;
 /** Prueba la app ya compilada, con las mismas cabeceras que cuando está publicada. */
 export default defineConfig({
   testDir: "apps/web/e2e",
-  // Miden sonido en tiempo real: dos a la vez se molestan.
+  // Miden sonido en tiempo real: dos a la vez se molestan. En GitHub se reparten entre varias máquinas.
   workers: 1,
+  fullyParallel: true,
   timeout: 120_000,
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? [["github"], ["list"]] : "list",

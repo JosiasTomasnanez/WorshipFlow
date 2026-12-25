@@ -165,10 +165,12 @@ test.describe("lo guardado para usar sin internet", () => {
   test("si se pierde una parte, se completa solo", async ({ page, context }, info) => {
     page.removeAllListeners("console");
     const app = await publish(info.outputPath("app"));
+    /** Cuánto hay de lo que hace falta para tocar. Los instrumentos se guardan más tarde, sin apuro. */
     const saved = () =>
       page.evaluate(async () => {
         const [version = ""] = await caches.keys();
-        return (await (await caches.open(version)).keys()).length;
+        const files = await (await caches.open(version)).keys();
+        return files.filter(({ url }) => !url.includes("/instruments-")).length;
       });
     const lose = async (part: string) => {
       await page.evaluate(async (part) => {

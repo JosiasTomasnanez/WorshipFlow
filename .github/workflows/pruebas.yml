@@ -52,7 +52,7 @@ jobs:
       - run: cargo test --workspace
 
   interfaz:
-    name: Interfaz y navegador
+    name: Interfaz
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -84,13 +84,46 @@ jobs:
       - run: npm run build
         env:
           VITE_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/tree/${{ github.sha }}
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e -- --trace off
       - uses: actions/upload-artifact@v7
         with:
           name: app
           path: apps/web/dist
           retention-days: 7
+      # Lo que salió de Rust, para que las que siguen no lo compilen de nuevo.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: compilado
+          path: apps/web/src/audio/wasm
+          retention-days: 1
+
+  # Miden sonido en tiempo real y no pueden ir de a dos en la misma máquina: van en varias.
+  navegador:
+    name: Navegador (${{ matrix.part }} de 4)
+    needs: interfaz
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/download-artifact@v8
+        with:
+          name: app
+          path: apps/web/dist
+      # La banda conectada se prueba con la página que va adentro de la app de Android, y esa se arma acá.
+      - uses: actions/download-artifact@v8
+        with:
+          name: compilado
+          path: apps/web/src/audio/wasm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -- --trace off --shard=${{ matrix.part }}/4
 
   iphone:
     name: iPhone simulado (${{ matrix.mac }})
@@ -165,21 +198,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - uses: actions/cache@v6
+      - uses: actions/download-artifact@v8
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: interfaz-${{ hashFiles('Cargo.lock', 'crates/**') }}
-          restore-keys: interfaz-
-      # Los instrumentos de «Con los acordes». Sin esto habría que bajar la biblioteca entera cada vez.
-      - uses: actions/cache@v6
-        with:
-          path: apps/web/src/audio/wasm/instruments.*
-          key: instrumentos-${{ hashFiles('scripts/build-instruments.mjs') }}
+          name: compilado
+          path: apps/web/src/audio/wasm
       - run: npm ci
-      - run: npm run wasm
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;36.0.0" >/dev/null || true
       - run: scripts/build-apk.sh
         env:
@@ -225,7 +248,7 @@ jobs:
   publicar:
     name: Publicar
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [motor, interfaz]
+    needs: [motor, interfaz, navegador]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
