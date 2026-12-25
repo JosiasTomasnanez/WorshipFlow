@@ -2,6 +2,7 @@ import {
   ArrowRight,
   CircleHelp,
   CircleX,
+  Download,
   Files,
   FolderOpen,
   Guitar,
@@ -22,6 +23,7 @@ import { useStayPut } from "../ui/use-stay-put";
 import { useWakeLock } from "../ui/use-wake-lock";
 import { type Chosen, dropped, type Refused } from "./collect";
 import { REFUSED } from "./reasons";
+import { forgetReceived, handReceived, useReceived } from "./received";
 import { type Loader, type Outcome, useLoader } from "./use-loader";
 import { Working } from "./working";
 
@@ -165,6 +167,8 @@ interface ChooseProps {
 function Choose({ onChoose, score, back }: ChooseProps) {
   const [help, setHelp] = useState(false);
   const [over, setOver] = useState(false);
+  const received = useReceived();
+  const arrived = useId();
   const files = useId();
   const folder = useId();
   /** Con un mouse se puede arrastrar, y también elegir una carpeta entera. */
@@ -176,6 +180,38 @@ function Choose({ onChoose, score, back }: ChooseProps) {
   return (
     <Page back={back}>
       <Title>Cargar una canción</Title>
+      {received.length > 0 && (
+        <section
+          data-tone="ready"
+          className={`grid gap-4 sm:grid-cols-[1fr_auto] sm:items-center ${PANEL}`}
+        >
+          <div className="min-w-0">
+            <h2 className="text-xl leading-tight font-semibold tracking-tight">
+              {received.length === 1 ? "Llegó un archivo" : `Llegaron ${received.length} archivos`}
+            </h2>
+            <ul className="mt-1.5 text-[0.9375rem] leading-snug text-soft">
+              {received.map((name, index) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: dos pueden llamarse igual, y la lista no cambia.
+                <li key={index} className="wrap-anywhere">
+                  {name}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <Pick
+            id={arrived}
+            icon={Download}
+            main
+            onAsk={handReceived}
+            onPick={(files) => {
+              forgetReceived();
+              onChoose(files);
+            }}
+          >
+            Cargar
+          </Pick>
+        </section>
+      )}
       <p className="-mt-2 max-w-prose text-lg text-soft flat:mt-0 flat:text-base">
         Elegí el ZIP tal como te lo dieron. Si las pistas están sueltas, elegilas todas juntas.
       </p>
@@ -189,7 +225,7 @@ function Choose({ onChoose, score, back }: ChooseProps) {
         }}
         className={`grid gap-3 sm:flex sm:flex-wrap sm:items-center ${mouse ? `rounded-[1.125rem] border-2 border-dashed p-6 transition-colors ${over ? "border-bright bg-white/5" : "border-line"}` : ""}`}
       >
-        <Pick id={files} icon={Files} main onPick={onChoose}>
+        <Pick id={files} icon={Files} main={received.length === 0} onPick={onChoose}>
           Elegir archivos
         </Pick>
         {mouse && (
@@ -260,12 +296,14 @@ interface PickProps {
   icon: LucideIcon;
   main?: boolean;
   folder?: boolean;
+  /** Justo antes de que el navegador pida elegir. */
+  onAsk?: () => void;
   onPick: (chosen: Promise<readonly Chosen[]>) => void;
   children: string;
 }
 
 /** El botón del navegador para elegir archivos no se puede cambiar: se usa el suyo, con otra cara. */
-const Pick = ({ id, icon: Icon, main, folder, onPick, children }: PickProps) => (
+const Pick = ({ id, icon: Icon, main, folder, onAsk, onPick, children }: PickProps) => (
   <label
     htmlFor={id}
     className={`inline-flex min-h-14 cursor-pointer items-center justify-center gap-3 rounded-2xl px-6 py-3 text-lg leading-tight font-semibold tracking-tight transition active:scale-[0.98] has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-bright ${main ? "key-lit" : "key"}`}
@@ -278,6 +316,7 @@ const Pick = ({ id, icon: Icon, main, folder, onPick, children }: PickProps) => 
       multiple
       accept={folder ? undefined : ACCEPT}
       {...(folder && { webkitdirectory: "" })}
+      onClick={onAsk}
       onChange={({ currentTarget }) => {
         const picked = chosen(currentTarget.files);
         // Si no, elegir otra vez lo mismo no haría nada.

@@ -318,6 +318,24 @@ await step("Llevar una canción a otro equipo, en un archivo", async () => {
   await photo("copia-traida");
   await page.goto(`${PAGE}#inicio`);
   await listed();
+
+  // Como cuando la tocan en WhatsApp: la abre otra app, que le presta el archivo.
+  await shell("input keyevent HOME");
+  const files = "content://media/external/file";
+  const query = `content query --uri ${files} --projection _id --where "_display_name='${copy}'"`;
+  const [, id] = /_id=(\d+)/.exec(await shell(query)) ?? [];
+  const view = "am start -W -a android.intent.action.VIEW -t application/zip";
+  console.log(
+    `    ${(await shell(`${view} --grant-read-uri-permission -d ${files}/${id} ${APP}/.Main`)).replace(/\s+/g, " ")}`,
+  );
+  await page.getByRole("heading", { name: "Llegó un archivo" }).waitFor();
+  check("se abre desde otra app", await page.getByText(copy).isVisible());
+  await photo("copia-recibida");
+  await page.getByText("Cargar", { exact: true }).click();
+  await field.waitFor({ timeout: 120_000 });
+  check("y se carga sin volver a buscarlo", (await field.inputValue()) === "Firme");
+  await page.goto(`${PAGE}#inicio`);
+  await listed();
 });
 
 await step("Armar una canción sin las pistas, con la letra y los acordes", async () => {

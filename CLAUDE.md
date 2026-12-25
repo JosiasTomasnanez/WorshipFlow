@@ -30,7 +30,7 @@ y no tiene que faltar, en `docs/comparacion.md`.
 | `apps/web/src`       | `audio/` puente con el motor, `song/` la canción, su orden y dónde se guarda, `home/` inicio y lista, `load/` cargar, `score/` armar una con los acordes, `adjust/` revisar, `setlist/` armar repertorios, `copy/` llevar una canción a otro equipo, `live/` modo pianista, `band/` la banda conectada, `voice/` la voz que anuncia las partes, `check/` prueba del equipo |
 | `apps/web/sw`        | Guarda la app para abrirla sin internet. Corre aparte de la página |
 | `apps/web/maqueta`   | El modo pianista como página suelta, para mostrar          |
-| `apps/android`       | La app web como APK. Suma lo que un navegador no da: seguir sonando con otra app adelante y atender a la banda por el wifi |
+| `apps/android`       | La app web como APK. Suma lo que un navegador no da: seguir sonando con otra app adelante, abrir una canción desde WhatsApp y atender a la banda por el wifi |
 | `vendor/libretracks` | Análisis de tempo y tono, reglas de salto, letra y acordes |
 
 ## Comandos

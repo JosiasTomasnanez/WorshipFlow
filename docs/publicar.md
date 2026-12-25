@@ -76,9 +76,9 @@ ajustar.
 
 ### Android con el instalador (APK)
 
-Es la misma app, armada como instalador. Lo que suma: sigue sonando aunque se pase a otra app, y
-[comparte la pantalla con la banda](./banda-sincronizada.md) por el wifi. Lo que pierde: no se actualiza sola,
-cada versión nueva se instala a mano.
+Es la misma app, armada como instalador. Lo que suma: sigue sonando aunque se pase a otra app,
+[comparte la pantalla con la banda](./banda-sincronizada.md) por el wifi, y abre una canción tocando su ZIP en
+WhatsApp o Drive. Lo que pierde: no se actualiza sola, cada versión nueva se instala a mano.
 
 1. Abrí el archivo `worshipflow.apk` en el celu.
 2. Android pregunta si dejás instalar desde ahí (el navegador, Archivos, WhatsApp). Aceptá y volvé.

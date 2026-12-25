@@ -17,6 +17,10 @@ interface Shell extends Pick<Storage, "getItem" | "setItem" | "removeItem"> {
   write(piece: string): boolean;
   /** Termina de guardarlo, o si algo falló lo borra. Dice si quedó. */
   saved(whole: boolean): boolean;
+  /** Los nombres de los archivos que mandaron desde otra app, uno por renglón. Avisa cuando llegan otros. */
+  received(): string;
+  /** El próximo pedido de elegir archivos se contesta con esos, sin preguntar. */
+  hand(): void;
 }
 
 /** `null` en cualquier otro navegador. */

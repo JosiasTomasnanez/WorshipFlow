@@ -9,6 +9,7 @@ import { OwnLive } from "./live/own-live";
 import { PartsScreen } from "./live/parts-screen";
 import { SetlistLive } from "./live/setlist-live";
 import { LoadScreen } from "./load/load-screen";
+import { welcome } from "./load/received";
 import { ScoreScreen } from "./score/score-screen";
 import { SetlistScreen } from "./setlist/setlist-screen";
 import { SetlistsScreen } from "./setlist/setlists-screen";
@@ -48,6 +49,8 @@ export function App() {
   const Screen = SCREENS[name] ?? Home;
   // Puede haber quedado algo por la mitad la última vez.
   useEffect(workshop.refresh, []);
+  // La pudieron abrir desde otra app, con una canción para cargar.
+  useEffect(welcome, []);
   // Con otra canción u otro repertorio es otra pantalla: de la anterior no puede quedar nada.
   return <Screen key={hash} id={id} from={from.join("/")} />;
 }

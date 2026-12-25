@@ -3,7 +3,7 @@ import type { Browser, Page } from "@playwright/test";
 import { unzip } from "../src/load/zip";
 import { button, card, choose, DOUBLE_TAP, expect, own, rows, saved, test } from "./help";
 import { heard, listen } from "./listen";
-import { LYRICS } from "./multitrack";
+import { LYRICS, multitrack } from "./multitrack";
 
 /** Otro equipo: no tiene nada de lo que hay en el primero. */
 async function another(browser: Browser): Promise<Page> {
@@ -154,6 +154,66 @@ test("un repertorio se lleva entero, con sus canciones", async ({ page, browser 
   await other.context().close();
 });
 
+test("en la app de Android, lo que mandan desde otra se ofrece para cargar", async ({ page }) => {
+  // Lo que hace `Main.java` cuando tocan un ZIP en WhatsApp.
+  await page.addInitScript(() => {
+    const received = ["Firme.zip"];
+    let handed = 0;
+    Object.assign(globalThis, {
+      send: (name: string, news: string) => {
+        received.push(name);
+        postMessage(news);
+      },
+      shell: {
+        getItem: (key: string) => localStorage.getItem(key),
+        setItem: (key: string, value: string) => localStorage.setItem(key, value),
+        removeItem: (key: string) => localStorage.removeItem(key),
+        device: () => "Uno de prueba",
+        ...{ share() {}, sounding() {}, hold() {} },
+        received: () => received.join("\n"),
+        hand: () => {
+          received.length = 0;
+          document.title = `entregado ${++handed}`;
+        },
+      },
+    });
+  });
+  const send = (name: string, news: string) =>
+    page.evaluate(
+      ([name, news]) => {
+        const shell = globalThis as unknown as { send(name?: string, news?: string): void };
+        shell.send(name, news);
+      },
+      [name, news],
+    );
+  const load = page.getByText("Cargar", { exact: true });
+  // La abrieron desde ahí: va derecho a donde se lo carga.
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Llegó un archivo" })).toBeVisible();
+  await expect(page.getByText("Firme.zip")).toBeVisible();
+  const asked = page.waitForEvent("filechooser");
+  await load.click();
+  const chooser = await asked;
+  await expect(page).toHaveTitle("entregado 1");
+  await chooser.setFiles(await multitrack());
+  await expect(page.getByRole("textbox", { name: "Nombre de la canción" })).toHaveValue("Firme", {
+    timeout: 60_000,
+  });
+
+  // Tocando no se mueve de ahí: queda para después.
+  await send("Santo.zip", "received later");
+  await page.waitForTimeout(500);
+  await expect(page.getByRole("textbox", { name: "Nombre de la canción" })).toBeVisible();
+  await page.goto("/#cargar");
+  await expect(page.getByText("Santo.zip")).toBeVisible();
+  // Y si llega otro mientras mira, se suma.
+  await send("Digno.zip", "received");
+  await expect(page.getByRole("heading", { name: "Llegaron 2 archivos" })).toBeVisible();
+  await page.goto("/#inicio");
+  await send("Eterno.zip", "received");
+  await expect(page.getByRole("heading", { name: "Llegaron 3 archivos" })).toBeVisible();
+});
+
 test("en la app de Android, el archivo lo guarda el celular de a pedazos", async ({ page }) => {
   // Lo que hace `Main.java`: la primera vez cierran sin elegir dónde, y la segunda eligen.
   await page.addInitScript(() => {
@@ -166,7 +226,7 @@ test("en la app de Android, el archivo lo guarda el celular de a pedazos", async
         setItem: (key: string, value: string) => localStorage.setItem(key, value),
         removeItem: (key: string) => localStorage.removeItem(key),
         device: () => "Uno de prueba",
-        ...{ share() {}, sounding() {}, hold() {} },
+        ...{ share() {}, sounding() {}, hold() {}, received: () => "", hand() {} },
         save: (name: string) => {
           document.title = name;
           setTimeout(() => postMessage(answers.shift()), 50);

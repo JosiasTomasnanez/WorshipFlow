@@ -6,11 +6,13 @@ import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.OpenableColumns;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
@@ -22,11 +24,13 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.StringJoiner;
 
 /**
  * La misma app web, adentro de un navegador propio. Todo sale de los archivos que trae el instalador:
@@ -52,6 +56,12 @@ public final class Main extends Activity {
 
   /** La página está esperando que elijan archivos. */
   private ValueCallback<Uri[]> waiting;
+
+  /** Los que mandaron desde otra app, hasta que se los cargue. */
+  private volatile Uri[] received = new Uri[0];
+
+  /** La página está por pedirlos: no hay nada que preguntar. */
+  private volatile boolean handing;
 
   /** El que se está guardando afuera de la app. Lo escribe la página, de a pedazos. */
   private Saving saving;
@@ -82,7 +92,43 @@ public final class Main extends Activity {
     // La pantalla ya mide sus letras para que entren: agrandadas desde afuera quedarían cortadas.
     settings.setTextZoom(100);
     setContentView(web);
+    // Si Android la rehace, lo que mandaron ya se ofreció.
+    if (state == null) receive(getIntent());
     web.loadUrl("https://" + HOST + "/");
+  }
+
+  /** Ya estaba abierta, y le mandan algo desde otra app. */
+  @Override
+  protected void onNewIntent(Intent intent) {
+    super.onNewIntent(intent);
+    if (!receive(intent)) return;
+    if (held) Toast.makeText(this, R.string.later, Toast.LENGTH_LONG).show();
+    tell(held ? "received later" : "received");
+  }
+
+  private boolean receive(Intent intent) {
+    // Al volver a entrar desde las apps recientes llega otra vez lo mismo de aquel día.
+    boolean old = (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+    Uri[] files = files(intent);
+    if (old || files.length == 0) return false;
+    received = files;
+    return true;
+  }
+
+  private void tell(String news) {
+    web.postWebMessage(new WebMessage(news), Uri.parse("https://" + HOST));
+  }
+
+  private String nameOf(Uri file) {
+    String[] name = {OpenableColumns.DISPLAY_NAME};
+    try (Cursor found = getContentResolver().query(file, name, null, null, null)) {
+      if (found != null && found.moveToFirst() && !found.isNull(0)) {
+        return found.getString(0).replaceAll("\\s+", " ");
+      }
+    } catch (RuntimeException refused) {
+      // La otra app contesta cualquier cosa, o ya no lo presta. Al cargarlo se va a ver.
+    }
+    return "Sin nombre";
   }
 
   @Override
@@ -107,8 +153,7 @@ public final class Main extends Activity {
   private synchronized void place(Uri file) {
     dropSaving();
     if (file != null) saving = Saving.open(getContentResolver(), file);
-    WebMessage answer = new WebMessage(saving == null ? "saving no" : "saving yes");
-    web.postWebMessage(answer, Uri.parse("https://" + HOST));
+    tell(saving == null ? "saving no" : "saving yes");
   }
 
   /** Lo que quedó por la mitad no sirve. */
@@ -224,6 +269,12 @@ public final class Main extends Activity {
     public boolean onShowFileChooser(
         WebView view, ValueCallback<Uri[]> page, FileChooserParams asked) {
       chosen(null);
+      if (handing) {
+        handing = false;
+        page.onReceiveValue(received);
+        received = new Uri[0];
+        return true;
+      }
       waiting = page;
       // Sin filtro: cada celular le dice de otra forma a un ZIP o a un FLAC, y no se dejarían elegir.
       Intent choose = new Intent(Intent.ACTION_GET_CONTENT)
@@ -292,6 +343,20 @@ public final class Main extends Activity {
         saving = null;
         return done;
       }
+    }
+
+    /** Cómo se llaman los que mandaron desde otra app, uno por renglón. */
+    @JavascriptInterface
+    public String received() {
+      StringJoiner names = new StringJoiner("\n");
+      for (Uri file : received) names.add(nameOf(file));
+      return names.toString();
+    }
+
+    /** El próximo pedido de elegir archivos se contesta con esos. */
+    @JavascriptInterface
+    public void hand() {
+      handing = received.length > 0;
     }
 
     @JavascriptInterface

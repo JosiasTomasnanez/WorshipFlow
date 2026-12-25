@@ -81,7 +81,7 @@ export function CopySheet({ title, detail, make, onClose }: CopySheetProps) {
             </Step>
             <Step number={2}>
               Allá, abrí la app, entrá a «Cargar una canción» y elegí ese archivo, sin
-              descomprimirlo.
+              descomprimirlo. En la app de Android alcanza con tocarlo.
             </Step>
           </ol>
           {state.step === "failed" ? (

@@ -66,7 +66,8 @@ Los repertorios ya andan, por ahora en cada equipo por separado:
   no se tocan.
 
 - **Llevar una canción o un repertorio a otro equipo** en un archivo: van las pistas, la letra, las partes, los
-  órdenes y la mezcla. Allá se abre como cualquier canción y queda igual. También sirve de respaldo.
+  órdenes y la mezcla. Allá se abre como cualquier canción y queda igual. También sirve de respaldo. En la app
+  de Android se abre directo desde WhatsApp o Drive, como cualquier ZIP con pistas.
 
 Falta:
 
