@@ -3,6 +3,7 @@ import {
   CircleHelp,
   CircleX,
   Download,
+  FileMusic,
   Files,
   FolderOpen,
   Guitar,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 import { type DragEvent, type ReactNode, useEffect, useId, useState } from "react";
 import { NEW } from "../score/draft";
+import type { Recording } from "../song/recording";
 import { headline, type Setlist } from "../song/setlist";
 import { BackLink } from "../ui/back-link";
 import { Button } from "../ui/button";
@@ -63,6 +65,20 @@ export function LoadScreen({ id }: { id: string }) {
     return <Choose onChoose={start} score={score} back={back} />;
   }
   if (state.step === "opening") {
+    const { name, at = 0, of = 1 } = state;
+    if (name && of > 1) {
+      return (
+        <Working
+          above={`Canción ${at + 1} de ${of}`}
+          title={name}
+          doing="Abriendo el ZIP. Si está en la nube, primero se baja."
+          tracks={[]}
+          thinking
+          onCancel={cancel}
+          back={back}
+        />
+      );
+    }
     return (
       <Page back={back}>
         <div role="status">
@@ -101,10 +117,11 @@ export function LoadScreen({ id }: { id: string }) {
  * algo para leer antes.
  */
 function straightTo(
-  { outcomes, refused, setlists }: Extract<Loader, { step: "done" }>,
+  { outcomes, refused, setlists, already, unfinished }: Extract<Loader, { step: "done" }>,
   review: (song: string) => string,
 ): string | null {
-  if (refused.length > 0 || outcomes.some(({ song }) => !song)) return null;
+  if (refused.length + already.length + unfinished > 0) return null;
+  if (outcomes.some(({ song }) => !song)) return null;
   const [setlist, another] = setlists;
   if (setlist) return another ? null : `#repertorio/${setlist.id}`;
   const [only] = outcomes;
@@ -245,8 +262,10 @@ function Choose({ onChoose, score, back }: ChooseProps) {
           Queda guardada solo en este equipo, y se toca sin internet. No se sube a ningún lado.
         </Fact>
         <Fact icon={Files}>
-          Sirven WAV, AIFF, FLAC, MP3 y M4A. Con varios ZIP, carga una canción atrás de la otra.
+          Podés elegir muchos ZIP juntos, también de una carpeta de Drive. Los carga de a uno, y
+          saltea los que ya tenés.
         </Fact>
+        <Fact icon={FileMusic}>Las pistas pueden ser WAV, AIFF, FLAC, MP3 o M4A.</Fact>
         <Fact icon={Smartphone}>
           Para traer una de otro equipo, allá entrá a ajustarla y tocá «Llevarla a otro equipo».
         </Fact>
@@ -333,6 +352,8 @@ interface ResultsProps {
   refused: readonly Refused[];
   /** Los que vinieron de otro equipo. */
   setlists: readonly Setlist[];
+  already: readonly Recording[];
+  unfinished: number;
   again: () => void;
   back: ReactNode;
   /** La dirección del repertorio en el que quedaron. */
@@ -341,18 +362,21 @@ interface ResultsProps {
   review: (song: string) => string;
 }
 
-function Results({ outcomes, refused, setlists, again, back, setlist, review }: ResultsProps) {
+function Results(props: ResultsProps) {
+  const { outcomes, refused, setlists, already, unfinished, again, back, setlist, review } = props;
   const [now] = useState(() => new Date());
   const ready = outcomes.filter(({ song }) => song);
   const failed = outcomes.filter(({ song }) => !song);
-  const nothing = ready.length + setlists.length === 0;
+  const nothing = ready.length + setlists.length + already.length === 0;
   const title = nothing
     ? "No se pudo cargar"
     : setlists.length > 0
       ? "Ya está en este equipo"
-      : ready.length === 1
-        ? "Se cargó una canción"
-        : `Se cargaron ${ready.length} canciones`;
+      : ready.length === 0
+        ? "No hay canciones nuevas"
+        : ready.length === 1
+          ? "Se cargó una canción"
+          : `Se cargaron ${ready.length} canciones`;
   return (
     <Page tone={nothing ? "no" : undefined} back={back}>
       <Title arrived>{title}</Title>
@@ -391,24 +415,55 @@ function Results({ outcomes, refused, setlists, again, back, setlist, review }: 
           ))}
         </ul>
       )}
-      {failed.length + refused.length > 0 && (
+      {already.length > 0 && (
+        <p className="max-w-prose text-soft">
+          {already.length === 1
+            ? `«${already[0]?.title}» ya estaba en este equipo. Para volver a cargarla, elegí solo su ZIP.`
+            : `Otras ${already.length} ya estaban en este equipo. Para volver a cargar una, elegí solo su ZIP.`}
+        </p>
+      )}
+      {failed.length + refused.length + unfinished > 0 && (
         <ul data-tone="no" className={`grid gap-5 ${PANEL}`}>
           {failed.map(({ title, problem }) => (
             <Trouble key={`${title} ${problem}`} name={title}>
               {problem}
             </Trouble>
           ))}
-          {refused.map(({ name, problem }) => (
-            <Trouble key={`${name} ${problem}`} name={name}>
+          {grouped(refused).map(({ names, problem }) => (
+            <Trouble key={`${names[0]} ${problem}`} name={LIST.format(names)}>
               {REFUSED[problem]}
             </Trouble>
           ))}
+          {unfinished > 0 && (
+            <Trouble
+              name={
+                unfinished === 1
+                  ? "Quedó un ZIP sin cargar"
+                  : `Quedaron ${unfinished} ZIP sin cargar`
+              }
+            >
+              Hacé lugar y elegí los mismos otra vez: los que ya están no se repiten.
+            </Trouble>
+          )}
         </ul>
       )}
       <Button main={nothing} icon={Plus} onClick={again} className="self-start">
         {nothing ? "Elegir otra vez" : "Cargar otra"}
       </Button>
     </Page>
+  );
+}
+
+const LIST = new Intl.ListFormat("es");
+
+/** Sin internet falla toda la carpeta por lo mismo: se dice una sola vez. */
+function grouped(refused: readonly Refused[]) {
+  const groups = new Map<Refused["problem"], string[]>();
+  for (const { name, problem } of refused) {
+    groups.set(problem, [...(groups.get(problem) ?? []), name]);
+  }
+  return [...groups].flatMap(([problem, names]) =>
+    names.length > 3 ? [{ problem, names }] : names.map((name) => ({ problem, names: [name] })),
   );
 }
 

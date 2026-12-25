@@ -22,7 +22,9 @@ interface WorkingProps {
 /** Una canción mientras se la prepara, pista por pista. */
 export function Working(props: WorkingProps) {
   const { above, title, doing, tracks, thinking = false, onCancel, back } = props;
-  const done = tracks.reduce((sum, { part }) => sum + part, 0) / Math.max(1, tracks.length);
+  const parts = tracks.reduce((sum, { part }) => sum + part, 0);
+  /** Sin nada que contar, la barra entera late. */
+  const done = tracks.length > 0 ? parts / tracks.length : 1;
   return (
     <Page back={back}>
       <div role="status">
@@ -41,12 +43,14 @@ export function Working(props: WorkingProps) {
           Cancelar
         </Button>
       </div>
-      <ul className={`grid gap-x-8 gap-y-1 sm:grid-cols-2 ${PANEL}`}>
-        {tracks.map((track, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: las pistas no cambian de lugar.
-          <Track key={index} track={track} />
-        ))}
-      </ul>
+      {tracks.length > 0 && (
+        <ul className={`grid gap-x-8 gap-y-1 sm:grid-cols-2 ${PANEL}`}>
+          {tracks.map((track, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: las pistas no cambian de lugar.
+            <Track key={index} track={track} />
+          ))}
+        </ul>
+      )}
       <p className="text-sm text-soft">Dejá la app a la vista hasta que termine.</p>
     </Page>
   );

@@ -15,6 +15,7 @@ import {
   type Ends,
   type LeftOut,
   type Recording,
+  type Source,
   type Track,
   toSong,
   WAVE,
@@ -160,6 +161,13 @@ const score = shape<Score>({
   order: list(shape<Turn>({ piece: whole(0, 200), strength: maybe(whole(1, 4)) }), 400, 1),
 });
 
+const source = shape<Source>({
+  name: text(1000),
+  size: whole(1, Number.MAX_SAFE_INTEGER),
+  at: whole(0, 1000),
+  of: whole(1, 1000),
+});
+
 const recording = shape<Recording>({
   id,
   added: number(0, Number.MAX_SAFE_INTEGER),
@@ -186,6 +194,7 @@ const recording = shape<Recording>({
   wave: list(number(0, 100), MOST_BARS * WAVE),
   spoken: list(spoken, 500),
   manner: maybe(manner),
+  source: maybe(source),
   score: maybe(score),
 });
 

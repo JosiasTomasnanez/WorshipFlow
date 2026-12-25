@@ -72,7 +72,16 @@ Los repertorios ya andan, por ahora en cada equipo por separado:
 Falta:
 
 - Separar las canciones por tema.
-- **La biblioteca en la nube**, con entrada por link de invitación, sin contraseñas, y con permisos (administrar, editar, tocar).
+- **Conectar una carpeta de Drive.** Hoy, desde el selector de archivos del celu, se marcan todos los ZIP de una
+  carpeta y la app trae de a uno los que faltan. El paso que sigue es pegar el enlace de la carpeta una sola vez:
+  la app avisa qué hay de nuevo y lo baja con un toque.
+- **La biblioteca compartida**, con entrada por link de invitación, sin contraseñas, y con permisos (administrar,
+  editar, tocar). La atiende un servidor, que es un programa aparte y sirve igual en la nube o en una compu chica
+  en el lugar:
+  - Por el wifi del lugar, los equipos bajan canciones y repertorios aunque no haya internet.
+  - A internet sale solo el servidor, para traer actualizaciones y lo que se cargó desde otro lado.
+  - Cada iglesia tiene su espacio, separado de las demás.
+  - **Al tocar no se depende de él.** Cada equipo usa lo que ya bajó: si el servidor se apaga, la música sigue.
 - Botón **"Dejar listo sin internet"**, que descarga y verifica todo.
 
 **Lista cuando:** lo que se carga en la compu aparece en el celu, y en modo avión se toca el repertorio entero.

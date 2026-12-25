@@ -46,12 +46,16 @@ const PACKED = /\.(rar|7z|tar|t?gz)$/i;
 const LITTER = /(^|\/)(__MACOSX|\._|\.DS_Store|Thumbs\.db)/i;
 
 const inOrder = new Intl.Collator("es", { numeric: true, sensitivity: "base" });
-const last = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+export const last = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
 
 /** Google Drive reparte lo que es muy grande en varios ZIP, con la fecha y un número. */
 const pieceOf = (name: string) =>
   /^(.*)-\d{8}T\d{6}Z-(?:\d+-)?\d{3}\.zip$/i.exec(name)?.[1] ?? null;
+
+export const isLitter = (path: string) => LITTER.test(path);
+/** Un ZIP, y no un pedazo de otro más grande. */
+export const isWholeZip = (path: string) => ZIP.test(path) && pieceOf(last(path)) === null;
 
 /** Separa en canciones lo que se eligió: ZIP, carpetas y archivos sueltos. */
 export async function collect(chosen: readonly Chosen[]): Promise<Collected> {

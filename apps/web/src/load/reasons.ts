@@ -15,7 +15,7 @@ export const REFUSED: Record<Refused["problem"], string> = {
   other: "No es un audio que se pueda leer. Sirven WAV, AIFF, FLAC, MP3 y M4A.",
   damaged: "Llegó incompleta o dañada. Pasala de nuevo desde el otro equipo.",
   newer: "La hizo una versión más nueva de la app. Actualizá la de este equipo y probá otra vez.",
-  away: "No se pudo leer. Si está en la nube, bajalo primero a este equipo.",
+  away: "No se pudo leer. Si está en la nube, fijate que haya internet o bajalo antes a este equipo.",
 };
 
 /** Por qué falta una pista en una canción que sí se cargó. */
@@ -24,6 +24,10 @@ export const LEFT: Record<LeftOut["reason"], string> = {
   unsupported: "es de un tipo que no se puede leer",
   unreadable: "está dañada",
 };
+
+/** Con esto tampoco va a entrar ninguna otra. */
+export const isFull = (error: unknown) =>
+  error instanceof NoRoom || (error instanceof MediaError && error.problem === "full");
 
 /** Por qué no se pudo cargar una canción. */
 export function unloaded(error: unknown): string {

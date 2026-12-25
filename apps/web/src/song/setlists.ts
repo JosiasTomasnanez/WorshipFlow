@@ -37,6 +37,13 @@ export async function include(id: string, { id: song, title }: Pick<Recording, "
   await setlists.put({ ...setlist, entries: [...setlist.entries, planned(song, title)] });
 }
 
+/** Suma las que ya estaban en el equipo, salvo las que el repertorio ya tiene. */
+export async function includeMissing(id: string, songs: readonly Recording[]) {
+  const { entries = [] } = (await setlists.find(id)) ?? {};
+  const inside = new Set(entries.flatMap((entry) => ("song" in entry ? [entry.song] : [])));
+  for (const song of songs) if (!inside.has(song.id)) await include(id, song);
+}
+
 export async function removeSetlist(id: string) {
   await setlists.remove(id);
   remember(`${KEY} ${id}`, null);

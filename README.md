@@ -9,7 +9,7 @@ Pistas, click, pad y letra en vivo para la iglesia. Se abre en el navegador de c
 
 ## Qué hace
 
-- Carga una canción desde un ZIP, una carpeta o sus archivos sueltos, y reconoce sola los instrumentos, el tempo, el compás, el tono y las partes. Todo se puede corregir.
+- Carga una canción desde un ZIP, una carpeta o sus archivos sueltos, o muchas de una sola vez, y reconoce sola los instrumentos, el tempo, el compás, el tono y las partes. Todo se puede corregir.
 - Si no están las pistas, alcanza con la letra y los acordes: los pegás como vengan y la toca una banda de instrumentos grabados, con batería, bajo, guitarras, piano, órgano y cuerdas. Cada parte puede ir más suave o con todo.
 - Reproduce los multitracks de una canción, todos exactamente juntos.
 - Salta a cualquier parte, repite un coro o baja la banda en vivo, justo en el compás.

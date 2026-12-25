@@ -5,7 +5,14 @@ import { keepFiles, removeFile } from "../audio/storage";
 import { Team } from "../audio/team";
 import type { Heard } from "../song/heard";
 import { addSong, LOADING, sweep, trackFile } from "../song/library";
-import { bandOf, type LeftOut, pack, type Recording, type Track } from "../song/recording";
+import {
+  bandOf,
+  type LeftOut,
+  pack,
+  type Recording,
+  type Source,
+  type Track,
+} from "../song/recording";
 import type { Bundle, Loose } from "./collect";
 import { compose, needsBand, switchedOn, told } from "./compose";
 import { trackNames } from "./names";
@@ -31,6 +38,8 @@ export interface LoadProgress {
 export class NothingToPlay extends Error {}
 
 interface LoadOptions {
+  /** El ZIP del que sale. */
+  source?: Source | null;
   onProgress?(progress: LoadProgress): void;
   signal?: AbortSignal;
 }
@@ -59,7 +68,10 @@ export const loadSong = (bundle: Bundle, options: LoadOptions = {}): Promise<Rec
     load(bundle, options),
   );
 
-async function load(bundle: Bundle, { onProgress, signal }: LoadOptions): Promise<Recording> {
+async function load(
+  bundle: Bundle,
+  { source: zip, onProgress, signal }: LoadOptions,
+): Promise<Recording> {
   await sweep();
   void keepFiles();
 
@@ -149,7 +161,10 @@ async function load(bundle: Bundle, { onProgress, signal }: LoadOptions): Promis
     const added = Date.now();
     const left = progress.flatMap(({ name, left }) => (left ? [{ name, reason: left }] : []));
     const about = { id, added, label, sampleRate: rate, tracks, left };
-    const recording = compose({ ...about, outlines, heard });
+    const recording = {
+      ...compose({ ...about, outlines, heard }),
+      ...(zip && { source: zip }),
+    };
     signal?.throwIfAborted();
     await addSong(recording, outlines);
     return recording;

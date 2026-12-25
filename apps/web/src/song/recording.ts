@@ -38,6 +38,14 @@ export interface LeftOut {
   reason: "silent" | "unsupported" | "unreadable";
 }
 
+/** El ZIP del que salió una canción, y cuál de las que trae es. Casi siempre trae una. */
+export interface Source {
+  name: string;
+  size: number;
+  at: number;
+  of: number;
+}
+
 /** Cuando no se encontró cómo se llama. */
 export const UNTITLED = "Sin título";
 
@@ -93,6 +101,8 @@ export interface Recording extends Span {
   spoken: readonly Spoken[];
   /** En qué tono y a qué tempo la tocan siempre. Sin esto, como se grabó. */
   manner?: Manner | undefined;
+  /** De qué ZIP salió, para no cargarlo dos veces al elegir una carpeta entera. */
+  source?: Source | undefined;
   /** Si la armaron con los acordes, qué escribieron: de acá salieron las pistas. */
   score?: Score | undefined;
 }

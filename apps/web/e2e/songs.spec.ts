@@ -1,3 +1,6 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { box, button, card, DOUBLE_TAP, expect, load, playing, saved, test } from "./help";
 import { heard, listen } from "./listen";
@@ -214,4 +217,45 @@ test("si no entra, lo dice antes de empezar", async ({ page }) => {
   await page.getByLabel("Elegir archivos").setInputFiles(await multitrack());
   await expect(page.getByText(/^No entra en este equipo/)).toBeVisible({ timeout: 20_000 });
   expect(await tracks(page)).toEqual([]);
+});
+
+test("de una carpeta con muchos ZIP trae de a uno los que faltan, y dice qué pasó con cada uno", async ({
+  page,
+}) => {
+  // Juntos pesan demasiado para pasárselos al navegador de otra forma que en archivos. Sin tildes: según el
+  // idioma del equipo donde corre la prueba, el navegador no los encuentra.
+  const folder = await mkdtemp(join(tmpdir(), "canciones-"));
+  const { buffer } = await multitrack();
+  const zip = async (name: string, content = buffer) => {
+    const path = join(folder, `${name} - Grupo de Prueba - D - 120bpm.zip`);
+    await writeFile(path, content);
+    return path;
+  };
+  const [first, second, third] = [await zip("Bendito"), await zip("Digno"), await zip("Santo")];
+  const cut = await zip("Cortada", buffer.subarray(0, 5_000_000));
+  await page.goto("/#cargar");
+  const files = page.getByLabel("Elegir archivos");
+  await files.setInputFiles([first, second]);
+  await expect(page.getByText("Canción 1 de 2")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Canción 2 de 2")).toBeVisible({ timeout: 60_000 });
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toHaveText("Se cargaron 2 canciones", { timeout: 60_000 });
+  expect(await tracks(page)).toHaveLength(8);
+
+  // Al otro día en la carpeta hay una más, y otra que se subió mal.
+  await button(page, "Cargar otra").click();
+  await files.setInputFiles([first, second, third, cut]);
+  await expect(page.getByText("Canción 1 de 2")).toBeVisible({ timeout: 20_000 });
+  await expect(title).toHaveText("Se cargó una canción", { timeout: 60_000 });
+  await expect(page.getByText("Otras 2 ya estaban en este equipo.")).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "Cortada" })).toContainText(
+    "Está incompleto",
+  );
+  expect(await tracks(page)).toHaveLength(12);
+
+  await button(page, "Cargar otra").click();
+  await files.setInputFiles([first, second, third]);
+  await expect(title).toHaveText("No hay canciones nuevas");
+  expect(await tracks(page)).toHaveLength(12);
+  await rm(folder, { recursive: true });
 });

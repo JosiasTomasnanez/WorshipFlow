@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { clashing, restoreSetlist, restoreSong, standing } from "../copy/restore";
+import { type Arrived, clashing, restoreSetlist, restoreSong, standing } from "../copy/restore";
 import { library } from "../song/library";
 import type { Recording } from "../song/recording";
 import type { Setlist } from "../song/setlist";
-import { include, setlists } from "../song/setlists";
+import { include, includeMissing, setlists } from "../song/setlists";
 import { useHeldWorkshop } from "../song/workshop";
+import { allOf, type Batch, batches, loaded } from "./batches";
 import { type Bundle, type Chosen, collect, type Refused } from "./collect";
 import { told } from "./compose";
 import { type LoadProgress, loadSong } from "./load-song";
-import { unloaded } from "./reasons";
+import { isFull, unloaded } from "./reasons";
 
 /** Cómo terminó una canción. */
 export interface Outcome {
@@ -22,7 +23,8 @@ export interface Outcome {
 
 export type Loader =
   | { step: "choose" }
-  | { step: "opening" }
+  /** Con varios ZIP, cuál y cuántos van. */
+  | { step: "opening"; name?: string; at?: number; of?: number }
   /** Lo que trajeron ya está en este equipo, pero distinto. Hay que elegir con cuál se quedan. */
   | { step: "asking"; names: readonly string[]; answer: (replace: boolean) => void }
   | { step: "loading"; at: number; of: number; now: LoadProgress }
@@ -32,10 +34,16 @@ export type Loader =
       refused: readonly Refused[];
       /** Los repertorios que vinieron con las canciones. */
       setlists: readonly Setlist[];
+      /** Las que no hizo falta cargar: su ZIP es uno de antes. */
+      already: readonly Recording[];
+      /** Los ZIP que quedaron sin abrir, porque se llenó el equipo. */
+      unfinished: number;
     };
 
 /** Cada cuánto se redibuja, en milisegundos. El equipo está ocupado en algo más importante. */
 const PACE = 120;
+/** Si abrir un ZIP tarda más que esto, en milisegundos, está bajando de la nube, y hay que decirlo. */
+const A_WHILE = 400;
 
 const titleOf = ({ name, tracks }: Bundle) =>
   told(
@@ -74,8 +82,19 @@ export function useLoader(setlist: string) {
 
     const outcomes: Outcome[] = [];
     const brought: Setlist[] = [];
-    let refused: readonly Refused[] = [];
+    const refused: Refused[] = [];
+    const undecided: Arrived[] = [];
+    /** Las que ya estaban antes de empezar. Si eligieron un solo ZIP no se miran: es para cargarlo de nuevo. */
+    let here: readonly Recording[] = [];
+    const already: Recording[] = [];
+    const skip = async (songs: readonly Recording[]) => {
+      already.push(...songs);
+      if (setlist) await includeMissing(setlist, songs).catch(() => {});
+    };
+    /** Cuántas canciones son, por lo que se sabe hasta ahora: un ZIP puede traer varias. */
     let of = 0;
+    let full = false;
+    let unfinished = 0;
     const follow = (now: LoadProgress) => {
       const time = performance.now();
       const over = now.step === "listening" || now.tracks.every(({ part }) => part === 0);
@@ -92,6 +111,7 @@ export function useLoader(setlist: string) {
         if (setlist && outcome.song) await include(setlist, outcome.song).catch(() => {});
       } catch (error) {
         signal.throwIfAborted();
+        full ||= isFull(error);
         outcomes.push({ title, song: null, problem: unloaded(error) });
       }
     };
@@ -101,48 +121,102 @@ export function useLoader(setlist: string) {
         signal.addEventListener("abort", () => reject(signal.reason), { once: true });
         show({ step: "asking", names, answer });
       });
-    try {
-      const { bundles, copies, ...found } = await collect(await choosing);
-      refused = found.refused;
-      of = bundles.length + copies.reduce((sum, { songs }) => sum + songs.length, 0);
-      const clashes = await clashing(copies, new Date());
-      const replace = clashes.length > 0 && (await ask(clashes));
-      if (clashes.length > 0) show({ step: "opening" });
-
-      for (const copy of copies) {
-        for (const song of copy.songs) {
-          const { title, id, tracks } = song.recording;
-          await attempt(title, async () => {
-            const here = await standing(song, copy);
-            if (here === "same" || (here === "different" && !replace)) {
-              return { song: await library.find(id), kept: true };
-            }
-            const onProgress = (parts: readonly number[]) =>
-              follow({
-                title,
-                step: "copying",
-                tracks: tracks.map(({ name }, index) => ({ name, part: parts[index] ?? 0 })),
-              });
-            return { song: await restoreSong(song, copy, { onProgress, signal }) };
-          });
+    /** Lo que se armó con la app en otro equipo. */
+    const bring = async (copy: Arrived, replace: boolean) => {
+      for (const song of copy.songs) {
+        const { title, id, tracks } = song.recording;
+        await attempt(title, async () => {
+          const now = await standing(song, copy);
+          if (now === "same" || (now === "different" && !replace)) {
+            return { song: await library.find(id), kept: true };
+          }
+          const onProgress = (parts: readonly number[]) =>
+            follow({
+              title,
+              step: "copying",
+              tracks: tracks.map(({ name }, index) => ({ name, part: parts[index] ?? 0 })),
+            });
+          return { song: await restoreSong(song, copy, { onProgress, signal }) };
+        });
+      }
+      for (const one of copy.setlists) {
+        signal.throwIfAborted();
+        const now = await setlists.find(one.id);
+        if (!now || replace) await restoreSetlist(one);
+        brought.push(now && !replace ? now : one);
+      }
+    };
+    const many = ({ songs }: Arrived) => songs.length;
+    const total = (counts: readonly number[]) => counts.reduce((sum, one) => sum + one, 0);
+    /** Abre una tanda y carga lo que trae. `after` son las que quedan para después. */
+    const go = async ({ files, zip }: Batch, after: number) => {
+      const found = await collect(files);
+      signal.throwIfAborted();
+      refused.push(...found.refused);
+      of = outcomes.length + found.bundles.length + total(found.copies.map(many)) + after;
+      for (const copy of found.copies) {
+        // Se pregunta una sola vez, al final: pueden haber dejado el celu cargando solo.
+        if ((await clashing([copy], new Date())).length > 0) undecided.push(copy);
+        else await bring(copy, false);
+      }
+      for (const [at, bundle] of found.bundles.entries()) {
+        const before = loaded(here, zip, at);
+        if (before) {
+          await skip([before]);
+          of--;
+          continue;
         }
-        for (const one of copy.setlists) {
-          signal.throwIfAborted();
-          const here = await setlists.find(one.id);
-          if (!here || replace) await restoreSetlist(one);
-          brought.push(here && !replace ? here : one);
+        if (full) {
+          unfinished++;
+          return;
+        }
+        const source = zip && { ...zip, at, of: found.bundles.length };
+        await attempt(titleOf(bundle), async () => ({
+          song: await loadSong(bundle, { source, onProgress: follow, signal }),
+        }));
+      }
+    };
+    try {
+      const all = batches(await choosing);
+      if (all.length > 1) here = await library.all();
+      const pending: Batch[] = [];
+      for (const batch of all) {
+        const songs = allOf(here, batch);
+        if (songs) await skip(songs);
+        else pending.push(batch);
+      }
+      for (const [index, batch] of pending.entries()) {
+        signal.throwIfAborted();
+        const after = pending.length - index - 1;
+        const { name = "" } = batch.zip ?? {};
+        const opening = () =>
+          show({
+            ...{ step: "opening", name: name && told(name, []).title },
+            ...{ at: outcomes.length, of: outcomes.length + 1 + after },
+          });
+        // Lo que ya está en el equipo se abre en un instante, y no llega a verse.
+        const wait = setTimeout(opening, index === 0 ? 0 : A_WHILE);
+        await go(batch, after).finally(() => clearTimeout(wait));
+        if (full) {
+          unfinished += after + undecided.length;
+          break;
         }
       }
-      for (const bundle of bundles) {
-        await attempt(titleOf(bundle), async () => ({
-          song: await loadSong(bundle, { onProgress: follow, signal }),
-        }));
+      if (undecided.length > 0 && !full) {
+        const replace = await ask(await clashing(undecided, new Date()));
+        show({ step: "opening" });
+        of = outcomes.length + total(undecided.map(many));
+        for (const copy of undecided) await bring(copy, replace);
       }
     } catch (error) {
       if (!signal.aborted) outcomes.push({ title: "", song: null, problem: unloaded(error) });
     }
-    const nothing = outcomes.length + refused.length + brought.length === 0;
-    show(nothing ? { step: "choose" } : { step: "done", outcomes, refused, setlists: brought });
+    const nothing = outcomes.length + refused.length + brought.length + already.length === 0;
+    show(
+      nothing
+        ? { step: "choose" }
+        : { step: "done", outcomes, refused, setlists: brought, already, unfinished },
+    );
   };
 
   const again = () => setState({ step: "choose" });
