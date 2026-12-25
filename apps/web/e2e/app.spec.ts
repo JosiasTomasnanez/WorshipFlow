@@ -690,7 +690,7 @@ test("un nombre largo se lee entero, también cuando su parte se enciende", asyn
 
 test("las licencias de lo que lleva adentro se leen en la app", async ({ page }) => {
   await page.goto("/#acerca");
-  await expect(page.getByText("Otoniel Pérez Velarde")).toBeVisible();
+  await expect(page.getByText("AGPL, versión 3 o posterior")).toBeVisible();
   await page.getByText("Las de todas las piezas").click();
   const list = page.locator("pre").last();
   for (const piece of ["symphonia", "flacenc", "react-dom", "lucide-react", "geist-mono"]) {
