@@ -2,6 +2,7 @@ import sheet from "../../../../crates/wf-demo/song.json";
 import outline from "../../../../crates/wf-demo/wave.json";
 import type { Beat, Timeline } from "../audio/protocol";
 import type { Endless } from "./endless";
+import type { Scene } from "./scene";
 
 /** Tienen que ser las mismas que en `crates/wf-demo/src/lib.rs`. */
 const SAMPLE_RATE = 44_100;
@@ -22,6 +23,8 @@ export interface Section {
   kind: SectionKind;
   /** No está grabada: suena esto hasta que alguien pase a otra. */
   endless?: Endless;
+  /** Lo que cambia solo mientras suena. */
+  scene?: Scene;
   /** Primer y último cuadro (sin incluirlo). */
   start: number;
   end: number;

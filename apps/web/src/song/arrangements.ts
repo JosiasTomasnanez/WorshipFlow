@@ -11,6 +11,7 @@ import {
 } from "./arrangement";
 import type { Song } from "./demo";
 import { isEndless } from "./endless";
+import { isStaged, partOf, withPart } from "./scene";
 
 /** Otro orden para la misma canción. */
 export interface Variant {
@@ -92,11 +93,12 @@ export function piecesOf(from: readonly number[], to: readonly number[]): Pieces
 export function followed(order: readonly Item[], pieces: Pieces): readonly Item[] {
   if (pieces.every((own, old) => own.length === 1 && own[0] === old)) return order;
   const next = order.flatMap((item, at): readonly Item[] => {
-    if (typeof item !== "number") return [item];
-    const own = pieces[item] ?? [];
+    const part = partOf(item);
+    if (part === null) return [item];
+    const own = pieces[part] ?? [];
     // Dos que iban una atrás de la otra y ahora son una sola, van una vez.
-    const joined = order[at - 1] === item - 1 && pieces[item - 1]?.at(-1) === own[0];
-    return joined ? own.slice(1) : own;
+    const joined = partOf(order[at - 1]) === part - 1 && pieces[part - 1]?.at(-1) === own[0];
+    return (joined ? own.slice(1) : own).map((now) => withPart(item, now));
   });
   return next.slice(0, LONGEST);
 }
@@ -235,6 +237,8 @@ function valid<T extends Partial<Arrangement>>(song: Song, saved: T): saved is T
         typeof part.kind === "string" &&
         whole(part.early, song.beatsPerBar + 1),
     ) &&
-    order.every((item) => isEndless(item) || whole(item, parts.length))
+    order.every(
+      (item) => isEndless(item) || whole(item, parts.length) || isStaged(item, parts.length),
+    )
   );
 }

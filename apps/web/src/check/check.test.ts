@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { ClockWatch } from "../audio/clock-watch";
 import { deviceName } from "../ui/device";
-import { ClockWatch } from "./clock-watch";
 import type { Environment } from "./environment";
 import type { Measurements, Stretch } from "./measure";
 import { report } from "./report";
@@ -31,6 +31,8 @@ const good: Measurements = {
   failedStems: 0,
   latency: 0.03,
   channels: 2,
+  ample: false,
+  history: { sound: 0, tracks: 0, played: 0, ample: false },
 };
 const levels = (results: Measurements) => judge(results).findings.map((finding) => finding.level);
 
@@ -54,6 +56,21 @@ describe("el veredicto", () => {
   it("avisa cuando lee con lo justo o tarda en saltar", () => {
     expect(levels({ ...good, steady: { ...clean, margin: 0.4 } })).toEqual(["careful"]);
     expect(levels({ ...good, jumps: [0.1, 1.8] })).toEqual(["careful"]);
+  });
+
+  it("si no llega a tiempo prepara más, y después cuenta cómo le fue", () => {
+    const short = { ...good, steady: { ...clean, lost: 0.05 } };
+    expect(judge(short).findings[0]?.advice).toContain("repetí la prueba");
+    // Ya preparaba todo lo que se puede.
+    expect(judge({ ...short, ample: true }).findings[0]?.advice).not.toContain("repetí");
+    // A las pistas que no llegan, eso no les sirve.
+    const unread = { ...good, steady: { ...clean, dropouts: 1 } };
+    expect(judge(unread).findings[0]?.advice).not.toContain("repetí");
+    const better = judge({ ...good, ample: true });
+    expect(better.level).toBe("ready");
+    expect(better.findings.map(({ title }) => title)).toEqual([
+      "Prepara más sonido por adelantado",
+    ]);
   });
 
   it("si la app no quedó guardada, no dice que está listo", () => {
@@ -177,4 +194,10 @@ it("el texto para compartir cuenta lo importante", () => {
   expect(text).toContain("- Hubo algún corte breve");
   expect(text).toContain("16 pistas: 12 s, 1 cortes, 0 ms perdidos, reserva mínima 2,8 s");
   expect(text).toContain("Izquierda y derecha: separadas");
+  expect(text).toContain("con la reserva común");
+  expect(text).toContain("Tocando: todavía nada");
+  const history = { sound: 3, tracks: 1, played: 1510, ample: true };
+  expect(report(judge(results), { ...results, history })).toContain(
+    "Tocando, 25 minutos con más reserva: 3 cortes del sonido y 1 de las pistas",
+  );
 });

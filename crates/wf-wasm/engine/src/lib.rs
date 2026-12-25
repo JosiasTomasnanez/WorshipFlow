@@ -49,7 +49,7 @@ const SIDES: usize = 2;
 const OWN: usize = 2;
 const NONE: i32 = -1;
 /// Cuántos números lleva cada sección en [`marks`].
-const SECTION_WORDS: usize = 6;
+const SECTION_WORDS: usize = 7;
 
 struct Player {
     engine: Engine,
@@ -64,6 +64,7 @@ thread_local! {
     static MARKS: RefCell<Vec<i32>> = const { RefCell::new(Vec::new()) };
     static WORDS: RefCell<Vec<Vec<f32>>> = const { RefCell::new(Vec::new()) };
     static ENDS: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
+    static SHADES: RefCell<Vec<f32>> = const { RefCell::new(Vec::new()) };
     static PLAYER: RefCell<Option<Player>> = const { RefCell::new(None) };
 }
 
@@ -72,15 +73,26 @@ fn with<T: Default>(action: impl FnOnce(&mut Player) -> T) -> T {
 }
 
 /// Reserva lugar para escribir las marcas de la canción antes de llamar a [`load`]: primero los
-/// golpes (el cuadro por dos, más uno si es el primero del compás) y después, de a seis números, cada
+/// golpes (el cuadro por dos, más uno si es el primero del compás) y después, de a siete números, cada
 /// sección: dónde empieza, cuánto se adelanta, adónde vuelve al repetirse, desde dónde, los avisos sumados
 /// (uno si se repite sola, dos si va sin click, cuatro si después no viene lo mismo que en la grabación, ocho si
-/// es lo que queda sonando después de la última) y con qué palabra se la anuncia, o un número negativo.
+/// es lo que queda sonando después de la última), con qué palabra se la anuncia y qué fila de [`shades`] le toca,
+/// o un número negativo.
 #[no_mangle]
 pub extern "C" fn marks(count: u32) -> *mut i32 {
     MARKS.with_borrow_mut(|marks| {
         *marks = vec![0; count as usize];
         marks.as_mut_ptr()
+    })
+}
+
+/// Reserva lugar para escribir las filas con cuánto se oye cada pista, antes de llamar a [`load`]. Sin esto,
+/// en todas las partes se oye igual.
+#[no_mangle]
+pub extern "C" fn shades(count: u32) -> *mut f32 {
+    SHADES.with_borrow_mut(|shades| {
+        *shades = vec![1.0; count as usize];
+        shades.as_mut_ptr()
     })
 }
 
@@ -114,12 +126,18 @@ pub extern "C" fn load(
                 flows: section[4] & 4 == 0,
                 tail: section[4] & 8 != 0,
                 name: usize::try_from(section[5]).ok(),
+                shade: usize::try_from(section[6]).ok(),
             })
             .collect(),
     };
     let (stems, outputs) = (stems as usize, (outputs as usize).max(1));
+    let mut engine = Engine::new(sample_rate, outputs, song);
+    let shades = SHADES.take();
+    if !shades.is_empty() {
+        engine.set_shades(shades);
+    }
     PLAYER.set(Some(Player {
-        engine: Engine::new(sample_rate, outputs, song),
+        engine,
         shared: Shared { stems },
         outputs,
         out: vec![0.0; outputs * max_frames as usize],
@@ -260,6 +278,12 @@ pub extern "C" fn lower_band(lowered: u32, fade: u32) {
 #[no_mangle]
 pub extern "C" fn return_band() {
     with(|player| player.engine.return_band());
+}
+
+/// Hace caso a lo que cambia en cada parte, o deja todo como en la mezcla.
+#[no_mangle]
+pub extern "C" fn follow_shades(on: u32) {
+    with(|player| player.engine.follow_shades(on != 0));
 }
 
 /// `role` es el lugar en [`Role::ALL`].

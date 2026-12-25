@@ -22,6 +22,7 @@ import { useAllSetlists, useAllSongs } from "../song/use-saved";
 import { useHeldWorkshop } from "../song/workshop";
 import { Page, Title } from "../ui/page";
 import { type FindPlayables, playablesIn, usualManner } from "./acts";
+import { CutNotice } from "./cut-notice";
 import { DetailTabs } from "./detail-tabs";
 import { comingIn, type Lineup, type Row } from "./lineup";
 import { ListSheet } from "./list-sheet";
@@ -188,12 +189,15 @@ function Playing({ loaded, rest, songs, find }: PlayingProps) {
           coming={comingIn(lineup, program)}
           notation={desk.notation}
           tabs={
-            <DetailTabs
-              listed
-              moment={isMoment(playable.song)}
-              value="list"
-              onChange={desk.setTab}
-            />
+            <>
+              <DetailTabs
+                listed
+                moment={isMoment(playable.song)}
+                value="list"
+                onChange={desk.setTab}
+              />
+              <CutNotice program={program} onDone={() => desk.setTab(null)} />
+            </>
           }
           onAdd={entries.length < MOST ? () => setAdding(true) : undefined}
           onEdit={() => desk.leave(`#repertorio/${id}`)}

@@ -16,6 +16,7 @@ import { Arranger, type Tab } from "./arranger";
 import { Chart, Peek } from "./chart";
 import { Controls } from "./controls";
 import { Counter } from "./counter";
+import { CutNotice } from "./cut-notice";
 import { DetailTabs, useWishes } from "./detail-tabs";
 import { EndlessPanel } from "./endless-panel";
 import { keyFor, shortcutFor, songFor } from "./keys";
@@ -144,12 +145,15 @@ export function LiveSong(props: LiveSongProps) {
   const section = song.sections[view.section] as Section;
   const wishes = useWishes();
   const tabs = tab && (
-    <DetailTabs
-      listed={lineup !== undefined}
-      moment={moment !== undefined}
-      value={tab}
-      onChange={setTab}
-    />
+    <>
+      <DetailTabs
+        listed={lineup !== undefined}
+        moment={moment !== undefined}
+        value={tab}
+        onChange={setTab}
+      />
+      <CutNotice program={program} onDone={() => setTab(null)} />
+    </>
   );
   return (
     <main data-tone={section.kind} className="h-full bg-ground text-ink select-none">
@@ -206,7 +210,10 @@ export function LiveSong(props: LiveSongProps) {
                 home={home}
                 onLeave={stopped ? () => leave() : undefined}
                 onDetails={() => setTab(lineup ? "list" : "song")}
-                alert={wishes && "piden manejar"}
+                alert={
+                  (wishes && "piden manejar") ||
+                  (quiet && program.cuts.news !== null && "hubo cortes en el sonido")
+                }
               >
                 <PanelTabs
                   panel={panel}
@@ -262,6 +269,8 @@ export function LiveSong(props: LiveSongProps) {
                 )}
                 {panel === "mix" && (
                   <Mixer
+                    song={song}
+                    section={section}
                     mix={mix}
                     onChange={setMix}
                     stage={stage}
@@ -304,6 +313,7 @@ export function LiveSong(props: LiveSongProps) {
         {tab === "song" && (
           <SongSheet
             song={song}
+            section={section}
             moment={moment && momentText(moment, notation)}
             tabs={tabs}
             listed={lineup !== undefined}

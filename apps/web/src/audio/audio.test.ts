@@ -12,6 +12,7 @@ import {
   CAPACITY,
   type Command,
   CRASHES,
+  encodeGains,
   encodeMarks,
   LOWEST_MARGIN,
   type Marking,
@@ -135,9 +136,24 @@ describe("la canción armada en otro orden", () => {
     ];
     expect([...encodeMarks({ ...song.timeline, beats, sections })]).toEqual([
       ...[1, 1001 * 2 + 1, 2001 * 2],
-      ...[1001, 100, 1001, 2 ** 31 - 1, 0, -1],
-      ...[2001, 0, 2500, 2901, 3 + 8, -1],
+      ...[1001, 100, 1001, 2 ** 31 - 1, 0, -1, -1],
+      ...[2001, 0, 2500, 2901, 3 + 8, -1, -1],
     ]);
+  });
+
+  it("y qué pistas cambian en cada parte: las que cambian igual, una sola vez", () => {
+    const low = [0.5, 1];
+    const sections = [
+      { start: 0, early: 0 },
+      { start: 1000, early: 0, gains: low },
+      { start: 2000, early: 0, gains: [1, 0] },
+      { start: 3000, early: 0, gains: [...low] },
+    ];
+    const timeline = { ...song.timeline, beats: [], sections };
+    const rows = [...encodeMarks(timeline)].filter((_, at) => at % 7 === 6);
+    expect(rows).toEqual([-1, 0, 1, 0]);
+    expect([...encodeGains(timeline)]).toEqual([0.5, 1, 1, 0]);
+    expect(encodeGains(song.timeline)).toHaveLength(0);
   });
 
   it("y dicen con qué palabra se anuncia cada parte, y si después viene otra cosa", () => {
@@ -149,10 +165,43 @@ describe("la canción armada en otro orden", () => {
     // La última marca no es una parte: es lo que queda sonando.
     const marks = encodeMarks({ ...song.timeline, beats: [], sections }, [7, null]);
     expect([...marks]).toEqual([
-      ...[0, 0, 0, 2 ** 31 - 1, 4, 7],
-      ...[1000, 0, 1000, 2 ** 31 - 1, 0, -1],
-      ...[2000, 0, 2000, 2 ** 31 - 1, 8, -1],
+      ...[0, 0, 0, 2 ** 31 - 1, 4, 7, -1],
+      ...[1000, 0, 1000, 2 ** 31 - 1, 0, -1, -1],
+      ...[2000, 0, 2000, 2 ** 31 - 1, 8, -1, -1],
     ]);
+  });
+});
+
+describe("lo que cambia solo en una parte", () => {
+  const { parts } = recorded(song);
+  const tracks = Object.fromEntries(song.stems.map(({ id }) => [id, 0]));
+  const silent = { part: 2, scene: { tracks } };
+  const built = arrange(song, { parts, order: [1, silent, 1] });
+  const [, second, third] = built.sections.map((section) => section.start) as number[];
+  const LITTLE = Math.ceil((0.4 * BEAT) / BLOCK);
+  /** Lo más fuerte antes de que empiece esa parte, y un golpe después. */
+  const around = (rig: Rig, start: number) => {
+    rig.run({ type: "jump", target: start - BEAT, when: "now" }, { type: "play" });
+    const before = Math.max(...rig.blocks(LITTLE));
+    while (rig.status().position < start + BEAT / 2) rig.blocks(1);
+    return [before, Math.max(...rig.blocks(LITTLE))] as const;
+  };
+
+  it("se calla al empezar, y en la que sigue vuelve", () => {
+    const rig = new Rig(demo, built);
+    const [before, inside] = around(rig, second as number);
+    expect(before).toBeGreaterThan(0.02);
+    expect(inside).toBeLessThan(1e-6);
+    const [still, after] = around(rig, third as number);
+    expect(still).toBeLessThan(1e-6);
+    expect(after).toBeGreaterThan(0.02);
+    expect(rig.status().dropouts).toBe(0);
+  });
+
+  it("si no se les hace caso, suena como en la mezcla", () => {
+    const rig = new Rig(demo, built);
+    rig.run({ type: "scenes", on: false });
+    expect(around(rig, second as number)[1]).toBeGreaterThan(0.02);
   });
 });
 

@@ -13,6 +13,7 @@ import {
   trim,
 } from "./grid";
 import type { Manner } from "./manner";
+import { partOf } from "./scene";
 import type { Score } from "./score";
 import { calledBy, partsByEar, partsByVoice, type Spoken } from "./suggest";
 
@@ -460,7 +461,7 @@ export function reordered(
   /** Cuántas partes hay ahora. */
   parts: number,
 ): Pick<Recording, "order" | "others"> {
-  const sung = (one: readonly Item[]) => one.some((item) => typeof item === "number");
+  const sung = (one: readonly Item[]) => one.some((item) => partOf(item) !== null);
   const usual = order && followed(order, pieces);
   const left = others
     ?.map((one) => ({ ...one, order: followed(one.order, pieces) }))

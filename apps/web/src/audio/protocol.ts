@@ -194,6 +194,8 @@ export type Command =
   | { type: "band"; lowered: boolean; fade: number }
   /** La banda está baja, y tiene que volver justo cuando empiece otra parte. */
   | { type: "returnBand" }
+  /** Hacerle caso a lo que cambia en cada parte, o dejar todo como en la mezcla. */
+  | { type: "scenes"; on: boolean }
   /** Lo que estaba pedido para más adelante no va más. */
   | { type: "forget" };
 
@@ -244,6 +246,8 @@ export interface Entry {
   quiet?: boolean;
   /** Después no viene lo mismo que en la grabación: la voz que traiga la canción anunciaría otra cosa. */
   turns?: boolean;
+  /** Cuánto se oye cada pista mientras dura, comparado con la mezcla. Si no está, igual que ahí. */
+  gains?: readonly number[];
 }
 
 /** Lo que sabe decir la voz que anuncia las partes, para una canción. */
@@ -292,8 +296,8 @@ export function encodeOrder({ cuts, fades = [], fadeFrom, length }: Timeline): I
 
 /** Más allá del final de cualquier canción. */
 const LAST = 2 ** 31 - 1;
-/** Una parte que la voz no sabe nombrar. */
-const NOBODY = -1;
+/** Una parte que la voz no sabe nombrar, o que suena como dice la mezcla. */
+const NONE = -1;
 
 /** Los avisos de cada parte, como los suma `load` del lado de Rust. */
 const HOLD = 1;
@@ -309,9 +313,10 @@ export function encodeMarks(
   { beats, sections }: Timeline,
   names: Speech["names"] = [],
 ): Int32Array {
+  const rows = rowsOf(sections);
   return Int32Array.from([
     ...beats.map(({ frame, downbeat }) => Math.round(frame) * 2 + Number(downbeat)),
-    ...sections.flatMap(({ start, early, again = start, until = LAST, ...is }, index) => [
+    ...sections.flatMap(({ start, early, again = start, until = LAST, gains, ...is }, index) => [
       Math.round(start),
       Math.round(early),
       Math.round(again),
@@ -320,7 +325,19 @@ export function encodeMarks(
         (is.quiet ? QUIET : 0) +
         (is.turns ? TURNS : 0) +
         (index === sections.length - 1 ? TAIL : 0),
-      names[index] ?? NOBODY,
+      names[index] ?? NONE,
+      rows.indexOf(rowOf(gains)),
     ]),
   ]);
 }
+
+const rowOf = (gains: Entry["gains"]) => gains?.join(" ") ?? "";
+
+/** Las distintas maneras en que cambian las partes, una sola vez cada una. */
+const rowsOf = (sections: Timeline["sections"]) => [
+  ...new Set(sections.flatMap(({ gains }) => (gains ? rowOf(gains) : []))),
+];
+
+/** Cuánto se oye cada pista en cada una de esas maneras, como lo lee `load` del lado de Rust. */
+export const encodeGains = ({ sections }: Timeline): Float32Array =>
+  Float32Array.from(rowsOf(sections).flatMap((row) => row.split(" ").map(Number)));

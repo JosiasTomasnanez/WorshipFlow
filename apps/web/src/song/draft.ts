@@ -6,6 +6,7 @@ import {
   LONGEST_NAME,
   type Part,
 } from "./arrangement";
+import { partOf, type Scene, sceneOf, withPart, withScene } from "./scene";
 
 /**
  * Lo que se está armando. Cada cambio devuelve uno nuevo, o el mismo si no se puede hacer: con eso
@@ -37,7 +38,7 @@ export function add(draft: Draft, item: Item): Draft {
 /** Una sin final no necesita ir otra vez. */
 export function again(draft: Draft): Draft {
   const item = draft.order[draft.chosen];
-  return typeof item === "number" ? add(draft, item) : draft;
+  return item !== undefined && partOf(item) !== null ? add(draft, item) : draft;
 }
 
 /** Queda elegida la que ocupa su lugar, para poder sacar varias seguidas. */
@@ -56,6 +57,40 @@ export function move(draft: Draft, by: 1 | -1): Draft {
   return { ...draft, order: moved, chosen: chosen + by };
 }
 
+// Lo que cambia solo en cada parte
+
+/** La parte elegida suena así. Con todo como en la mezcla vuelve a ser una común. */
+export function stage(draft: Draft, scene: Scene): Draft {
+  const { order, chosen } = draft;
+  return {
+    ...draft,
+    order: order.map((item, at) => (at === chosen ? withScene(item, scene) : item)),
+  };
+}
+
+/** Las que son de lo mismo que la elegida, sin contarla: los demás coros, si es un coro. */
+export function alike({ parts, order, chosen }: Draft): readonly number[] {
+  const like = (item: Item | undefined) => {
+    const part = parts[partOf(item) ?? -1];
+    // De las que la app no reconoce, solo las que se llaman igual.
+    return part && (part.kind === "interlude" ? part.name : part.kind);
+  };
+  const own = like(order[chosen]);
+  if (own === undefined) return [];
+  return order.flatMap((item, at) => (at !== chosen && like(item) === own ? at : []));
+}
+
+/** Todas las que son de lo mismo suenan como la elegida. */
+export function stageAlike(draft: Draft): Draft {
+  const { order, chosen } = draft;
+  const scene = sceneOf(order[chosen]) ?? {};
+  const others = new Set(alike(draft));
+  return {
+    ...draft,
+    order: order.map((item, at) => (others.has(at) ? withScene(item, scene) : item)),
+  };
+}
+
 // Los cortes
 
 /** Desde el compás elegido empieza otra parte. En el orden van las dos, así nada cambia de lugar. */
@@ -63,20 +98,19 @@ export function cut(draft: Draft): Draft {
   const { parts, order, chosen, bar } = draft;
   const whole = partAt(parts, bar);
   const { kind, bar: start } = parts[whole] as Part;
-  const repeats = order.filter((part) => part === whole).length;
+  const repeats = order.filter((item) => partOf(item) === whole).length;
   if (start === bar || parts.length >= LONGEST || order.length + repeats > LONGEST) return draft;
   const half = { bar, name: halfName(parts, whole), kind, early: 0 };
   return {
     ...draft,
     parts: [...parts.slice(0, whole + 1), half, ...parts.slice(whole + 1)],
-    order: order.flatMap((item) =>
-      item === whole
-        ? [item, item + 1]
-        : typeof item === "number" && item > whole
-          ? item + 1
-          : item,
-    ),
-    chosen: chosen + order.slice(0, Math.max(0, chosen)).filter((part) => part === whole).length,
+    order: order.flatMap((item): readonly Item[] => {
+      const part = partOf(item) ?? -1;
+      if (part < whole) return [item];
+      return [...(part === whole ? [item] : []), withPart(item, part + 1)];
+    }),
+    chosen:
+      chosen + order.slice(0, Math.max(0, chosen)).filter((item) => partOf(item) === whole).length,
   };
 }
 
@@ -87,13 +121,16 @@ export function join(draft: Draft): Draft {
   if (second === 0 || parts[second]?.bar !== bar) return draft;
   const first = second - 1;
   // Si iban juntas quedan como una sola. Si iba una de las dos, ahora va la parte entera.
-  const kept = order.flatMap((part, at) => (part === second && order[at - 1] === first ? [] : at));
+  const kept = order.flatMap((item, at) =>
+    partOf(item) === second && partOf(order[at - 1]) === first ? [] : at,
+  );
   return {
     ...draft,
     parts: parts.filter((_, part) => part !== second),
     order: kept.map((at) => {
       const item = order[at] as Item;
-      return typeof item === "number" && item >= second ? item - 1 : item;
+      const part = partOf(item) ?? -1;
+      return part >= second ? withPart(item, part - 1) : item;
     }),
     chosen: kept.findLastIndex((at) => at <= chosen),
   };

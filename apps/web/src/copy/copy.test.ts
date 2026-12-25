@@ -126,13 +126,27 @@ describe("el archivo para llevar una canción a otro equipo", () => {
     expect(fromBase64(toBase64(long))).toEqual(long);
   });
 
+  it("con algo que cambia en una parte también, y avisa a las apps que no lo entenderían", () => {
+    const version = (one: Copy) => JSON.parse(written(one)).version;
+    expect(version(copy)).toBe(1);
+    const staged = { part: 1, scene: { tracks: { 0: 0.35 }, pad: true } };
+    for (const changes of [
+      { order: [0, staged] },
+      { others: [{ id: "x", name: "X", order: [staged] }] },
+    ]) {
+      const changed = { ...copy, songs: [{ ...song, recording: { ...recording, ...changes } }] };
+      expect(version(changed)).toBe(2);
+      expect(readCopy(written(changed))).toEqual(changed);
+    }
+  });
+
   it("lo que no se entiende no se usa", () => {
     const damaged = "copia: damaged";
     expect(() => readCopy("{")).toThrow(damaged);
     expect(() => readCopy("null")).toThrow(damaged);
     expect(read({ app: "otra" })).toThrow(damaged);
     expect(read({ songs: undefined })).toThrow(damaged);
-    expect(read({ version: 2 })).toThrow("copia: newer");
+    expect(read({ version: 3 })).toThrow("copia: newer");
     // Con ese nombre interno se escribiría en cualquier lado.
     expect(withSong({ id: "../otra" })).toThrow(damaged);
     expect(withSong({ title: 3 as unknown as string })).toThrow(damaged);
@@ -143,6 +157,9 @@ describe("el archivo para llevar una canción a otro equipo", () => {
     ).toThrow(damaged);
     // Partes que no existen, o desordenadas.
     expect(withSong({ order: [2] })).toThrow(damaged);
+    expect(withSong({ order: [{ part: 2, scene: { pad: true } }] })).toThrow(damaged);
+    const loud = { part: 1, scene: { tracks: { 0: 50 } } };
+    expect(withSong({ order: [loud] })).toThrow(damaged);
     expect(withSong({ others: [{ id: "x", name: "X", order: [7] }] })).toThrow(damaged);
     expect(withSong({ parts: recording.parts.toReversed(), order: null, others: [] })).toThrow(
       damaged,

@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Check,
   CheckCheck,
+  CopyCheck,
   ListOrdered,
   Merge,
   PencilLine,
@@ -10,6 +11,7 @@ import {
   Repeat1,
   RotateCcw,
   Scissors,
+  SlidersVertical,
   Square,
   StepBack,
   Trash2,
@@ -29,10 +31,11 @@ import {
 } from "../song/arrangement";
 import { keepUnfinished, reorders, USUAL, unfinished } from "../song/arrangements";
 import type { Notation } from "../song/chords";
-import { lasting, type Song } from "../song/demo";
+import { lasting, type SectionKind, type Song } from "../song/demo";
 import {
   add,
   again,
+  alike,
   cut,
   type Draft,
   drop,
@@ -41,8 +44,11 @@ import {
   move,
   partAt,
   rename,
+  stageAlike,
+  stage as staged,
 } from "../song/draft";
 import { passing } from "../song/endless";
+import { partOf, sceneOf } from "../song/scene";
 import { Tabs } from "../ui/tabs";
 import { beats, minutes } from "../ui/time";
 import { TouchButton } from "../ui/touch-button";
@@ -52,14 +58,16 @@ import type { View } from "./look";
 import type { Loading } from "./opened";
 import { PartName } from "./part-name";
 import { Recording } from "./recording";
+import { ScenePanel, sceneWords } from "./scene-panel";
 import { SongMap } from "./song-map";
 import type { Stage } from "./stage";
 
-export type Tab = "order" | "parts";
+export type Tab = "order" | "parts" | "sound";
 
 const TABS = [
   { id: "order", name: "Orden", icon: ListOrdered },
   { id: "parts", name: "Partes", icon: Scissors },
+  { id: "sound", name: "Sonido", icon: SlidersVertical },
 ] as const;
 
 /** Compases que se escuchan antes de una parte, para oír cómo se llega. */
@@ -94,6 +102,16 @@ interface ArrangerProps {
   onDone: (arrangement: Arrangement, once: boolean) => void;
 }
 
+/** A cuáles les toca lo mismo, si la app sabe qué parte es. */
+const ALIKE: Partial<Record<SectionKind, string>> = {
+  intro: "las intros",
+  verse: "los versos",
+  prechorus: "los precoros",
+  chorus: "los coros",
+  bridge: "los puentes",
+  ending: "los finales",
+};
+
 /** Lo que hay que contestar antes de salir. */
 type Question = "leave" | "once" | "unsaved";
 
@@ -115,6 +133,10 @@ export function Arranger(props: ArrangerProps) {
   );
   const [naming, setNaming] = useState(false);
   const [question, setQuestion] = useState<Question | null>(null);
+  /** En el sonido, si se ve cada pista por separado. */
+  const [each, setEach] = useState(false);
+  /** Lo que sonaba cambió: hay que seguir escuchando, con lo nuevo. */
+  const [redo, setRedo] = useState(false);
   /** Lo que contestaron: si es solo por esta vez. */
   const [once, setOnce] = useState(false);
   /** Lo que se pidió escuchar y todavía no empezó. */
@@ -134,12 +156,14 @@ export function Arranger(props: ArrangerProps) {
   // Al escuchar, de las partes sin final se sigue solo: es para oír cómo se llega y cómo se sale.
   const through = useMemo(() => passing(built), [built]);
   // Para buscar los cortes se escucha la grabación entera, que no cambia al cortar.
-  const heard = tab === "order" ? through : song;
+  const heard = tab === "parts" ? song : through;
   const sounding = stage?.song === heard && view.mode === "playing" ? stage : null;
   const bar =
     sounding && tab === "parts" ? (original.parts[view.section]?.bar ?? 0) + view.bar : draft.bar;
   const part = partAt(parts, bar);
   const { name, kind, early } = parts[part] as Part;
+  const item = order[chosen];
+  const scene = sceneOf(item) ?? {};
 
   useEffect(() => {
     if (cue && stage?.song === cue.song) stage.listen(cue.from);
@@ -153,6 +177,14 @@ export function Arranger(props: ArrangerProps) {
     onTry(heard);
     setCue({ song: heard, from });
   };
+  /** Con lo que se acaba de cambiar, desde un poco antes de la parte: así se oye el cambio. */
+  useEffect(() => {
+    if (!redo) return;
+    setRedo(false);
+    onTry(through);
+    setCue({ song: through, from: leadIn(chosen) });
+  });
+
   const leadIn = (index: number) => {
     const start = built.sections[index]?.start ?? 0;
     const bar = bars[0] as { start: number; end: number };
@@ -170,8 +202,8 @@ export function Arranger(props: ArrangerProps) {
     else then();
   };
   const toggle = () => {
-    if (empty && tab === "order") return;
-    if (!sounding) return listenFrom(tab === "order" ? leadIn(chosen) : (bars[bar]?.start ?? 0));
+    if (empty && tab !== "parts") return;
+    if (!sounding) return listenFrom(tab === "parts" ? (bars[bar]?.start ?? 0) : leadIn(chosen));
     pick({ bar });
     stop();
   };
@@ -181,13 +213,17 @@ export function Arranger(props: ArrangerProps) {
   const edit = (next: Draft) => {
     if (sameArrangement(next, draft)) return pick(next);
     setSteps([...steps, next]);
-    // Lo que sonaba ya no es lo que se ve. La grabación, en cambio, sigue igual.
+    changed();
+  };
+  /** Lo que sonaba ya no es lo que se ve. La grabación, en cambio, sigue igual. */
+  const changed = () => {
     if (tab === "order") stop();
+    else if (tab === "sound" && (sounding || cue)) setRedo(true);
   };
   const undo = () => {
     if (steps.length === 1) return;
     setSteps(steps.slice(0, -1));
-    if (tab === "order") stop();
+    changed();
   };
   const leave = () => {
     if (sameArrangement(draft, saved)) return goodbye(onCancel);
@@ -234,10 +270,10 @@ export function Arranger(props: ArrangerProps) {
   });
 
   const starts = parts[part]?.bar === bar;
-  const count = tab === "order" ? order.length : parts.length;
+  const count = tab === "parts" ? parts.length : order.length;
   const size = count === 1 ? "1 parte" : `${count} partes`;
-  const facts = [props.name, size, ...(tab === "order" ? [minutes(lasting(built))] : [])];
-  const tone = tab === "order" ? built.sections[chosen]?.kind : kind;
+  const facts = [props.name, size, ...(tab === "parts" ? [] : [minutes(lasting(built))])];
+  const tone = tab === "parts" ? kind : built.sections[chosen]?.kind;
   const onReset = sameArrangement(draft, original)
     ? undefined
     : () => edit({ ...original, chosen: 0, bar: 0 });
@@ -278,7 +314,7 @@ export function Arranger(props: ArrangerProps) {
         />
       </header>
 
-      {tab === "order" && !empty && (
+      {tab !== "parts" && !empty && (
         <SongMap
           label="Así va a ir"
           song={built}
@@ -291,9 +327,11 @@ export function Arranger(props: ArrangerProps) {
           }}
         />
       )}
-      {tab === "order" && empty && (
+      {tab !== "parts" && empty && (
         <p className="grid h-(--row-most) place-items-center rounded-[0.6875rem] border-2 border-dashed border-line px-4 text-center text-soft [grid-area:map]">
-          Tocá las partes de abajo en el orden en que van.
+          {tab === "order"
+            ? "Tocá las partes de abajo en el orden en que van."
+            : "Primero armá el orden."}
         </p>
       )}
       {tab === "parts" && (
@@ -310,7 +348,32 @@ export function Arranger(props: ArrangerProps) {
         />
       )}
 
-      {tab === "order" ? (
+      {tab === "sound" && (
+        <Panel
+          key="sound"
+          title={built.sections[chosen]?.name ?? "Sonido"}
+          tinted
+          steady={!problem}
+          hint={
+            news ??
+            (partOf(item) === null
+              ? "Elegí arriba una parte de la canción."
+              : sceneWords(song, scene) || "Cambia solo al llegar a esta parte.")
+          }
+          onReset={onReset}
+        >
+          {partOf(item) !== null && (
+            <ScenePanel
+              song={song}
+              scene={scene}
+              each={each}
+              onEach={setEach}
+              onChange={(next) => edit(staged(draft, next))}
+            />
+          )}
+        </Panel>
+      )}
+      {tab === "order" && (
         <Panel
           key="order"
           title="Agregar una parte"
@@ -335,7 +398,8 @@ export function Arranger(props: ArrangerProps) {
             onPick={order.length < LONGEST ? (what) => edit(add(draft, what)) : undefined}
           />
         </Panel>
-      ) : (
+      )}
+      {tab === "parts" && (
         <Panel
           key="parts"
           title={name}
@@ -389,14 +453,37 @@ export function Arranger(props: ArrangerProps) {
       )}
       {!question && (
         <div className="grid min-h-0 auto-rows-fr grid-cols-4 gap-2 [grid-area:controls] flat:grid-cols-2 tight:gap-1.5 desk:grid-cols-8 desk:gap-3">
-          {tab === "order" ? (
+          {tab === "sound" && (
+            <>
+              <LiveButton
+                wide
+                icon={CopyCheck}
+                name="Copiar a"
+                detail={ALIKE[built.sections[chosen]?.kind ?? "endless"] ?? "las del mismo nombre"}
+                disabled={alike(draft).length === 0 || sameArrangement(stageAlike(draft), draft)}
+                className="col-span-2"
+                onPress={() => edit(stageAlike(draft))}
+              />
+              <LiveButton
+                wide
+                icon={RotateCcw}
+                name="Sin cambios"
+                detail="en esta parte"
+                disabled={sceneOf(item) === undefined}
+                className="col-span-2"
+                onPress={() => edit(staged(draft, {}))}
+              />
+            </>
+          )}
+          {tab === "order" && (
             <>
               <Tool icon={ArrowLeft} name="Antes" from={draft} to={move(draft, -1)} edit={edit} />
               <Tool icon={ArrowRight} name="Después" from={draft} to={move(draft, 1)} edit={edit} />
               <Tool icon={Repeat1} name="Una vez más" from={draft} to={again(draft)} edit={edit} />
               <Tool icon={Trash2} name="Quitar" from={draft} to={drop(draft)} edit={edit} />
             </>
-          ) : (
+          )}
+          {tab === "parts" && (
             <>
               {starts && !sounding && part > 0 ? (
                 <LiveButton
@@ -443,7 +530,7 @@ export function Arranger(props: ArrangerProps) {
           <LiveButton
             icon={sounding ? Square : Play}
             name={cue ? "Cargando" : sounding ? "Parar" : "Escuchar"}
-            disabled={cue !== null || (empty && tab === "order")}
+            disabled={cue !== null || (empty && tab !== "parts")}
             // Espera al clic: es lo que el navegador acepta para empezar a sonar.
             onTap={toggle}
           />
@@ -490,12 +577,14 @@ interface PanelProps {
   /** Con el color de la parte elegida. */
   tinted?: boolean;
   hint: string;
+  /** El texto cambia con cada toque: va siempre en un renglón, así lo de abajo no se corre. */
+  steady?: boolean;
   /** Vuelve a como se grabó, si se cambió algo. */
   onReset?: (() => void) | undefined;
   children: ReactNode;
 }
 
-const Panel = ({ title, tinted, hint, onReset, children }: PanelProps) => (
+const Panel = ({ title, tinted, hint, steady, onReset, children }: PanelProps) => (
   <section
     aria-label={title}
     className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[1.125rem] bg-deep inset-ring inset-ring-line [grid-area:panel]"
@@ -507,7 +596,10 @@ const Panel = ({ title, tinted, hint, onReset, children }: PanelProps) => (
         >
           {title}
         </h2>
-        <p role="status" className="text-sm leading-tight text-pretty text-soft desk:text-base">
+        <p
+          role="status"
+          className={`text-sm leading-tight text-soft desk:text-base ${steady ? "truncate" : "text-pretty"}`}
+        >
           {hint}
         </p>
       </div>

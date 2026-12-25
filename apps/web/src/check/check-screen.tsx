@@ -1,53 +1,18 @@
-import {
-  CircleAlert,
-  CircleCheck,
-  CircleX,
-  Ear,
-  Lightbulb,
-  LockKeyhole,
-  type LucideIcon,
-  Play,
-  RotateCcw,
-  Share2,
-} from "lucide-react";
+import { Ear, LockKeyhole, Play, RotateCcw, Share2, Undo2 } from "lucide-react";
 import { useCallback, useState } from "react";
+import { setAmple } from "../audio/reserve";
 import { Button } from "../ui/button";
 import { PANEL, Page, Title } from "../ui/page";
 import { shareText } from "../ui/share";
 import { StemMeters } from "../ui/stem-meters";
 import { useWakeLock } from "../ui/use-wake-lock";
 import { EarTest } from "./ear-test";
+import { Finds, ICONS } from "./finds";
 import { LockTest } from "./lock-test";
 import type { Measurements } from "./measure";
 import { report } from "./report";
 import { JUMPS, song, useCheck } from "./use-check";
-import { type Finding, judge, missing } from "./verdict";
-
-const ICONS: Record<Finding["level"], LucideIcon> = {
-  ready: CircleCheck,
-  careful: CircleAlert,
-  no: CircleX,
-  tip: Lightbulb,
-};
-
-function Finds({ findings }: { findings: readonly Finding[] }) {
-  return (
-    <ul className={`grid gap-5 ${PANEL}`}>
-      {findings.map(({ level, title, advice }) => {
-        const Icon = ICONS[level];
-        return (
-          <li key={title} data-tone={level} className="grid grid-cols-[1.75rem_1fr] gap-3">
-            <Icon aria-hidden className="mt-0.5 size-6 text-bright" />
-            <div>
-              <h2 className="text-lg font-semibold">{title}</h2>
-              <p className="max-w-prose text-soft">{advice}</p>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
+import { judge, missing } from "./verdict";
 
 export function CheckScreen() {
   const { environment, state, start, amend, player } = useCheck();
@@ -142,7 +107,7 @@ interface ResultProps {
   results: Measurements;
   player: ReturnType<typeof useCheck>["player"];
   amend: ReturnType<typeof useCheck>["amend"];
-  again: () => void;
+  again: () => Promise<void>;
 }
 
 function Result({ results, player, amend, again }: ResultProps) {
@@ -205,6 +170,17 @@ function Result({ results, player, amend, again }: ResultProps) {
           <Button icon={RotateCcw} onClick={again}>
             Repetir la prueba
           </Button>
+          {results.ample && (
+            <Button
+              icon={Undo2}
+              onClick={() => {
+                setAmple(false);
+                void again();
+              }}
+            >
+              Probar con la reserva común
+            </Button>
+          )}
         </div>
       )}
 

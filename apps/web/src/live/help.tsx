@@ -11,6 +11,10 @@ interface Help {
 /** Lo que se agrega al tocar un repertorio. */
 export const LIST_HELP: readonly Help[] = [
   {
+    name: "¿Está todo listo?",
+    does: "Está abajo del repertorio. Revisa que las canciones estén enteras, la batería, el volumen y que cada lado salga por donde tiene que salir.",
+  },
+  {
     name: "La lista",
     does: "Se abre tocando el título. Con todo parado, tocar una canción es pasar a ella. Con la música sonando queda como la que sigue, y «Pasar ahora» no espera: esta se va apagando mientras cuenta la otra.",
     known: "Live Crossfade",
@@ -22,7 +26,7 @@ export const LIST_HELP: readonly Help[] = [
   },
   {
     name: "Distinta, solo ese día",
-    does: "Al armar el repertorio, tocá la canción: con «Orden» y con «Tono y tempo» elegís cómo va esa vez. Las demás sigue como siempre.",
+    does: "Al armar el repertorio, tocá la canción: con «Orden» y con «Tono y tempo» elegís cómo va esa vez. Las demás veces va como siempre.",
   },
   {
     name: "Otra canción",
@@ -55,6 +59,11 @@ export const LIVE_HELP: readonly Help[] = [
     name: "Partes sin final",
     does: "Click, pad o los dos, en el lugar del orden que elijas: para hablar, orar o tocar libre. Suenan hasta que toques «Siguiente ya». Del click se sale en el compás que viene; del pad solo, la app cuenta antes para que entren todos juntos.",
     known: "Infinite Click",
+  },
+  {
+    name: "Sonido",
+    does: "Está al lado de Partes. En cada parte elegís si un instrumento se calla, baja o sube, y si entra el pad. Al tocar pasa solo, justo cuando empieza la parte, y después vuelve a como está en la mezcla.",
+    known: "Automations",
   },
   {
     name: "Tono y tempo",
@@ -147,6 +156,11 @@ export const MIX_HELP: readonly Help[] = [
     name: "S",
     does: "Calla a todos los demás, para oír eso solo. El click sigue.",
     known: "Solo",
+  },
+  {
+    name: "Borde de color",
+    does: "En esta parte ese instrumento se calla, baja o sube solo, porque así lo armaron en «Sonido». Para que todo suene como en las perillas, tocá el título y apagá «Cambios por parte».",
+    known: "Automations",
   },
   {
     name: "Original",

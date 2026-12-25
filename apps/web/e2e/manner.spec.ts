@@ -59,7 +59,8 @@ test("la canción queda en el tono y al tempo que elijan, y así suena", async (
   expect(await first(page)).toBe("C");
   // A 120, el final del cuarto compás ya sería el verso: suena donde dice la pantalla.
   await expect(page.getByText("Compás 4 de 4")).toBeVisible({ timeout: 10_000 });
-  await page.waitForTimeout(1900);
+  // La pantalla espera a lo que se oye, y acá se escucha un poco antes: hasta medio segundo, según el equipo.
+  await page.waitForTimeout(1200);
   expect(await loudest(page, { ...FIRST, ...FOURTH })).toBe("F");
 
   // Se arrepienten: vuelve a como se grabó, y lo preparado no queda ocupando lugar.

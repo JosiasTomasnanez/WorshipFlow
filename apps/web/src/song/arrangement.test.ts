@@ -27,6 +27,53 @@ const inOrder = (...order: number[]) => arrange(song, { parts, order });
 const changed = (index: number, news: Partial<Part>) =>
   parts.map((part, at) => (at === index ? { ...part, ...news } : part));
 
+describe("lo que cambia solo en una parte", () => {
+  const piano = song.stems.findIndex(({ id }) => id === "piano");
+  const scene = { tracks: { piano: 0 }, pad: true };
+  const built = arrange(song, { parts, order: [VERSE, { part: CHORUS, scene }, "pad", CHORUS] });
+  const gains = built.timeline.sections.map((section) => section.gains?.[piano]);
+
+  it("lo sabe la parte, y el motor recibe cuánto se oye cada pista", () => {
+    expect(built.sections.map((section) => section.scene)).toEqual([
+      ...[undefined, scene],
+      ...[undefined, undefined],
+    ]);
+    expect(gains.slice(0, 2)).toEqual([undefined, 0]);
+    const own = built.timeline.sections[1]?.gains ?? [];
+    expect(own).toHaveLength(song.stems.length);
+    expect(own.filter((gain) => gain !== 1)).toEqual([0]);
+  });
+
+  it("lo que queda sonando de esa sigue como venía, y la que sigue es como en la mezcla", () => {
+    // El pad y su cola, el coro, y lo que queda después del último.
+    expect(gains.slice(2)).toEqual([0, undefined, undefined]);
+    const last = arrange(song, { parts, order: [VERSE, { part: CHORUS, scene }] });
+    expect(last.timeline.sections.at(-1)?.gains?.[piano]).toBe(0);
+  });
+
+  it("no cambia nada más: ni la duración, ni los cortes, ni la letra", () => {
+    const plain = arrange(song, { parts, order: [VERSE, CHORUS, "pad", CHORUS] });
+    const bare = (one: Song) => ({
+      ...one.timeline,
+      sections: one.timeline.sections.map(({ gains: _, ...entry }) => entry),
+    });
+    expect(bare(built)).toEqual(bare(plain));
+    expect(built.sections.map(({ scene: _, ...section }) => section)).toEqual(plain.sections);
+  });
+
+  it("si es solo el pad, las pistas ni se enteran", () => {
+    const only = arrange(song, { parts, order: [{ part: VERSE, scene: { pad: false } }] });
+    expect(only.sections[0]?.scene).toEqual({ pad: false });
+    expect(only.timeline.sections.every((section) => section.gains === undefined)).toBe(true);
+  });
+
+  it("y con una pista que ya no está, tampoco", () => {
+    const gone = { tracks: { "otra cosa": 0 } };
+    const only = arrange(song, { parts, order: [{ part: VERSE, scene: gone }] });
+    expect(only.timeline.sections.every((section) => section.gains === undefined)).toBe(true);
+  });
+});
+
 describe("la canción en otro orden", () => {
   it("armada igual es siempre el mismo objeto: así, la que está sonando no se abre de nuevo", () => {
     const usual = recorded(song);

@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { type Notation, spell } from "../song/chords";
-import { lasting, type Song } from "../song/demo";
+import { lasting, type Section, type Song } from "../song/demo";
 import { tonic } from "../song/key";
 import { described, type Manner } from "../song/manner";
 import { Button } from "../ui/button";
@@ -14,6 +14,7 @@ import { HelpList, LIST_HELP, LIVE_HELP, MIX_HELP } from "./help";
 import { SHORTCUTS, SONG_KEYS } from "./keys";
 import type { Mix } from "./mix";
 import type { PadPlan } from "./pad-plan";
+import { sceneWords } from "./scene-panel";
 import { VoiceSettings } from "./voice-settings";
 
 const VIEW_KEYS = [
@@ -24,6 +25,8 @@ const VIEW_KEYS = [
 
 interface SongSheetProps {
   song: Song;
+  /** La parte en la que están. */
+  section: Section;
   /** Si es un momento sin canción, qué suena. No hay nada que ordenar ni que corregir. */
   moment?: string | undefined;
   /** Para pasar a la lista o a la banda. */
@@ -62,7 +65,19 @@ interface SongSheetProps {
 
 /** Los datos de la canción y cómo se maneja todo. No hace falta para tocar. */
 export function SongSheet(props: SongSheetProps) {
-  const { song, moment, tabs, listed, order, quiet, onArrange, onOrder, manner, onManner } = props;
+  const {
+    song,
+    section,
+    moment,
+    tabs,
+    listed,
+    order,
+    quiet,
+    onArrange,
+    onOrder,
+    manner,
+    onManner,
+  } = props;
   const { onAdjust, click, onClickChange, mix, onMix, voiceless } = props;
   const { padPlan, onPadPlan, loaded, notation, onNotation, onReset, onClose } = props;
   const [reset, setReset] = useState(false);
@@ -94,6 +109,17 @@ export function SongSheet(props: SongSheetProps) {
                   Tocarla en otro orden
                 </Button>
               )}
+            </Part>
+          )}
+
+          {song.sections.some((one) => one.scene) && (
+            <Part title="Lo que cambia solo">
+              <Switch
+                label="Cambios por parte"
+                detail={`En ${section.name}: ${sceneWords(song, section.scene) || "nada"}`}
+                on={mix.scenes}
+                onChange={(scenes) => onMix({ ...mix, scenes })}
+              />
             </Part>
           )}
 

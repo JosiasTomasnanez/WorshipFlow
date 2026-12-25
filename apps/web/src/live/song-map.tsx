@@ -104,7 +104,7 @@ interface ClipProps extends Omit<SongMapProps, "label" | "song"> {
 
 function Clip({ section, index, wide, low, narrow, ...map }: ClipProps) {
   const { view, position, chosen, onPick, slides } = map;
-  const { name, kind, wave, start, end, bars, endless } = section;
+  const { name, kind, wave, start, end, bars, endless, scene } = section;
   const picked = index === chosen;
   const active = view ? index === view.section : picked;
   const queued = index === view?.queued?.section;
@@ -161,6 +161,10 @@ function Clip({ section, index, wide, low, narrow, ...map }: ClipProps) {
         </span>
       )}
       {begun && low && (wide ? <Needle /> : <Fill />)}
+      {/* Al armarla, en cuáles cambia algo. Tocando no hace falta: pasa solo. */}
+      {scene && chosen !== undefined && (
+        <span aria-hidden className="absolute top-1 right-1 size-1.5 rounded-full bg-current" />
+      )}
       {(queued || picked) && (
         <span
           aria-hidden

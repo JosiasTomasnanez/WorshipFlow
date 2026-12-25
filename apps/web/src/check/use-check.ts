@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { openAudio } from "../audio/context";
 import { explain } from "../audio/explain";
 import { Player } from "../audio/player";
+import { isAmple, setAmple } from "../audio/reserve";
+import { cutHistory } from "../live/cuts";
 import { demoSong } from "../song/demo";
 import { prepareDemo } from "../song/prepare-demo";
 import { useHeldWorkshop } from "../song/workshop";
@@ -125,6 +127,9 @@ async function run(
     }
   });
   player.stop(1.2, true);
+  const ample = isAmple();
+  // Queda listo para la próxima: si repiten la prueba, ya se mide así.
+  if (!ample && steady.lost + jumping.lost > 0) setAmple(true);
 
   return {
     // Puede haberse terminado de guardar mientras tanto.
@@ -138,5 +143,7 @@ async function run(
     failedStems: player.unreadable.length,
     latency: context.outputLatency || context.baseLatency || 0,
     channels: context.destination.maxChannelCount,
+    ample,
+    history: cutHistory(),
   };
 }

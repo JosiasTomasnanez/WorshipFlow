@@ -71,7 +71,8 @@ test("el modo pianista funciona entero sin internet", async ({ page, context }) 
   await page.getByRole("link", { name: /Modo pianista/ }).click();
   await load(page);
   await button(page, "Empezar").click();
-  await expect(page.getByText("Entra en 1")).toBeVisible();
+  // Dura un solo golpe: se mira en cada cuadro, para no perdérselo.
+  await page.waitForFunction(() => document.body.textContent?.includes("Entra en 1"));
   await expect(page.getByText("Compás 1 de 4")).toBeVisible();
   await expect.poll(async () => (await heard(page)).left).toBeGreaterThan(0.05);
 

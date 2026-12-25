@@ -32,10 +32,29 @@ export const decimal = (value: number, digits = 1) =>
 
 export function judge(results: Measurements): Verdict {
   const findings = [...playback(results), ...sound(results), ...storage(results)];
-  const worst = Math.max(0, ...findings.map((finding) => SEVERITY[finding.level]));
-  const level: Level = worst === 2 ? "no" : worst === 1 ? "careful" : "ready";
+  const level = worstOf(findings);
   return { level, headline: HEADLINES[level], findings };
 }
+
+/** Lo peor que se encontró es lo que vale para todo. */
+export function worstOf(findings: readonly Finding[]): Level {
+  const worst = Math.max(0, ...findings.map((finding) => SEVERITY[finding.level]));
+  return worst === 2 ? "no" : worst === 1 ? "careful" : "ready";
+}
+
+export const NOT_OFFLINE: Finding = {
+  level: "careful",
+  title: "Todavía no se puede usar sin internet",
+  advice:
+    "La app no terminó de guardarse en este equipo. Con conexión, dejá abierto el inicio hasta que diga que ya funciona sin internet.",
+};
+
+export const INSTALL: Finding = {
+  level: "tip",
+  title: "Agregala a la pantalla de inicio",
+  advice:
+    "En Safari, tocá Compartir y después 'Agregar a inicio'. Si no ves Compartir, está adentro de los tres puntitos. Hacelo antes de armar tus canciones: lo que guardes en Safari no pasa a la app, y iPhone puede borrarlo si pasás días sin usarla.",
+};
 
 /** Lo que falta para poder tocar, o `null` si está todo. */
 export function missing({ essentials, apple }: Measurements["environment"]): Finding | null {
@@ -68,12 +87,17 @@ export function compareSides(click: Side, piano: Side): Ears {
 }
 
 const cuts = ({ dropouts, lost }: Stretch) => dropouts > 0 || lost > 0;
+const missed = ({ steady, jumping }: Measurements) => steady.lost + jumping.lost > 0;
 const times = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-function playback({ steady, jumping, jumps, crashes, failedStems }: Measurements): Finding[] {
+function playback(results: Measurements): Finding[] {
+  const { steady, jumping, jumps, crashes, failedStems, ample } = results;
   const findings: Finding[] = [];
+  const tidy = "Cerrá otras apps y pestañas, enchufá el cargador y sacá el ahorro de batería.";
   const close =
-    "Cerrá otras apps y pestañas, enchufá el cargador y sacá el ahorro de batería. Después probá de nuevo.";
+    missed(results) && !ample
+      ? `La app ya anotó que este equipo necesita preparar más sonido por adelantado. ${tidy} Después repetí la prueba: puede que con eso alcance.`
+      : `${tidy} Después probá de nuevo.`;
   if (cuts(steady)) {
     const bad = steady.dropouts > 2 || steady.lost > TOLERABLE_LOSS;
     findings.push({
@@ -86,6 +110,14 @@ function playback({ steady, jumping, jumps, crashes, failedStems }: Measurements
       level: "careful",
       title: "Se cortó al saltar de una parte a otra",
       advice: close,
+    });
+  }
+  if (ample && !missed(results)) {
+    findings.push({
+      level: "tip",
+      title: "Prepara más sonido por adelantado",
+      advice:
+        "Hacía falta para que no se corte. Lo que toques se va a oír un instante más tarde, y un salto conviene pedirlo con un poco más de tiempo.",
     });
   }
   if (crashes > 0) {
@@ -168,14 +200,7 @@ function sound({ ears, locked, environment }: Measurements): Finding[] {
 
 function storage({ environment }: Measurements): Finding[] {
   const findings: Finding[] = [];
-  if (!environment.offline) {
-    findings.push({
-      level: "careful",
-      title: "Todavía no se puede usar sin internet",
-      advice:
-        "La app no terminó de guardarse en este equipo. Con conexión, dejá abierto el inicio hasta que diga que ya funciona sin internet.",
-    });
-  }
+  if (!environment.offline) findings.push(NOT_OFFLINE);
   const songs = environment.free === null ? null : Math.floor(environment.free / SONG_BYTES);
   if (songs !== null && songs < 15) {
     findings.push({
@@ -184,13 +209,6 @@ function storage({ environment }: Measurements): Finding[] {
       advice: "Liberá espacio antes de descargar un repertorio.",
     });
   }
-  if (environment.apple && !environment.installed) {
-    findings.push({
-      level: "tip",
-      title: "Agregala a la pantalla de inicio",
-      advice:
-        "En Safari, tocá Compartir y después 'Agregar a inicio'. Si no ves Compartir, está adentro de los tres puntitos. Hacelo antes de armar tus canciones: lo que guardes en Safari no pasa a la app, y iPhone puede borrarlo si pasás días sin usarla.",
-    });
-  }
+  if (environment.apple && !environment.installed) findings.push(INSTALL);
   return findings;
 }

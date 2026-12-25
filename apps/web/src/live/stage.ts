@@ -27,7 +27,7 @@ const PAUSE_FADE = 0.12;
 const BAND_DOWN = 4;
 const BAND_UP = 2.5;
 const PAD_FADE = 3;
-/** Milisegundos que puede tardar el motor en atender un pedido. */
+/** Milisegundos que puede tardar el motor en atender un pedido, además de la tanda que ya está calculando. */
 const ANSWER = 200;
 /** Un toque que llega hasta este rato después de que algo cambió solo, era para lo de antes. */
 const LATE = 500;
@@ -52,6 +52,15 @@ const nobody = (): Hand => ({
   setLevel() {},
   level: () => 0,
 });
+
+/** Lo que se le pidió al motor y todavía no se le ve hecho. */
+interface Hope {
+  since: number;
+  /** Ya contestó. */
+  met: (status: Status) => boolean;
+  /** Cómo va a estar apenas lo haga. */
+  as: (status: Status) => Status;
+}
 
 /** Lo que puede hacer quien toca. Cada función es un solo toque. */
 export class Stage {
@@ -101,6 +110,7 @@ export class Stage {
   #planned: { entry: number; beats: number; at: number } | null = null;
   /** La última vez que se le pidió al motor empezar o parar. */
   #ordered = Number.NEGATIVE_INFINITY;
+  #hope: Hope | null = null;
 
   /** La app puede anunciar las partes con su voz. */
   get speaks(): boolean {
@@ -118,6 +128,7 @@ export class Stage {
     this.#plan = plan;
     this.#mark();
     this.#cast(mix);
+    if (!mix.scenes) deck.followScenes(false);
     this.setMix(mix);
   }
 
@@ -125,14 +136,14 @@ export class Stage {
   view(): View {
     const now = performance.now();
     if (this.#deck.context.state === "running") this.#awake = now;
-    const status = this.#deck.status();
+    const status = this.#status();
     if (status.phase !== "stopped") this.over = null;
     else if (this.#moving && this.#halt !== "here" && !this.#trial) {
       this.over = this.#halt === "end" ? "asked" : "alone";
     }
     this.#moving = status.phase === "playing";
     // La banda volvió, sola con la parte que seguía o porque la subieron.
-    if (this.#free && !status.lowered && now - this.#free.since > ANSWER) this.#endFree();
+    if (this.#free && !status.lowered && now - this.#free.since > this.#answer) this.#endFree();
     const intent = {
       ...this.#intent,
       free: this.#free !== null,
@@ -159,6 +170,11 @@ export class Stage {
     return view;
   }
 
+  /** Si en esa parte eligieron que el pad suene, o que no. */
+  #wanted({ scene }: Section): boolean | undefined {
+    return this.#mix.scenes ? scene?.pad : undefined;
+  }
+
   /**
    * El pad que va solo: el que acompaña toda la canción, el de las partes que lo llevan y el que queda al
    * terminar. Lo que se hace a mano manda siempre.
@@ -166,12 +182,12 @@ export class Stage {
   #follow({ mode, ending, section }: View, now: number) {
     const part = this.#section(section);
     const going = (mode === "playing" || mode === "countIn") && !ending;
-    const inside = mode === "playing" && going && padded(part);
+    const inside = mode === "playing" && going && (padded(part) || this.#wanted(part) === true);
     if (inside && section !== this.#padPart) this.#refused = false;
     this.#padPart = inside ? section : -1;
     const note = tonic(this.song.key);
     // Lo que se ve todavía puede ser de antes del último pedido.
-    if (note === null || now - this.#ordered < ANSWER) return;
+    if (note === null || now - this.#ordered < this.#answer) return;
     // Ya se está yendo: qué se hace con el pad lo decide la que entra.
     if (this.#leaving && ending) return;
 
@@ -179,7 +195,7 @@ export class Stage {
     const over = ending || (mode === "playing" && this.position() >= last.end);
     const closing = this.#plan.after && !this.#trial && over;
     const pad = this.#pad;
-    if (inside || closing || (going && this.#plan.along)) {
+    if (inside || closing || (going && (this.#wanted(part) ?? this.#plan.along))) {
       if (pad.note === null && !this.#refused) {
         this.#play(note, closing ? FINISH_FADE : undefined);
         pad.auto = true;
@@ -199,7 +215,7 @@ export class Stage {
     const { entry, beats, asked } = this.#entrance;
     const time = this.#deck.heardTime();
     const entered = status.phase === "playing" && !status.ending && status.entry === entry;
-    if (status.phase !== "countIn" && !entered && now - asked < ANSWER) {
+    if (status.phase !== "countIn" && !entered && now - asked < this.#answer) {
       // El motor todavía no empezó a contar. La pantalla no lo espera: ya se sabe por dónde se entra.
       const position = entry - beats * beatFrames(this.song, entry);
       const counts = beats > 0;
@@ -208,8 +224,45 @@ export class Stage {
       const heard = counts ? position - 1 : position;
       return { status: soon, heard, intent, still: true, time };
     }
-    const still = status.phase === "stopped" || intent.asleep;
-    return { status, heard: this.#deck.heardPosition(time), intent, still, time };
+    if (status.phase === "stopped") {
+      return { status, heard: status.position, intent, still: true, time };
+    }
+    return { status, heard: this.#deck.heardPosition(time), intent, still: intent.asleep, time };
+  }
+
+  /** Con una reserva grande el motor trabaja de a tandas más largas, y tarda más en enterarse. */
+  get #answer(): number {
+    return ANSWER + (this.#deck.context.baseLatency || 0) * 1000;
+  }
+
+  /**
+   * En qué anda, con lo último que se le pidió ya hecho. Si no, un segundo toque enseguida se entendería como
+   * si el primero no hubiera existido.
+   */
+  #status(): Status {
+    const status = this.#deck.status();
+    const hope = this.#hope;
+    if (hope && !hope.met(status) && performance.now() - hope.since < this.#answer) {
+      return hope.as(status);
+    }
+    this.#hope = null;
+    return status;
+  }
+
+  #expect(met: Hope["met"], as: Hope["as"]) {
+    this.#hope = { since: performance.now(), met, as };
+  }
+
+  /** Con todo parado, elige por dónde se entra. En la cuenta, cambia por dónde se va a entrar. */
+  #place(frame: number) {
+    this.#deck.jump(frame, "now");
+    this.#expect(
+      ({ phase, entry }) => entry === frame || phase === "playing",
+      (status) => {
+        const position = status.position - status.entry + frame;
+        return { ...status, position, entry: frame };
+      },
+    );
   }
 
   /** Cuadro que se está oyendo. */
@@ -232,6 +285,11 @@ export class Stage {
   /** Ese instante ya salió por el parlante. */
   hears(at: number): boolean {
     return this.#deck.heardTime() >= at;
+  }
+
+  /** Veces que las pistas no llegaron a tiempo. */
+  get dropouts(): number {
+    return this.#deck.status().dropouts;
   }
 
   /** Suena algo de ella, aunque ya haya terminado y sea lo que queda en el aire. */
@@ -416,7 +474,7 @@ export class Stage {
   }
 
   rewind() {
-    if (this.#stopped()) this.#deck.jump(this.#way(0), "now");
+    if (this.#stopped()) this.#place(this.#way(0));
   }
 
   /**
@@ -428,7 +486,7 @@ export class Stage {
     const way = this.#way(section);
     if (mode === "padOnly") return section === here ? this.start() : this.#enter(way);
     // En la cuenta sigue corriendo, y entra por la parte nueva.
-    if (mode !== "playing") return this.#deck.jump(way, "now");
+    if (mode !== "playing") return this.#place(way);
     // Rozar el mapa mientras se apaga no puede traer a la banda de vuelta.
     if (ending) return;
     const again = queued?.section === section;
@@ -479,7 +537,7 @@ export class Stage {
     const { mode, ending, section } = view;
     if (!this.song.sections[section + by] || ending || this.#late(view)) return;
     if (mode === "playing") this.#onward(section, section + by);
-    else this.#deck.jump(this.#way(section + by), "now");
+    else this.#place(this.#way(section + by));
   }
 
   /** Va a otra parte en el próximo compás. */
@@ -632,6 +690,10 @@ export class Stage {
     this.#ordered = performance.now();
     this.#halt = null;
     this.#deck.keepGoing();
+    this.#expect(
+      ({ phase, ending }) => phase !== "playing" || !ending,
+      (status) => ({ ...status, ending: false }),
+    );
   }
 
   /** No espera a que se apague solo. */
@@ -667,6 +729,7 @@ export class Stage {
   /** Le pasa al motor solo lo que cambió. */
   setMix(mix: Mix) {
     if (mix.voice !== this.#mix.voice) this.#cast(mix);
+    if (mix.scenes !== this.#mix.scenes) this.#deck.followScenes(mix.scenes);
     this.#mix = mix;
     const next = levels(mix, this.song.stems.length, this.#pad.loud);
     const last = this.#levels;
@@ -714,7 +777,7 @@ export class Stage {
   }
 
   #stopped(): boolean {
-    return this.#deck.status().phase === "stopped";
+    return this.#status().phase === "stopped";
   }
 
   /** La parte cambió sola hace un instante: el toque ya venía en camino, y era para la de antes. */
@@ -738,6 +801,14 @@ export class Stage {
     this.#intent = { ...this.#intent, pausing: false };
     this.#entrance.asked = Number.NEGATIVE_INFINITY;
     this.#deck.stop(fade, rewind);
+    // Sonando se va de a poco. En la cuenta se calla ahí mismo.
+    this.#expect(
+      ({ phase, ending }) => phase === "stopped" || ending,
+      (status) =>
+        status.phase === "playing"
+          ? { ...status, ending: true }
+          : { ...status, phase: "stopped", position: rewind ? 0 : status.entry },
+    );
     this.onAct?.(true);
   }
 
@@ -747,6 +818,7 @@ export class Stage {
     const lost = this.#intent.rescued || this.#section(this.#seen.section).endless === "pad";
     const beats = this.#countIn(entry, into, lost);
     this.onAct?.(false);
+    this.#hope = null;
     this.#deck.enter(entry, beats, keep);
     const counted = (beats * beatFrames(this.song, entry)) / this.song.timeline.sampleRate;
     this.#begin(entry, beats, counted, keep);
@@ -770,7 +842,8 @@ export class Stage {
       return;
     }
     // Si donde se entra también va el pad, es el mismo: no se corta para empezar de nuevo.
-    if (this.#plan.along || padded(this.#section(sectionAt(this.song, entry)))) {
+    const into = this.#section(sectionAt(this.song, entry));
+    if (padded(into) || (this.#wanted(into) ?? this.#plan.along)) {
       if (strange && own !== null) this.#play(own);
       pad.auto = true;
       return;
@@ -804,5 +877,10 @@ export class Stage {
     const flows = section === this.#seen.section + 1 && !this.#free;
     const target = flows ? this.#section(section).start : this.#way(section);
     this.#deck.jump(target, soon ? "bar" : "sectionEnd");
+    this.#expect(
+      ({ phase, pending, queued, entry }) =>
+        phase !== "playing" || [pending?.target, queued, entry].includes(target),
+      (status) => ({ ...status, queued: target, pending: null }),
+    );
   }
 }

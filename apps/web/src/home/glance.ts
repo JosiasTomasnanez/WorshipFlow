@@ -5,6 +5,7 @@ import { lasting, type SectionKind, type Song } from "../song/demo";
 import { mainTempo, pulse } from "../song/grid";
 import { AS_RECORDED, type Facts, factsIn, type Manner } from "../song/manner";
 import { NO_TEMPO, type Recording, spanOf, startOf, WAVE } from "../song/recording";
+import { partOf } from "../song/scene";
 import { isUnnamed } from "../song/suggest";
 
 /** Una parte, tal como va a sonar. */
@@ -49,7 +50,10 @@ export function glance(recording: Recording): Glance {
     };
   });
   const played = (order: readonly Item[]) => {
-    const parts = order.flatMap((item) => (typeof item === "number" ? (all[item] ?? []) : ENDLESS));
+    const parts = order.flatMap((item) => {
+      const part = partOf(item);
+      return part === null ? ENDLESS : (all[part] ?? []);
+    });
     return { parts, seconds: parts.reduce((sum, { seconds }) => sum + seconds, 0) };
   };
   const usual = { name: USUAL, ...played(order ?? all.map((_, part) => part)) };

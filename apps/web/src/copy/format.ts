@@ -20,6 +20,7 @@ import {
   toSong,
   WAVE,
 } from "../song/recording";
+import { isStaged, partOf, sceneOf } from "../song/scene";
 import { type Piece, type Row, type Score, type Style, type Turn, toBand } from "../song/score";
 import {
   type Between,
@@ -37,7 +38,9 @@ import { type Check, either, flag, list, maybe, number, oneOf, shape, text, whol
 export const INDEX = "worshipflow.json";
 const APP = "worshipflow";
 /** Se sube cuando una app de antes ya no lo entendería. */
-const VERSION = 1;
+const VERSION = 2;
+/** La que alcanza si ninguna parte cambia cómo suena: esa la abren también las apps de antes. */
+const PLAIN = 1;
 /** Con más que esto no es una lista de canciones. */
 export const LONGEST_INDEX = 100_000_000;
 
@@ -66,8 +69,12 @@ export interface Copy {
   setlists: readonly Setlist[];
 }
 
-export const written = ({ songs, setlists }: Copy): string =>
-  JSON.stringify({ app: APP, version: VERSION, songs, setlists });
+export function written({ songs, setlists }: Copy): string {
+  const changes = songs.some(({ recording: { order, others = [] } }) =>
+    [order ?? [], ...others.map((one) => one.order)].flat().some((item) => sceneOf(item)),
+  );
+  return JSON.stringify({ app: APP, version: changes ? VERSION : PLAIN, songs, setlists });
+}
 
 /** `newer`: la hizo una app más nueva que esta. */
 export type CopyProblem = "damaged" | "newer";
@@ -123,7 +130,8 @@ const part = shape<Part>({
   kind,
   early: whole(0, 32),
 });
-const order = list(either(isEndless, whole(0, LONGEST)), LONGEST, 1);
+const staged: Check = (value) => isStaged(value, LONGEST);
+const order = list(either(isEndless, whole(0, LONGEST), staged), LONGEST, 1);
 const variant = shape<Variant>({
   id,
   name,
@@ -202,7 +210,7 @@ const recording = shape<Recording>({
 function makesSense(song: Recording): boolean {
   const { parts, bars, tracks, others = [] } = song;
   const inside = (order: Variant["order"] | null) =>
-    order === null || order.every((item) => typeof item !== "number" || item < parts.length);
+    order === null || order.every((item) => (partOf(item) ?? 0) < parts.length);
   const cut = parts.every(({ bar }, at) =>
     at === 0 ? bar === 0 : bar > (parts[at - 1] as Part).bar && bar < bars,
   );

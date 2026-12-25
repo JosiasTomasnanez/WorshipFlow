@@ -198,7 +198,9 @@ test("tocando se elige otra de la lista, se pasa ya o se cancela", async ({ page
   await expect(rows(page).nth(2)).toContainText("Después");
   await page.waitForTimeout(DOUBLE_TAP);
 
-  // Pasar ahora se puede cancelar mientras no empezó.
+  // Pasar ahora se puede cancelar mientras no empezó: con el compás recién empezado hay tiempo.
+  const bar = await page.getByText(/^Compás \d+ de/).textContent();
+  await expect(page.getByText(/^Compás \d+ de/)).not.toHaveText(bar as string);
   await list.getByRole("button", { name: /^Pasar ahora/ }).click();
   await expect(rows(page).nth(2)).toContainText("Ya viene");
   await page.waitForTimeout(DOUBLE_TAP);

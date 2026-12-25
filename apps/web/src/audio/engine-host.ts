@@ -5,6 +5,7 @@ import {
   CRASHES,
   clock,
   DECK_WORDS,
+  encodeGains,
   encodeMarks,
   FILLED,
   HAVE_GENERATION,
@@ -39,6 +40,7 @@ export interface EngineSetup {
 interface EngineExports extends WebAssembly.Exports {
   memory: WebAssembly.Memory;
   marks(count: number): number;
+  shades(count: number): number;
   load(
     sampleRate: number,
     outputs: number,
@@ -61,6 +63,7 @@ interface EngineExports extends WebAssembly.Exports {
   set_loop(section: number): void;
   lower_band(lowered: number, fade: number): void;
   return_band(): void;
+  follow_shades(on: number): void;
   set_role(stem: number, role: number): void;
   set_master(band: number, guides: number): void;
   set_stem(stem: number, gain: number, left: number, right: number): void;
@@ -71,7 +74,9 @@ interface EngineExports extends WebAssembly.Exports {
 }
 
 /** Lo que queda como se lo dejó. Hay que reponerlo si se levanta otro motor. */
-const SETTINGS: ReadonlySet<Command["type"]> = new Set(["click", "marking", "master", "voice"]);
+const SETTINGS: ReadonlySet<Command["type"]> = new Set([
+  ...(["click", "marking", "master", "voice", "scenes"] as const),
+]);
 
 /** Hoy todos los navegadores piden de a 128 cuadros, pero la norma permite que cambie. */
 const MAX_FRAMES = 2048;
@@ -190,6 +195,11 @@ export class EngineHost {
     const marks = encodeMarks(timeline, speech?.names);
     const at = this.#engine.marks(marks.length);
     new Int32Array(this.#engine.memory.buffer, at, marks.length).set(marks);
+    const gains = encodeGains(timeline);
+    if (gains.length > 0) {
+      const at = this.#engine.shades(gains.length);
+      new Float32Array(this.#engine.memory.buffer, at, gains.length).set(gains);
+    }
     this.#engine.load(
       timeline.sampleRate,
       buffers.outputs,
@@ -268,6 +278,8 @@ export class EngineHost {
         return engine.lower_band(Number(command.lowered), command.fade);
       case "returnBand":
         return engine.return_band();
+      case "scenes":
+        return engine.follow_shades(Number(command.on));
       case "forget":
         return;
     }

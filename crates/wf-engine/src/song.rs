@@ -29,6 +29,8 @@ pub struct Section {
     pub quiet: bool,
     /// Con qué palabra la anuncia la voz.
     pub name: Option<usize>,
+    /// Qué fila dice cuánto se oye cada pista. Sin fila, como en la mezcla.
+    pub shade: Option<usize>,
     /// Después viene lo mismo que en la grabación. Si no, la voz que traiga la canción anunciaría otra cosa.
     pub flows: bool,
     /// No es una parte: es lo que queda sonando después de la última. No hay nada que anunciar.
@@ -46,6 +48,7 @@ impl Section {
             hold: false,
             quiet: false,
             name: None,
+            shade: None,
             flows: true,
             tail: false,
         }

@@ -1,6 +1,9 @@
 import type { Beat, Cut, Entry } from "../audio/protocol";
 import type { Line, Section, SectionKind, Song } from "./demo";
 import { type Endless, endlessPart } from "./endless";
+import { gainsOf, type Item, partOf, sceneOf } from "./scene";
+
+export type { Item } from "./scene";
 
 /** Una parte de lo grabado. Llega hasta donde empieza la siguiente. */
 export interface Part {
@@ -11,9 +14,6 @@ export interface Part {
   /** Cuántos golpes antes del compás ya se la oye, si la voz se adelanta. */
   early: number;
 }
-
-/** Lo que puede ir en el orden: una parte de lo grabado, por su lugar, o una sin final. */
-export type Item = number | Endless;
 
 /** Cómo va una canción: por dónde se cortó la grabación y en qué orden se tocan las partes. */
 export interface Arrangement {
@@ -134,18 +134,17 @@ export function arrange(song: Song, { parts, order }: Arrangement): Song {
   const beats: Beat[] = [];
   const cuts: Cut[] = [];
   const fades: { from: number; to: number }[] = [];
-  const recordedAt = (place: number) => {
-    const item = order[place];
-    return typeof item === "number" ? source.sections[item] : undefined;
-  };
+  const recordedAt = (place: number) => source.sections[partOf(order[place]) ?? -1];
   // Si la primera parte se adelanta, ese pedacito va antes y se oye sobre la cuenta.
   let at = pickup(source, recordedAt(0));
   let next = Number.NaN;
   let last: Section | undefined;
+  /** Cómo se oyen las pistas en la última que se sumó. */
+  let gains: readonly number[] | undefined;
   for (const [place, item] of order.entries()) {
     const section = recordedAt(place);
     if (!section) {
-      const coming = order.slice(place).findIndex((one) => typeof one === "number");
+      const coming = order.slice(place).findIndex((one) => partOf(one) !== null);
       const stretch = endlessPart(source, item as Endless, {
         at,
         ringing: recordedAt(place - 1) ?? null,
@@ -155,7 +154,8 @@ export function arrange(song: Song, { parts, order }: Arrangement): Song {
         lead: pickup(source, recordedAt(place + 1)),
       });
       sections.push(stretch.section);
-      entries.push(stretch.entry);
+      // Al principio todavía suena lo que quedó de la de antes: lo que ahí estaba callado, sigue callado.
+      entries.push({ ...stretch.entry, ...(gains && { gains }) });
       beats.push(...stretch.beats);
       cuts.push(stretch.cut);
       if (stretch.fade) fades.push(stretch.fade);
@@ -173,17 +173,20 @@ export function arrange(song: Song, { parts, order }: Arrangement): Song {
         beats.push({ frame: at + Math.round(frame) - start, downbeat });
       }
     }
-    sections.push({ ...section, start: at, end: at + end - start });
-    const usual = section === source.sections.at(-1) ? undefined : (item as number) + 1;
-    const turns = order[place + 1] !== usual || timeline.sections[item as number]?.turns;
-    entries.push({ start: at, early, ...(turns && TURNS) });
+    const scene = sceneOf(item);
+    gains = gainsOf(source.stems, scene);
+    sections.push({ ...section, start: at, end: at + end - start, ...(scene && { scene }) });
+    const part = partOf(item) as number;
+    const usual = section === source.sections.at(-1) ? null : part + 1;
+    const turns = partOf(order[place + 1]) !== usual || timeline.sections[part]?.turns;
+    entries.push({ start: at, early, ...(turns && TURNS), ...(gains && { gains }) });
     at += end - start;
     next = end;
   }
   const final = sections.at(-1) as Section;
   // Si se termina en la última parte, el final es el que ya tenía. En otra, el golpe que viene después
   // suena y se va apagando en un compás: cortada justo ahí parecería un error.
-  const whole = order.at(-1) === source.sections.length - 1;
+  const whole = partOf(order.at(-1)) === source.sections.length - 1;
   const rest = whole ? timeline.length - next : (final.end - final.start) / final.bars;
   const length = Math.round(at + rest);
   return {
@@ -193,7 +196,8 @@ export function arrange(song: Song, { parts, order }: Arrangement): Song {
       ...timeline,
       length,
       beats,
-      sections: [...entries, { start: at, early: 0 }],
+      // Lo que queda en el aire después de la última se oye como venía.
+      sections: [...entries, { start: at, early: 0, ...(gains && { gains }) }],
       cuts,
       fades,
       fadeFrom: whole ? length - (timeline.length - timeline.fadeFrom) : at,

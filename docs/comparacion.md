@@ -24,7 +24,7 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | Letra y acordes | Ya está, en la misma pantalla. En Playback va en otra app |
 | Rescate, si la banda se pierde | Ya está: **Solo pad** apaga todo menos un colchón en el tono |
 | Pasar a otra canción con un fundido | Ya está: se la elige en la **Lista** y se toca **Pasar ahora**. Mientras una se va apagando, la otra cuenta |
-| Automatizar volumen, silencio y pad en cada parte | Etapa 3 |
+| Automatizar volumen, silencio y pad en cada parte | Ya está: **Sonido**, al armar la canción. Un instrumento se calla, baja o sube solo, y el pad entra o se va, justo cuando empieza la parte. En Playback se dibuja una curva; acá se elige entre cuatro y se copia de un toque a todos los coros |
 
 ## Antes de la canción
 

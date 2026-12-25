@@ -1,7 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { arrange, type Item, LONGEST, LONGEST_NAME, type Part, recorded } from "./arrangement";
 import { demoSong } from "./demo";
-import { add, again, cut, type Draft, drop, earlier, join, move, partAt, rename } from "./draft";
+import {
+  add,
+  again,
+  alike,
+  cut,
+  type Draft,
+  drop,
+  earlier,
+  join,
+  move,
+  partAt,
+  rename,
+  stage,
+  stageAlike,
+} from "./draft";
 
 const song = demoSong("full");
 const start: Draft = { ...recorded(song), chosen: 0, bar: 0 };
@@ -59,6 +73,60 @@ describe("armar el orden", () => {
     expect(move(last, 1)).toBe(last);
     expect(add(full, VERSE)).toBe(full);
     expect(again(full)).toBe(full);
+  });
+});
+
+describe("lo que cambia en cada parte", () => {
+  const draft = (order: Item[], chosen: number): Draft => ({ ...start, order, chosen });
+  const quiet = { tracks: { bass: 0 } };
+  const calm = (part: number) => ({ part, scene: quiet });
+
+  it("es de ese lugar del orden: el otro coro sigue como estaba", () => {
+    const once = stage(draft([CHORUS, VERSE, CHORUS], 2), quiet);
+    expect(once.order).toEqual([CHORUS, VERSE, calm(CHORUS)]);
+    // Con todo como en la mezcla vuelve a ser una parte común.
+    expect(stage(once, { tracks: { bass: 1 } }).order).toEqual([CHORUS, VERSE, CHORUS]);
+    expect(stage(once, {}).order).toEqual([CHORUS, VERSE, CHORUS]);
+  });
+
+  it("se repite, se corre y se saca con la parte", () => {
+    const once = draft([calm(CHORUS), VERSE], 0);
+    expect(again(once).order).toEqual([calm(CHORUS), calm(CHORUS), VERSE]);
+    expect(move(once, 1).order).toEqual([VERSE, calm(CHORUS)]);
+    expect(drop(once).order).toEqual([VERSE]);
+  });
+
+  it("de un toque queda igual en todos los coros, y no en lo demás", () => {
+    const [verse, chorus] = [VERSE, CHORUS].map((part) => start.parts[part] as Part);
+    expect([verse?.kind, chorus?.kind]).toEqual(["verse", "chorus"]);
+    const one = draft([calm(CHORUS), VERSE, "pad", CHORUS, CHORUS], 0);
+    expect(alike(one)).toEqual([3, 4]);
+    expect(stageAlike(one).order).toEqual([calm(CHORUS), VERSE, "pad", calm(CHORUS), calm(CHORUS)]);
+    // También para sacarlo de todos.
+    const back = stageAlike(stage(stageAlike(one), {}));
+    expect(back.order).toEqual([CHORUS, VERSE, "pad", CHORUS, CHORUS]);
+  });
+
+  it("de una que la app no reconoce, solo las que se llaman igual", () => {
+    const parts = start.parts.map((part, at) => ({
+      ...part,
+      kind: "interlude" as const,
+      name: at < 2 ? "Solo" : `Otra ${at}`,
+    }));
+    expect(alike({ ...draft([0, 1, 2, 0], 0), parts })).toEqual([1, 3]);
+  });
+
+  it("en una sin final no hay banda que cambiar", () => {
+    const pad = draft([VERSE, "pad", "pad"], 1);
+    expect(stage(pad, quiet).order).toEqual(pad.order);
+    expect(alike(pad)).toEqual([]);
+  });
+
+  it("al cortar va en las dos mitades, y al unir queda en la que sigue", () => {
+    const before: Draft = { ...start, order: [calm(CHORUS), 7], chosen: 0, bar: 16 };
+    const halves = cut(before);
+    expect(halves.order).toEqual([calm(CHORUS), calm(CHORUS + 1), 8]);
+    expect(join(halves).order).toEqual(before.order);
   });
 });
 

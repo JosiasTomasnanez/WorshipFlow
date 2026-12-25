@@ -29,6 +29,8 @@ export interface Mix {
   groups: readonly Channel[];
   /** Cada instrumento por separado. */
   tracks: readonly Channel[];
+  /** Se le hace caso a lo que cambia en cada parte. No se guarda: la próxima vez, sí. */
+  scenes: boolean;
 }
 
 /** Hasta dónde sube una perilla: unos 4 decibeles por encima de lo grabado. */
@@ -89,6 +91,7 @@ export function freshMix(song: Song, voice: Voice = isGuided(song) ? "song" : "a
   return {
     master: 1,
     voice,
+    scenes: true,
     groups: [
       channel("click", "Click", [], OWN_LEVEL),
       channel("pad", "Pad", [], OWN_LEVEL),

@@ -14,6 +14,10 @@ export const test = base.extend({
       if (message.type() === "error")
         throw new Error(`${message.text()} ${message.location().url}`);
     });
+    // Para probar todo como anda en un equipo que necesita más reserva.
+    if (process.env.E2E_AMPLE) {
+      await page.addInitScript(() => localStorage.setItem("audio: más reserva", "true"));
+    }
     await use(page);
   },
 });

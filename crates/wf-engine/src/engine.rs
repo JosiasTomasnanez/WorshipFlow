@@ -111,6 +111,15 @@ impl Next {
     }
 }
 
+/// Cómo se oyen las pistas, según en qué parte se está.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+struct Scene {
+    /// La fila de la parte. Sin fila, todas como en la mezcla.
+    row: Option<usize>,
+    /// La de la que ya se adelanta: de cada pista se oye lo que más se oiga de las dos.
+    and: Option<Option<usize>>,
+}
+
 #[derive(Clone, Copy, Default)]
 struct Deck {
     generation: u32,
@@ -165,6 +174,14 @@ pub struct Engine {
     away: Option<usize>,
     strips: Box<[Strip]>,
     roles: Box<[Role]>,
+    /// Lo que cambian las partes: cuánto se oye cada pista, comparado con la mezcla. Una fila por cada
+    /// manera distinta. Vacío si no cambia nunca.
+    shades: Box<[f32]>,
+    /// Se les hace caso. Quien toca puede preferir que suene todo.
+    shaded: bool,
+    /// Cómo se está oyendo ahora, y por dónde va cada pista hasta llegar ahí.
+    scene: Scene,
+    tones: Box<[Ramp]>,
     /// Calla a la voz que trae la canción mientras diría una parte que no es la que viene.
     cues: Ramp,
     click: Click,
@@ -222,6 +239,10 @@ impl Engine {
             away: None,
             strips: (0..song.stems).map(|_| Strip::new(outputs)).collect(),
             roles: vec![Role::Band; song.stems].into(),
+            shades: Box::default(),
+            shaded: true,
+            scene: Scene::default(),
+            tones: Box::default(),
             cues: Ramp::at(1.0),
             click: Click::new(sample_rate),
             click_strip: Strip::new(outputs),
@@ -407,6 +428,19 @@ impl Engine {
         }
     }
 
+    /// Cómo se oyen las pistas en las partes que cambian algo: una fila atrás de la otra, con un volumen por
+    /// pista. Cada parte dice cuál es la suya. Pide memoria: va antes de tocar.
+    pub fn set_shades(&mut self, rows: Vec<f32>) {
+        self.tones = (0..self.song.stems).map(|_| Ramp::at(1.0)).collect();
+        self.shades = rows.into();
+        self.scene = Scene::default();
+    }
+
+    /// Hace caso a lo que cambian las partes, o deja todo como está en la mezcla.
+    pub fn follow_shades(&mut self, on: bool) {
+        self.shaded = on;
+    }
+
     pub fn set_click(&mut self, gain: f32, route: Route) {
         self.click_strip.set(gain, route, self.curve.len());
     }
@@ -519,6 +553,7 @@ impl Engine {
             }
         }
         self.open_fade(feed);
+        self.change_scene();
         self.tick();
         self.tell();
         let volume = if self.is_misled() { 0.0 } else { 1.0 };
@@ -553,6 +588,11 @@ impl Engine {
             if self.away.is_some() {
                 let left = self.leaving().map(|left| left - self.fade());
                 frames = frames.min(left.filter(|left| *left > 0).unwrap_or(i64::MAX));
+            }
+            if let Some((_, left, early)) = self.rolling() {
+                for left in [left - self.shift(), left - early - self.shift()] {
+                    frames = frames.min(if left > 0 { left } else { i64::MAX });
+                }
             }
         }
         if let Some((at, end)) = self.trial {
@@ -618,6 +658,9 @@ impl Engine {
         let hushing = self.cues.fill(others);
         let apart = &mut self.apart[..self.outputs * frames];
         apart.fill(0.0);
+        let mut shade = [1.0; MAX_BLOCK];
+        let shade = &mut shade[..frames];
+        let mut tones = self.tones.iter_mut();
         let stems = playing.chunks_exact_mut(frames * 2).zip(&self.roles);
         for (strip, (input, role)) in self.strips.iter_mut().zip(stems) {
             let falling = match role {
@@ -629,6 +672,12 @@ impl Engine {
                 // Al cuadrado se oye parejo: si no, casi todo el cambio pasa al final.
                 frame[0] *= gain * gain;
                 frame[1] *= gain * gain;
+            }
+            if tones.next().is_some_and(|tone| tone.fill(shade)) {
+                for (frame, gain) in input.chunks_exact_mut(2).zip(&*shade) {
+                    frame[0] *= gain;
+                    frame[1] *= gain;
+                }
             }
             if *role == Role::Band {
                 strip.mix(input, out, stride, at);
@@ -716,6 +765,59 @@ impl Engine {
         let ending = self.next.is_none() && self.leaving().is_some_and(|left| left <= self.fade());
         if self.away.is_some() && (self.away != here || ending) {
             self.raise_band();
+        }
+    }
+
+    /// Si va a pasar de largo a la que sigue: cuál es, cuántos cuadros faltan, y cuántos antes ya se la oye.
+    fn rolling(&self) -> Option<(usize, i64, i64)> {
+        if self.shades.is_empty() || self.next.is_some() {
+            return None;
+        }
+        let coming = self.song.section_at(self.place())? + 1;
+        let early = self.song.sections.get(coming)?.early;
+        Some((coming, self.leaving()?, early))
+    }
+
+    /// Lo que cambia con una parte ya tiene que estar cambiado en su primer golpe.
+    fn change_scene(&mut self) {
+        if self.shades.is_empty() {
+            return;
+        }
+        let (playing, shift) = (self.phase == Phase::Playing, self.shift());
+        let row = |section: usize| self.song.sections[section].shade;
+        let whole = |section: Option<usize>| Scene { row: section.and_then(row), and: None };
+        let here = whole(self.song.section_at(self.place()));
+        let (scene, frames) = match (self.next, self.rolling()) {
+            _ if !self.shaded => (Scene::default(), shift),
+            // Entra otra: con el mismo fundido.
+            (Some(next), _) if self.fading || !playing => {
+                (whole(self.song.section_at(next.target)), self.fade())
+            }
+            (_, Some((coming, left, _))) if left <= shift => (whole(Some(coming)), left),
+            // Lo que vuelve a oírse no puede perderse lo que adelanta. Lo que se calla espera al compás.
+            (_, Some((coming, left, early))) if left - early <= shift => {
+                (Scene { and: Some(row(coming)), ..here }, left - early)
+            }
+            _ => (here, shift),
+        };
+        if self.scene == scene {
+            return;
+        }
+        self.scene = scene;
+        let stems = self.tones.len();
+        let heard = |row: Option<usize>, stem: usize| {
+            let gain = row.and_then(|row| self.shades.get(row * stems + stem)).copied();
+            gain.filter(|gain| gain.is_finite()).map_or(1.0, |gain| gain.max(0.0))
+        };
+        let frames = frames.max(self.curve.len() as i64) as usize;
+        for (stem, tone) in self.tones.iter_mut().enumerate() {
+            let (now, then) = (heard(scene.row, stem), scene.and.map(|row| heard(row, stem)));
+            let target = now.max(then.unwrap_or(0.0));
+            if !playing {
+                *tone = Ramp::at(target);
+            } else if tone.target() != target {
+                tone.go(target, frames);
+            }
         }
     }
 
@@ -1118,6 +1220,12 @@ impl Engine {
 
     fn fade(&self) -> i64 {
         self.curve.len() as i64
+    }
+
+    /// Lo que tarda una pista en pasar de cómo se oía en una parte a cómo se oye en la otra. Más corto, a un
+    /// platillo que venía sonando se le notaría el corte.
+    fn shift(&self) -> i64 {
+        self.fade() * 5
     }
 }
 

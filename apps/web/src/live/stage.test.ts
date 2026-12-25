@@ -3,7 +3,7 @@ import { type Deck, LEFT, RIGHT, STEREO } from "../audio/deck";
 import type { Pad } from "../audio/pad";
 import type { Status } from "../audio/protocol";
 import { arrange, type Item, recorded } from "../song/arrangement";
-import { demoSong } from "../song/demo";
+import { demoSong, type Section } from "../song/demo";
 import { tonic } from "../song/key";
 import { PLAIN } from "./click";
 import { type Channel, change, freshMix, type Mix, setClickApart, withVoice } from "./mix";
@@ -58,6 +58,7 @@ const deck = {
   setRole: vi.fn(),
   setMaster: vi.fn(),
   setStem: vi.fn(),
+  followScenes: vi.fn(),
   setClick: vi.fn(),
   setVoice: vi.fn(),
   setMarking: vi.fn(),
@@ -95,9 +96,11 @@ const playing = (section: number, changes: Partial<Status> = {}) => {
   stage.view();
   vi.advanceTimersByTime(1000);
 };
-/** Parada adentro de una parte. */
-const stopped = (section: number, changes: Partial<Status> = {}) =>
-  now({ phase: "stopped", position: start(section) + 9000, ...changes });
+/** Parada adentro de una parte. Por donde quedó es por donde se vuelve a entrar. */
+const stopped = (section: number, changes: Partial<Status> = {}) => {
+  const position = start(section) + 9000;
+  now({ phase: "stopped", position, entry: position, ...changes });
+};
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -675,6 +678,90 @@ const inOrder = (order: Item[], plan: Partial<PadPlan> = {}, own = mix) => {
   vi.advanceTimersByTime(1000);
   vi.clearAllMocks();
 };
+/** Lo que contesta el motor cuando ya empezó esa parte. */
+const inside = (section: number) =>
+  playing(0, { position: (other.sections[section] as Section).start + BAR + 100 });
+
+describe("el pad que entra o se va con una parte", () => {
+  const withPad = (pad: boolean) => ({ part: VERSE, scene: { pad } });
+
+  it("entra al llegar, y al salir se va", () => {
+    inOrder([VERSE, withPad(true), VERSE]);
+    inside(0);
+    expect(pad.play).not.toHaveBeenCalled();
+    inside(1);
+    expect(stage.view().pad).toBe(tonic("D"));
+    inside(2);
+    expect(stage.view().pad).toBeNull();
+  });
+
+  it("si acompaña toda la canción, en esa parte se calla y después vuelve", () => {
+    inOrder([VERSE, withPad(false), VERSE], { along: true });
+    inside(0);
+    expect(stage.view().pad).toBe(tonic("D"));
+    inside(1);
+    expect(stage.view().pad).toBeNull();
+    inside(2);
+    expect(stage.view().pad).toBe(tonic("D"));
+  });
+
+  it("lo que se hace a mano manda, y con los cambios apagados no pasa nada", () => {
+    inOrder([VERSE, withPad(true)]);
+    inside(1);
+    stage.silencePad();
+    inside(1);
+    expect(stage.view().pad).toBeNull();
+    inOrder([VERSE, withPad(true)], {}, { ...mix, scenes: false });
+    inside(1);
+    expect(stage.view().pad).toBeNull();
+  });
+
+  it("si se entra por esa parte, el que ya venía sonando no se corta", () => {
+    inOrder([VERSE, withPad(true)]);
+    stage.togglePad(tonic("D") as number);
+    Object.assign(pad, { held: false });
+    pad.stop.mockClear();
+    stage.goTo(1);
+    stage.start();
+    expect(pad.stop).not.toHaveBeenCalled();
+  });
+});
+
+describe("dos toques más rápidos que el motor", () => {
+  it("elegir una parte y empezar entra por esa", () => {
+    stage.goTo(CHORUS);
+    // El motor todavía dice que está en el principio.
+    expect(stage.view()).toMatchObject({ mode: "waiting", section: CHORUS });
+    stage.start();
+    expect(deck.enter).toHaveBeenLastCalledWith(start(CHORUS), 4, false);
+  });
+
+  it("solo pad y elegir una parte: vuelve contando, y no salta con la banda", () => {
+    playing(CHORUS);
+    stage.padOnly();
+    expect(stage.view().mode).toBe("padOnly");
+    stage.goTo(VERSE);
+    expect(deck.enter).toHaveBeenLastCalledWith(start(VERSE), 4, false);
+    expect(deck.jump).not.toHaveBeenCalled();
+  });
+
+  it("si el motor no hace caso, enseguida se ve lo que pasa de verdad", () => {
+    stage.goTo(CHORUS);
+    vi.advanceTimersByTime(250);
+    expect(stage.view().section).toBe(0);
+  });
+
+  it("en un equipo que prepara más sonido tarda más en contestar, y se lo espera", () => {
+    Object.assign(deck.context, { baseLatency: 0.2 });
+    stage.goTo(CHORUS);
+    vi.advanceTimersByTime(250);
+    expect(stage.view().section).toBe(CHORUS);
+    vi.advanceTimersByTime(200);
+    expect(stage.view().section).toBe(0);
+    Object.assign(deck.context, { baseLatency: 0 });
+  });
+});
+
 /** Por dónde se entra a una parte sin final cuando no se viene de la anterior. */
 const again = (section: number) => other.timeline.sections[section]?.again as number;
 

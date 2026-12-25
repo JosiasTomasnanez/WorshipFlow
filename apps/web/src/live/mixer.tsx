@@ -1,5 +1,7 @@
 import { CircleQuestionMark, TriangleAlert } from "lucide-react";
 import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
+import type { Section, Song } from "../song/demo";
+import type { Scene } from "../song/scene";
 import { Fader } from "../ui/fader";
 import { PeakMeter } from "../ui/meter";
 import { Name } from "../ui/name";
@@ -25,6 +27,9 @@ import {
 import type { Stage } from "./stage";
 
 interface MixerProps {
+  song: Song;
+  /** La parte en la que están. */
+  section: Section;
   mix: Mix;
   onChange: (mix: Mix) => void;
   stage: Stage | null;
@@ -35,7 +40,8 @@ interface MixerProps {
 }
 
 /** La consola: qué se escucha, cuánto y de qué lado. */
-export function Mixer({ mix, onChange, stage, unreadable, remedy }: MixerProps) {
+export function Mixer(props: MixerProps) {
+  const { song, section, mix, onChange, stage, unreadable, remedy } = props;
   const [each, setEach] = useState(false);
   const [help, setHelp] = useState(false);
   const [list, { width, height }] = useSize<HTMLUListElement>();
@@ -80,7 +86,13 @@ export function Mixer({ mix, onChange, stage, unreadable, remedy }: MixerProps) 
         >
           {channels.map((channel) => (
             <li key={channel.id} className="strip-box min-w-(--strip) flex-1 basis-0">
-              <ChannelStrip channel={channel} stage={stage} mix={mix} onChange={onChange} />
+              <ChannelStrip
+                channel={channel}
+                stage={stage}
+                mix={mix}
+                onChange={onChange}
+                changes={mix.scenes ? changesOf(song, channel, section.scene) : undefined}
+              />
             </li>
           ))}
         </ul>
@@ -97,6 +109,13 @@ export function Mixer({ mix, onChange, stage, unreadable, remedy }: MixerProps) 
       </div>
     </div>
   );
+}
+
+/** Si en esta parte suena distinto de lo que dice la perilla, o directamente no se oye. */
+function changesOf(song: Song, { stems }: Channel, scene: Scene | undefined) {
+  const gains = stems.map((stem) => scene?.tracks?.[song.stems[stem]?.id ?? ""] ?? 1);
+  if (gains.every((gain) => gain === 1)) return undefined;
+  return gains.every((gain) => gain === 0) ? "gone" : "other";
 }
 
 interface UnreadableProps extends Pick<MixerProps, "mix" | "remedy"> {
@@ -160,10 +179,12 @@ interface ChannelStripProps {
   stage: Stage | null;
   mix: Mix;
   onChange: (mix: Mix) => void;
+  /** Lo que le pasa solo mientras dure esta parte. */
+  changes?: "gone" | "other" | undefined;
 }
 
 /** Un canal de la mezcla. También lo usa la vista de los pads, para el suyo. */
-export function ChannelStrip({ channel, stage, mix, onChange }: ChannelStripProps) {
+export function ChannelStrip({ channel, stage, mix, onChange, changes }: ChannelStripProps) {
   const { id, name, level, route, muted, solo, original } = channel;
   const set = (changes: Partial<Channel>) => onChange(change(mix, id, changes));
   const on = sides(channel);
@@ -178,8 +199,8 @@ export function ChannelStrip({ channel, stage, mix, onChange }: ChannelStripProp
       home={id === "click" || id === "pad" ? 0.85 : 1}
       onLevel={(next) => set({ level: next })}
       level={(side) => stage?.level(channel, side) ?? 0}
-      dim={sounds === "none"}
-      className="bg-raised/70"
+      dim={changes === "gone" || sounds === "none"}
+      className={`bg-raised/70 ${changes ? "inset-ring-2 inset-ring-bright/70" : ""}`}
       // Sale por donde sale el click: no hay lado que elegir.
       top={
         original ? null : (

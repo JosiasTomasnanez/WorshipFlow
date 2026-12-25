@@ -1,6 +1,7 @@
 import type { Section, Song } from "../song/demo";
 import type { Pass } from "../song/setlist";
 import { savedClick } from "./click";
+import { CutWatch } from "./cuts";
 import type { View } from "./look";
 import { savedMix } from "./mix";
 import { type Knobs, type LoadDeck, Opened } from "./opened";
@@ -36,7 +37,7 @@ interface Cue {
 const HORIZON = 4;
 /** Más cerca que esto ya no se la retoca, en segundos: puede estar empezando. */
 const CLOSE = 0.3;
-/** Lo que se le da al motor para enterarse de un pedido. */
+/** Lo que se le da al motor para enterarse de un pedido, además de la tanda que ya está calculando. */
 const SOON = 0.15;
 /** Una diferencia más chica que esta no se oye, y no vale la pena corregirla. */
 const SLACK = 0.004;
@@ -86,6 +87,7 @@ export class Program {
   #running = false;
   /** Terminó la última. */
   #done = false;
+  readonly cuts = new CutWatch();
   readonly #listeners = new Set<() => void>();
   #version = 0;
   readonly #start: (rates: Rates) => Sound;
@@ -192,17 +194,27 @@ export class Program {
   /** Tiene que salir de un toque: si no, el navegador no lo deja sonar. */
   open() {
     if (!this.#part || (this.#sound && !this.#now?.problem)) return;
+    this.#restart(this.#part);
+  }
+
+  /** Prende el sonido de nuevo, con lo que se haya cambiado. También tiene que salir de un toque. */
+  reopen() {
+    if (this.#part && this.#sound && !this.sounding) this.#restart(this.#part);
+  }
+
+  #restart(part: Part) {
     const before = this.#sound?.pad;
     const running = this.#running;
     // Lo que falló puede ser la salida de audio: se empieza de cero.
     this.#shut();
     this.#running = running;
-    const { song } = this.#part;
+    const { song } = part;
     const others = this.#acts.flatMap((act) => act?.song.timeline.sampleRate ?? []);
     this.#sound = this.#start([song.timeline.sampleRate, ...others]);
     // Si había quedado el pad, es lo único que suena: que no se vaya.
     if (before) this.#sound.pad.follow(before);
-    this.#now = this.#open(this.#sound, this.#part);
+    this.cuts.renew();
+    this.#now = this.#open(this.#sound, part);
     this.#tell();
   }
 
@@ -309,6 +321,7 @@ export class Program {
     this.#sweep();
     const now = this.#now;
     const stage = now?.stage;
+    this.cuts.look(stage?.sounding ? stage : null);
     if (!now || !stage) return;
     const view = stage.view();
     now.view = view;
@@ -454,8 +467,9 @@ export class Program {
     const next = this.#next?.opened.stage;
     if (!next || this.#cue?.byHand || performance.now() < this.#held) return;
     const now = stage.context.currentTime;
-    if (this.#cue && this.#cue.at - now < CLOSE) return;
-    const due = this.#due(stage, next, now + SOON);
+    const { baseLatency } = stage.context;
+    if (this.#cue && this.#cue.at - now < CLOSE + baseLatency) return;
+    const due = this.#due(stage, next, now + SOON + baseLatency);
     if (!due || due.at - now > HORIZON) return this.#uncue();
     if (!this.#cue && !next.poised()) return;
     if (this.#cue && Math.abs(this.#cue.at - due.at) < SLACK) return;
@@ -495,7 +509,8 @@ export class Program {
     }
     if (!next?.poised()) return;
     this.#hurried = false;
-    const soon = stage.context.currentTime + SOON;
+    const { currentTime, baseLatency } = stage.context;
+    const soon = currentTime + SOON + baseLatency;
     const { endless } = stage.song.sections[section] as Section;
     const beats = next.opening(endless === "pad");
     const lead = next.lead(beats);

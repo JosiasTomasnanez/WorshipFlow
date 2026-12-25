@@ -40,7 +40,7 @@ static WATCHER: Watcher = Watcher;
 fn random_order(engine: &mut Engine, dice: &mut Dice, length: i64) {
     let place = i64::from(dice.roll(length.max(1) as u32 + 1000)) - 500;
     let when = [When::Now, When::Beat, When::Bar, When::SectionEnd][dice.roll(4) as usize];
-    match dice.roll(19) {
+    match dice.roll(20) {
         0..=3 => engine.jump(place, when),
         4 | 5 => engine.play(dice.roll(9)),
         6 => engine.stop(dice.roll(20_000), Rest::Start),
@@ -57,6 +57,7 @@ fn random_order(engine: &mut Engine, dice: &mut Dice, length: i64) {
         14 => engine.enter(place, dice.roll(9), dice.roll(2) == 0),
         15 => engine.return_band(),
         17 => engine.try_click(),
+        18 => engine.follow_shades(dice.roll(3) > 0),
         16 => engine.set_marking(Marking {
             sound: Sound::ALL[dice.roll(4) as usize],
             accent: dice.roll(2) == 0,
@@ -78,9 +79,15 @@ fn eager(stems: usize) -> Song {
     song.sections[3].quiet = true;
     for (at, section) in song.sections.iter_mut().enumerate() {
         section.name = Some(6 + at);
+        section.shade = at.checked_sub(1);
         section.flows = at % 2 == 0;
     }
     song
+}
+
+/// En cada una de tres filas, unas pistas se callan y otras cambian.
+fn rows(stems: usize) -> Vec<f32> {
+    (0..3 * stems).map(|n| [0.0, 1.0, 0.4, 1.5, 0.7][n % 5]).collect()
 }
 
 /// Seis números y tres nombres, que suenan distinto.
@@ -93,6 +100,7 @@ fn speech() -> Speech {
 fn the_audio_thread_never_asks_for_memory() {
     let mut rig = Rig::new(eager(16), noise);
     rig.engine.set_speech(speech());
+    rig.engine.set_shades(rows(16));
     let mut dice = Dice(5);
     let mut out = [0.0; 256];
     for _ in 0..20_000 {
@@ -133,6 +141,7 @@ fn random_orders_never_break_the_engine() {
                     hold: dice.roll(3) == 0,
                     quiet: dice.roll(3) == 0,
                     name: (dice.roll(3) > 0).then_some(dice.roll(9) as usize),
+                    shade: (dice.roll(3) > 0).then_some(dice.roll(5) as usize),
                     flows: dice.roll(2) == 0,
                     tail: dice.roll(4) == 0,
                 })
@@ -140,6 +149,10 @@ fn random_orders_never_break_the_engine() {
         };
         let mut rig = Rig::new(broken, mirrored);
         rig.engine.set_speech(speech());
+        // Las dos pistas igual, también cuando la fila no tiene sentido. Alguna parte pide una que no hay.
+        let odd = [0.0, 0.4, f32::NAN, 1.5, -2.0, f32::INFINITY];
+        let rows = (0..4).map(|_| odd[dice.roll(6) as usize]);
+        rig.engine.set_shades(rows.flat_map(|gain| [gain; 2]).collect());
         rig.engine.set_voice(0.0, Route::STEREO);
         rig.engine.set_click(0.0, Route::STEREO);
         rig.blocks(4);
@@ -183,6 +196,7 @@ fn the_block_size_does_not_change_the_result() {
     let render = |size: usize| {
         let mut rig = Rig::new(eager(2), noise);
         rig.engine.set_speech(speech());
+        rig.engine.set_shades(rows(2));
         rig.blocks(20);
         rig.engine.set_loop(Some(1));
         rig.engine.jump(SECTION + BAR, When::Now);

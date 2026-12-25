@@ -1,5 +1,6 @@
+import { ClockWatch } from "../audio/clock-watch";
 import type { Player } from "../audio/player";
-import { ClockWatch } from "./clock-watch";
+import type { History } from "../live/cuts";
 import type { Environment } from "./environment";
 
 /** Un tramo de reproducción, medido. */
@@ -30,6 +31,10 @@ export interface Measurements {
   latency: number;
   /** Canales de salida que ofrece el equipo. */
   channels: number;
+  /** Se midió preparando más sonido por adelantado que lo común. */
+  ample: boolean;
+  /** Los cortes que hubo antes, tocando. */
+  history: History;
   /** Prueba de oído, si se hizo. */
   ears?: Ears;
   /** Cuánto siguió sonando con la pantalla bloqueada, de 0 a 1. */
@@ -54,7 +59,7 @@ async function until(condition: () => boolean, limit: number, signal?: AbortSign
 
 /** Mide mientras dura `action`. */
 export async function measure(player: Player, action: () => Promise<void>): Promise<Stretch> {
-  const watch = new ClockWatch();
+  const watch = new ClockWatch(player.context.baseLatency);
   const look = () => watch.add(performance.now() / 1000, player.context.currentTime);
   const before = player.status().dropouts;
   player.takeLowestMargin();

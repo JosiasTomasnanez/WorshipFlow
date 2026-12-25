@@ -13,6 +13,9 @@ import {
   type When,
 } from "./protocol";
 
+/** Cuánto pueden diferir las dos maneras de saber qué se está oyendo, en segundos. */
+const SLACK = 0.02;
+
 export const STEREO: Route = { left: 0, right: 1 };
 export const LEFT: Route = { left: 0, right: 0 };
 export const RIGHT: Route = { left: 1, right: 1 };
@@ -109,6 +112,11 @@ export abstract class Deck {
     this.send({ type: "returnBand" });
   }
 
+  /** Le hace caso a lo que cambia en cada parte, o deja todo como en la mezcla. */
+  followScenes(on: boolean) {
+    this.send({ type: "scenes", on });
+  }
+
   setRole(stem: number, role: Role) {
     this.send({ type: "role", stem, role });
   }
@@ -157,8 +165,16 @@ export abstract class Deck {
    * está calculando: con Bluetooth puede ser mucho.
    */
   heardTime(): number {
-    const { currentTime, outputLatency, baseLatency } = this.context;
-    return currentTime - (outputLatency || baseLatency || 0);
+    const { context } = this;
+    const { currentTime, outputLatency, baseLatency = 0 } = context;
+    const rough = currentTime - (outputLatency || baseLatency);
+    const { contextTime = 0, performanceTime = 0 } = context.getOutputTimestamp?.() ?? {};
+    // El sonido se calcula de a tandas, y el reloj avanza a los saltos. La marca del navegador va pareja, pero
+    // no todos la llevan bien: vale solo si dice casi lo mismo.
+    const exact = contextTime + (performance.now() - performanceTime) / 1000;
+    const ahead = rough - exact;
+    const fits = performanceTime > 0 && ahead > -SLACK && ahead < baseLatency + SLACK;
+    return fits ? exact : rough;
   }
 
   /** Cuadro que se oye en ese instante del reloj de audio. Sin decir cuál, ahora. */

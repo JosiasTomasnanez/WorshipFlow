@@ -31,8 +31,13 @@ const SIMD = new Uint8Array([
   253, 98, 11,
 ]);
 
+export const isInstalled = () =>
+  shell !== null ||
+  (navigator as { standalone?: boolean }).standalone === true ||
+  matchMedia("(display-mode: standalone)").matches;
+
 export async function inspect(): Promise<Environment> {
-  const nav = navigator as Navigator & { standalone?: boolean };
+  const nav = navigator;
   return {
     device: [shell?.device(), deviceName(nav.userAgent, nav.maxTouchPoints)]
       .filter(Boolean)
@@ -46,8 +51,7 @@ export async function inspect(): Promise<Environment> {
     sharedMemory: globalThis.crossOriginIsolated === true,
     wakeLock: "wakeLock" in nav,
     midi: "requestMIDIAccess" in nav,
-    installed:
-      shell !== null || nav.standalone === true || matchMedia("(display-mode: standalone)").matches,
+    installed: isInstalled(),
     offline: offline() === "yes",
     persisted: (await attempt(() => nav.storage.persist())) ?? false,
     free: await freeSpace(),
@@ -66,7 +70,7 @@ async function attempt<T>(action: () => Promise<T>): Promise<T | null> {
 /** Una ventana privada, por ejemplo, no deja guardar nada. */
 const canStoreFiles = async () => (await attempt(() => navigator.storage.getDirectory())) !== null;
 
-async function freeSpace(): Promise<number | null> {
+export async function freeSpace(): Promise<number | null> {
   const estimate = await attempt(() => navigator.storage.estimate());
   return estimate?.quota === undefined ? null : estimate.quota - (estimate.usage ?? 0);
 }

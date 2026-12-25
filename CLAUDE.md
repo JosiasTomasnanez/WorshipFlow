@@ -114,6 +114,11 @@ scripts/sign-apk.sh         # lo firma. Sin la clave en `ANDROID_KEY`, con una d
   milisegundos; si entra en pánico, la banda se queda sin pistas. Lo controla `tests/abuse.rs`.
 - **Nunca se corta la música para saltar.** Si el destino no está listo, se espera al compás
   siguiente.
+- **Cuánto sonido se prepara lo decide cada equipo.** Empieza con lo que da el navegador y, si hubo cortes, pasa a
+  más (`audio/reserve.ts`): el motor se entera más tarde de cada toque. `stage.ts` da por hecho lo último que se
+  pidió hasta que contesta. Con `E2E_AMPLE=1` las pruebas corren así.
+- **Lo que cambia solo en una parte** (`song/scene.ts`) es de ese lugar del orden, no de la grabación, y se multiplica
+  con la mezcla. Lo que vuelve se oye desde donde entra; lo que se calla espera al compás.
 - **El orden lo arma el lector, no el motor.** `wf-feeder` lee la grabación salteada y une los cortes
   con un fundido que termina justo en el compás; el motor ve una canción común.
 - **La grabación no se cambia.** Otro tono u otro tempo son archivos aparte (`version-…`), que

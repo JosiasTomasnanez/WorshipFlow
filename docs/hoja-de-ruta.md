@@ -15,6 +15,8 @@ La medida es que no falte nada de lo que ya da Playback, la app de Secuencias. F
   - **orden y partes:** antes de empezar se elige qué partes van, en qué orden y cuántas veces, y se corrigen los cortes a mano.
 - La app web instalable y, para Android, también un APK que sigue sonando con otra app adelante.
 - Fallas que se arreglan solas: una descarga cortada, un archivo dañado, el celu sin lugar o un hilo de audio que se cae.
+- Si el sonido se cortó mientras tocaban, lo cuenta al parar. Al equipo que lo necesita le prepara más sonido por
+  adelantado, sin que haya que configurar nada.
 
 **Lista cuando:** la prueba pasa en un equipo de cada tipo y la pantalla está aprobada. Es lo único que falta.
 Mientras tanto se avanza con la etapa que sigue.
@@ -96,6 +98,8 @@ Ya está. Para conectar a la banda, el equipo que dirige tiene que ser un Androi
 - **Permisos:** quien dirige decide quién puede manejar la canción y quién solo mira.
 - **Director:** desde su celu repite, salta o termina, y pasa a otra canción del repertorio.
 - **Músico:** su letra y sus acordes, con cejilla si la usa.
+- **Cambios por parte:** al llegar al coro, un instrumento sube, baja o se calla solo, y el pad entra o se va. Se
+  eligen al armar la canción, y tocando se pueden apagar.
 - **Voz guía** en español, en cualquier equipo. Anuncia la parte que de verdad sigue: la que viene grabada en un
   multitrack anuncia la original, aunque se haya cambiado el orden. Si la canción trae la suya, se elige.
 
@@ -106,7 +110,6 @@ Falta:
 - **Operador:** el mezclador completo, desde otro equipo.
 - **Ensayo en casa**, bajando el instrumento que cada uno toca.
 - **Voz guía** grabada por el equipo, en lugar de la que trae la app.
-- **Cambios por parte:** que un instrumento suba, baje o se calle solo al llegar al coro.
 - **Chequeo previo:** archivos, batería y prueba de izquierda y derecha.
 
 **Lista cuando:** quien toca el piano hace un ensayo completo sin ayuda.
