@@ -13,6 +13,7 @@ import {
   type Strength,
   type Style,
   shorter,
+  type Turn,
   withBar,
 } from "../song/score";
 import { composed, mentioned, reread } from "../song/sheet";
@@ -242,6 +243,7 @@ export function draftOf(id: string): Draft | null {
     Array.isArray(score.band) &&
     Array.isArray(score.order) &&
     Array.isArray(score.pieces) &&
-    score.pieces.every((piece: Partial<Piece>) => Array.isArray(piece?.rows));
+    score.pieces.every((piece: Partial<Piece>) => Array.isArray(piece?.rows)) &&
+    score.order.every((turn: Partial<Turn>) => score.pieces?.[turn?.piece ?? -1]);
   return whole ? (saved as Draft) : null;
 }

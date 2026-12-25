@@ -96,7 +96,7 @@ impl Reading {
     fn kind(&mut self, mut kind: &str) {
         // De los más largos a los más cortos: `maj` empieza con la misma letra que `m`.
         type Meaning = fn(&mut Reading);
-        const WORDS: [(&str, Meaning); 34] = [
+        const WORDS: [(&str, Meaning); 35] = [
             ("maj", |read| read.major_seventh = true),
             ("Maj", |read| read.major_seventh = true),
             ("MAJ", |read| read.major_seventh = true),
@@ -115,18 +115,30 @@ impl Reading {
             ("#9", |read| read.more.push(3)),
             ("#11", |read| read.more.push(6)),
             ("b13", |read| read.more.push(8)),
-            ("11", |read| read.up_to(&[2, 5])),
+            ("11", |read| {
+                read.up_to(&[2]);
+                read.eleventh();
+            }),
             ("13", |read| read.up_to(&[2, 9])),
             ("m", |read| read.third = Some(3)),
             ("-", |read| read.third = Some(3)),
             ("M", |read| read.major_seventh = true),
             ("△", |read| read.major_seventh = true),
+            ("Δ", |read| read.major_seventh = true),
             ("°", Reading::diminish),
             ("o", Reading::diminish),
             ("ø", |read| (read.third, read.fifth, read.more) = (Some(3), 6, vec![10])),
             ("+", |read| read.fifth = 8),
             ("7", |read| read.up_to(&[])),
-            ("9", |read| read.up_to(&[2])),
+            // «C9», sin más, en una canción de iglesia es casi siempre C con la novena agregada. Con la séptima
+            // menor sería otro acorde, que en ese tono desentona.
+            ("9", |read| {
+                if read.third == Some(4) && !read.major_seventh && read.more.is_empty() {
+                    read.more.push(2);
+                } else {
+                    read.up_to(&[2]);
+                }
+            }),
             ("6", |read| read.more.push(9)),
             ("5", |read| read.third = None),
             ("4", |read| read.third = Some(5)),
@@ -148,6 +160,12 @@ impl Reading {
                 kind = rest;
                 continue;
             }
+            if let Some(rest) = kind.strip_prefix('(') {
+                let (inside, rest) = rest.split_once(')').unwrap_or((rest, ""));
+                self.added(inside);
+                kind = rest;
+                continue;
+            }
             let word = WORDS.iter().find(|(word, _)| kind.starts_with(word));
             let used = match word {
                 Some((word, meaning)) => {
@@ -158,6 +176,27 @@ impl Reading {
             };
             kind = &kind[used..];
         }
+    }
+
+    /// Lo que va entre paréntesis se suma tal cual: `6(9)` no trae la séptima, y `7(4)` cambia la tercera.
+    fn added(&mut self, inside: &str) {
+        for word in inside.split([',', '/', ' ']) {
+            match word.strip_prefix("add").unwrap_or(word) {
+                "2" | "9" => self.more.push(2),
+                "4" => self.third = Some(5),
+                "11" => self.eleventh(),
+                "6" | "13" => self.more.push(9),
+                "no3" | "omit3" => self.third = None,
+                word if word.starts_with("no") || word.starts_with("omit") => {}
+                word => self.kind(word),
+            }
+        }
+    }
+
+    /// Choca con la tercera mayor, y nadie toca las dos. Con la menor queda bien.
+    fn eleventh(&mut self) {
+        self.third = self.third.filter(|&third| third == 3);
+        self.more.push(5);
     }
 
     fn diminish(&mut self) {
@@ -269,9 +308,14 @@ mod tests {
             ("D4", vec![2, 7, 9]),
             ("D2", vec![2, 4, 6, 9]),
             ("Cadd9", vec![0, 2, 4, 7]),
-            ("C9", vec![0, 2, 4, 7, 10]),
+            ("C9", vec![0, 2, 4, 7]),
+            ("C79", vec![0, 2, 4, 7, 10]),
+            ("Cm9", vec![0, 2, 3, 7, 10]),
+            ("Cmaj9", vec![0, 2, 4, 7, 11]),
             ("C6", vec![0, 4, 7, 9]),
             ("C6/9", vec![0, 2, 4, 7, 9]),
+            ("C11", vec![0, 2, 5, 7, 10]),
+            ("Cm11", vec![0, 2, 3, 5, 7, 10]),
             ("A7sus4", vec![2, 4, 7, 9]),
             ("Bdim", vec![2, 5, 11]),
             ("B°7", vec![2, 5, 8, 11]),
@@ -281,9 +325,37 @@ mod tests {
             ("C+", vec![0, 4, 8]),
             ("C5", vec![0, 7]),
             ("CmMaj7", vec![0, 3, 7, 11]),
+            ("CΔ7", vec![0, 4, 7, 11]),
         ] {
             assert_eq!(tones(name), expected, "{name}");
         }
+    }
+
+    #[test]
+    fn what_goes_in_brackets_is_only_added() {
+        for (name, expected) in [
+            ("C(9)", vec![0, 2, 4, 7]),
+            ("C(add9)", vec![0, 2, 4, 7]),
+            ("C6(9)", vec![0, 2, 4, 7, 9]),
+            ("C7(9)", vec![0, 2, 4, 7, 10]),
+            ("C7(4)", vec![0, 5, 7, 10]),
+            ("C4(7)", vec![0, 5, 7, 10]),
+            ("C7(4)(9)", vec![0, 2, 5, 7, 10]),
+            ("C7(9/13)", vec![0, 2, 4, 7, 9, 10]),
+            ("C7(b9)", vec![0, 1, 4, 7, 10]),
+            ("C7(#5)", vec![0, 4, 8, 10]),
+            ("Cm7(b5)", vec![0, 3, 6, 10]),
+            ("Cm7(11)", vec![0, 3, 5, 7, 10]),
+            ("C7(11)", vec![0, 5, 7, 10]),
+            ("Cmaj7(#11)", vec![0, 4, 6, 7, 11]),
+            ("Cm(maj7)", vec![0, 3, 7, 11]),
+            ("C(no3)", vec![0, 7]),
+            ("C7(no5)", vec![0, 4, 7, 10]),
+            ("C7(", vec![0, 4, 7, 10]),
+        ] {
+            assert_eq!(tones(name), expected, "{name}");
+        }
+        assert_eq!(Chord::parse("C7(9)/E").unwrap().bass, 4);
     }
 
     #[test]

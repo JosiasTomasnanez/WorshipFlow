@@ -38,7 +38,7 @@ test("cada músico ve en su celu lo que suena, y el director lo maneja", async (
   await expect(other.getByText(/^Compás \d+ de \d+$/)).toBeAttached({ timeout: 15_000 });
   await expect(playing(other)).toHaveText(await playing(page).innerText());
   // Pasan de compás a la vez: ni mirándolas juntas se nota.
-  const gaps = await apart(page, other, 9000);
+  const gaps = (await apart(page, other, 9000)).map(({ seen }) => seen);
   console.log(`Diferencia entre las dos pantallas, en milisegundos: ${gaps.join(", ")}`);
   expect(gaps.length).toBeGreaterThan(1);
   expect(Math.max(...gaps.map(Math.abs))).toBeLessThan(100);

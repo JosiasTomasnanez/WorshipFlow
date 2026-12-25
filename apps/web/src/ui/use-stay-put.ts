@@ -45,11 +45,10 @@ export function useStayPut(active: boolean) {
     /** Si se entró directo no hay una de antes, y se va a `otherwise`. */
     back(otherwise = "#inicio") {
       leaving.current = true;
-      const here = location.href;
+      const stuck = setTimeout(() => location.replace(otherwise), NO_ANSWER);
+      // Mirar la dirección no alcanza: de la otra pantalla ya pueden haber vuelto a entrar a esta.
+      addEventListener("popstate", () => clearTimeout(stuck), { once: true });
       history.go(history.state?.held ? -2 : -1);
-      setTimeout(() => {
-        if (location.href === here) location.replace(otherwise);
-      }, NO_ANSWER);
     },
   };
 }

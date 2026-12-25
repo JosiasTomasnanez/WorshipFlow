@@ -27,13 +27,6 @@ declare module "@libretracks/chordNotation" {
   export function transposeChord(chord: string, semitones: number, flats: boolean): string;
 }
 
-declare module "@libretracks/chartImport" {
-  /** «INTRO: C G» pasa a ser un título y, abajo, sus acordes. */
-  export function splitSectionHeaderLines(text: string, chordPro: false): string;
-  /** Los acordes van entre corchetes adentro de la letra, y no en el renglón de arriba. */
-  export function looksLikeChordPro(text: string): boolean;
-}
-
 declare module "@libretracks/plainChart" {
   import type { ChartLine } from "@libretracks/chordChart";
   /** Como en papel: los acordes en un renglón, y la letra en el de abajo. */
@@ -45,19 +38,11 @@ declare module "@libretracks/sectionVocab" {
   /** «Estrofa 2» es un verso, el 2. Lo que no se conoce es `null`. */
   export function canonicalLabel(
     text: string,
-    context: "header",
+    /** Las abreviaturas, como «V1», solo se entienden en una lista. */
+    context: "header" | "sequence",
   ): { kind: string; number: number | null } | null;
   /** Distintos nombres para lo mismo: un interludio y un instrumental son de la misma familia. */
   export function sectionFamily(kind: string | undefined): string | null;
   /** Suele ir sin letra. */
   export function isLyricless(kind: string | undefined): boolean;
-}
-
-declare module "@libretracks/pasteSong" {
-  import type { ChartLine } from "@libretracks/chordChart";
-  export interface PastedBlock {
-    label: string | null;
-    lines: ChartLine[];
-  }
-  export function splitPastedSong(text: string): PastedBlock[];
 }

@@ -1,20 +1,16 @@
 /** La letra y los acordes: cómo se leen de lo que pegan, y en qué compás va cada renglón. */
 
-import { looksLikeChordPro, splitSectionHeaderLines } from "@libretracks/chartImport";
-import {
-  type ChartLine,
-  parseLyricLine,
-  parseSectionHeader,
-  serializeLyricLine,
-} from "@libretracks/chordChart";
-import { isChord, isChordLineFiller } from "@libretracks/chordNotation";
-import { splitPastedSong } from "@libretracks/pasteSong";
+import { type ChartLine, parseLyricLine, serializeLyricLine } from "@libretracks/chordChart";
+import { isChord } from "@libretracks/chordNotation";
 import { plainToSectionLines, sectionToPlain } from "@libretracks/plainChart";
+import { canonicalLabel, sectionFamily } from "@libretracks/sectionVocab";
 import { assign } from "./assign";
 import { type Notation, plain, spell } from "./chords";
 import type { Line } from "./demo";
 import { barAt, bars } from "./grid";
+import { cleaned, counted, isMusic, isTitle, type Sheet, type Title } from "./paste";
 import { type Recording, renamed, spanOf } from "./recording";
+import { usual } from "./spelling";
 import { isUnnamed } from "./suggest";
 
 /** Lo que hay en una parte. Los compases se cuentan desde donde empieza ella. */
@@ -65,73 +61,42 @@ export const inLetters = (chord: string) =>
       (_, before: string, note: string) => before + NOTES[note],
     );
 
-/** En los cancioneros viejos los acordes van en mayúscula: «RE», «SIm», «FA#». */
-const lowered = (word: string) =>
-  word.replace(
-    /(^|[/(])(DO|RE|MI|FA|SOL|LA|SI)/g,
-    (_, before: string, note: string) => before + note[0] + note.slice(1).toLowerCase(),
-  );
-
 /** Un acorde escrito a mano, sin cuidar las mayúsculas: «sol», «re/fa#», «LAm». */
 export function chordFrom(word: string): string | null {
-  const neat = lowered(word).replace(/(^|\/)[a-z]/g, (note) => note.toUpperCase());
+  const neat = usual(word.replace(/(^|\/)[a-z]/g, (note) => note.toUpperCase()));
   const chord = inLetters(neat);
   return isChord(chord) ? chord : null;
 }
 
-const isMusic = (word: string) => isChord(word) || isChordLineFiller(word);
-
-/** Un renglón de acordes, como los entiende quien lo separa. Adelante puede tener el nombre de la parte. */
-function tidyRow(row: string): string {
-  const words = row.split(/(\s+|\|)/);
-  const low = words.map(lowered);
-  const at = low.findIndex(isChord);
-  if (at < 0 || !low.slice(at).every((word) => !word.trim() || isMusic(word))) return row;
-  const title = words.slice(0, at).join("");
-  if (/[^|\s]/.test(title)) {
-    if (!parseSectionHeader(title.replace(/[|\s]+$/, ""))) return row;
-    // «[Intro] G D»: el título va aparte.
-    const chords = words.slice(at).join("");
-    return `${title.replace(/[|\s]+$/, "")}\n${tidyRow(chords)}`;
-  }
-  const next = [...words.slice(0, at), ...low.slice(at)].join("");
-  // Entre barras nunca hay letra abajo. Si no, cada acorde tiene que seguir arriba de su sílaba.
-  return next.includes("|") ? next.replace(/\s*\|\s*/g, " | ").trim() : next;
-}
-
-/** El mismo texto, con cada título en su renglón. */
-export const tidy = (text: string) =>
-  splitSectionHeaderLines(text.replace(/\r\n?/g, "\n").split("\n").map(tidyRow).join("\n"), false);
-
 const HOLD = "%";
 
-/** «x2», con o sin paréntesis. */
-const TIMES = /\(?\s*(?:x\s?(\d+)|(\d+)\s?x)\s*\)?/i;
-
-const chordsIn = (row: string) => row.split(/\s+/).filter(isChord).map(inLetters);
+const chordsIn = (row: string) => row.split(/\s+/).map(usual).filter(isChord).map(inLetters);
 
 /** Los acordes de un renglón, compás por compás si están marcados. Con «x2» se tocan dos veces. */
 export function musicOf(row: string): Music | null {
   const words = row.trim().split(/\s+/);
-  if (!words.some(isChord) || !words.every(isMusic)) return null;
+  if (!words.map(usual).some(isChord) || !words.every(isMusic)) return null;
   const marked = words.includes("|");
-  const [, before, after] = TIMES.exec(row) ?? [];
-  const pieces = row.replace(TIMES, "").split("|");
+  const [own, times] = counted(row);
+  const pieces = own.split("|");
   const once = marked
     ? pieces.filter((piece) => piece.trim()).map((piece) => chordsIn(piece).join(" "))
     : chordsIn(row);
-  const times = Number(before ?? after ?? 1);
-  return { bars: Array.from({ length: Math.max(1, times) }, () => once).flat(), marked };
+  return { bars: Array.from({ length: times }, () => once).flat(), marked };
 }
 
-/** Si los acordes van adentro de la letra, uno de esos renglones se tomaría por algo que se canta. */
-const inBrackets = (source: string) =>
-  looksLikeChordPro(source)
-    ? source
-        .split("\n")
-        .map((row) => (musicOf(row) ? onlyChords(chordsIn(row)) : row))
-        .join("\n")
-    : source;
+const isInline = (row: string) => parseLyricLine(row).some(({ chord }) => chord && isChord(chord));
+
+/** Los acordes pueden ir adentro de la letra, o en el renglón de arriba. */
+function linesOf(rows: readonly string[]): ChartLine[] {
+  const inline = rows.filter(isInline).length;
+  const above = rows.filter((row) => musicOf(row) && !isInline(row)).length;
+  if (inline <= above) return plainToSectionLines(rows.join("\n"));
+  return rows.map((row) => ({
+    kind: "lyrics",
+    segments: parseLyricLine(musicOf(row) ? onlyChords(chordsIn(row)) : row),
+  }));
+}
 
 /** Un renglón sin letra. */
 export const onlyChords = (names: readonly string[]) => names.map((name) => `[${name}]`).join(" ");
@@ -177,10 +142,9 @@ const lineOf = (line: ChartLine): string[] =>
 export const isSung = (line: string) => plain(line).trim() !== "";
 const said = (row: string) => row.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 
-/** Un pedazo ya separado. Las barras se pierden al separarlo: se las busca en el texto de donde salió. */
-function blockOf(label: string | null, lines: readonly ChartLine[], source: string): Block {
-  const own = lines.flatMap(lineOf);
-  const before = source.split("\n");
+/** Un pedazo ya separado. Las barras se pierden al leerlo: se las busca en los renglones de donde salió. */
+function blockOf(label: string | null, before: readonly string[]): Block {
+  const own = linesOf(before).flatMap(lineOf);
   const known = new Map(before.map((row) => [chordsIn(row).join(" "), musicOf(row)] as const));
   const above = (text: string) => {
     const at = before.findIndex((row) => said(row) === said(plain(text)));
@@ -196,9 +160,6 @@ function blockOf(label: string | null, lines: readonly ChartLine[], source: stri
   return { label, lines: own, music: played, rows };
 }
 
-/** «Coro (x2)» es «Coro». */
-const bare = (label: string) => label.replace(TIMES, "").trim();
-
 /** Lo que va en una parte que dura tantos compases. */
 export const fitted = ({ lines, music }: Block, count: number): Words =>
   music ? { lines: [], chords: played(music, count) } : { lines: spread(lines, count), chords: [] };
@@ -209,16 +170,41 @@ export interface Pasted {
   sequence: readonly number[];
 }
 
-export function readPasted(text: string): Pasted {
-  const source = tidy(text);
-  const all = splitPastedSong(inBrackets(source)).map(({ label, lines }) =>
-    blockOf(label && bare(label), lines, source),
-  );
+export const readPasted = (text: string): Pasted => separated(cleaned(text));
+
+/** De una hoja ya en limpio. Sin títulos, los pedazos los separan los renglones en blanco. */
+export function separated({ rows, order }: Sheet): Pasted {
+  const titled = rows.some(isTitle);
+  const chunks: { title: Title | null; rows: string[] }[] = [{ title: null, rows: [] }];
+  for (const row of rows) {
+    if (isTitle(row)) chunks.push({ title: row, rows: [] });
+    else if (!titled && !row.trim()) chunks.push({ title: null, rows: [] });
+    else chunks.at(-1)?.rows.push(row);
+  }
   // El coro puede venir escrito entero cada vez.
-  const said = all.map(sayings);
-  const blocks = all.filter((_, index) => said.indexOf(said[index] as string) === index);
-  const own = said.map((one) => blocks.findIndex((block) => sayings(block) === one));
-  return { blocks, sequence: inOrder(source, all).map((index) => own[index] as number) };
+  const blocks: Block[] = [];
+  const known: Named[] = [];
+  const sequence: number[] = [];
+  for (const { title, rows } of chunks) {
+    let block: number | undefined;
+    if (rows.some((row) => row.trim())) {
+      const own = blockOf(title?.label ?? null, rows);
+      const same = blocks.findIndex((other) => sayings(other) === sayings(own));
+      block = same < 0 ? blocks.push(own) - 1 : same;
+      if (title) known.push({ label: title.label, block });
+    } else if (title) block = named(title.label, known);
+    // Lo que hay antes del primer título no es de ninguna parte.
+    if (block === undefined || (titled && !title)) continue;
+    sequence.push(...Array<number>(title?.times ?? 1).fill(block));
+  }
+  const listed = order && inOrder(order, known);
+  return { blocks, sequence: listed ?? sequence };
+}
+
+/** Un pedazo, y cómo lo titularon. */
+interface Named {
+  label: string;
+  block: number;
 }
 
 /** Qué dice, sin mirar los acordes ni cómo está escrito. */
@@ -232,35 +218,50 @@ const sayings = ({ label, lines, music }: Block) =>
     )
     .join("\n");
 
+const meaningOf = (label: string) => {
+  const meaning = canonicalLabel(label, "sequence");
+  return meaning && { family: sectionFamily(meaning.kind), number: meaning.number };
+};
+
 /**
- * Un título sin nada abajo repite lo que ya se escribió: «Coro» y nada más. Con «x2», dos veces.
+ * Un título sin nada abajo repite lo que ya se escribió: «Coro» y nada más. Si ninguno se llama igual, es el último
+ * de los que son lo mismo.
  */
-function inOrder(source: string, blocks: readonly Block[]): number[] {
-  const all = blocks.map((_, index) => index);
-  const titled = all.filter((index) => blocks[index]?.label);
-  if (titled.length === 0) return all;
-  const is = (title: string) => (index: number | undefined) =>
-    index !== undefined &&
-    title.localeCompare(blocks[index]?.label ?? "", "es", { sensitivity: "base" }) === 0;
-  const order: number[] = [];
-  let next = 0;
-  for (const row of source.split("\n")) {
-    const written = row.replace(/^[\s/|]+|[\s/|]+$/g, "");
-    const title = parseSectionHeader(written);
-    if (!title) continue;
-    const same = is(bare(title.label));
-    const own = titled[next];
-    const which = same(own) ? own : titled.slice(0, next).findLast(same);
-    if (which === undefined) continue;
-    const [, before, after] = TIMES.exec(written) ?? [];
-    const times = Math.min(MOST_TIMES, Math.max(1, Number(before ?? after ?? 1)));
-    order.push(...Array<number>(times).fill(which));
-    if (which === own) next++;
-  }
-  // Si algún título se leyó distinto, vale el orden en que están escritos.
-  return next === titled.length ? order : titled;
+function named(label: string, known: readonly Named[]): number | undefined {
+  const same = known.findLast(
+    (one) => label.localeCompare(one.label, "es", { sensitivity: "base" }) === 0,
+  );
+  if (same) return same.block;
+  const wanted = meaningOf(label);
+  const alike = known.filter((one) => {
+    const own = meaningOf(one.label);
+    return wanted && own && own.family === wanted.family;
+  });
+  const numbers = new Set(alike.map((one) => meaningOf(one.label)?.number));
+  const exact = alike.findLast((one) => meaningOf(one.label)?.number === wanted?.number);
+  return (exact ?? (wanted?.number === null || numbers.size === 1 ? alike.at(-1) : undefined))
+    ?.block;
 }
-const MOST_TIMES = 4;
+
+/** El orden que estaba anotado aparte. «V, C, V, C» son el primer verso y el segundo. */
+function inOrder(order: readonly Title[], known: readonly Named[]): number[] | null {
+  const seen = new Map<string, number>();
+  const all = order.flatMap(({ label, times }) => {
+    const wanted = meaningOf(label);
+    const family = wanted?.family ?? "";
+    const alike = known.filter((one) => meaningOf(one.label)?.family === family);
+    let block = named(label, known);
+    if (wanted?.number === null && new Set(alike.map((one) => one.block)).size > 1) {
+      const time = seen.get(family) ?? 0;
+      seen.set(family, time + 1);
+      block = alike[Math.min(time, alike.length - 1)]?.block;
+    }
+    // En inglés «P» es el pre coro. En castellano suele ser el puente.
+    if (block === undefined && /^p$/i.test(label)) block = named("Puente", known);
+    return block === undefined ? [] : Array<number>(times).fill(block);
+  });
+  return all.length > 1 ? all : null;
+}
 
 /** Qué pedazo va en cada parte. Lo que eligieron vale, y lo demás se acomoda alrededor. */
 export function proposed(
@@ -373,10 +374,11 @@ export function written({ lines, chords }: Words, notation: Notation): string {
 }
 
 /** Lee lo que escribieron en una sola parte. Un título adentro no abre otra. */
-export function readPart(text: string): Block {
-  const source = tidy(text);
-  return blockOf(null, plainToSectionLines(inBrackets(source)), source);
-}
+export const readPart = (text: string): Block =>
+  blockOf(
+    null,
+    cleaned(text).rows.filter((row): row is string => !isTitle(row)),
+  );
 
 const same = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
 

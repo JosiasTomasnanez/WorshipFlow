@@ -434,9 +434,10 @@ await step("La banda la sigue desde otros equipos", async () => {
     await page.getByText("Compás 1 de 4").waitFor();
     await button("Repetir").click();
     const gaps = await apart(page, other, 16_000);
-    const typical = gaps[gaps.length >> 1] ?? Number.POSITIVE_INFINITY;
-    // El celular simulado dibuja a los saltos: lo que difiere acá es sobre todo eso.
-    check("pasan de compás a la vez", Math.abs(typical) < 250, `${gaps.join(", ")} ms`);
+    // El celular simulado no tiene placa de video y dibuja a los saltos: eso no es que vayan a destiempo.
+    const typical = gaps[gaps.length >> 1]?.unexplained ?? Number.POSITIVE_INFINITY;
+    const told = gaps.map(({ seen, unexplained }) => `${seen} (${unexplained})`);
+    check("pasan de compás a la vez", Math.abs(typical) < 100, `${told.join(", ")} ms`);
 
     // Un músico que la abre en el navegador de su celular. La app queda atrás, y sigue atendiendo.
     const chrome = await device.launchBrowser();
