@@ -15,6 +15,7 @@ import {
   IntakeError,
   MediaHost,
   type MediaProblem,
+  type Moment,
   type OpenFile,
   type Recorded,
   StemError,
@@ -23,6 +24,7 @@ import { type SharedBuffers, WAKE, words } from "./protocol";
 import { Sender } from "./relay";
 import { openFile, StorageError, type StorageProblem, storageError } from "./storage";
 import instrumentsUrl from "./wasm/instruments.bin?url";
+import wordsUrl from "./wasm/words.bin?url";
 
 export type Problem = MediaProblem | StorageProblem | "unknown";
 
@@ -48,6 +50,7 @@ export type MediaRequest =
   | { type: "small"; file: string; guides: boolean }
   | { type: "piece"; file: string; from: number; frames: number }
   | { type: "listen"; rate: number; together: boolean; lists: readonly Float32Array[] }
+  | { type: "names"; rate: number; said: readonly (readonly Moment[])[]; voice: Float32Array }
   // Para rehacerla en otro tono o a otro tempo.
   | { type: "cuts"; files: readonly string[]; speed: number }
   | {
@@ -158,18 +161,16 @@ function close() {
   playing = null;
 }
 
-/** Los instrumentos de la banda. Se bajan una vez y sirven para todas las pistas. */
-let instruments: Promise<Uint8Array> | null = null;
-function getInstruments() {
-  instruments ??= download(
-    instrumentsUrl,
-    async (response) => new Uint8Array(await response.arrayBuffer()),
-  );
+/** Los instrumentos de la banda, y con lo que se entienden las palabras. Se bajan una vez y sirven para todo. */
+const brought = new Map<string, Promise<Uint8Array>>();
+function bringOnce(url: string) {
+  const known =
+    brought.get(url) ??
+    download(url, async (response) => new Uint8Array(await response.arrayBuffer()));
+  brought.set(url, known);
   // Si no se pudo, la próxima vez se prueba de nuevo.
-  instruments.catch(() => {
-    instruments = null;
-  });
-  return instruments;
+  known.catch(() => brought.delete(url));
+  return known;
 }
 
 /** Trabaja con archivos que se cierran al terminar, salga como salga. */
@@ -255,7 +256,7 @@ async function handle(request: MediaRequest, id: number): Promise<unknown> {
       });
     }
     case "small":
-      return using(await openAll([request.file], false), (host) => {
+      return using([await openShared(request.file)], (host) => {
         host.intake("small", { guides: request.guides });
         return host.list(1);
       });
@@ -267,6 +268,13 @@ async function handle(request: MediaRequest, id: number): Promise<unknown> {
     case "listen": {
       const { rate, together, lists } = request;
       return new MediaHost(wasm, []).intake("listen", { rate, together }, lists);
+    }
+    case "names": {
+      const { rate, said, voice } = request;
+      return using([inMemory(await bringOnce(wordsUrl))], (host) => {
+        host.onProgress = onProgress;
+        return host.intake("names", { rate, said }, [voice]);
+      });
     }
     case "cuts": {
       const { files: names, speed } = request;
@@ -289,7 +297,7 @@ async function handle(request: MediaRequest, id: number): Promise<unknown> {
     }
     case "band": {
       const { score, track, file } = request;
-      const from = inMemory(await getInstruments());
+      const from = inMemory(await bringOnce(instrumentsUrl));
       const target = await openFile(file, true);
       return using([from, target], (host) => {
         host.onProgress = onProgress;

@@ -32,7 +32,7 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | --- | --- |
 | Arreglos: qué partes van, en qué orden y cuántas veces | Ya está: **Orden** |
 | Varios arreglos con nombre por canción | Ya está: uno corto, uno largo o los que hagan falta. En un repertorio se elige cuál va, o se arma uno que vale solo esa vez |
-| Crear, mover y renombrar las secciones | Ya está: **Partes**. Se corta compás por compás y se escucha cómo queda la unión |
+| Crear, mover y renombrar las secciones | Ya está: **Partes**. Vienen cortadas y con el nombre que dice la voz guía, si la canción la trae. Se corta compás por compás y se escucha cómo queda la unión |
 | Recortar el principio o el final, y apagar solo al terminar | Ya está: **Principio y final**, al revisar la canción. Lo busca sola y se corrige arrastrando las puntas. Si se la corta antes, termina con un golpe o se va de a poco |
 | Cambiar el tono y el tempo | Ya está: **Tono y tempo**. Queda para siempre o solo en un repertorio, y la app prepara las pistas antes, para no hacerlo tocando. La letra, los acordes y el pad cambian con ella |
 | Tap tempo | Ya está, al revisar la canción |

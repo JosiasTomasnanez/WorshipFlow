@@ -21,6 +21,7 @@ y no tiene que faltar, en `docs/comparacion.md`.
 | `crates/wf-encode`   | Guarda pistas en FLAC con índice completo                  |
 | `crates/wf-intake`   | Recibe una canción nueva: la convierte si hace falta y reconoce qué es cada pista |
 | `crates/wf-listen`   | La escucha: tempo, compás y uno, tono, y cuándo habla la voz guía |
+| `crates/wf-words`    | Entiende qué parte nombra la voz guía de una canción, sin internet |
 | `crates/wf-stretch`  | Hace otra versión de una pista, en otro tono o a otro tempo |
 | `crates/wf-engine`   | Reloj, saltos, mezcla y click. Corre en el hilo de audio   |
 | `crates/wf-feeder`   | Llena los buffers del motor desde otro hilo, en el orden armado |
@@ -38,6 +39,7 @@ y no tiene que faltar, en `docs/comparacion.md`.
 cargo test --workspace      # motor y lo que escucha; necesita ffmpeg y los instrumentos
 node scripts/build-instruments.mjs   # baja los instrumentos de la banda. `npm run wasm` ya lo hace
 node scripts/build-voice.mjs         # arma la voz guía, unos 2 minutos. `npm run wasm` ya lo hace
+node scripts/build-words.mjs         # baja y achica lo que entiende a la voz guía. `npm run wasm` ya lo hace
 cargo clippy --workspace --all-targets && cargo fmt --all
 npm run wasm                # compila los módulos; hace falta antes de `npm test` y `npm run dev`
 npm test                    # interfaz y el servidor de la banda, que necesita Java
@@ -148,6 +150,10 @@ scripts/sign-apk.sh         # lo firma. Sin la clave en `ANDROID_KEY`, con una d
   `copy/format.ts`; el tipo lo exige. Si dos copias traen la misma, gana la más nueva (`made`), sin preguntar.
 - Qué falta guardar en la copia de todo se sabe por una marca de cada canción (`copy/backup.ts`), que se anota cuando
   el archivo ya salió del equipo. Lo que cambie al tocar y no sea para guardar, que no entre en esa marca.
+- Al cargar, la app escucha la voz guía y les pone nombre a las partes (`load/naming.ts`, `wf-words`). No transcribe:
+  elige entre las frases de `scripts/part-words.mjs`, y si no está segura no pone nada. Un nombre equivocado puede pasar
+  de largo; uno que falta, se ve. Después de tocar cualquiera de las dos cosas, medir con muchas voces: el ejemplo
+  `hear` de `wf-words` dice qué entiende de una carpeta de frases.
 - Los archivos de prueba se generan en el momento, con código o con ffmpeg.
 - Lo que se reconoce de una canción es una propuesta: la pantalla lo muestra y se corrige. Si no hay cómo saberlo,
   `wf-listen` lo dice y no inventa.

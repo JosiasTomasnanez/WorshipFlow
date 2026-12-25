@@ -123,10 +123,13 @@ export function useLoader(setlist: string) {
     let of = 0;
     let full = false;
     let unfinished = 0;
+    let step: LoadProgress["step"] | null = null;
     const follow = (now: LoadProgress) => {
       const time = performance.now();
-      const over = now.step === "listening" || now.tracks.every(({ part }) => part === 0);
-      if (!over && time - drawn < PACE) return;
+      // Lo que recién empieza se muestra siempre: puede pasar un rato hasta el próximo aviso.
+      const starts = now.step !== step || now.tracks.every(({ part }) => part === 0);
+      if (!starts && time - drawn < PACE) return;
+      step = now.step;
       drawn = time;
       show({ step: "loading", at: outcomes.length, of, now });
     };

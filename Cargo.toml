@@ -10,6 +10,7 @@ members = [
     "crates/wf-intake",
     "crates/wf-listen",
     "crates/wf-stretch",
+    "crates/wf-words",
     "crates/wf-wasm/engine",
     "crates/wf-wasm/media",
 ]

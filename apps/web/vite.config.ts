@@ -101,6 +101,13 @@ export const withLicenses: Plugin = {
       source: "https://github.com/hexgrad/kokoro",
       text: local("src/audio/wasm/voice.txt"),
     });
+    all.push({
+      name: "Whisper",
+      version: "tiny",
+      license: "MIT",
+      source: "https://github.com/openai/whisper",
+      text: local("src/audio/wasm/words.txt"),
+    });
     for (const folder of folders) {
       const { name, version, license } = JSON.parse(readFileSync(`${folder}/package.json`, "utf8"));
       const source = `https://www.npmjs.com/package/${name}/v/${version}`;
@@ -122,7 +129,7 @@ export const withLicenses: Plugin = {
   },
 };
 
-/** Los instrumentos pesan más que toda la app, y para tocar no hacen falta. */
+/** Los instrumentos y lo que entiende a la voz guía pesan más que toda la app, y para tocar no hacen falta. */
 const isExtra = (file: string) => file.endsWith(".bin");
 
 /** Arma `sw.js`, el que guarda la app para abrirla sin internet, con la lista de todo lo publicado. */

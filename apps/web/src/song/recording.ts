@@ -397,6 +397,19 @@ export function named(recording: Recording, which: number, name: string): Record
   };
 }
 
+/** Pone los nombres que entendió la app. Lo que ya nombró alguien no se toca. */
+export function understood(recording: Recording, names: readonly (string | null)[]): Recording {
+  if (recording.partsSource !== "voice") return recording;
+  const put = (all: readonly (string | null)[]) =>
+    all.reduce<Recording>((now, name, which) => {
+      const free = now.spoken[which]?.name === null;
+      return free && name !== null ? named(now, which, name) : now;
+    }, recording);
+  const whole = put(names);
+  // Si casi nada de lo que dice fuera una parte, la canción quedaría sin partir: es más probable que entendió mal.
+  return whole.parts.length >= FEWEST_ANNOUNCED ? whole : put(names.map((name) => name || null));
+}
+
 /** Les pone nombre a algunas partes, por su lugar. */
 export function renamed(recording: Recording, names: ReadonlyMap<number, string>): Recording {
   if (recording.partsSource === "voice") {

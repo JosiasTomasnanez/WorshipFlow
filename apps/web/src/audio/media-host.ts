@@ -73,6 +73,9 @@ export interface BandScore {
   }[];
 }
 
+/** Desde y hasta qué segundo. */
+export type Moment = readonly [start: number, end: number];
+
 /** Lo que se le puede pedir al cargar una canción, al rehacerla o al armarla, y lo que contesta. */
 interface Intake {
   families: { ask: { files: readonly string[]; song: string | null }; reply: (string | null)[] };
@@ -84,6 +87,10 @@ interface Intake {
   small: { ask: { guides: boolean }; reply: null };
   piece: { ask: { from: number; frames: number }; reply: null };
   listen: { ask: { rate: number; together: boolean }; reply: Heard };
+  names: {
+    ask: { rate: number; said: readonly (readonly Moment[])[] };
+    reply: readonly (string | null)[];
+  };
   cuts: { ask: { files: number; speed: number }; reply: readonly StretchCut[] };
   change: { ask: { semitones: number; speed: number; has: Recorded }; reply: null };
   band: { ask: { score: BandScore; track: BandTrack }; reply: { frames: number; peak: number } };

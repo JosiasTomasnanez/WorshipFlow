@@ -134,6 +134,8 @@ class PhoneTest: XCTestCase {
         for _ in 1...10 where start.exists { Thread.sleep(forTimeInterval: 0.5) }
         guard start.exists else { return }
         photo("un cartel se llevó el toque")
+        // En una Mac muy ocupada, Safari a veces queda achicado a un costado, como al cambiar de app.
+        app.activate()
         dismiss(app.popovers.buttons.matching(NSPredicate(format: "label == 'Close'")).firstMatch)
         tap(name, as: kind)
     }
@@ -298,8 +300,8 @@ final class Online: PhoneTest {
 
         // En otro tono se hacen archivos nuevos, leyendo los de la grabación.
         tap("Pausa")
-        // El nombre está dos veces: el título y, adentro, el botón.
-        page.descendants(matching: .any).matching(NSPredicate(format: "label == 'Firme'"))
+        // El nombre está dos veces: el título y, adentro, el botón. Si hubo cortes, ahí mismo lo dice.
+        page.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Firme'"))
             .element(boundBy: 1).tap()
         tap("Cambiar el tono o el tempo")
         tap("C", as: .switch)

@@ -134,14 +134,20 @@ export function Loading({ loader, setlist, back, drive = false }: LoadingProps) 
     const { at, of, now } = state;
     const thinking = now.step === "listening";
     const count = now.tracks.length === 1 ? "la pista" : `las ${now.tracks.length} pistas`;
-    const preparing = `${now.step === "copying" ? "Copiando" : "Preparando"} ${count}`;
+    const doing = {
+      tracks: `Preparando ${count}`,
+      copying: `Copiando ${count}`,
+      listening: "Buscando el tempo, el tono y las partes",
+      naming: "Escuchando cómo llama la voz guía a cada parte",
+    };
     return (
       <Working
         above={of > 1 ? `Canción ${at + 1} de ${of}` : undefined}
         title={now.title}
-        doing={thinking ? "Buscando el tempo, el tono y las partes" : preparing}
+        doing={doing[now.step]}
         tracks={now.tracks}
         thinking={thinking}
+        {...(now.part !== undefined && { part: now.part })}
         onCancel={cancel}
         back={back}
       />

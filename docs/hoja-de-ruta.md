@@ -27,6 +27,9 @@ Ya está todo hecho. Falta probarlo con canciones y equipos de verdad:
 
 - **Cargar canciones propias** desde un ZIP, una carpeta o los archivos sueltos. Reconoce sola los
   instrumentos, el tempo, el compás, el tono y las partes.
+- **Los nombres de las partes los pone la app**, si la canción trae voz guía en español o en inglés: escucha qué dice
+  antes de cada una. La que no entiende queda sin nombre, y lo avisa. A las que ya estaban cargadas se los pone con
+  un botón. Falta probarlo con guías de verdad: hasta ahora fueron voces hechas por computadora.
 - Una pantalla para revisar lo que encontró y corregirlo: marcar el tempo con el dedo, en qué golpe empieza
   cada compás, el tono, las partes, y qué es cada pista o cuáles no van.
 - La letra y los acordes se pegan de cualquier lado. Se reparten solos en las partes, y se puede marcar
@@ -134,7 +137,7 @@ Falta:
 - Separar con IA una canción entera en voz, batería, bajo y resto, en la propia compu. En un celular no: el modelo
   que mejor separa (Demucs) pide casi 3 GB de memoria. Se puede usar gratis, pero su dueño lo permite solo para uso
   personal y para investigar. Por eso no va a venir con la app: lo baja quien lo quiera usar.
-- Marcar las secciones solo, escuchando la voz guía del multitrack.
+- Medleys: una canción armada con partes de dos o más.
 
 **Lista cuando:** de un MP3 se llega a una canción tocable con menos de 10 minutos de trabajo.
 

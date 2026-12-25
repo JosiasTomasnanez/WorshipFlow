@@ -19,10 +19,13 @@ La app lleva adentro la lista completa, con la versión y la licencia de cada pi
 | [Geist y Geist Mono](https://github.com/vercel/geist-font) | Tipografías | OFL-1.1 |
 | [MuseScore General HQ](https://packages.ubuntu.com/musescore-general-soundfont) | Los instrumentos con los que se arma una canción a partir de sus acordes | MIT; partes, CC0 y dominio público |
 | [Kokoro](https://github.com/hexgrad/kokoro) | La voz que anuncia las partes | Apache-2.0 |
+| [Whisper](https://github.com/openai/whisper) | Entender qué parte nombra la voz guía de cada canción | MIT |
 
 Los instrumentos son grabaciones de S. Christian Collins, Frank Wen, Michael Cowgill, Sam Gossner y otras personas, que las dejaron libres para cualquier uso. En el repositorio no están: `scripts/build-instruments.mjs` baja la biblioteca al compilar y se queda con las notas que hacen falta. La lista completa de autores va con la app, en `licencias.txt`.
 
 La voz que anuncia las partes no es de una persona: la genera Kokoro, un modelo de uso libre. `scripts/build-voice.mjs` lo baja al compilar y le hace decir cada palabra; en la app van solo las palabras.
+
+Lo que entiende a la voz guía de las canciones es Whisper, en su tamaño más chico. `scripts/build-words.mjs` lo baja al compilar, preparado por [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), y guarda lo que hace falta para elegir entre las frases de una guía. Todo pasa en el equipo: lo que se escucha no sale de ahí.
 
 ## Las primeras versiones
 

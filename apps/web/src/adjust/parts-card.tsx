@@ -1,4 +1,4 @@
-import { ListOrdered, MoveHorizontal, Scissors } from "lucide-react";
+import { Ear, ListOrdered, MoveHorizontal, Scissors } from "lucide-react";
 import { useMemo, useState } from "react";
 import { glance } from "../home/glance";
 import { PartName } from "../live/part-name";
@@ -26,11 +26,12 @@ import { Card, Hint, SMALL } from "./card";
 import { EndsSheet } from "./ends-sheet";
 import { Hear } from "./hear";
 import type { Listen } from "./use-listen";
+import { useNaming } from "./use-naming";
 import type { Edit } from "./use-recording";
 
 const SOURCES: Record<PartsSource, string> = {
   voice:
-    "Las anuncia la voz guía. Escuchá qué dice cada vez y elegí el nombre: vale para todas las veces que lo dice.",
+    "Las anuncia la voz guía. Escuchá qué dice cada vez y fijate que el nombre esté bien. Si lo cambiás, vale para todas las veces que lo dice.",
   ear: "Se cortó donde entran y salen instrumentos. Escuchá cada una y ponele nombre. Si algún corte no quedó bien, movelo.",
   hand: "Así las cortaron ustedes.",
 };
@@ -91,6 +92,7 @@ export function PartsCard({ recording, outlines, edit, listen }: PartsCardProps)
       }
     >
       <Hint>{SOURCES[partsSource]}</Hint>
+      {byVoice && <NamingBar recording={recording} unnamed={unnamed} edit={edit} listen={listen} />}
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
         {names.map((name, index) => {
           const button = `parte ${index}`;
@@ -182,4 +184,61 @@ export function PartsCard({ recording, outlines, edit, listen }: PartsCardProps)
       )}
     </Card>
   );
+}
+
+interface NamingBarProps extends Pick<PartsCardProps, "recording" | "edit" | "listen"> {
+  unnamed: number;
+}
+
+/** Que la app escuche cómo se llama cada parte. Al cargar la canción ya se hizo, si se pudo. */
+function NamingBar({ recording, unnamed, edit, listen }: NamingBarProps) {
+  const { state, start, cancel } = useNaming(recording, edit);
+  if (state.step === "working") {
+    return (
+      <div className="flex min-h-11 items-center gap-4">
+        <div role="status" className="min-w-0 flex-1 space-y-2">
+          <p className="leading-snug text-soft">Escuchando la voz guía</p>
+          <span className="block h-1.5 overflow-hidden rounded-full bg-white/10">
+            <span
+              className="block size-full origin-left rounded-full bg-bright transition-transform duration-200"
+              style={{ transform: `scaleX(${state.part})` }}
+            />
+          </span>
+        </div>
+        <Button className={SMALL} onClick={cancel}>
+          Cancelar
+        </Button>
+      </div>
+    );
+  }
+  const told = {
+    idle: null,
+    failed: "No se pudo. Conectate a internet y probá de nuevo, o poneles nombre vos.",
+    done: resultOf(state.step === "done" ? state.found : 0, unnamed),
+  }[state.step];
+  return (
+    <>
+      <p role="status" className="leading-snug text-soft empty:hidden">
+        {told}
+      </p>
+      {unnamed > 0 && state.step !== "done" && (
+        <Button
+          icon={Ear}
+          className={SMALL}
+          onClick={() => {
+            listen.stop();
+            void start();
+          }}
+        >
+          Que las nombre la app
+        </Button>
+      )}
+    </>
+  );
+}
+
+function resultOf(found: number, unnamed: number): string {
+  if (found === 0) return "No se entendió cómo se llaman. Escuchalas y poneles nombre vos.";
+  const rest = unnamed > 0 ? " Las otras no se entienden bien: poneles nombre vos." : "";
+  return `${found === 1 ? "Entendió una." : `Entendió ${found}.`} Fijate que estén bien.${rest}`;
 }

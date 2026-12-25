@@ -15,6 +15,7 @@ use wf_encode::FlacWriter;
 use wf_intake::{keep, names, piece, small, Outline, FOR_GUIDES, FOR_MUSIC};
 use wf_listen::{Guide, Key, Pulse};
 use wf_stretch::{change, Cut, Has, Manner};
+use wf_words::Words;
 
 use crate::File;
 
@@ -50,6 +51,9 @@ enum Request {
     /// que da notas en la 3. Las que no estén van vacías. `rate` es la frecuencia de la canción. Con
     /// `together` el click y la voz vienen juntos, en la 0.
     Listen { rate: u32, together: bool },
+    /// Qué parte nombra cada cosa que dice la voz guía, que está en la lista 0: de cada una llegan todas las veces,
+    /// desde y hasta qué segundo. El archivo 0 es con lo que entiende las palabras.
+    Names { rate: u32, said: Vec<Vec<(f64, f64)>> },
     /// Dónde cortar los archivos, que son los que marcan el ritmo, para que vayan a otra velocidad.
     Cuts { files: u32, speed: f64 },
     /// Rehace el archivo 0 en otro tono y a otra velocidad, y lo guarda en el 1.
@@ -83,6 +87,7 @@ enum Reply {
     /// Lo que se pidió quedó en su lista.
     Ready {},
     Listen(Box<Heard>),
+    Names(Vec<Option<String>>),
     Cuts(Vec<(u64, u64, u32)>),
     Band {
         frames: u64,
@@ -189,6 +194,12 @@ fn answer(request: Request, lists: [Vec<f32>; LISTS]) -> Result<Reply, &'static 
                 key: (!harmony.is_empty()).then(|| wf_listen::key(&harmony, slow)),
             }))
         }
+        Request::Names { rate, said } => {
+            let words =
+                whole(&File(0)).and_then(|file| Words::open(&file).map_err(|_| "damaged"))?;
+            let [voice, ..] = lists;
+            Reply::Names(words.name(&voice, rate / FOR_GUIDES, &said, &mut told))
+        }
         Request::Cuts { files, speed } => {
             let files = (0..files).map(|n| Arc::new(File(n)) as Arc<dyn Source>).collect();
             let cuts = wf_stretch::listen(files, speed, &mut told);
@@ -239,15 +250,7 @@ fn record(
     track: Track,
     progress: &mut dyn FnMut(f32),
 ) -> Result<(u64, Vec<f32>, f32), Why> {
-    let mut package = vec![0; File(0).len() as usize];
-    let mut read = 0;
-    while read < package.len() {
-        match File(0).read_at(read as u64, &mut package[read..]) {
-            Ok(got) if got > 0 => read += got,
-            _ => return Err(Why("unreadable")),
-        }
-    }
-    let sounds = Sounds::open(package)?;
+    let sounds = Sounds::open(whole(&File(0)).map_err(Why)?)?;
     let sheet = score.sheet().map_err(|_| Why("unknown"))?;
     let frames = sheet.frames();
     let sides = if track.is_mono() { 1 } else { 2 };
@@ -271,6 +274,19 @@ fn record(
     writer.finish().map_err(unwritable)?;
     let (points, peak) = outline.finish();
     Ok((frames, points, peak))
+}
+
+/// Un archivo entero, en la memoria.
+fn whole(file: &File) -> Result<Vec<u8>, &'static str> {
+    let mut all = vec![0; file.len() as usize];
+    let mut read = 0;
+    while read < all.len() {
+        match file.read_at(read as u64, &mut all[read..]) {
+            Ok(got) if got > 0 => read += got,
+            _ => return Err("unreadable"),
+        }
+    }
+    Ok(all)
 }
 
 /// Con los mismos nombres que usa la app.

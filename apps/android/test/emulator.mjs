@@ -16,7 +16,10 @@ const PHOTOS = "test-results/android";
 /** Dos toques más seguidos que esto son uno solo. */
 const DOUBLE_TAP = 700;
 /** Lo único que le pide al celular. Uno más es algo que hay que explicarle a quien la instala. */
-const PERMISSIONS = ["FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "INTERNET"];
+const PERMISSIONS = [
+  ...["FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "INTERNET"],
+  ...["MODIFY_AUDIO_SETTINGS", "RECORD_AUDIO"],
+];
 mkdirSync(PHOTOS, { recursive: true });
 
 const failures = [];
@@ -337,7 +340,8 @@ await step("Grabar la voz guía", async () => {
 });
 
 await step("Conectar una carpeta de Drive", async () => {
-  // Con una llave inventada, que Google diga que no sirve prueba que hasta ahí se llega.
+  // Que Google diga que no, o que no haya internet, el navegador lo anota como un error de la página.
+  const before = errors.length;
   await page.goto(`${PAGE}#carpeta`);
   const [link, key] = [/^El enlace de la carpeta/, "La llave de Google"].map((name) =>
     page.getByRole("textbox", { name }),
@@ -346,9 +350,20 @@ await step("Conectar una carpeta de Drive", async () => {
   await key.fill(`AIza${"x".repeat(35)}`);
   await button("Conectar").click();
   const answer = page.getByRole("alert");
-  await answer.waitFor({ timeout: 30_000 });
+  await answer.waitFor({ timeout: 60_000 });
+  const offline = await answer.innerText();
+  check("en modo avión dice que no hay internet", offline.includes("No hay internet"), offline);
+
+  // Con una llave inventada, que Google diga que no sirve prueba que hasta ahí se llega.
+  await shell("cmd connectivity airplane-mode disable");
+  let said = "";
+  for (let times = 0; times < 6 && !said.includes("no acepta esa llave"); times++) {
+    await wait(5000);
+    await button("Conectar").click();
+    await button("Conectar").and(page.locator(":enabled")).waitFor({ timeout: 60_000 });
+    said = await answer.innerText({ timeout: 5000 }).catch(() => "");
+  }
   await photo("carpeta");
-  const said = await answer.innerText();
   check("Google contesta desde la app", said.includes("no acepta esa llave"), said);
   // Lo demás de internet sigue cerrado, aunque la página lo pida.
   const others = await page.evaluate(() =>
@@ -358,6 +373,8 @@ await step("Conectar una carpeta de Drive", async () => {
     ),
   );
   check("y a otro lado no puede ir", others === "no salió", others);
+  await shell("cmd connectivity airplane-mode enable");
+  errors.length = before;
   await page.goto(`${PAGE}#inicio`);
   await listed();
 });

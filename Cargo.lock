@@ -644,6 +644,17 @@ dependencies = [
  "wf-intake",
  "wf-listen",
  "wf-stretch",
+ "wf-words",
+]
+
+[[package]]
+name = "wf-words"
+version = "0.1.0"
+dependencies = [
+ "rustfft",
+ "serde",
+ "serde_json",
+ "thiserror",
 ]
 
 [[package]]

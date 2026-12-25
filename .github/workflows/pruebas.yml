@@ -76,6 +76,11 @@ jobs:
         with:
           path: apps/web/src/audio/wasm/voice.*
           key: voz-${{ hashFiles('scripts/build-voice.mjs', 'scripts/voice-words.mjs', 'apps/web/src/voice/settle.ts') }}
+      # Con lo que entiende a la voz guía de cada canción.
+      - uses: actions/cache@v6
+        with:
+          path: apps/web/src/audio/wasm/words.*
+          key: palabras-${{ hashFiles('scripts/build-words.mjs', 'scripts/part-words.mjs', 'scripts/onnx.mjs') }}
       - run: npm ci
       - run: npm run check:repo
       - run: npm run lint

@@ -21,6 +21,7 @@ import {
   startOf,
   type Track,
   toSong,
+  understood,
   unpack,
   WAVE,
 } from "./recording";
@@ -282,6 +283,30 @@ describe("ponerle nombre a las partes", () => {
   ];
   const guided = () => named(recording({ spoken, partsSource: "voice" }), 0, "Verso");
   const parts = (own: Recording) => own.parts.map(({ bar, name }) => [bar, name]);
+
+  it("los que entiende la app no tocan los que ya puso alguien", () => {
+    const own = understood(guided(), ["Coro", "Puente"]);
+    expect(parts(own)).toEqual([
+      [0, "Verso"],
+      [2, "Puente"],
+      [4, "Verso"],
+    ]);
+    expect(own.partsSource).toBe("voice");
+    // Lo que no se entendió queda como estaba.
+    expect(understood(own, [null, null])).toBe(own);
+    // Y si ya la cortaron a mano, la voz no opina.
+    const byHand = recording({ spoken });
+    expect(understood(byHand, ["Coro", "Puente"])).toBe(byHand);
+  });
+
+  it("si entiende que casi nada es una parte, no la deja sin partir", () => {
+    const own = recording({ spoken, partsSource: "voice" });
+    expect(parts(understood(own, ["Coro", ""]))).toEqual([
+      [0, "Coro"],
+      [2, "Parte B"],
+      [4, "Coro"],
+    ]);
+  });
 
   it("lo que dice la voz se llama igual todas las veces que lo dice", () => {
     const own = guided();

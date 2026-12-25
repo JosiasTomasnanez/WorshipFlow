@@ -12,10 +12,13 @@ import {
   type Recording,
   type Source,
   type Track,
+  understood,
 } from "../song/recording";
 import type { Bundle, Loose } from "./collect";
 import { compose, needsBand, switchedOn, told } from "./compose";
 import { trackNames } from "./names";
+import { hearNames, type Names } from "./naming";
+import { Sum } from "./sum";
 
 export interface TrackProgress {
   name: string;
@@ -30,7 +33,9 @@ export interface TrackProgress {
 export interface LoadProgress {
   title: string;
   /** `copying` es que vino de otro equipo, ya lista. */
-  step: "tracks" | "listening" | "copying";
+  step: "tracks" | "listening" | "naming" | "copying";
+  /** Cuánto va de `naming`, de 0 a 1. */
+  part?: number;
   tracks: readonly TrackProgress[];
 }
 
@@ -80,8 +85,8 @@ async function load(
   const names = trackNames(paths, label.title);
   const id = crypto.randomUUID().slice(0, 8);
   const progress: TrackProgress[] = names.map((name) => ({ name, part: 0 }));
-  const report = (step: LoadProgress["step"]) =>
-    onProgress?.({ title: label.title, step, tracks: [...progress] });
+  const report = (step: LoadProgress["step"], more: Pick<LoadProgress, "part"> = {}) =>
+    onProgress?.({ title: label.title, step, tracks: [...progress], ...more });
   report("tracks");
 
   const team = new Team(signal);
@@ -161,10 +166,19 @@ async function load(
     const added = Date.now();
     const left = progress.flatMap(({ name, left }) => (left ? [{ name, reason: left }] : []));
     const about = { id, added, label, sampleRate: rate, tracks, left };
-    const recording = {
+    const composed = {
       ...compose({ ...about, outlines, heard }),
       ...(zip && { source: zip }),
     };
+    const called = await hearNames(team, composed, heard.guide, guide.total, (part) =>
+      report("naming", { part }),
+    ).catch((error: unknown): Names => {
+      signal?.throwIfAborted();
+      // Sin nombres se toca igual: se los ponen a mano, o se prueba de nuevo al revisarla.
+      console.info("No se pudo escuchar qué partes nombra la guía.", error);
+      return [];
+    });
+    const recording = understood(composed, called);
     signal?.throwIfAborted();
     await addSong(recording, outlines);
     return recording;
@@ -188,21 +202,6 @@ interface KeptTrack {
 interface Kept {
   track: Omit<Track, "on">;
   outline: Uint8Array;
-}
-
-/** Varias pistas sumadas en una sola lista, para escucharlas juntas sin tenerlas todas en la memoria. */
-class Sum {
-  total = new Float32Array(0);
-
-  add(samples: Float32Array) {
-    const before = this.total;
-    if (samples.length > before.length) {
-      this.total = new Float32Array(samples.length);
-      this.total.set(before);
-    }
-    const { total } = this;
-    for (let n = 0; n < samples.length; n++) (total[n] as number) += samples[n] as number;
-  }
 }
 
 /** Las más pesadas primero: así ningún hilo se queda solo al final con la más larga. */

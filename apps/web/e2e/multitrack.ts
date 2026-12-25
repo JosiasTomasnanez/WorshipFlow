@@ -1,7 +1,7 @@
 /** Una canción inventada, con cada instrumento en su archivo como las que se compran. Se hace en el momento. */
 import { zipped } from "../src/load/zip.fixture.ts";
 
-const RATE = 44_100;
+export const RATE = 44_100;
 const BPM = 120;
 const BEAT = 60 / BPM;
 const BAR = 4 * BEAT;
@@ -79,12 +79,34 @@ const ENDS = PARTS.map((_, part) => PARTS.slice(0, part + 1).reduce((sum, bars) 
 const guide: Voice = (since, bar) =>
   ENDS.includes(bar) && since < 0.35 ? 0.5 * tone(GUIDE, since) : 0;
 
+/** Palabras de verdad, a la misma frecuencia que las pistas. */
+export type Words = Readonly<Record<string, Float32Array>>;
+/** Lo que dice antes de cada parte. */
+export const NAMES = ["Intro", "Verso 1", "Coro", "Final"];
+/** Como las guías que vienen con las canciones: el nombre, y atrás la cuenta. */
+const speaking =
+  (words: Words): Voice =>
+  (since, bar, beat) => {
+    const which = [-1, ...ENDS].indexOf(bar);
+    const say = (word: string, from: number) =>
+      beat < from ? 0 : (words[word]?.[Math.round(((beat - from) * BEAT + since) * RATE)] ?? 0);
+    if (which < 0 || which >= NAMES.length) return 0;
+    return say((NAMES[which] as string).toLowerCase(), 0) + say("3", 2) + say("4", 3);
+  };
+
+interface Extra {
+  original?: boolean;
+  guided?: boolean;
+  words?: Words;
+}
+
 /** El ZIP, con el nombre que les ponen quienes las venden. */
-export async function multitrack({ original = false, guided = false } = {}) {
+export async function multitrack({ original = false, guided = false, words }: Extra = {}) {
   const files = {
     ...FILES,
     ...(original && { "Original.wav": ORIGINAL }),
     ...(guided && { "Guia.wav": guide }),
+    ...(words && { "Guia.wav": speaking(words) }),
   };
   const items = Object.entries(files).map(([name, voice]) => ({
     name: `Firme/${name}`,
