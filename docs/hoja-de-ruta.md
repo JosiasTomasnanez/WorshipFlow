@@ -75,7 +75,7 @@ Falta:
 
 ## Etapa 3: en vivo, con toda la banda
 
-Ya está, si el equipo que dirige es un Android con la app instalada:
+Ya está. Para conectar a la banda, el equipo que dirige tiene que ser un Android con la app instalada:
 
 - **Toda la banda en la misma parte.** Un equipo dirige, el que está conectado a la consola, y los demás ven lo
   mismo al mismo tiempo por el wifi del lugar, sin internet y sin instalar nada. Cómo funciona está en
@@ -83,6 +83,8 @@ Ya está, si el equipo que dirige es un Android con la app instalada:
 - **Permisos:** quien dirige decide quién puede manejar la canción y quién solo mira.
 - **Director:** desde su celu repite, salta o termina, y pasa a otra canción del repertorio.
 - **Músico:** su letra y sus acordes, con cejilla si la usa.
+- **Voz guía** en español, en cualquier equipo. Anuncia la parte que de verdad sigue: la que viene grabada en un
+  multitrack anuncia la original, aunque se haya cambiado el orden. Si la canción trae la suya, se elige.
 
 Falta:
 
@@ -90,7 +92,7 @@ Falta:
 - **Pianista:** además del pedal, que ya anda, con el teclado por MIDI donde el equipo lo permita. Se elige qué hace cada pedal.
 - **Operador:** el mezclador completo, desde otro equipo.
 - **Ensayo en casa**, bajando el instrumento que cada uno toca.
-- **Voz guía** en español (**hecha**). Grabada por el equipo, más adelante. Anuncia la parte que de verdad sigue: la que viene grabada en un multitrack anuncia la original, aunque se haya cambiado el orden.
+- **Voz guía** grabada por el equipo, en lugar de la que trae la app.
 - **Cambios por parte:** que un instrumento suba, baje o se calle solo al llegar al coro.
 - **Chequeo previo:** archivos, batería y prueba de izquierda y derecha.
 - **Plan B:** exportar el repertorio para abrirlo en LibreTracks.
