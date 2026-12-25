@@ -44,24 +44,72 @@ export async function standing({ recording, files, own }: CopiedSong, { setlists
 
 /** Cómo se la nombra cuando hay que elegir. */
 export const VOICE = "La voz guía";
+/** Hay una sola: no tiene nombre interno. */
+const VOICE_ID = "voz";
+
+/** Lo que ya trajo otra copia de las que eligieron juntas, y de cuándo era esa copia. */
+export class Brought {
+  private readonly made = new Map<string, number>();
+
+  note(id: string, { made }: Copy) {
+    if (made !== undefined) this.made.set(id, made);
+  }
+
+  noteVoice(copy: Copy) {
+    this.note(VOICE_ID, copy);
+  }
+
+  /** Lo trajo una de antes que esta: no hay nada que preguntar, se la cambia por la nueva. */
+  older(id: string, { made }: Copy): boolean {
+    return made !== undefined && this.at(id) < made;
+  }
+
+  olderVoice(copy: Copy): boolean {
+    return this.older(VOICE_ID, copy);
+  }
+
+  /** Se saca lo que ya vino, si era igual de nuevo o más. */
+  rest<T extends Copy>(copy: T): T {
+    const { made, songs, setlists, voice, ...others } = copy;
+    if (made === undefined) return copy;
+    const wanted = (id: string) => !this.made.has(id) || this.at(id) < made;
+    return {
+      ...(others as T),
+      made,
+      songs: songs.filter(({ recording }) => wanted(recording.id)),
+      setlists: setlists.filter(({ id }) => wanted(id)),
+      ...(voice && wanted(VOICE_ID) && { voice }),
+    };
+  }
+
+  private at(id: string): number {
+    return this.made.get(id) ?? Number.POSITIVE_INFINITY;
+  }
+}
 
 /** Lo que ya está en este equipo, y es distinto: hay que preguntar con cuál se quedan. */
-export async function clashing(copies: readonly Copy[], now: Date): Promise<string[]> {
+export async function clashing(
+  copies: readonly Copy[],
+  brought: Brought,
+  now: Date,
+): Promise<string[]> {
   const names: string[] = [];
   for (const copy of copies) {
     for (const song of copy.songs) {
+      if (brought.older(song.recording.id, copy)) continue;
       if ((await standing(song, copy)) === "different") names.push(song.recording.title);
     }
     for (const setlist of copy.setlists) {
+      if (brought.older(setlist.id, copy)) continue;
       const here = await setlists.find(setlist.id);
       if (here && !same(here, setlist)) names.push(headline(setlist, now).title);
     }
-    if (copy.voice) {
+    if (copy.voice && !brought.older(VOICE_ID, copy)) {
       const here = await ownWords.all();
       if (here.length > 0 && !same(here.map(packed), copy.voice)) names.push(VOICE);
     }
   }
-  return names;
+  return [...new Set(names)];
 }
 
 interface RestoreOptions {

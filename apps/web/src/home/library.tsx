@@ -1,4 +1,5 @@
 import {
+  Archive,
   Cable,
   ChevronRight,
   CloudDownload,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { leader } from "../band/leader";
+import { noted } from "../copy/backup";
 import { useFolderNews } from "../load/use-folder";
 import { type About, everySong } from "../setlist/about";
 import { FirstSetlist, SetlistRow } from "../setlist/setlist-row";
@@ -31,10 +33,12 @@ import { Install, SavedOffline } from "./status";
 import { Strip } from "./strip";
 
 const FOLDER = "#carpeta";
+const BACKUP = "#copia";
 const OTHERS = [
   { href: FOLDER, icon: CloudDownload, title: "Carpeta de Drive" },
   ...(leader ? [{ href: "#banda", icon: Users, title: "Banda conectada" }] : []),
   { href: "#antes", icon: ListChecks, title: "Antes de tocar" },
+  { href: BACKUP, icon: Archive, title: "Copia de todo" },
   { href: "#pedales", icon: Footprints, title: "Pedales y teclas" },
   { href: "#voz", icon: Mic, title: "Voz guía" },
   // En un celu no hay más que dos: se llega igual desde «Antes de tocar», si el equipo dice tener más.
@@ -60,6 +64,10 @@ export function Library({ songs, setlists }: LibraryProps) {
   const { found, useful, sort, lastTime } = finder;
   useSamePlace("inicio");
   const news = useFolderNews();
+  const [unsaved] = useState(() => {
+    const before = noted()?.songs ?? {};
+    return songs.filter(({ id }) => !(id in before)).length;
+  });
   return (
     <main className="screen-pad mx-auto flex min-h-dvh max-w-6xl flex-col gap-5 sm:gap-7 flat:gap-4">
       <header className="flex items-start justify-between gap-4">
@@ -112,6 +120,9 @@ export function Library({ songs, setlists }: LibraryProps) {
             {title}
             {href === FOLDER && news > 0 && (
               <span className="ml-auto text-ink">{news === 1 ? "1 nueva" : `${news} nuevas`}</span>
+            )}
+            {href === BACKUP && unsaved > 0 && (
+              <span className="ml-auto">{`${unsaved} sin guardar`}</span>
             )}
           </a>
         ))}

@@ -68,18 +68,36 @@ interface CopyOptions {
 }
 
 export const copySong = (id: string, options?: CopyOptions) =>
-  copy([id], [], (songs) => songs[0]?.title ?? "", options);
+  copy({ songs: [id], setlists: [], title: (songs) => songs[0]?.title ?? "" }, options);
 
 export const copySetlist = (setlist: Setlist, now: Date, options?: CopyOptions) => {
   const songs = setlist.entries.flatMap((entry) => ("song" in entry ? entry.song : []));
   const { title, detail } = headline(setlist, new Date(0));
   const name = [title, detail].filter(Boolean).join(", ");
-  return copy([...new Set(songs)], [setlist], () => name, options, now);
+  return copy({ songs: [...new Set(songs)], setlists: [setlist], title: () => name }, options, now);
 };
+
+/** Uno de los archivos de la copia de todo. Los repertorios van en cada uno, que casi no pesan. */
+export const copyPiece = (
+  title: string,
+  { songs, setlists, voice }: Pick<Contents, "songs" | "setlists" | "voice">,
+  now: Date,
+  options?: CopyOptions,
+) => copy({ songs, setlists, voice, title: () => title }, options, now);
+
+interface Contents {
+  songs: readonly string[];
+  setlists: readonly Setlist[];
+  voice?: readonly CopiedWord[] | undefined;
+  title: (songs: readonly Recording[]) => string;
+}
+
+export const packedVoice = async () => (await ownWords.all()).map(packed);
 
 /** La voz guía que grabaron. Pesa muy poco: va entera en la lista. */
 export async function copyVoice(now = new Date()): Promise<File> {
-  const index = written({ songs: [], setlists: [], voice: (await ownWords.all()).map(packed) });
+  const voice = await packedVoice();
+  const index = written({ songs: [], setlists: [], voice, made: now.getTime() });
   readCopy(index);
   return archive("Voz guía", [indexed(index)], now);
 }
@@ -100,9 +118,7 @@ const archive = (name: string, files: readonly Packed[], now: Date) =>
   });
 
 async function copy(
-  ids: readonly string[],
-  setlists: readonly Setlist[],
-  title: (songs: readonly Recording[]) => string,
+  { songs: ids, setlists, voice, title }: Contents,
   { onProgress, signal }: CopyOptions = {},
   now = new Date(),
 ): Promise<File> {
@@ -162,7 +178,10 @@ async function copy(
       own: ownOf(song.id),
     });
   }
-  const index = written({ songs: copied, setlists });
+  const index = written({
+    ...{ songs: copied, setlists, made: now.getTime() },
+    ...(voice && voice.length > 0 && { voice }),
+  });
   // Si del otro lado no se fuera a poder leer, hay que saberlo ahora y no cuando haga falta.
   readCopy(index);
   const files = [indexed(index)];

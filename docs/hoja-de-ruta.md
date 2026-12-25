@@ -67,8 +67,11 @@ Los repertorios ya andan, por ahora en cada equipo por separado:
 - Con muchas canciones se las busca por nombre, autor, tono o tempo, y se las acomoda también por hace cuánto
   no se tocan. También se separan por tema, con los que elija cada uno.
 - **Llevar una canción o un repertorio a otro equipo** en un archivo: van las pistas, la letra, las partes, los
-  órdenes y la mezcla. Allá se abre como cualquier canción y queda igual. También sirve de respaldo. En la app
-  de Android se abre directo desde WhatsApp o Drive, como cualquier ZIP con pistas.
+  órdenes y la mezcla. Allá se abre como cualquier canción y queda igual. En la app de Android se abre directo
+  desde WhatsApp o Drive, como cualquier ZIP con pistas.
+- **Copia de todo**, por si al equipo le pasa algo: canciones, repertorios y la voz guía. La primera vez va entera, en
+  archivos de hasta 1 GB, y después solo lo nuevo o lo que cambió. Para recuperarla se eligen todos los archivos
+  juntos, en cualquier orden: de cada canción queda la más nueva.
 - **Una carpeta de Drive para todos los equipos.** Se la conecta una vez, con su enlace. Cada equipo ve cuáles le
   faltan y las trae con un toque; si se corta internet, sigue por donde iba. A los demás equipos se los invita con
   un mensaje. Solo lee: a la carpeta no le cambia nada. Cómo se prepara está en [carpeta-de-drive.md](carpeta-de-drive.md).

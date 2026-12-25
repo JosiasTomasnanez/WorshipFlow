@@ -1,5 +1,5 @@
 /** Lo que usan todas las pruebas de la app. */
-import { test as base, expect, type Locator, type Page } from "@playwright/test";
+import { type Browser, test as base, expect, type Locator, type Page } from "@playwright/test";
 import { multitrack } from "./multitrack";
 
 export { expect };
@@ -93,6 +93,16 @@ export async function stored(page: Page, stores: Record<string, readonly { id: s
       }),
     stores,
   );
+}
+
+/** Otro equipo: no tiene nada de lo que hay en el primero. */
+export async function another(browser: Browser): Promise<Page> {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  page.on("pageerror", (error) => {
+    throw error;
+  });
+  return page;
 }
 
 /** Las filas del repertorio que se está armando. */

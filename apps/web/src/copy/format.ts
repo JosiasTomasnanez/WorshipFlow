@@ -77,16 +77,21 @@ export interface CopiedWord {
 export interface Copy {
   songs: readonly CopiedSong[];
   setlists: readonly Setlist[];
-  /** La voz guía va sola en su archivo, sin canciones. */
+  /** La voz guía que grabaron. Va en un archivo suyo, o en el primero de una copia de todo. */
   voice?: readonly CopiedWord[];
+  /**
+   * Cuándo se hizo, en milisegundos desde 1970: si dos traen la misma canción, se usa la más nueva. Los de antes no
+   * lo dicen.
+   */
+  made?: number;
 }
 
-export function written({ songs, setlists, voice }: Copy): string {
+export function written({ songs, setlists, voice, made }: Copy): string {
   const changes = songs.some(({ recording: { order, others = [] } }) =>
     [order ?? [], ...others.map((one) => one.order)].flat().some((item) => sceneOf(item)),
   );
   const version = voice ? VERSION : changes ? STAGED : PLAIN;
-  return JSON.stringify({ app: APP, version, songs, setlists, voice });
+  return JSON.stringify({ app: APP, version, made, songs, setlists, voice });
 }
 
 /** `newer`: la hizo una app más nueva que esta. */
@@ -104,6 +109,8 @@ export class CopyError extends Error {
 const SECONDS = 4 * 3600;
 const MOST_BARS = 5000;
 const MOST_TRACKS = 200;
+/** Uno por domingo, durante unos cuantos años. */
+const MOST_SETLISTS = 2000;
 
 const name = text(300);
 /** Un nombre interno termina siendo parte del nombre de un archivo: no puede traer cualquier cosa. */
@@ -297,15 +304,17 @@ export function readCopy(content: string): Copy {
   }
   if (found.app !== APP) throw new CopyError("damaged");
   if (typeof found.version === "number" && found.version > VERSION) throw new CopyError("newer");
-  const { songs, setlists, voice } = found;
-  if (!list(isSong, MOST, 0)(songs) || !list(setlist, 100)(setlists)) {
+  const { songs, setlists, voice, made } = found;
+  if (!list(isSong, MOST, 0)(songs) || !list(setlist, MOST_SETLISTS)(setlists)) {
     throw new CopyError("damaged");
   }
   if (voice !== undefined && !isVoice(voice)) throw new CopyError("damaged");
+  if (!maybe(number(0, Number.MAX_SAFE_INTEGER))(made)) throw new CopyError("damaged");
   return {
     songs: songs as CopiedSong[],
     setlists: setlists as Setlist[],
     ...(voice !== undefined && { voice: voice as CopiedWord[] }),
+    ...(made !== undefined && { made: made as number }),
   };
 }
 

@@ -1,19 +1,9 @@
 import { readFile } from "node:fs/promises";
-import type { Browser, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { unzip } from "../src/load/zip";
-import { button, card, choose, DOUBLE_TAP, expect, own, rows, saved, test } from "./help";
+import { another, button, card, choose, DOUBLE_TAP, expect, own, rows, saved, test } from "./help";
 import { heard, listen } from "./listen";
 import { LYRICS, multitrack } from "./multitrack";
-
-/** Otro equipo: no tiene nada de lo que hay en el primero. */
-async function another(browser: Browser): Promise<Page> {
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  page.on("pageerror", (error) => {
-    throw error;
-  });
-  return page;
-}
 
 /** Arma el archivo y lo guarda, como lo haría una persona. */
 async function carry(page: Page) {

@@ -164,10 +164,18 @@ function straightTo(
   if (refused.length + already.length + unfinished > 0) return null;
   if (outcomes.some(({ song }) => !song)) return null;
   if (voice) return outcomes.length + setlists.length === 0 ? "#voz" : null;
-  const [setlist, another] = setlists;
-  if (setlist) return another ? null : `#repertorio/${setlist.id}`;
+  const [setlist] = setlists;
+  if (setlist) return isWide(outcomes, setlists) ? null : `#repertorio/${setlist.id}`;
   const [only] = outcomes;
   return only?.song && outcomes.length === 1 ? review(only.song.id) : null;
+}
+
+/** Vino una copia de todo, o casi: es mucho para mostrarlo de a uno. */
+function isWide(outcomes: readonly Outcome[], setlists: readonly Setlist[]): boolean {
+  const [setlist, another] = setlists;
+  if (!setlist || another) return another !== undefined;
+  const listed = new Set(setlist.entries.map((entry) => ("song" in entry ? entry.song : "")));
+  return outcomes.some(({ song }) => song && !listed.has(song.id));
 }
 
 interface ClashProps {
@@ -421,6 +429,7 @@ function Results(props: ResultsProps) {
   const ready = outcomes.filter(({ song }) => song);
   const failed = outcomes.filter(({ song }) => !song);
   const nothing = !voice && ready.length + setlists.length + already.length === 0;
+  const wide = isWide(outcomes, setlists);
   const title = nothing
     ? "No se pudo cargar"
     : voice || setlists.length > 0
@@ -433,7 +442,26 @@ function Results(props: ResultsProps) {
   return (
     <Page tone={nothing ? "no" : undefined} back={back}>
       <Title arrived>{title}</Title>
-      {setlists.map((one) => (
+      {wide && (
+        <>
+          <p className="-mt-2 text-lg text-soft">
+            {`${LIST.format([
+              ready.length === 1 ? "Una canción" : `${ready.length} canciones`,
+              setlists.length === 1 ? "un repertorio" : `${setlists.length} repertorios`,
+              ...(voice ? ["la voz guía"] : []),
+            ])}.`}
+          </p>
+          <a
+            href="#inicio"
+            className="key-lit flex items-center gap-4 rounded-2xl p-4 text-lg leading-tight font-semibold tracking-tight sm:self-start sm:px-6"
+          >
+            <ListMusic aria-hidden className="size-6 shrink-0" />
+            <span className="min-w-0 flex-1">Ver todo en el inicio</span>
+            <ArrowRight aria-hidden className="size-5 shrink-0" />
+          </a>
+        </>
+      )}
+      {(wide ? [] : setlists).map((one) => (
         <a
           key={one.id}
           href={`#repertorio/${one.id}`}
@@ -444,7 +472,7 @@ function Results(props: ResultsProps) {
           <ArrowRight aria-hidden className="size-5 shrink-0" />
         </a>
       ))}
-      {voice && (
+      {voice && !wide && (
         <a
           href="#voz"
           className="key flex items-center gap-4 rounded-2xl p-4 text-lg leading-tight font-semibold tracking-tight"
@@ -454,7 +482,7 @@ function Results(props: ResultsProps) {
           <ArrowRight aria-hidden className="size-5 shrink-0 text-soft" />
         </a>
       )}
-      {ready.length > 0 && (
+      {ready.length > 0 && !wide && (
         <ul className="grid gap-2.5">
           {ready.map(({ title, song, kept }) => (
             <li key={song?.id}>

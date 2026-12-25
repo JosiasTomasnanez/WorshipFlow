@@ -1,7 +1,8 @@
-import { Check, CircleHelp, CloudDownload, RefreshCw, Send, Unlink } from "lucide-react";
+import { CircleHelp, CloudDownload, RefreshCw, Send, Unlink } from "lucide-react";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { BackLink } from "../ui/back-link";
 import { Button } from "../ui/button";
+import { CheckRow } from "../ui/check-row";
 import { PANEL, Page, Title } from "../ui/page";
 import { shareText } from "../ui/share";
 import { Sheet } from "../ui/sheet";
@@ -397,25 +398,6 @@ function bringText(count: number, bytes: number): string {
 function Row({ file, on, onToggle }: { file: DriveFile; on: boolean; onToggle: () => void }) {
   const { title, credits } = told(file.name, []);
   const weight = file.size > 0 ? sizeText(file.size) : "";
-  return (
-    <li>
-      <label className="flex min-h-16 cursor-pointer items-center gap-3.5 rounded-2xl bg-deep p-3.5 inset-ring inset-ring-line has-focus-visible:outline-2 has-focus-visible:outline-offset-2">
-        <input type="checkbox" checked={on} onChange={onToggle} className="sr-only" />
-        <span
-          aria-hidden
-          className={`grid size-7 shrink-0 place-items-center rounded-lg inset-ring inset-ring-line ${on ? "bg-bright text-dark" : "bg-ground"}`}
-        >
-          {on && <Check className="size-5" strokeWidth={3} />}
-        </span>
-        <span className="min-w-0">
-          <span className="line-clamp-2 leading-tight font-semibold tracking-tight wrap-anywhere">
-            {title}
-          </span>
-          <span className="mt-1 block truncate text-[0.875rem] text-soft">
-            {[credits, weight].filter(Boolean).join(" · ")}
-          </span>
-        </span>
-      </label>
-    </li>
-  );
+  const detail = [credits, weight].filter(Boolean).join(" · ");
+  return <CheckRow title={title} detail={detail} on={on} onToggle={onToggle} />;
 }

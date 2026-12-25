@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   type Arrived,
+  Brought,
   clashing,
   restoreSetlist,
   restoreSong,
@@ -102,6 +103,15 @@ export function useLoader(setlist: string) {
     const refused: Refused[] = [];
     let voice = false;
     const undecided: { copy: Arrived; distant: Distant | undefined }[] = [];
+    const known = new Brought();
+    /** Las que otra copia de esta misma tanda ya trajo más nuevas. */
+    const outdated: string[] = [];
+    const current = (copy: Arrived) => {
+      const left = known.rest(copy);
+      const ids = (one: Arrived) => one.songs.map(({ recording }) => recording.id);
+      outdated.push(...ids(copy).filter((id) => !ids(left).includes(id)));
+      return left;
+    };
     /** Las que ya estaban antes de empezar. Si eligieron un solo ZIP no se miran: es para cargarlo de nuevo. */
     let here: readonly Recording[] = [];
     const already: Recording[] = [];
@@ -145,7 +155,9 @@ export function useLoader(setlist: string) {
         const { title, id, tracks } = song.recording;
         await attempt(title, async () => {
           const now = await standing(song, copy);
-          if (now === "same" || (now === "different" && !replace)) {
+          const change = replace || known.older(id, copy);
+          if (now === "same") known.note(id, copy);
+          if (now === "same" || (now === "different" && !change)) {
             return { song: await library.find(id), kept: true };
           }
           const onProgress = (parts: readonly number[]) =>
@@ -154,19 +166,27 @@ export function useLoader(setlist: string) {
               step: "copying",
               tracks: tracks.map(({ name }, index) => ({ name, part: parts[index] ?? 0 })),
             });
-          return { song: await restoreSong(song, copy, { onProgress, signal }) };
+          const restored = await restoreSong(song, copy, { onProgress, signal });
+          known.note(id, copy);
+          return { song: restored };
         });
       }
       for (const one of copy.setlists) {
         signal.throwIfAborted();
         const now = await setlists.find(one.id);
-        if (!now || replace) await restoreSetlist(one);
-        brought.push(now && !replace ? now : one);
+        const change = !now || replace || known.older(one.id, copy);
+        if (change) await restoreSetlist(one);
+        if (change || JSON.stringify(now) === JSON.stringify(one)) known.note(one.id, copy);
+        const at = brought.findIndex(({ id }) => id === one.id);
+        brought.splice(at < 0 ? brought.length : at, 1, change ? one : now);
       }
       if (copy.voice) {
         voice = true;
         const here = await ownWords.all();
-        if (here.length === 0 || replace) await restoreVoice(copy.voice);
+        if (here.length === 0 || replace || known.olderVoice(copy)) {
+          await restoreVoice(copy.voice);
+          known.noteVoice(copy);
+        }
       }
     };
     const many = ({ songs }: Arrived) => songs.length;
@@ -191,10 +211,12 @@ export function useLoader(setlist: string) {
       const found = await collect(distant ? await fetched(distant, after) : files);
       signal.throwIfAborted();
       refused.push(...found.refused);
-      of = outcomes.length + found.bundles.length + total(found.copies.map(many)) + after;
-      for (const copy of found.copies) {
+      const copies = found.copies.map(current);
+      of = outcomes.length + found.bundles.length + total(copies.map(many)) + after;
+      for (const copy of copies) {
         // Se pregunta una sola vez, al final: pueden haber dejado el celu cargando solo.
-        if ((await clashing([copy], new Date())).length > 0) undecided.push({ copy, distant });
+        const doubts = await clashing([copy], known, new Date());
+        if (doubts.length > 0) undecided.push({ copy, distant });
         else await bring(copy, false);
       }
       for (const [at, bundle] of found.bundles.entries()) {
@@ -234,7 +256,9 @@ export function useLoader(setlist: string) {
           });
         // Lo que ya está en el equipo se abre en un instante, y no llega a verse.
         const wait = batch.distant ? 0 : setTimeout(opening, index === 0 ? 0 : A_WHILE);
-        const before = [outcomes, refused, undecided, already].map(({ length }) => length);
+        const before = [outcomes, refused, undecided, already, outdated].map(
+          ({ length }) => length,
+        );
         try {
           await go(batch, after).finally(() => clearTimeout(wait));
         } catch (error) {
@@ -245,11 +269,11 @@ export function useLoader(setlist: string) {
           outcomes.push({ title: last ? "" : name, song: null, problem: unloaded(error) });
           if (last) break;
         }
-        const [first = 0, refusals, doubts, known] = before;
-        const mine = [...outcomes.slice(first).map(({ song }) => song), ...already.slice(known)];
+        const [first = 0, refusals, doubts, skipped, passed] = before;
+        const mine = [...outcomes.slice(first).map(({ song }) => song), ...already.slice(skipped)];
         const whole = refused.length === refusals && undecided.length === doubts;
         if (whole && mine.every((song) => song !== null)) {
-          batch.distant?.onLoaded(mine.map(({ id }) => id));
+          batch.distant?.onLoaded([...mine.map(({ id }) => id), ...outdated.slice(passed)]);
         }
         if (full) {
           unfinished += after + undecided.length;
@@ -258,14 +282,16 @@ export function useLoader(setlist: string) {
       }
       if (undecided.length > 0 && !full) {
         const copies = undecided.map(({ copy }) => copy);
-        const replace = await ask(await clashing(copies, new Date()));
+        const replace = await ask(await clashing(copies, known, new Date()));
         show({ step: "opening" });
         of = outcomes.length + total(copies.map(many));
         for (const { copy, distant } of undecided) {
-          const first = outcomes.length;
-          await bring(copy, replace);
+          const [first, passed] = [outcomes.length, outdated.length];
+          await bring(current(copy), replace);
           const mine = outcomes.slice(first).map(({ song }) => song);
-          if (mine.every((song) => song !== null)) distant?.onLoaded(mine.map(({ id }) => id));
+          if (mine.every((song) => song !== null)) {
+            distant?.onLoaded([...mine.map(({ id }) => id), ...outdated.slice(passed)]);
+          }
         }
       }
     } catch (error) {

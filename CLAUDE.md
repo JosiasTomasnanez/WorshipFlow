@@ -27,7 +27,7 @@ y no tiene que faltar, en `docs/comparacion.md`.
 | `crates/wf-demo`     | Himno de ejemplo: genera sus 16 pistas                     |
 | `crates/wf-band`     | La banda de la app: toca una canción a partir de sus acordes, con instrumentos grabados |
 | `crates/wf-wasm`     | El motor y el lector, compilados para el navegador         |
-| `apps/web/src`       | `audio/` puente con el motor, `song/` la canción, su orden y dónde se guarda, `home/` inicio y lista, `load/` cargar, `score/` armar una con los acordes, `adjust/` revisar, `setlist/` armar repertorios, `copy/` llevar una canción a otro equipo, `live/` modo pianista, `band/` la banda conectada, `voice/` la voz que anuncia las partes, y cómo se graba una propia, `check/` prueba del equipo y «Antes de tocar» |
+| `apps/web/src`       | `audio/` puente con el motor, `song/` la canción, su orden y dónde se guarda, `home/` inicio y lista, `load/` cargar, `score/` armar una con los acordes, `adjust/` revisar, `setlist/` armar repertorios, `copy/` llevar una canción a otro equipo y la copia de todo, `live/` modo pianista, `band/` la banda conectada, `voice/` la voz que anuncia las partes, y cómo se graba una propia, `check/` prueba del equipo y «Antes de tocar» |
 | `apps/web/sw`        | Guarda la app para abrirla sin internet. Corre aparte de la página |
 | `apps/web/maqueta`   | El modo pianista como página suelta, para mostrar          |
 | `apps/android`       | La app web como APK. Suma lo que un navegador no da: seguir sonando con otra app adelante, abrir una canción desde WhatsApp y atender a la banda por el wifi |
@@ -145,7 +145,9 @@ scripts/sign-apk.sh         # lo firma. Sin la clave en `ANDROID_KEY`, con una d
   repositorio, ni en una dirección, donde quedaría anotada.
 - Una canción que llega de otro equipo (`copy/`) se revisa entera antes de reemplazar a la que está: el archivo
   pudo cortarse en el camino o cambiarlo cualquiera. Lo que se sume a `Recording` se suma también en
-  `copy/format.ts`; el tipo lo exige.
+  `copy/format.ts`; el tipo lo exige. Si dos copias traen la misma, gana la más nueva (`made`), sin preguntar.
+- Qué falta guardar en la copia de todo se sabe por una marca de cada canción (`copy/backup.ts`), que se anota cuando
+  el archivo ya salió del equipo. Lo que cambie al tocar y no sea para guardar, que no entre en esa marca.
 - Los archivos de prueba se generan en el momento, con código o con ffmpeg.
 - Lo que se reconoce de una canción es una propuesta: la pantalla lo muestra y se corrige. Si no hay cómo saberlo,
   `wf-listen` lo dice y no inventa.
