@@ -49,6 +49,11 @@ test("cada músico ve en su celu lo que suena, y el director lo maneja", async (
   await expect(other.getByRole("status")).toHaveText(/^En vivo/);
   await button(other, "Mi pantalla").click();
   await button(other, "Pedir para manejar").click();
+  // Las licencias también se leen ahí: esa página es la única que ve quien no tiene la app.
+  await other.getByText("Las de todas las piezas").click();
+  await expect(other.locator("pre").last()).toContainText("nosleep.js ");
+  await other.getByText("La licencia (AGPL)").click();
+  await expect(other.locator("pre").first()).toContainText("GNU AFFERO GENERAL PUBLIC LICENSE");
   await button(other, "Cerrar").click();
 
   // Se lo permiten desde la canción, sin dejar de tocar.

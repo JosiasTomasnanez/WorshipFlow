@@ -86,16 +86,20 @@ final class Band implements AutoCloseable {
   private final AtomicInteger open = new AtomicInteger();
 
   Band(Files files, Ear ear) throws IOException {
+    this(files, ear, PORT);
+  }
+
+  Band(Files files, Ear ear, int favorite) throws IOException {
     this.files = files;
     this.ear = ear;
-    server = listen();
+    server = listen(favorite);
     run("banda", this::accept);
   }
 
-  private static ServerSocket listen() throws IOException {
+  private static ServerSocket listen(int favorite) throws IOException {
     IOException busy = null;
     // El último es el que dé el sistema: alguno siempre hay.
-    for (int port : new int[] {PORT, PORT + 1, PORT + 2, 0}) {
+    for (int port : new int[] {favorite, favorite + 1, favorite + 2, 0}) {
       ServerSocket socket = new ServerSocket();
       try {
         socket.setReuseAddress(true);

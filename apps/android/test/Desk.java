@@ -17,7 +17,8 @@ final class Desk {
 
   public static void main(String[] args) throws IOException {
     Path folder = Path.of(args[0]);
-    Band band = open(folder);
+    int port = Integer.parseInt(args[1]);
+    Band band = open(folder, port);
     BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
     for (String line = in.readLine(); line != null; line = in.readLine()) {
       String[] order = line.split(" ", 3);
@@ -25,13 +26,13 @@ final class Desk {
       if (order[0].equals("send")) band.send(number, order[2]);
       if (order[0].equals("drop")) band.drop(number, Integer.parseInt(order[2]));
       if (order[0].equals("close") || order[0].equals("open")) band.close();
-      if (order[0].equals("open")) band = open(folder);
+      if (order[0].equals("open")) band = open(folder, port);
       if (order[0].equals("threads")) say("threads " + Thread.activeCount() + " ");
     }
     band.close();
   }
 
-  private static Band open(Path folder) throws IOException {
+  private static Band open(Path folder, int port) throws IOException {
     Band band = new Band(name -> Files.newInputStream(folder.resolve(name)), new Band.Ear() {
       @Override
       public void joined(int who, String code) {
@@ -47,7 +48,7 @@ final class Desk {
       public void left(int who) {
         say("left " + who + " ");
       }
-    });
+    }, port);
     say("open " + band.port() + " " + ahead());
     return band;
   }

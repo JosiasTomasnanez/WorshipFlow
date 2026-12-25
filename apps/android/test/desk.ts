@@ -1,5 +1,6 @@
 /** Levanta fuera de Android el servidor que lleva adentro la app, para probarlo de verdad. */
 import { spawn, spawnSync } from "node:child_process";
+import { randomInt } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -27,7 +28,7 @@ export interface Desk {
   drop(who: number, code: number): void;
   /** Deja de compartir, pero sigue atendiendo pedidos por acá. */
   close(): void;
-  /** Vuelve a compartir. Si nadie usó el puerto mientras tanto, es el mismo. */
+  /** Vuelve a compartir, en el mismo puerto. */
   open(): void;
   threads(): void;
   stop(): void;
@@ -41,16 +42,22 @@ export async function startDesk(
   folder: string,
   onEvent: (line: string) => void = () => {},
 ): Promise<Desk> {
-  const java = spawn("java", ["-cp", compile(), "app.worshipflow.Desk", folder], {
+  // Cada uno en el suyo: dos pruebas a la vez, si no, pueden terminar hablando con el servidor de la otra.
+  const own = 20_000 + 3 * randomInt(3000);
+  const java = spawn("java", ["-cp", compile(), "app.worshipflow.Desk", folder, `${own}`], {
     stdio: ["pipe", "pipe", "ignore"],
   });
   const lines = createInterface({ input: java.stdout });
+  let first: number | undefined;
   const { port, ahead } = await new Promise<{ port: number; ahead: number }>((resolve, reject) => {
     java.once("exit", () => reject(new Error("El servidor no arrancó")));
     lines.on("line", (line) => {
       const [, port, ahead] = /^open (\d+) (\S+)$/.exec(line) ?? [];
-      if (port) resolve({ port: Number(port), ahead: Number(ahead) });
-      else onEvent(line);
+      if (!port) return onEvent(line);
+      first ??= Number(port);
+      if (first !== Number(port))
+        throw new Error(`El servidor pasó del puerto ${first} al ${port}`);
+      resolve({ port: first, ahead: Number(ahead) });
     });
   });
   const order = (text: string) => java.stdin.write(`${text}\n`);
