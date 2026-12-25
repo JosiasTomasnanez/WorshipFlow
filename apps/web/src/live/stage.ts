@@ -764,7 +764,7 @@ export class Stage {
 
   #padLevel(side: 0 | 1): number {
     const { left, right } = (this.#levels as Levels).pad.route;
-    return left === side || right === side ? this.#pad.level() : 0;
+    return left % 2 === side || right % 2 === side ? this.#pad.level() : 0;
   }
 
   #section(index: number): Section {

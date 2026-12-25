@@ -28,8 +28,9 @@ export class Pad {
   key = "";
   readonly #context: AudioContext;
   readonly #level: GainNode;
-  /** Un camino por cada forma de salir: a los dos lados, solo izquierda y solo derecha. */
-  readonly #ways: { stereo: GainNode; left: GainNode; right: GainNode };
+  /** Un camino por cada forma de salir que se haya usado: así, al cambiar, una baja mientras sube la otra. */
+  readonly #ways = new Map<string, GainNode>();
+  readonly #outputs: ChannelMergerNode;
   readonly #space: ConvolverNode;
   readonly #meter: AnalyserNode;
   readonly #samples: Float32Array<ArrayBuffer>;
@@ -47,15 +48,31 @@ export class Pad {
     this.#samples = new Float32Array(this.#meter.fftSize);
     this.#level.connect(this.#meter);
 
-    const mono = () =>
-      new GainNode(context, { gain: 0, channelCount: 1, channelCountMode: "explicit" });
-    this.#ways = { stereo: context.createGain(), left: mono(), right: mono() };
-    const sides = context.createChannelMerger(2);
-    this.#ways.left.connect(sides, 0, 0);
-    this.#ways.right.connect(sides, 0, 1);
-    for (const way of Object.values(this.#ways)) this.#level.connect(way);
-    this.#ways.stereo.connect(context.destination);
-    sides.connect(context.destination);
+    this.#outputs = context.createChannelMerger(context.destination.channelCount);
+    this.#outputs.connect(context.destination);
+    this.#way(STEREO).gain.value = 1;
+  }
+
+  /** Por dónde sale. Con un solo canal, los dos lados van juntos. */
+  #way({ left, right }: Route): GainNode {
+    const name = `${left} ${right}`;
+    const known = this.#ways.get(name);
+    if (known) return known;
+    const context = this.#context;
+    const way = new GainNode(context, { gain: 0 });
+    if (left === right) {
+      way.channelCount = 1;
+      way.channelCountMode = "explicit";
+      way.connect(this.#outputs, 0, left);
+    } else {
+      const sides = context.createChannelSplitter(2);
+      way.connect(sides);
+      sides.connect(this.#outputs, 0, left);
+      sides.connect(this.#outputs, 1, right);
+    }
+    this.#level.connect(way);
+    this.#ways.set(name, way);
+    return way;
   }
 
   /** La nota que está sonando, en semitonos desde Do. */
@@ -87,9 +104,12 @@ export class Pad {
     this.#set = { gain, route };
     const now = this.#context.currentTime;
     this.#level.gain.setTargetAtTime(gain, now, 0.03);
-    const chosen = route.left !== route.right ? "stereo" : route.left === 0 ? "left" : "right";
-    for (const [name, way] of Object.entries(this.#ways)) {
-      way.gain.setTargetAtTime(name === chosen ? 1 : 0, now, 0.03);
+    // Si desenchufaron la consola justo antes de empezar, sale por los dos que quedan.
+    const { channelCount } = this.#context.destination;
+    const fits = Math.max(route.left, route.right) < channelCount;
+    const chosen = this.#way(fits ? route : { left: route.left % 2, right: route.right % 2 });
+    for (const way of this.#ways.values()) {
+      way.gain.setTargetAtTime(way === chosen ? 1 : 0, now, 0.03);
     }
   }
 

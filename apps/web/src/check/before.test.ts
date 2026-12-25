@@ -8,6 +8,7 @@ const ready: Condition = {
   sound: { volume: 0.95, output: "wired", quiet: true },
   free: 20e9,
   handheld: true,
+  spread: null,
 };
 const songs: SongState[] = [{ title: "Firme" }, { title: "Alba" }];
 const worries = (songs: readonly SongState[], change: Partial<Condition> = {}) =>

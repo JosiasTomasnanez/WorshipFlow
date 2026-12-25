@@ -1,20 +1,36 @@
 import type { Page } from "@playwright/test";
 
 /**
- * Pone un medidor en cada lado de la salida de audio, para saber qué se oye sin parlantes. Hay que
- * llamarla antes de abrir la página.
+ * Pone un medidor en cada canal de la salida de audio, para saber qué se oye sin parlantes. Hay que
+ * llamarla antes de abrir la página. Con más de dos canales, el equipo dice tener una consola enchufada.
  */
-export async function listen(page: Page) {
-  await page.addInitScript(() => {
+export async function listen(page: Page, outputs = 2) {
+  await page.addInitScript((outputs) => {
+    if (outputs > 2) {
+      // El de verdad no deja pedir más canales de los que hay.
+      const chosen = new WeakMap<object, number>();
+      Object.defineProperties(AudioDestinationNode.prototype, {
+        maxChannelCount: { get: () => outputs },
+        channelCount: {
+          get(this: object) {
+            return chosen.get(this) ?? 2;
+          },
+          set(this: object, count: number) {
+            chosen.set(this, count);
+          },
+        },
+      });
+    }
+    const every = Array.from({ length: outputs }, (_, channel) => channel);
     const sides: AnalyserNode[][] = [];
     type Connect = (to: AudioNode, output?: number, input?: number) => AudioNode;
     const connect = AudioNode.prototype.connect as Connect;
     const measured: Connect = function (this: AudioNode, to, ...rest) {
       if (to instanceof AudioDestinationNode) {
-        const splitter = new ChannelSplitterNode(to.context, { numberOfOutputs: 2 });
+        const splitter = new ChannelSplitterNode(to.context, { numberOfOutputs: outputs });
         connect.call(this, splitter);
         sides.push(
-          [0, 1].map((side) => {
+          every.map((side) => {
             const meter = new AnalyserNode(to.context, { fftSize: 32768 });
             connect.call(splitter, meter, side);
             return meter;
@@ -52,7 +68,7 @@ export async function listen(page: Page) {
           ),
         ),
       heard: () =>
-        [0, 1].map((side) =>
+        every.map((side) =>
           Math.max(
             0,
             ...running().map((meters) => {
@@ -63,7 +79,7 @@ export async function listen(page: Page) {
           ),
         ),
     });
-  });
+  }, outputs);
 }
 
 /**
@@ -85,10 +101,15 @@ export async function loudest<T extends string>(
   return most > least ? names[strengths.indexOf(most)] : undefined;
 }
 
-/** Lo más fuerte que sonó de cada lado en los últimos tres cuartos de segundo. */
+/** Lo más fuerte que sonó en cada canal en los últimos tres cuartos de segundo. */
+const channels = (page: Page) =>
+  page.evaluate(() => (globalThis as unknown as { heard: () => number[] }).heard());
+
 export async function heard(page: Page): Promise<{ left: number; right: number }> {
-  const [left = 0, right = 0] = await page.evaluate(() =>
-    (globalThis as unknown as { heard: () => number[] }).heard(),
-  );
+  const [left = 0, right = 0] = await channels(page);
   return { left, right };
 }
+
+/** Los canales de la consola en los que suena algo, contados desde uno. */
+export const sounding = async (page: Page) =>
+  (await channels(page)).flatMap((peak, channel) => (peak > 0.001 ? [channel + 1] : []));

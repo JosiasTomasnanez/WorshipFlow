@@ -484,17 +484,17 @@ impl Engine {
         }
     }
 
-    /// Lo que una pista está mandando a un canal de salida, sin contar la perilla general.
-    pub fn stem_level(&self, stem: usize, output: usize) -> f32 {
-        self.strips.get(stem).map_or(0.0, |strip| strip.level(output))
+    /// Lo que una pista está mandando a cada lado, cero o uno, sin contar la perilla general.
+    pub fn stem_level(&self, stem: usize, side: usize) -> f32 {
+        self.strips.get(stem).map_or(0.0, |strip| strip.level(side))
     }
 
-    pub fn click_level(&self, output: usize) -> f32 {
-        self.click_strip.level(output)
+    pub fn click_level(&self, side: usize) -> f32 {
+        self.click_strip.level(side)
     }
 
-    pub fn voice_level(&self, output: usize) -> f32 {
-        self.voice_strip.level(output)
+    pub fn voice_level(&self, side: usize) -> f32 {
+        self.voice_strip.level(side)
     }
 
     pub fn output_level(&self, output: usize) -> f32 {

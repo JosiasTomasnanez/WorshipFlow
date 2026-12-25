@@ -36,7 +36,7 @@ export function withMine(mix: Mix, before: Mine, after: Mine): Mix {
  */
 export function rehearsalMix(song: Song): Mix {
   const kept = savedMix(song);
-  const fresh = freshMix(song, kept.voice);
+  const fresh = freshMix(song, kept.voice, 2);
   const groups = fresh.groups.map((group) => {
     const usual = kept.groups.find(({ id }) => id === group.id);
     if (!usual || !(isOwn(group) || isGuide(group.id))) return group;

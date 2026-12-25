@@ -121,7 +121,9 @@ test("un repertorio se lleva entero, con sus canciones", async ({ page, browser 
     .fill("Santo\nTempo: 120\n\nVerso\nD    A\nSube con el viento\nBm   G\nsube sin apuro");
   await button(page, "Seguir").click();
   await button(page, "Armar la canción").click();
-  await expect(page.getByRole("link", { name: "Tocar" })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("link", { name: "Tocar", exact: true })).toBeVisible({
+    timeout: 60_000,
+  });
   await page.goto("/#inicio");
   await page.getByRole("link", { name: /^Armar un repertorio/ }).click();
   await button(page, "Agregar canciones").click();
@@ -143,7 +145,7 @@ test("un repertorio se lleva entero, con sus canciones", async ({ page, browser 
   await expect(rows(other)).toHaveCount(4, { timeout: 30_000 });
   expect(await rows(other).allInnerTexts()).toEqual(listed);
   await other.waitForTimeout(DOUBLE_TAP);
-  await other.getByRole("link", { name: "Tocar" }).click();
+  await other.getByRole("link", { name: "Tocar", exact: true }).click();
   await expect(button(other, "Cargar la canción")).toBeVisible();
   await other.goto("/#inicio");
   await other.getByRole("link", { name: "Ajustar Santo" }).click();

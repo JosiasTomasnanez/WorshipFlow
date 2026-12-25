@@ -1,4 +1,5 @@
 import { shell } from "../ui/shell";
+import { widen } from "./outputs";
 import { reserve } from "./reserve";
 
 /** Al cambiar de una salida a otra, por un momento hay dos. */
@@ -13,6 +14,7 @@ export function openAudio(sampleRate: number): AudioContext {
   const session = (navigator as { audioSession?: { type: string } }).audioSession;
   if (session) session.type = "playback";
   const context = new AudioContext({ sampleRate, latencyHint: reserve() });
+  widen(context);
   shell?.sounding(++open > 0);
   context.addEventListener("statechange", () => {
     if (context.state === "closed") shell?.sounding(--open > 0);

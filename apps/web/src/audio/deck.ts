@@ -127,16 +127,22 @@ export abstract class Deck {
   }
 
   setStem(stem: number, gain: number, route = STEREO) {
-    this.send({ type: "stem", stem, gain, route });
+    this.send({ type: "stem", stem, gain, route: this.#fit(route) });
   }
 
   setClick(gain: number, route = STEREO) {
-    this.send({ type: "click", gain, route });
+    this.send({ type: "click", gain, route: this.#fit(route) });
   }
 
   /** La voz que anuncia las partes. */
   setVoice(gain: number, route = STEREO) {
-    this.send({ type: "voice", gain, route });
+    this.send({ type: "voice", gain, route: this.#fit(route) });
+  }
+
+  /** Si desenchufaron la consola justo antes de empezar, que salga por los dos que quedan: callado sería peor. */
+  #fit(route: Route): Route {
+    if (route.left < this.#buffers.outputs && route.right < this.#buffers.outputs) return route;
+    return { left: route.left % 2, right: route.right % 2 };
   }
 
   /** Cómo suena el click y qué golpes marca. Se puede cambiar sonando. */
@@ -197,7 +203,12 @@ export abstract class Deck {
     return this.stemLevel(this.stems + 1, side);
   }
 
-  outputLevel(channel: number): number {
-    return this.stemLevel(this.stems + OWN, channel);
+  /** Lo más fuerte que sale de ese lado. Con una consola de muchos canales, en cualquiera de sus pares. */
+  outputLevel(side: number): number {
+    let most = 0;
+    for (let channel = side; channel < this.#buffers.outputs; channel += SIDES) {
+      most = Math.max(most, this.stemLevel(this.stems + OWN, channel));
+    }
+    return most;
   }
 }

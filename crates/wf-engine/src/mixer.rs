@@ -44,6 +44,8 @@ impl Role {
 pub(crate) struct Strip {
     gains: Box<[Gain]>,
     ramp_left: usize,
+    /// El primero de los dos canales por los que sale. Con una consola de muchos, no siempre es el cero.
+    pair: usize,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -57,7 +59,8 @@ struct Gain {
 
 impl Strip {
     pub fn new(outputs: usize) -> Self {
-        let mut strip = Self { gains: vec![Gain::default(); outputs].into(), ramp_left: 0 };
+        let mut strip =
+            Self { gains: vec![Gain::default(); outputs].into(), ramp_left: 0, pair: 0 };
         strip.set(1.0, Route::STEREO, 0);
         strip
     }
@@ -65,6 +68,7 @@ impl Strip {
     pub fn set(&mut self, gain: f32, route: Route, ramp: usize) {
         // Un volumen inválido dejaría la pista muda para siempre.
         let gain = if gain.is_finite() { gain } else { 0.0 };
+        self.pair = usize::from(route.left & !1);
         for (output, slot) in self.gains.iter_mut().enumerate() {
             slot.target = route.share(output).map(|share| share * gain);
             if ramp == 0 {
@@ -114,9 +118,9 @@ impl Strip {
         }
     }
 
-    /// Nivel para el medidor de un canal de salida: sube de golpe y baja de a poco.
-    pub fn level(&self, output: usize) -> f32 {
-        self.gains.get(output).map_or(0.0, |slot| slot.level)
+    /// Nivel para el medidor de cada lado, cero o uno: sube de golpe y baja de a poco.
+    pub fn level(&self, side: usize) -> f32 {
+        self.gains.get(self.pair + side).map_or(0.0, |slot| slot.level)
     }
 }
 
@@ -253,6 +257,19 @@ mod tests {
             let mut strip = Strip::new(2);
             strip.set(1.0, route, 0);
             mix_once(&mut strip, &[0.4, -0.2], 2);
+            for (side, level) in expected.into_iter().enumerate() {
+                assert!((strip.level(side) - level).abs() < 1e-7, "{route:?} lado {side}");
+            }
+        }
+        // Por otros dos canales de la consola, los lados son los de esos dos.
+        for (route, expected) in [
+            (Route { left: 4, right: 5 }, [0.4, 0.2]),
+            (Route::mono(6), [0.3, 0.0]),
+            (Route::mono(7), [0.0, 0.3]),
+        ] {
+            let mut strip = Strip::new(8);
+            strip.set(1.0, route, 0);
+            mix_once(&mut strip, &[0.4, -0.2], 8);
             for (side, level) in expected.into_iter().enumerate() {
                 assert!((strip.level(side) - level).abs() < 1e-7, "{route:?} lado {side}");
             }

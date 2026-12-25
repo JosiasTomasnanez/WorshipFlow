@@ -25,7 +25,7 @@ test("un instrumento se calla solo en una parte, y se puede apagar en el momento
   await listen(page);
   await own(page, "Firme");
   await page.getByRole("link", { name: "Ajustar Firme" }).click();
-  await page.getByRole("link", { name: "Tocar" }).click();
+  await page.getByRole("link", { name: "Tocar", exact: true }).click();
   await load(page);
   await button(page, "Orden").click();
   await button(page, "Sonido").click();

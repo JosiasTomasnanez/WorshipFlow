@@ -6,6 +6,7 @@ import { BeforeScreen } from "./check/before-screen";
 import { CheckScreen } from "./check/check-screen";
 import { Home } from "./home/home";
 import { DemoLive } from "./live/demo-live";
+import { OutputsScreen } from "./live/outputs-screen";
 import { OwnLive } from "./live/own-live";
 import { PartsScreen } from "./live/parts-screen";
 import { PedalsScreen } from "./live/pedals-screen";
@@ -39,6 +40,7 @@ const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   banda: BandScreen,
   antes: BeforeScreen,
   pedales: PedalsScreen,
+  salidas: OutputsScreen,
   prueba: CheckScreen,
   pianista: DemoLive,
   acerca: About,

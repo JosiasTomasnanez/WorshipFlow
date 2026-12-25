@@ -1,5 +1,6 @@
-import { Play } from "lucide-react";
+import { Cable, Play } from "lucide-react";
 import { useState } from "react";
+import { isSpread } from "../audio/outputs";
 import { songCount } from "../setlist/about";
 import { NoSetlist } from "../setlist/setlist-screen";
 import type { Recording } from "../song/recording";
@@ -70,7 +71,18 @@ function Before({ songs, setlist }: BeforeProps) {
         {(setlist || songs.length > 0) && <p className="mt-3 text-lg text-soft">{what}</p>}
       </div>
       <Finds findings={findings} />
-      <Sides first={level === "ready"} />
+      {isSpread() ? <ToOutputs /> : <Sides first={level === "ready"} />}
     </Page>
   );
 }
+
+/** Con cada cosa por su canal, los lados no dicen nada: se prueban uno por uno. */
+const ToOutputs = () => (
+  <a
+    href="#salidas"
+    className="key inline-flex min-h-14 items-center gap-3 self-start rounded-2xl px-6 text-lg font-semibold tracking-tight"
+  >
+    <Cable aria-hidden className="size-6 shrink-0" />
+    Probar canal por canal
+  </a>
+);

@@ -121,6 +121,9 @@ scripts/sign-apk.sh         # lo firma. Sin la clave en `ANDROID_KEY`, con una d
   pidió hasta que contesta. Con `E2E_AMPLE=1` las pruebas corren así.
 - **Lo que se mueve al ensayar no se guarda.** «Ensayar» arma su propia mezcla (`live/rehearsal-mix.ts`): la de
   tocar queda como estaba. Más lento es otra versión de las pistas, y se guardan las de las últimas tres canciones.
+- **Casi siempre hay dos canales de salida.** Más, solo con una consola por USB y si lo eligieron
+  (`audio/outputs.ts`). Un `Route` dice por cuáles sale algo; los lados son los dos del par que le tocó. Lo que saca
+  sonido por su cuenta, como el pad, tiene que hacerle caso. Cómo se reparten está en `live/spread.ts`.
 - **Lo que cambia solo en una parte** (`song/scene.ts`) es de ese lugar del orden, no de la grabación, y se multiplica
   con la mezcla. Lo que vuelve se oye desde donde entra; lo que se calla espera al compás.
 - **El orden lo arma el lector, no el motor.** `wf-feeder` lee la grabación salteada y une los cortes

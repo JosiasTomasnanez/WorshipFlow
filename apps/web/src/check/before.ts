@@ -40,6 +40,8 @@ export interface Condition {
   free: number | null;
   /** Es un celu o una tablet. */
   handheld: boolean;
+  /** Por cuántos canales va a salir, si eligieron que cada cosa vaya por el suyo. */
+  spread: number | null;
 }
 
 const URGENCY: Record<Finding["level"], number> = { no: 0, careful: 1, ready: 2, tip: 3 };
@@ -146,7 +148,7 @@ const LOW_VOLUME = 0.7;
 const TIGHT = 200e6;
 
 function equipment(condition: Condition): Finding[] {
-  const { offline, loose, battery, sound, free, handheld } = condition;
+  const { offline, loose, battery, sound, free, handheld, spread } = condition;
   const findings: Finding[] = [
     offline === "yes"
       ? { level: "ready", title: "Funciona sin internet", advice: "La app está guardada entera." }
@@ -161,6 +163,7 @@ function equipment(condition: Condition): Finding[] {
         "Con el equipo lleno, el sistema puede borrar pistas para hacerse espacio. Liberá algo antes.",
     });
   }
+  if (spread !== null) findings.push(channels(spread));
   findings.push(power(battery));
   if (sound) findings.push(...output(sound));
   else {
@@ -174,6 +177,20 @@ function equipment(condition: Condition): Finding[] {
   }
   return findings;
 }
+
+const channels = (outputs: number): Finding =>
+  outputs > 2
+    ? {
+        level: "ready",
+        title: `Sale por ${outputs} canales`,
+        advice: "Cada cosa por el suyo, como lo elegiste en «Salidas a la consola».",
+      }
+    : {
+        level: "careful",
+        title: "No se ve la consola",
+        advice:
+          "Este equipo ahora tiene dos salidas, y saldría todo por ahí, como con el cable. Enchufala por USB y elegila como salida de sonido de la compu.",
+      };
 
 function power(battery: Condition["battery"]): Finding {
   if (!battery) {

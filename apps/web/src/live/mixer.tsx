@@ -16,6 +16,7 @@ import {
   change,
   heard,
   isClickApart,
+  isSpreadOut,
   LOUDEST,
   levels,
   type Mix,
@@ -24,6 +25,8 @@ import {
   toggleSide,
   withoutSolo,
 } from "./mix";
+import { OutputsSheet } from "./outputs-sheet";
+import { pairOf } from "./spread";
 import type { Stage } from "./stage";
 
 interface MixerProps {
@@ -159,6 +162,7 @@ function Sides({ mix, onChange }: Pick<MixerProps, "mix" | "onChange">) {
       </TouchButton>
     );
   }
+  if (isSpreadOut(mix)) return <Outputs mix={mix} onChange={onChange} className={shape} />;
   const apart = isClickApart(mix);
   return (
     <TouchButton
@@ -171,6 +175,31 @@ function Sides({ mix, onChange }: Pick<MixerProps, "mix" | "onChange">) {
       <span className="max-w-full truncate">Click aparte</span>
       <span className={detail}>a la izquierda</span>
     </TouchButton>
+  );
+}
+
+/** Con una consola de muchos canales no hay lados: cada cosa sale por el suyo. */
+export function Outputs({
+  mix,
+  onChange,
+  className,
+}: Pick<MixerProps, "mix" | "onChange"> & { className: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <TouchButton
+        means="salidas"
+        aria-haspopup="dialog"
+        onTap={() => setOpen(true)}
+        className={`key ${className}`}
+      >
+        <span className="max-w-full truncate">Salidas</span>
+        <span className="text-[0.6875rem] leading-tight font-medium whitespace-nowrap opacity-75 tall:text-sm desk:text-sm">
+          {`${mix.outputs} canales`}
+        </span>
+      </TouchButton>
+      {open && <OutputsSheet mix={mix} onChange={onChange} onClose={() => setOpen(false)} />}
+    </>
   );
 }
 
@@ -188,6 +217,7 @@ export function ChannelStrip({ channel, stage, mix, onChange, changes }: Channel
   const { id, name, level, route, muted, solo, original } = channel;
   const set = (changes: Partial<Channel>) => onChange(change(mix, id, changes));
   const on = sides(channel);
+  const first = isSpreadOut(mix) ? pairOf(route) + 1 : null;
   const sounds = useMemo(() => {
     const stems = mix.tracks.flatMap((track) => track.stems);
     return heard(levels(mix, Math.max(0, ...stems) + 1), channel);
@@ -206,18 +236,18 @@ export function ChannelStrip({ channel, stage, mix, onChange, changes }: Channel
         original ? null : (
           <>
             <Lamp
-              label={`${name} a la izquierda`}
+              label={first ? `${name} por el canal ${first}` : `${name} a la izquierda`}
               on={on.left}
               onTap={() => set({ route: toggleSide(route, "left") })}
             >
-              I
+              {`${first ?? "I"}`}
             </Lamp>
             <Lamp
-              label={`${name} a la derecha`}
+              label={first ? `${name} por el canal ${first + 1}` : `${name} a la derecha`}
               on={on.right}
               onTap={() => set({ route: toggleSide(route, "right") })}
             >
-              D
+              {`${first ? first + 1 : "D"}`}
             </Lamp>
           </>
         )

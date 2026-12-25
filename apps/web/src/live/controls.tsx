@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { isSpread } from "../audio/outputs";
 import { PASS_ICONS } from "../setlist/pass-sheet";
 import type { Song } from "../song/demo";
 import { isMoment } from "../song/moment";
@@ -27,7 +28,8 @@ import type { SongHands } from "./hands";
 import { type Around, type Coming, HOOKED } from "./lineup";
 import { LiveButton } from "./live-button";
 import type { View } from "./look";
-import { isClickApart, type Mix, setClickApart } from "./mix";
+import { isClickApart, isSpreadOut, type Mix, setClickApart } from "./mix";
+import { Outputs } from "./mixer";
 import type { Loading } from "./opened";
 
 interface ControlsProps {
@@ -388,7 +390,19 @@ function Opening(props: OpeningProps) {
         </p>
       )}
       {/* Antes de que suene: con el click de los dos lados, lo escucharía toda la iglesia. */}
-      {!rehearsing && (
+      {!rehearsing && isSpreadOut(mix) && (
+        <Outputs
+          mix={mix}
+          onChange={onMix}
+          className="flex min-h-11 items-center justify-center gap-3 rounded-xl px-4 text-sm font-semibold"
+        />
+      )}
+      {!rehearsing && !isSpreadOut(mix) && isSpread() && (
+        <p role="alert" data-tone="careful" className="text-sm leading-snug text-bright">
+          No se ve la consola: sale todo por dos canales, como con el cable.
+        </p>
+      )}
+      {!rehearsing && !isSpreadOut(mix) && (
         <Segments
           label="Por dónde sale el click"
           options={[

@@ -1,4 +1,5 @@
 import {
+  Cable,
   ChevronRight,
   Footprints,
   Gauge,
@@ -30,6 +31,10 @@ const OTHERS = [
   ...(leader ? [{ href: "#banda", icon: Users, title: "Banda conectada" }] : []),
   { href: "#antes", icon: ListChecks, title: "Antes de tocar" },
   { href: "#pedales", icon: Footprints, title: "Pedales y teclas" },
+  // En un celu no hay más que dos: se llega igual desde «Antes de tocar», si el equipo dice tener más.
+  ...(matchMedia("(any-pointer: fine)").matches
+    ? [{ href: "#salidas", icon: Cable, title: "Salidas a la consola" }]
+    : []),
   { href: "#pianista", icon: Piano, title: "Himno de ejemplo" },
   { href: "#prueba", icon: Gauge, title: "Probar este equipo" },
   { href: "#acerca", icon: Info, title: "Acerca de" },

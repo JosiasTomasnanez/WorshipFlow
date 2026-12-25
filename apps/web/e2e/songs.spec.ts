@@ -99,7 +99,7 @@ test("se corta y se ordena una canción propia, y al borrarla no queda nada", as
 
   // Vuelve a la revisión, con lo que se cortó.
   await expect(card(page, "Partes")).toContainText("Puente4 compases");
-  await page.getByRole("link", { name: "Tocar" }).click();
+  await page.getByRole("link", { name: "Tocar", exact: true }).click();
   const map = page.getByRole("group", { name: "Partes de la canción" }).getByRole("button");
   await expect(map).toHaveText(["Parte 1", "Puente", "Parte 2", "Parte 3", "Puente", "Parte 4"]);
 
@@ -147,7 +147,7 @@ test("se elige dónde empieza y dónde termina, y la original la oyen solo los m
   await page.reload();
   await expect(parts).toContainText("Dura 0:32");
 
-  await page.getByRole("link", { name: "Tocar" }).click();
+  await page.getByRole("link", { name: "Tocar", exact: true }).click();
   await load(page);
   await button(page, "Empezar").click();
   await expect(playing(page)).toContainText("Parte 2");

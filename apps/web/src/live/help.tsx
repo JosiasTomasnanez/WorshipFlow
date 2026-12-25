@@ -157,6 +157,11 @@ export const MIX_HELP: readonly Help[] = [
     does: "Por qué lado sale: izquierda, derecha o los dos.",
   },
   {
+    name: "Salidas",
+    does: "Con la consola conectada por USB a una compu, cada instrumento puede salir por su propio canal. Se prende en el inicio, en «Salidas a la consola». Ahí, en vez de I y D están los números de los dos canales que le tocaron.",
+    known: "Bus Routing",
+  },
+  {
     name: "M",
     does: "Lo calla. Si queda marcada a medias, hay algo de esa familia que está callado.",
     known: "Mute",

@@ -96,7 +96,7 @@ async function perform(page: Page, songs: string[], between: () => Promise<void>
   for (const song of songs) await button(page, new RegExp(`^${song}`)).click();
   await button(page, `Agregar ${songs.length} canciones`).click();
   await between();
-  await page.getByRole("link", { name: "Tocar" }).click();
+  await page.getByRole("link", { name: "Tocar", exact: true }).click();
 }
 
 /** Cómo se pasa de una a la que sigue, contando desde arriba. */
@@ -249,7 +249,7 @@ test("se suma una canción sin salir del repertorio: antes, cargándola, y tocan
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).first()).toContainText("Firme");
 
-  await page.getByRole("link", { name: "Tocar" }).click();
+  await page.getByRole("link", { name: "Tocar", exact: true }).click();
   await load(page);
   await button(page, "Empezar").click();
   await expect(page.getByText("Compás 1 de 4")).toBeVisible({ timeout: 10_000 });

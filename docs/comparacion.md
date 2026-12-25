@@ -49,7 +49,7 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | AutoPan: click de un lado y banda del otro | Ya está: **Click aparte**. Además, cada canal elige su lado, y el volumen general baja solo la banda |
 | Mezcla guardada por canción | Ya está. De qué lado sale cada cosa, el click y el pad valen para todas |
 | Pista de referencia, que no sale por los parlantes | Ya está: **Original**. No se suma a la banda: se la oye sola, y sale por donde sale el click |
-| Hasta 16 salidas separadas | Etapa 5: con la versión instalable |
+| Hasta 16 salidas separadas | Ya está, con una consola o una placa conectada por USB a una compu: **Salidas a la consola**. Hasta 32, y no hace falta instalar nada más. Por ahora se probó con una placa simulada de 8 |
 
 ## Repertorio y equipo
 

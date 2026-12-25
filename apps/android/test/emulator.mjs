@@ -238,7 +238,7 @@ await step("Cargar una canción del celular", async () => {
   await field.waitFor({ timeout: 240_000 });
   check("la reconoce", (await field.inputValue()) === "Firme", `${(Date.now() - from) / 1000} s`);
   await photo("cargada");
-  await page.getByRole("link", { name: "Tocar" }).click();
+  await page.getByRole("link", { name: "Tocar", exact: true }).click();
   await load();
   await button("Empezar").click();
   await page.getByText("Compás 3 de 4").waitFor();
@@ -394,7 +394,7 @@ await step("Armar una canción sin las pistas, con la letra y los acordes", asyn
   await photo("armar");
   await button("Armar la canción").click();
   const from = Date.now();
-  const play = page.getByRole("link", { name: "Tocar" });
+  const play = page.getByRole("link", { name: "Tocar", exact: true });
   await wait(4000);
   await photo("armando");
   await play.waitFor({ timeout: 300_000 });
@@ -545,7 +545,7 @@ await step("Un repertorio se arma y se toca de corrido", async () => {
     .getByRole("button", { name: /^Sigue sola/ })
     .click();
   await photo("repertorio");
-  await page.getByRole("link", { name: "Tocar" }).click();
+  await page.getByRole("link", { name: "Tocar", exact: true }).click();
   await load();
   // Desde la última parte, para no esperar toda la canción.
   await button("Parte 4").click();

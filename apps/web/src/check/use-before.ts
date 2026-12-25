@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { isSpread, outputs } from "../audio/outputs";
 import { isComplete } from "../audio/storage";
 import { aboutEntry, everySong } from "../setlist/about";
 import { HYMN } from "../song/demo";
@@ -62,6 +63,11 @@ function useSound(): Sound | null {
   return useMemo(() => readSound(text), [text]);
 }
 
+/** Lo que lleva un instante averiguar. */
+interface Seen extends Pick<Condition, "free" | "spread"> {
+  lost: number[];
+}
+
 /** Una canción, y cómo la van a tocar. */
 interface Wanted {
   id: string;
@@ -103,7 +109,7 @@ export function useBefore(
   songs: readonly Recording[],
 ): Verdict | null {
   const list = useMemo(() => wanted(entries, songs), [entries, songs]);
-  const [seen, setSeen] = useState<{ lost: number[]; free: number | null } | null>(null);
+  const [seen, setSeen] = useState<Seen | null>(null);
   const offline = useOffline();
   const battery = useBattery();
   const sound = useSound();
@@ -118,7 +124,7 @@ export function useBefore(
         freeSpace(),
         ...list.map(({ id }) => countLost(id, songs)),
       ]);
-      if (!gone) setSeen({ free, lost });
+      if (!gone) setSeen({ free, lost, spread: isSpread() ? outputs() : null });
     };
     void look();
     // Puede haber salido a hacer lugar, o el equipo haber borrado algo.
@@ -143,7 +149,7 @@ export function useBefore(
   });
   const { userAgent, maxTouchPoints } = navigator;
   return judgeBefore(states, {
-    ...{ offline, battery, sound, free: seen.free },
+    ...{ offline, battery, sound, free: seen.free, spread: seen.spread },
     loose: isApple(userAgent, maxTouchPoints) && !isInstalled(),
     handheld: matchMedia("(pointer: coarse)").matches,
   });

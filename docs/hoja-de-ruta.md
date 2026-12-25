@@ -136,9 +136,19 @@ Falta:
 
 **Lista cuando:** de un MP3 se llega a una canción tocable con menos de 10 minutos de trabajo.
 
-## Etapa 5: versión instalable y muchas salidas
+## Etapa 5: muchas salidas y versión instalable
 
-- Programa para Windows y Mac con el mismo motor, para mandar cada instrumento a su propio canal de una consola USB.
+Ya está:
+
+- **Cada instrumento por su canal**, con la consola o una placa conectada por USB a una compu, desde el navegador. El
+  click y la voz guía van por los dos primeros, y la banda se reparte sola en los que queden; se puede cambiar cada
+  cosa y probarla. Cada consola recuerda su reparto. Si no está enchufada, la app avisa y sale todo por dos, como con
+  el cable.
+
+Falta:
+
+- Probarlo con una consola de verdad. Hasta ahora fue con una placa simulada de 8 canales.
+- Un programa para Windows y Mac, si el navegador no alcanza: por ejemplo, si no ve todos los canales de una consola.
 
 **Lista cuando:** llegan a la consola 8 o más canales separados.
 

@@ -1,7 +1,9 @@
 import { LEFT, RIGHT, STEREO } from "../audio/deck";
+import { outputs as inUse } from "../audio/outputs";
 import type { Route } from "../audio/protocol";
 import type { Song, Stem } from "../song/demo";
 import { recall, remember } from "../ui/memory";
+import { isRoute, pair, pairOf, single, spread } from "./spread";
 
 /** Una perilla de la mezcla. */
 export interface Channel {
@@ -31,7 +33,12 @@ export interface Mix {
   tracks: readonly Channel[];
   /** Se le hace caso a lo que cambia en cada parte. No se guarda: la próxima vez, sí. */
   scenes: boolean;
+  /** Por cuántos canales sale. Más de dos, con una consola por USB: ahí cada cosa va por el suyo. */
+  outputs: number;
 }
+
+/** Cada cosa sale por sus canales de la consola, y no por la izquierda o la derecha. */
+export const isSpreadOut = ({ outputs }: Pick<Mix, "outputs">) => outputs > 2;
 
 /** Hasta dónde sube una perilla: unos 4 decibeles por encima de lo grabado. */
 export const LOUDEST = 1.25;
@@ -59,7 +66,7 @@ const GUIDES = new Set(["click", "guide"]);
 export const isGuide = (id: string) => GUIDES.has(id);
 
 const kindOf = (stem: Stem) => (stem.kind in GROUPS ? stem.kind : "other");
-const channel = (id: string, name: string, stems: number[], level = 1): Channel => ({
+const plain = (id: string, name: string, stems: readonly number[], level = 1): Channel => ({
   id,
   name,
   level,
@@ -69,11 +76,23 @@ const channel = (id: string, name: string, stems: number[], level = 1): Channel 
   stems,
 });
 
+/** Por dónde sale cada familia si nadie eligió otra cosa. */
+const usually = (outputs: number) => (outputs > 2 ? spread(outputs) : () => STEREO);
+
 /** Trae su propia voz guía. */
 export const isGuided = ({ stems }: Pick<Song, "stems">) =>
   stems.some(({ kind }) => kind === "guide");
 
-export function freshMix(song: Song, voice: Voice = isGuided(song) ? "song" : "app"): Mix {
+export function freshMix(
+  song: Song,
+  voice: Voice = isGuided(song) ? "song" : "app",
+  outputs = inUse(),
+): Mix {
+  const usual = usually(outputs);
+  const channel = (id: string, name: string, stems: readonly number[], level?: number) => ({
+    ...plain(id, name, stems, level),
+    route: usual(id),
+  });
   // El click del multitrack no aparece: suena el del motor, que sigue marcando aunque se salte. Lo mismo la
   // voz que traiga, si anuncia la de la app.
   const replaced = (kind: string) => kind === "click" || (kind === "guide" && voice === "app");
@@ -92,6 +111,7 @@ export function freshMix(song: Song, voice: Voice = isGuided(song) ? "song" : "a
     master: 1,
     voice,
     scenes: true,
+    outputs,
     groups: [
       channel("click", "Click", [], OWN_LEVEL),
       channel("pad", "Pad", [], OWN_LEVEL),
@@ -108,7 +128,8 @@ export function freshMix(song: Song, voice: Voice = isGuided(song) ? "song" : "a
     ],
     tracks: families.flatMap(({ kind, own }) =>
       own.map((stem) => ({
-        ...channel(`stem:${stem.id}`, stem.name, [stem.index]),
+        ...plain(`stem:${stem.id}`, stem.name, [stem.index]),
+        route: usual(kind),
         ...original(kind),
       })),
     ),
@@ -123,7 +144,7 @@ const loudness = (level: number) => level ** 2;
  * el equipo, y cambiarlos tocando mandaría el click a la iglesia.
  */
 export function resetLevels(mix: Mix, song: Song): Mix {
-  const { groups, tracks, ...rest } = freshMix(song, mix.voice);
+  const { groups, tracks, ...rest } = freshMix(song, mix.voice, mix.outputs);
   const keep = (fresh: readonly Channel[], from: readonly Channel[]) =>
     fresh.map((one) => ({
       ...one,
@@ -215,17 +236,20 @@ export function heard({ click, pad, voice, stems }: Levels, channel: Channel): H
 
 export const sameRoute = (a: Route, b: Route) => a.left === b.left && a.right === b.right;
 
-/** Los lados por los que sale. En una familia, cada lado cuenta si lo usan todas sus pistas. */
+/**
+ * Los lados por los que sale. En una familia, cada lado cuenta si lo usan todas sus pistas. Con una consola de muchos
+ * canales, son los dos del par que le tocó.
+ */
 export function sides({ route }: Pick<Channel, "route">): { left: boolean; right: boolean } {
-  return { left: route.left === 0, right: route.right === 1 };
+  return { left: route.left % 2 === 0, right: route.right % 2 === 1 };
 }
 
 /** Prende o apaga un lado. Nunca quedan los dos apagados: para callar algo está el silencio. */
 export function toggleSide(route: Route, side: "left" | "right"): Route {
   const on = sides({ route });
-  const both = on.left && on.right;
-  if (both) return side === "left" ? RIGHT : LEFT;
-  return on[side] ? (side === "left" ? RIGHT : LEFT) : STEREO;
+  const first = pairOf(route);
+  if (!on[side]) return pair(first);
+  return single(side === "left" ? first + 1 : first);
 }
 
 /** Cambia una perilla. El lado de una familia es el de todas sus pistas, y al revés. */
@@ -261,7 +285,13 @@ function follow(group: Channel, tracks: readonly Channel[]): Channel {
   const [first, ...rest] = tracks.filter((track) => group.stems.includes(track.stems[0] as number));
   if (!first) return group;
   const together = rest.every((track) => sameRoute(track.route, first.route));
-  return { ...group, route: together ? first.route : STEREO };
+  return { ...group, route: together ? first.route : pair(pairOf(first.route)) };
+}
+
+/** Por dónde sale. Nada, si es una familia y sus pistas van cada una por su lado. */
+export function routeOf({ tracks }: Mix, { stems, route }: Channel): Route | null {
+  const own = tracks.filter((track) => stems.includes(track.stems[0] as number));
+  return own.every((track) => sameRoute(track.route, route)) ? route : null;
 }
 
 /** Reparte todo de una vez: `route` dice por dónde sale cada familia. */
@@ -283,18 +313,20 @@ const APART = (id: string): Route => (isGuide(id) ? LEFT : RIGHT);
 export const isClickApart = (mix: Mix) => isArranged(mix, APART);
 export const setClickApart = (mix: Mix, on: boolean) => arrange(mix, on ? APART : () => STEREO);
 
-/** Lo que orienta a los músicos sale por un lado, y por ese lado no sale nada más. */
-export function guidesApart({ groups, tracks }: Mix): boolean {
+/** Lo que orienta a los músicos sale por su lado, y por ahí no sale nada más. */
+export const guidesApart = (mix: Mix) => mixedUp(mix).length === 0;
+
+/** Lo que sale por el mismo canal que el click o la voz guía: donde se lo oiga, se los oye también a ellos. */
+export function mixedUp({ groups, tracks }: Mix): Channel[] {
   const guide = groups.find(({ id }) => id === "guide");
   const all = [...groups.filter(isOwn), ...tracks.filter(({ original }) => !original)];
   const guides = all.filter(
     ({ id, stems }) => isGuide(id) || guide?.stems.includes(stems[0] as number),
   );
-  const uses = (channels: readonly Channel[], side: "left" | "right") =>
-    channels.some((one) => sides(one)[side]);
-  const band = all.filter((one) => !guides.includes(one));
-  const [left, right] = [uses(guides, "left"), uses(guides, "right")];
-  return left !== right && !uses(band, left ? "left" : "right");
+  const taken = new Set(guides.flatMap(({ route }) => [route.left, route.right]));
+  return all.filter(
+    (one) => !guides.includes(one) && (taken.has(one.route.left) || taken.has(one.route.right)),
+  );
 }
 
 /** De a cuánto sube o baja el click con un toque: unos dos decibeles. */
@@ -327,6 +359,15 @@ const channelsOf = (key: string): Saved => {
   return isRecord(saved) && isRecord(saved.channels) ? saved.channels : {};
 };
 const pack = ({ left, right }: Route) => [left, right];
+/** Dónde se guarda. Con otra cantidad de canales es otra consola, o el cable de siempre: cada una recuerda la suya. */
+const placeOf = (outputs: number) => (outputs > 2 ? `route${outputs}` : "route");
+
+/** Lo guardado sin ese dato: lo de las otras consolas queda. */
+function without(saved: unknown, place: string): Saved {
+  if (!isRecord(saved)) return {};
+  const { [place]: _, ...rest } = saved;
+  return rest;
+}
 
 /**
  * Guarda la mezcla en este equipo. El volumen de cada instrumento es de esta canción. Los lados, la
@@ -335,21 +376,23 @@ const pack = ({ left, right }: Route) => [left, right];
  *
  * Lo que está solo no se guarda: al volver parecería que falta la banda.
  */
-export function saveMix(song: Song, { master, voice, groups, tracks }: Mix) {
+export function saveMix(song: Song, { master, voice, groups, tracks, outputs }: Mix) {
   const all = channelsOf(MIX);
+  const place = placeOf(outputs);
   // Lo que ahora no está en la mezcla queda guardado: la voz de la canción, si anuncia la de la app.
   const own: Saved = { ...channelsOf(`${MIX} ${song.id}`) };
   for (const { id, level, muted, route, stems, original } of groups) {
     const members = tracks.filter((track) => stems.includes(track.stems[0] as number));
     const together = members.every((track) => sameRoute(track.route, route));
-    const before = all[id];
     // Si en esta canción van repartidas, para las demás la familia sigue como estaba.
-    const side = together ? pack(route) : isRecord(before) ? before.route : undefined;
-    if (!original) all[id] = COMMON.has(id) ? { level, muted, route: side } : { route: side };
+    const side = together && { [place]: pack(route) };
+    const before = isRecord(all[id]) ? all[id] : {};
+    if (!original) all[id] = { ...before, ...(COMMON.has(id) && { level, muted }), ...side };
     if (!COMMON.has(id)) own[id] = { level, muted };
     for (const track of members) {
       const { level, muted, route } = track;
-      own[track.id] = { level, muted, ...(!together && { route: pack(route) }) };
+      const kept = without(own[track.id], place);
+      own[track.id] = { ...kept, level, muted, ...(!together && { [place]: pack(route) }) };
     }
   }
   remember(MIX, { master, channels: all });
@@ -364,8 +407,9 @@ function savedVoice(song: Song): Voice | undefined {
 }
 
 /** La mezcla de la última vez, o la de fábrica para lo que no esté. */
-export function savedMix(song: Song, voice = savedVoice(song)): Mix {
-  const mix = freshMix(song, voice);
+export function savedMix(song: Song, voice = savedVoice(song), outputs = inUse()): Mix {
+  const mix = freshMix(song, voice, outputs);
+  const sideOf = (saved: unknown) => routeIn(saved, outputs);
   const all = channelsOf(MIX);
   const own = channelsOf(`${MIX} ${song.id}`);
   const restore = (one: Channel, volume: unknown, side: Route | undefined): Channel => ({
@@ -378,13 +422,17 @@ export function savedMix(song: Song, voice = savedVoice(song)): Mix {
   });
   /** Una familia que no había aparecido en ninguna canción sale por donde salen las demás. */
   const usual = (id: string): Route | undefined => {
+    if (isSpreadOut(mix)) return undefined;
     const known = Object.keys(all).filter((other) => isGuide(other) === isGuide(id));
     const [first, ...rest] = known.flatMap((other) => sideOf(all[other]) ?? []);
     return first && rest.every((side) => sameRoute(side, first)) ? first : undefined;
   };
   const groups = mix.groups.map((group) => {
     const { id } = group;
-    const volume = (COMMON.has(id) ? all : own)[id] ?? (id === "guide" && asClick(all.click));
+    const known = (COMMON.has(id) ? all : own)[id];
+    // Puede haber quedado guardado solo por dónde sale.
+    const heard = isRecord(known) && "muted" in known;
+    const volume = id === "guide" && !heard ? asClick(all.click) : known;
     return restore(group, volume, sideOf(all[id]) ?? usual(id));
   });
   const tracks = mix.tracks.map((track) => {
@@ -407,7 +455,7 @@ const asClick = (click: unknown) => ({
 
 /** Cambia quién anuncia las partes. Lo demás queda igual, y la voz de la canción vuelve como estaba. */
 export function withVoice(mix: Mix, song: Song, voice: Voice): Mix {
-  const { groups, tracks } = savedMix(song, voice);
+  const { groups, tracks } = savedMix(song, voice, mix.outputs);
   const keep = (next: readonly Channel[], now: readonly Channel[]) =>
     next.map((one) => ({ ...one, ...now.find(({ id }) => id === one.id), stems: one.stems }));
   return { ...mix, voice, groups: keep(groups, mix.groups), tracks: keep(tracks, mix.tracks) };
@@ -420,8 +468,29 @@ const isRecord = (value: unknown): value is Saved => typeof value === "object" &
 const isLevel = (value: unknown): value is number =>
   typeof value === "number" && value >= 0 && value <= LOUDEST;
 
-function sideOf(saved: unknown): Route | undefined {
-  if (!isRecord(saved) || !Array.isArray(saved.route)) return undefined;
-  const [left, right] = saved.route;
-  return [STEREO, LEFT, RIGHT].find((known) => sameRoute(known, { left, right }));
+function routeIn(saved: unknown, outputs: number): Route | undefined {
+  const found = isRecord(saved) && saved[placeOf(outputs)];
+  if (!Array.isArray(found)) return undefined;
+  const [left, right] = found;
+  return isRoute({ left, right }, outputs) ? { left, right } : undefined;
+}
+
+/** Por dónde sale cada familia con esa consola, para elegirlo antes de abrir una canción. */
+export function savedRoutes(outputs: number): (id: string) => Route {
+  const all = channelsOf(MIX);
+  const usual = usually(outputs);
+  return (id) => routeIn(all[id], outputs) ?? usual(id);
+}
+
+/** Cambia por dónde sale una familia en todas las canciones. Sin decir cuál, todas vuelven al reparto de la app. */
+export function saveRoutes(outputs: number, id?: string, route?: Route): boolean {
+  const saved = recall(MIX);
+  const place = placeOf(outputs);
+  const channels = Object.fromEntries(
+    Object.entries(channelsOf(MIX)).map(([name, one]) => [name, id ? one : without(one, place)]),
+  );
+  if (id && route) {
+    channels[id] = { ...(isRecord(channels[id]) && channels[id]), [place]: pack(route) };
+  }
+  return remember(MIX, { ...(isRecord(saved) && saved), channels });
 }
