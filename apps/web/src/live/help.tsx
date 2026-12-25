@@ -103,6 +103,15 @@ export const LIVE_HELP: readonly Help[] = [
     known: "Guide Cues",
   },
   {
+    name: "Pedales y teclas",
+    does: "Están en el inicio. Apretás un pedal, una tecla o un botón de un teclado MIDI, y elegís qué hace.",
+    known: "MIDI Mapping",
+  },
+  {
+    name: "Ensayar",
+    does: "Al abrir una canción, al lado de «Cargar la canción», o desde un repertorio. Elegís qué tocás y la pista suena sin eso, y la podés poner más lenta. Nada de lo que muevas ahí cambia la mezcla con la que tocan.",
+  },
+  {
     name: "Solo pad",
     does: "Si algo sale mal: se apaga la banda y queda sonando el pad, en el tono de la canción. Después tocás la parte por la que quieren volver, y entra contando.",
   },

@@ -27,7 +27,7 @@ y no tiene que faltar, en `docs/comparacion.md`.
 | `crates/wf-demo`     | Himno de ejemplo: genera sus 16 pistas                     |
 | `crates/wf-band`     | La banda de la app: toca una canción a partir de sus acordes, con instrumentos grabados |
 | `crates/wf-wasm`     | El motor y el lector, compilados para el navegador         |
-| `apps/web/src`       | `audio/` puente con el motor, `song/` la canción, su orden y dónde se guarda, `home/` inicio y lista, `load/` cargar, `score/` armar una con los acordes, `adjust/` revisar, `setlist/` armar repertorios, `copy/` llevar una canción a otro equipo, `live/` modo pianista, `band/` la banda conectada, `voice/` la voz que anuncia las partes, `check/` prueba del equipo |
+| `apps/web/src`       | `audio/` puente con el motor, `song/` la canción, su orden y dónde se guarda, `home/` inicio y lista, `load/` cargar, `score/` armar una con los acordes, `adjust/` revisar, `setlist/` armar repertorios, `copy/` llevar una canción a otro equipo, `live/` modo pianista, `band/` la banda conectada, `voice/` la voz que anuncia las partes, `check/` prueba del equipo y «Antes de tocar» |
 | `apps/web/sw`        | Guarda la app para abrirla sin internet. Corre aparte de la página |
 | `apps/web/maqueta`   | El modo pianista como página suelta, para mostrar          |
 | `apps/android`       | La app web como APK. Suma lo que un navegador no da: seguir sonando con otra app adelante, abrir una canción desde WhatsApp y atender a la banda por el wifi |
@@ -95,6 +95,8 @@ scripts/sign-apk.sh         # lo firma. Sin la clave en `ANDROID_KEY`, con una d
   lector, sin cortar la música. Si no se puede, un cartel dice qué hacer, nunca un código de error.
 - Las funciones que también tiene Playback, la app de Secuencias, van con las mismas ideas y teclas.
   El nombre que usa ella se aclara en la ayuda (`live/help.tsx`).
+- Lo que se puede pedir con un pedal, una tecla o un botón MIDI está en `live/pedals.ts`. Lo que elige cada uno va
+  antes que las teclas de siempre, y vale para ese equipo.
 
 ## Banda conectada
 
@@ -117,6 +119,8 @@ scripts/sign-apk.sh         # lo firma. Sin la clave en `ANDROID_KEY`, con una d
 - **Cuánto sonido se prepara lo decide cada equipo.** Empieza con lo que da el navegador y, si hubo cortes, pasa a
   más (`audio/reserve.ts`): el motor se entera más tarde de cada toque. `stage.ts` da por hecho lo último que se
   pidió hasta que contesta. Con `E2E_AMPLE=1` las pruebas corren así.
+- **Lo que se mueve al ensayar no se guarda.** «Ensayar» arma su propia mezcla (`live/rehearsal-mix.ts`): la de
+  tocar queda como estaba. Más lento es otra versión de las pistas, y se guardan las de las últimas tres canciones.
 - **Lo que cambia solo en una parte** (`song/scene.ts`) es de ese lugar del orden, no de la grabación, y se multiplica
   con la mezcla. Lo que vuelve se oye desde donde entra; lo que se calla espera al compás.
 - **El orden lo arma el lector, no el motor.** `wf-feeder` lee la grabación salteada y une los cortes

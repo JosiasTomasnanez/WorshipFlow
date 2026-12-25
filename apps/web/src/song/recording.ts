@@ -102,6 +102,8 @@ export interface Recording extends Span {
   spoken: readonly Spoken[];
   /** En qué tono y a qué tempo la tocan siempre. Sin esto, como se grabó. */
   manner?: Manner | undefined;
+  /** De qué es: Navidad, Santa Cena. Sirve para encontrarla. */
+  themes?: readonly string[] | undefined;
   /** De qué ZIP salió, para no cargarlo dos veces al elegir una carpeta entera. */
   source?: Source | undefined;
   /** Si la armaron con los acordes, qué escribieron: de acá salieron las pistas. */

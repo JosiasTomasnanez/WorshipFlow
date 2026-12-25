@@ -24,11 +24,13 @@ export const saveSort = (sort: Sort) => remember(KEY, sort);
 /** Sin acentos ni mayúsculas: apurado, nadie los pone. */
 const simple = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-/** Si una canción tiene todo lo que escribieron: en el nombre, en de quién es, o en el tono y el tempo. */
+type Searched = Pick<About, "title" | "credits" | "key" | "tempo" | "themes">;
+
+/** Si una canción tiene todo lo que escribieron: en el nombre, en de quién es, en los temas, o en el tono y el tempo. */
 export function finds(text: string) {
   const words = simple(text).split(/\s+/).filter(Boolean);
-  return ({ title, credits, key, tempo }: Pick<About, "title" | "credits" | "key" | "tempo">) => {
-    const where = simple(`${title} ${credits}`);
+  return ({ title, credits, key, tempo, themes }: Searched) => {
+    const where = simple([title, credits, ...themes].join(" "));
     // Estos, enteros: con un «7» no tienen que salir todas las que van a setenta y pico.
     const whole = [key, spell(key, "latin"), `${tempo}`].map(simple);
     return words.every((word) => where.includes(word) || whole.includes(word));

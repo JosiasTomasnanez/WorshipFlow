@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { leader } from "../band/leader";
 import { ShareSheet } from "../band/share-panel";
 import { formsOf } from "../home/glance";
@@ -19,21 +19,25 @@ import { Counter } from "./counter";
 import { CutNotice } from "./cut-notice";
 import { DetailTabs, useWishes } from "./detail-tabs";
 import { EndlessPanel } from "./endless-panel";
-import { keyFor, shortcutFor, songFor } from "./keys";
+import { callFor, songFor } from "./keys";
 import { type Around, comingIn, type Lineup } from "./lineup";
 import { look, QUIET, STILL, type View } from "./look";
 import { isHushed, nudgeClick, resetLevels } from "./mix";
 import { Mixer } from "./mixer";
 import { NextUp } from "./next-up";
 import { Pads } from "./pads";
+import { DEEDS } from "./pedals";
 import type { Playable } from "./playable";
 import type { Program } from "./program";
+import { rehearsalMix } from "./rehearsal-mix";
+import { type Rehearsal, RehearsalPanel } from "./rehearsal-panel";
 import { SongMap } from "./song-map";
 import { SongSheet } from "./song-sheet";
 import type { Stage } from "./stage";
 import { type Panel, PanelTabs, TopBar } from "./top-bar";
 import type { Desk } from "./use-desk";
 import { type Occasion, useOrders } from "./use-orders";
+import { type OnPress, useOwnMidi, usePresses } from "./use-presses";
 import { useStage } from "./use-stage";
 
 /** Otra vez la misma tecla vuelve a la letra. */
@@ -58,6 +62,10 @@ interface LiveSongProps extends Playable {
   home: boolean;
   /** Se entró solo para armar las partes y el orden. Al terminar se vuelve a la pantalla de antes. */
   only?: Only | undefined;
+  /** Es para ensayarla: tiene su propia mezcla, y nada de lo que se mueva queda para cuando se toca. */
+  rehearsal?: Rehearsal | undefined;
+  /** Dónde se la ensaya. */
+  rehearse?: string | undefined;
 }
 
 export interface Only {
@@ -71,7 +79,7 @@ export interface Only {
 export function LiveSong(props: LiveSongProps) {
   const { song: whole, saved, which, save, load, remedy, adjust, program, desk } = props;
   const { recorded, manner, usual, onManner } = props;
-  const { lineup, onOrders, setlist, home, only } = props;
+  const { lineup, onOrders, setlist, home, only, rehearsal, rehearse } = props;
   const orders = useOrders({
     ...{ whole, saved, which, save, onOrders, setlist },
     only: only && (() => desk.back(only.back)),
@@ -82,7 +90,10 @@ export function LiveSong(props: LiveSongProps) {
   /** Mientras se la arma, la versión que se está escuchando. */
   const [trial, setTrial] = useState<Song | null>(null);
   const song = trial ?? settled;
-  const { stage, loading, problem, open, ...own } = useStage(song, load, { program });
+  const { stage, loading, problem, open, ...own } = useStage(song, load, {
+    program,
+    start: rehearsal && rehearsalMix,
+  });
   const { mix, setMix, click, setClick, padPlan, setPadPlan } = own;
   // Si ya venía sonando, lo primero que se pinta es por dónde va.
   const [seen, setSeen] = useState<{ song: Song; view: View } | null>(() => {
@@ -119,29 +130,41 @@ export function LiveSong(props: LiveSongProps) {
   const busy =
     arranging !== null || view.mode !== "waiting" || (around !== null && program.running);
   useEffect(() => hold(busy), [hold, busy]);
+  const onPress: OnPress = (press, event) => {
+    if (arranging) return;
+    const shift = event?.shiftKey ?? false;
+    const call = callFor(press);
+    // Lo que eligieron ustedes va primero. Con mayúscula, una flecha sigue siendo la de las canciones.
+    const own = call?.own && !shift ? call.deed : null;
+    const { next, previous } = program;
+    const turns = own === "nextSong" ? next : own === "previousSong" ? previous : undefined;
+    const to = !lineup ? undefined : own ? turns : songFor(press, shift, program);
+    const hands = stage && call && DEEDS[call.deed].hands;
+    const other = stage && !own && PANEL_KEYS[press];
+    const louder = stage && !own && CLICK_KEYS[press];
+    if (!(typeof to === "number" || hands || own || other || louder)) return;
+    // Con la ayuda abierta las flechas la deslizan, salvo que haya música que manejar.
+    if (event && tab && !sounding) return;
+    event?.preventDefault();
+    // El volumen puede seguir subiendo con la tecla apretada.
+    if (louder) return setMix(nudgeClick(mix, louder));
+    // Con el sonido frenado por el equipo, la primera tecla solo lo trae de vuelta.
+    if (event?.repeat || view.asleep) return;
+    // Con mayúscula es de una canción a otra: si no hay, no hace otra cosa.
+    if (to !== undefined && to !== null) program.goTo(to);
+    else if (to === undefined && hands) hands(stage as Stage);
+    else if (other && !tab && !(rehearsal && other === "pads"))
+      setPanel((now) => (now === other ? "chart" : other));
+  };
+  usePresses(onPress);
+  useOwnMidi();
+  // A otro tempo es otra versión, que se abre desde el principio: que quede en la parte que ensayaban.
+  const rehearsed = useRef<number | null>(null);
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const key = keyFor(event);
-      if (!key || arranging) return;
-      const to = around ? songFor(key, event.shiftKey, program) : undefined;
-      const shortcut = stage && shortcutFor(key);
-      const other = stage && PANEL_KEYS[key];
-      const louder = stage && CLICK_KEYS[key];
-      // Con la ayuda abierta las flechas la deslizan, salvo que haya música que manejar.
-      if ((tab && !sounding) || !(typeof to === "number" || shortcut || other || louder)) return;
-      event.preventDefault();
-      // El volumen puede seguir subiendo con la tecla apretada.
-      if (louder) return setMix(nudgeClick(mix, louder));
-      // Con el sonido frenado por el equipo, la primera tecla solo lo trae de vuelta.
-      if (event.repeat || view.asleep) return;
-      // Con mayúscula es de una canción a otra: si no hay, no hace otra cosa.
-      if (to !== undefined && to !== null) program.goTo(to);
-      else if (to === undefined && shortcut) shortcut.action(stage as Stage);
-      else if (other && !tab) setPanel((now) => (now === other ? "chart" : other));
-    };
-    addEventListener("keydown", onKey);
-    return () => removeEventListener("keydown", onKey);
-  }, [stage, tab, arranging, sounding, view.asleep, mix, setMix, program, around, setPanel]);
+    if (!stage || rehearsed.current === null) return;
+    stage.goTo(rehearsed.current);
+    rehearsed.current = null;
+  }, [stage]);
   const section = song.sections[view.section] as Section;
   const wishes = useWishes();
   const tabs = tab && (
@@ -205,7 +228,7 @@ export function LiveSong(props: LiveSongProps) {
                 song={song}
                 notation={notation}
                 seconds={view.seconds}
-                order={called}
+                order={rehearsal ? ["Ensayo", called].filter(Boolean).join(" · ") : called}
                 place={lineup && { at: program.at + 1, of: lineup.rows.length }}
                 home={home}
                 onLeave={stopped ? () => leave() : undefined}
@@ -224,6 +247,7 @@ export function LiveSong(props: LiveSongProps) {
                       : isHushed(mix) && "hay algo callado"
                   }
                   padded={view.pad !== null}
+                  rehearsing={rehearsal !== undefined}
                 />
               </TopBar>
               <SongMap
@@ -278,6 +302,21 @@ export function LiveSong(props: LiveSongProps) {
                     remedy={remedy}
                   />
                 )}
+                {panel === "rehearsal" && rehearsal && (
+                  <RehearsalPanel
+                    song={song}
+                    rehearsal={{
+                      ...rehearsal,
+                      onPace: (pace) => {
+                        rehearsed.current = view.section;
+                        rehearsal.onPace(pace);
+                      },
+                    }}
+                    mix={mix}
+                    onMix={setMix}
+                    quiet={quiet}
+                  />
+                )}
                 {panel === "pads" && (
                   <Pads
                     song={song}
@@ -306,6 +345,8 @@ export function LiveSong(props: LiveSongProps) {
                   orders.others.length > 0 ? orders.list(true) : orders.arrange(which)
                 }
                 around={around}
+                onRehearse={rehearse ? () => leave(rehearse) : undefined}
+                rehearsing={rehearsal !== undefined}
               />
             </>
           )}
@@ -343,7 +384,7 @@ export function LiveSong(props: LiveSongProps) {
             loaded={stage !== null}
             notation={notation}
             onNotation={setNotation}
-            onReset={() => setMix(resetLevels(mix, song))}
+            onReset={() => setMix(rehearsal ? rehearsalMix(song) : resetLevels(mix, song))}
             onClose={() => setTab(null)}
           />
         )}

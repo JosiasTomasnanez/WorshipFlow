@@ -1,4 +1,11 @@
-import { ArrowLeft, ChevronDown, SlidersVertical, TextInitial, Waves } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronDown,
+  Headphones,
+  SlidersVertical,
+  TextInitial,
+  Waves,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { type Notation, spell } from "../song/chords";
 import { lasting, type Song } from "../song/demo";
@@ -8,13 +15,15 @@ import { Tabs } from "../ui/tabs";
 import { minutes } from "../ui/time";
 import { TouchButton } from "../ui/touch-button";
 
-export type Panel = "chart" | "mix" | "pads";
+export type Panel = "chart" | "mix" | "pads" | "rehearsal";
 
 const PANELS = [
   { id: "chart", name: "Letra", icon: TextInitial },
   { id: "mix", name: "Mezcla", icon: SlidersVertical },
   { id: "pads", name: "Pads", icon: Waves },
 ] as const;
+/** Ensayando no hacen falta los pads: en su lugar está lo que sirve para practicar. */
+const REHEARSAL = { id: "rehearsal", name: "Ensayo", icon: Headphones } as const;
 
 interface TopBarProps {
   song: Song;
@@ -134,9 +143,13 @@ interface PanelTabsProps {
   mixAlert: string | false;
   /** Suena el pad. */
   padded: boolean;
+  /** Se la está ensayando. */
+  rehearsing: boolean;
 }
 
-export function PanelTabs({ panel, onPanel, mixAlert, padded }: PanelTabsProps) {
+export function PanelTabs(props: PanelTabsProps) {
+  const { panel, onPanel, mixAlert, padded, rehearsing } = props;
+  const panels = rehearsing ? [REHEARSAL, ...PANELS.slice(0, -1)] : PANELS;
   const alerts: Partial<Record<Panel, string | false>> = {
     mix: mixAlert,
     pads: padded && "suena el pad",
@@ -144,7 +157,7 @@ export function PanelTabs({ panel, onPanel, mixAlert, padded }: PanelTabsProps) 
   return (
     <Tabs
       label="Vistas"
-      tabs={PANELS.map((tab) => ({ ...tab, alert: alerts[tab.id] ?? false }))}
+      tabs={panels.map((tab) => ({ ...tab, alert: alerts[tab.id] ?? false }))}
       value={panel}
       onChange={onPanel}
     />

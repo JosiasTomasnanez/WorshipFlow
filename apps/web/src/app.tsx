@@ -8,6 +8,8 @@ import { Home } from "./home/home";
 import { DemoLive } from "./live/demo-live";
 import { OwnLive } from "./live/own-live";
 import { PartsScreen } from "./live/parts-screen";
+import { PedalsScreen } from "./live/pedals-screen";
+import { RehearsalScreen } from "./live/rehearsal-screen";
 import { SetlistLive } from "./live/setlist-live";
 import { LoadScreen } from "./load/load-screen";
 import { welcome } from "./load/received";
@@ -28,6 +30,7 @@ const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   cargar: LoadScreen,
   armar: ScoreScreen,
   tocar: OwnLive,
+  ensayar: RehearsalScreen,
   ajustar: AdjustScreen,
   partes: PartsScreen,
   repertorio: SetlistScreen,
@@ -35,6 +38,7 @@ const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   vivo: SetlistLive,
   banda: BandScreen,
   antes: BeforeScreen,
+  pedales: PedalsScreen,
   prueba: CheckScreen,
   pianista: DemoLive,
   acerca: About,

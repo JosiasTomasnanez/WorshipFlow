@@ -20,6 +20,7 @@ import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
+import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebMessage;
 import android.webkit.WebResourceRequest;
@@ -31,6 +32,7 @@ import android.widget.Toast;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.StringJoiner;
@@ -266,8 +268,16 @@ public final class Main extends Activity {
     }
   }
 
-  /** El navegador de adentro no trae con qué elegir archivos: se usa lo del celular. */
+  /** Lo que el navegador de adentro no resuelve solo: elegir archivos y dar permisos. */
   private final class Files extends WebChromeClient {
+    /** El único que se da es el de los teclados MIDI enchufados. La página es siempre la de la app. */
+    @Override
+    public void onPermissionRequest(PermissionRequest asked) {
+      String[] keyboards = {PermissionRequest.RESOURCE_MIDI_SYSEX};
+      if (Arrays.equals(asked.getResources(), keyboards)) asked.grant(keyboards);
+      else asked.deny();
+    }
+
     @Override
     public boolean onShowFileChooser(
         WebView view, ValueCallback<Uri[]> page, FileChooserParams asked) {

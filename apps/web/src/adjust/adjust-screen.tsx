@@ -24,6 +24,7 @@ import { LyricsCard } from "./lyrics-card";
 import { MannerCard } from "./manner-card";
 import { PartsCard } from "./parts-card";
 import { ScoreCard } from "./score-card";
+import { ThemesField } from "./themes-field";
 import { TracksCard } from "./tracks-card";
 import { useListen } from "./use-listen";
 import { useRecording } from "./use-recording";
@@ -100,6 +101,7 @@ function Adjust({ loaded, from }: AdjustProps) {
           onDone={(text) => edit((now) => ({ ...now, credits: text }))}
           className="mt-1 w-full text-lg text-soft"
         />
+        <ThemesField recording={recording} edit={edit} />
       </header>
       {unsaved && (
         <p role="alert" data-tone="no" className="text-lg leading-snug text-bright">

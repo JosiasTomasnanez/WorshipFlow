@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { keyFor, SHORTCUTS, shortcutFor, songFor } from "./keys";
+import { callFor, keyFor, SHORTCUTS, songFor } from "./keys";
+import { DEEDS } from "./pedals";
 
 /** Alcanza con saber adentro de qué está: acá no hay un navegador. */
 class Box {
@@ -14,7 +15,8 @@ class Box {
 
 const press = (key: string, inside = "main", held = {}) => {
   const own = keyFor({ key, target: new Box(inside), ...held } as unknown as KeyboardEvent);
-  return own && (shortcutFor(own)?.does ?? null);
+  const call = own && callFor(own, []);
+  return call && DEEDS[call.deed].does;
 };
 
 beforeAll(() => {

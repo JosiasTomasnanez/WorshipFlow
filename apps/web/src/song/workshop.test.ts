@@ -96,6 +96,15 @@ describe("qué hace falta preparar", () => {
     expect(ids([song("a")], plans)).toEqual([]);
   });
 
+  it("lo que se ensaya más lento, después de todo lo demás", () => {
+    const slowed = [
+      { song: "a", pace: 0.8 as const, manner: { shift: 0, speed: 0.8 } },
+      { song: "borrada", pace: 0.8 as const, manner: { shift: 0, speed: 0.8 } },
+    ];
+    const found = wishes([song("a"), song("b", LOWER)], [], AS_RECORDED, TODAY, slowed);
+    expect(found.map(({ id }) => id)).toEqual(["b -2 1", "a 0 0.8"]);
+  });
+
   it("una que va siempre en otro tono, en un repertorio puede ir como se grabó", () => {
     expect(ids([song("a", LOWER)], [plan("2026-12-27", ["a", AS_RECORDED])])).toEqual(["a -2 1"]);
   });

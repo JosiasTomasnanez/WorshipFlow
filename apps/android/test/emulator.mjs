@@ -297,6 +297,27 @@ await step("Cargar varias juntas, sin repetir la que ya está", async () => {
   await listed();
 });
 
+await step("Antes de tocar", async () => {
+  const sound = await page.evaluate(() => shell.sound());
+  check("dice el volumen y por dónde sale", /^\d+ \w+ (quiet|loud)$/.test(sound), sound);
+  await page.goto(`${PAGE}#antes`);
+  await page.getByText("La canción está entera").waitFor();
+  await photo("antes-de-tocar");
+});
+
+await step("Un teclado MIDI", async () => {
+  // No hay ninguno enchufado: alcanza con que el celular deje usarlos.
+  await page.goto(`${PAGE}#pedales`);
+  await button("Conectarlo").click();
+  const text = page.getByRole("region", { name: "Teclado MIDI" }).getByRole("status");
+  await wait(3000);
+  const answer = await text.innerText();
+  check("el celular deja usarlos", /ninguno enchufado|Conectado/.test(answer), answer);
+  await photo("pedales");
+  await page.goto(`${PAGE}#inicio`);
+  await listed();
+});
+
 await step("Llevar una canción a otro equipo, en un archivo", async () => {
   const copy = "Firme (WorshipFlow).zip";
   await page.getByRole("link", { name: "Ajustar Firme" }).click();

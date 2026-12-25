@@ -3,10 +3,11 @@ import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } fr
 import { Chart, Peek } from "../live/chart";
 import { Counter } from "../live/counter";
 import { EndlessPanel } from "../live/endless-panel";
-import { keyFor, shortcutFor, songFor } from "../live/keys";
+import { callFor, keyFor, songFor } from "../live/keys";
 import { type Around, comingIn, type Lineup } from "../live/lineup";
 import { ListSheet } from "../live/list-sheet";
 import { NextUp } from "../live/next-up";
+import { DEEDS } from "../live/pedals";
 import { SongMap } from "../live/song-map";
 import { TopBar } from "../live/top-bar";
 import { turn as turnOf } from "../song/arrangement";
@@ -214,11 +215,12 @@ function useRemoteKeys(active: boolean, follower: Follower, listed: boolean) {
       const key = keyFor(event);
       if (!key || event.repeat) return;
       const to = listed ? songFor(key, event.shiftKey, follower.list) : undefined;
-      const shortcut = to === undefined ? shortcutFor(key) : null;
-      if (typeof to !== "number" && !shortcut) return;
+      const call = to === undefined ? callFor(key) : null;
+      const hands = call && DEEDS[call.deed].hands;
+      if (typeof to !== "number" && !hands) return;
       event.preventDefault();
       if (typeof to === "number") follower.list.goTo(to);
-      else shortcut?.action(follower.hands);
+      else hands?.(follower.hands);
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);

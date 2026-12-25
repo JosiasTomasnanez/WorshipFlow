@@ -1,5 +1,6 @@
 import {
   ChevronRight,
+  Footprints,
   Gauge,
   Info,
   ListChecks,
@@ -28,6 +29,7 @@ import { Strip } from "./strip";
 const OTHERS = [
   ...(leader ? [{ href: "#banda", icon: Users, title: "Banda conectada" }] : []),
   { href: "#antes", icon: ListChecks, title: "Antes de tocar" },
+  { href: "#pedales", icon: Footprints, title: "Pedales y teclas" },
   { href: "#pianista", icon: Piano, title: "Himno de ejemplo" },
   { href: "#prueba", icon: Gauge, title: "Probar este equipo" },
   { href: "#acerca", icon: Info, title: "Acerca de" },
@@ -44,7 +46,7 @@ export function Library({ songs, setlists }: LibraryProps) {
   // El himno de ejemplo está más abajo.
   const own = useMemo(() => new Map([...every].filter(([id]) => id !== HYMN)), [every]);
   const finder = useFinder(own, setlists);
-  const { found, many, sort, lastTime } = finder;
+  const { found, useful, sort, lastTime } = finder;
   useSamePlace("inicio");
   return (
     <main className="screen-pad mx-auto flex min-h-dvh max-w-6xl flex-col gap-5 sm:gap-7 flat:gap-4">
@@ -73,7 +75,7 @@ export function Library({ songs, setlists }: LibraryProps) {
           <h2 className="mr-auto shrink-0 text-[0.9375rem] text-soft">
             {songs.length === 1 ? "1 canción" : `${songs.length} canciones`}
           </h2>
-          {many && <FinderBar {...finder} />}
+          {useful && <FinderBar {...finder} />}
         </div>
         <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2 lg:gap-3">
           {found.map(([id, song]) => (
@@ -82,14 +84,12 @@ export function Library({ songs, setlists }: LibraryProps) {
         </ul>
         {found.length === 0 && (
           <p role="status" className="py-6 text-center text-soft">
-            No hay ninguna que se llame así.
+            No hay ninguna así.
           </p>
         )}
       </section>
 
-      <nav
-        className={`mt-auto grid gap-2 pt-2 sm:gap-3 sm:grid-cols-2 ${leader ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}
-      >
+      <nav className="mt-auto grid gap-2 pt-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
         {OTHERS.map(({ href, icon: Icon, title }) => (
           <a
             key={href}

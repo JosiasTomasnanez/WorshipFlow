@@ -2,6 +2,7 @@ import {
   ArrowDownToLine,
   ArrowUpToLine,
   Feather,
+  Headphones,
   Link2,
   ListMusic,
   ListOrdered,
@@ -42,6 +43,10 @@ interface ControlsProps {
   onMix: (mix: Mix) => void;
   /** Las demás del repertorio, si se está tocando uno. */
   around: Around | null;
+  /** Ir a ensayarla en vez de tocarla. */
+  onRehearse?: (() => void) | undefined;
+  /** Es un ensayo, con auriculares: el click no lo oye nadie más. */
+  rehearsing: boolean;
 }
 
 export function Controls({ song, view, stage, onArrange, around, ...opening }: ControlsProps) {
@@ -365,12 +370,16 @@ const Progress = ({ loading, className = "" }: { loading: Loading; className?: s
   </div>
 );
 
+/** Al lado del que carga la canción. */
+const BESIDE = "w-22 flat:h-14 flat:w-full desk:w-32";
+
 interface OpeningProps extends Omit<ControlsProps, "song" | "view" | "stage" | "onArrange"> {
   /** No hay ninguna canción que cargar: solo se prende el sonido. */
   bare: boolean;
 }
 
-function Opening({ loading, problem, open, mix, onMix, around, bare }: OpeningProps) {
+function Opening(props: OpeningProps) {
+  const { loading, problem, open, mix, onMix, around, bare, onRehearse, rehearsing } = props;
   return (
     <div className="flex min-h-0 flex-col justify-end gap-2 [grid-area:controls]">
       {problem && (
@@ -379,17 +388,19 @@ function Opening({ loading, problem, open, mix, onMix, around, bare }: OpeningPr
         </p>
       )}
       {/* Antes de que suene: con el click de los dos lados, lo escucharía toda la iglesia. */}
-      <Segments
-        label="Por dónde sale el click"
-        options={[
-          { value: "together", name: "Todo de los dos lados" },
-          { value: "apart", name: "Click de un lado, banda del otro" },
-        ]}
-        value={isClickApart(mix) ? "apart" : "together"}
-        onChange={(value) => onMix(setClickApart(mix, value === "apart"))}
-        // Acostado, con el aviso y la lista no entra. Ya se eligió antes de que fallara.
-        className={`*:px-2 *:leading-tight *:text-balance ${problem && around ? "flat:hidden" : ""}`}
-      />
+      {!rehearsing && (
+        <Segments
+          label="Por dónde sale el click"
+          options={[
+            { value: "together", name: "Todo de los dos lados" },
+            { value: "apart", name: "Click de un lado, banda del otro" },
+          ]}
+          value={isClickApart(mix) ? "apart" : "together"}
+          onChange={(value) => onMix(setClickApart(mix, value === "apart"))}
+          // Acostado, con el aviso y la lista no entra. Ya se eligió antes de que fallara.
+          className={`*:px-2 *:leading-tight *:text-balance ${problem && around ? "flat:hidden" : ""}`}
+        />
+      )}
       {loading ? (
         <Progress loading={loading} className="h-18 tiny:h-15" />
       ) : (
@@ -403,7 +414,10 @@ function Opening({ loading, problem, open, mix, onMix, around, bare }: OpeningPr
             onTap={open}
             className="h-18 flex-1 flat:flex-none tiny:h-15"
           />
-          {around && <List around={around} className="w-22 flat:h-14 flat:w-full desk:w-32" />}
+          {around && <List around={around} className={BESIDE} />}
+          {onRehearse && (
+            <LiveButton icon={Headphones} name="Ensayar" onTap={onRehearse} className={BESIDE} />
+          )}
         </div>
       )}
     </div>

@@ -13,16 +13,18 @@ interface SegmentsProps<T extends string> {
   }[];
   value: T;
   onChange: (value: T) => void;
+  disabled?: boolean;
   className?: string;
 }
 
 /** Unas pocas opciones a la vista, una sola elegida. */
 export function Segments<T extends string>(props: SegmentsProps<T>) {
-  const { label, options, value, onChange, className = "" } = props;
+  const { label, options, value, onChange, disabled, className = "" } = props;
   return (
     <fieldset
       aria-label={label}
-      className={`flex rounded-xl bg-deep p-1 inset-ring inset-ring-line ${className}`}
+      disabled={disabled}
+      className={`flex rounded-xl bg-deep p-1 inset-ring inset-ring-line disabled:opacity-45 ${className}`}
     >
       {options.map((option) => (
         <button

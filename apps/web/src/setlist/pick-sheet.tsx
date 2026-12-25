@@ -31,14 +31,14 @@ export function PickSheet(props: PickSheetProps) {
   const { songs, used, notation, onPick, load, onClose } = props;
   const [chosen, setChosen] = useState<readonly string[]>([]);
   const finder = useFinder(songs, useSetlists() ?? NONE);
-  const { found, many, lastTime } = finder;
+  const { found, useful, lastTime } = finder;
   const toggle = (id: string) =>
     setChosen((now) => (now.includes(id) ? now.filter((one) => one !== id) : [...now, id]));
   return (
     <Sheet title={title} detail={detail} onClose={onClose}>
       {(close) => (
         <div className="space-y-4">
-          {many && (
+          {useful && (
             <div className="flex flex-wrap gap-2.5">
               <FinderBar {...finder} />
             </div>
@@ -85,7 +85,7 @@ export function PickSheet(props: PickSheetProps) {
           </ul>
           {found.length === 0 && (
             <p role="status" className="py-4 text-center text-soft">
-              No hay ninguna que se llame así.
+              No hay ninguna así.
             </p>
           )}
           {load && (

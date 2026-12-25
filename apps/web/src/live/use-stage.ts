@@ -11,16 +11,19 @@ import { Program } from "./program";
 interface StageOptions {
   /** Se oye así, sin tocar la mezcla que tengan guardada. */
   fixed?: Mix;
+  /** Con qué mezcla se empieza, si es para ensayar. Lo que se mueva no se guarda. */
+  start?: ((song: Song) => Mix) | undefined;
   /** La lista de la que es parte. Sin ella, se toca sola. */
   program?: Program | undefined;
 }
 
 /** Abre la canción cuando se prende el sonido, y la vuelve a abrir si es otra. */
-export function useStage(song: Song, load: LoadDeck, { fixed, program: list }: StageOptions = {}) {
+export function useStage(song: Song, load: LoadDeck, options: StageOptions = {}) {
+  const { fixed, start, program: list } = options;
   const [alone] = useState(() => new Program());
   const program = list ?? alone;
   useSyncExternalStore(program.subscribe, program.version);
-  const [own, setMix] = useState<Mix>(() => fixed ?? savedMix(song));
+  const [own, setMix] = useState<Mix>(() => fixed ?? (start ?? savedMix)(song));
   const mix = fixed ?? own;
   const [click, setClick] = useState<Click>(() => (fixed ? PLAIN : savedClick(song)));
   const [padPlan, setPadPlan] = useState<PadPlan>(() => (fixed ? NO_PAD : savedPadPlan(song)));
@@ -62,10 +65,10 @@ export function useStage(song: Song, load: LoadDeck, { fixed, program: list }: S
     (next: Mix) => {
       stage?.setMix(next);
       setMix(next);
-      saveMix(song, next);
+      if (!start) saveMix(song, next);
       program.refresh();
     },
-    [program, stage, song],
+    [program, stage, song, start],
   );
 
   const clicker = useCallback(

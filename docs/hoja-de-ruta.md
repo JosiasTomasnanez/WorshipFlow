@@ -102,15 +102,18 @@ Ya está. Para conectar a la banda, el equipo que dirige tiene que ser un Androi
   eligen al armar la canción, y tocando se pueden apagar.
 - **Voz guía** en español, en cualquier equipo. Anuncia la parte que de verdad sigue: la que viene grabada en un
   multitrack anuncia la original, aunque se haya cambiado el orden. Si la canción trae la suya, se elige.
+- **Pedales, teclas y teclados MIDI:** se aprieta uno y se elige qué hace. Safari no deja usar MIDI: en un iPhone van
+  los pedales de pasar páginas.
+- **Antes de tocar:** la app dice si las canciones están enteras, si alcanzan la batería y el volumen, y prueba cada
+  lado por separado.
+- **Ensayar en casa:** cada uno elige qué toca, la pista suena sin eso y se la puede poner más lenta. La mezcla con
+  la que se toca no cambia.
 
 Falta:
 
 - Dirigir también desde un iPhone o una compu.
-- **Pianista:** además del pedal, que ya anda, con el teclado por MIDI donde el equipo lo permita. Se elige qué hace cada pedal.
 - **Operador:** el mezclador completo, desde otro equipo.
-- **Ensayo en casa**, bajando el instrumento que cada uno toca.
 - **Voz guía** grabada por el equipo, en lugar de la que trae la app.
-- **Chequeo previo:** archivos, batería y prueba de izquierda y derecha.
 
 **Lista cuando:** quien toca el piano hace un ensayo completo sin ayuda.
 

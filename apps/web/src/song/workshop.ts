@@ -10,6 +10,7 @@ import { HYMN } from "./demo";
 import { library } from "./library";
 import { AS_RECORDED, isRecorded, type Manner, savedManner } from "./manner";
 import type { Recording } from "./recording";
+import { type Slowed, savedSlowed } from "./rehearsal";
 import { inOrder, isPast, type Setlist } from "./setlist";
 import { setlists } from "./setlists";
 import { HYMN_TRACKS, prepareTracks, type Tracks, tracksOf } from "./tracks";
@@ -26,12 +27,13 @@ export interface Wish {
 
 const wishId = (song: string, { shift, speed }: Manner) => `${song} ${shift} ${speed}`;
 
-/** Lo que hace falta para lo que viene. Primero los repertorios, desde el más cercano. */
+/** Lo que hace falta para lo que viene. Primero los repertorios, desde el más cercano; al final, lo que se ensaya. */
 export function wishes(
   songs: readonly Recording[],
   plans: readonly Setlist[],
   hymn: Manner,
   now: Date,
+  slowed: readonly Slowed[] = [],
 ): Wish[] {
   const known = new Map(songs.map((song) => [song.id, song]));
   const found = new Map<string, Wish>();
@@ -50,6 +52,7 @@ export function wishes(
     for (const entry of plan.entries) if ("song" in entry) want(entry.song, entry.manner);
   }
   for (const { id } of [...songs, { id: HYMN }]) want(id);
+  for (const { song, manner } of slowed) want(song, manner);
   return [...found.values()];
 }
 
@@ -112,7 +115,7 @@ export class Workshop {
     if (this.#held > 0) return;
     const before = new Map(this.#list.map(({ id, files }) => [id, files.join()]));
     const [songs, plans] = [await library.all(), await setlists.all()];
-    this.#list = wishes(songs, plans, savedManner(HYMN), new Date());
+    this.#list = wishes(songs, plans, savedManner(HYMN), new Date(), savedSlowed());
     const same = new Set(
       this.#list.filter(({ id, files }) => before.get(id) === files.join()).map(({ id }) => id),
     );

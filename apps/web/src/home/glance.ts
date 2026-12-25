@@ -36,6 +36,7 @@ export interface Glance extends Facts {
   forms: readonly [Form, ...Form[]];
   /** Lo que conviene mirar antes de tocarla. */
   unready: string | null;
+  themes: readonly string[];
 }
 
 export function glance(recording: Recording): Glance {
@@ -67,6 +68,7 @@ export function glance(recording: Recording): Glance {
     ...factsIn(recorded, manner),
     ...{ recorded, manner },
     parts: usual.parts,
+    themes: recording.themes ?? [],
     forms: [
       usual,
       ...others.map(({ id, name, setlist, order }) => ({ id, name, setlist, ...played(order) })),

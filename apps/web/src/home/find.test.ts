@@ -3,13 +3,13 @@ import type { About } from "../setlist/about";
 import { finds, savedSort, saveSort, sorted } from "./find";
 
 const about = (title: string, key: string, tempo: number) =>
-  ({ title, credits: "Himno", key, tempo }) as About;
+  ({ title, credits: "Himno", key, tempo, themes: ["Santa Cena"] }) as unknown as About;
 
 describe("buscar una canción", () => {
   const song = about("Cuán Grande Es Él", "Bb", 72);
 
   it("sin acentos ni mayúsculas, con las palabras en cualquier orden", () => {
-    for (const text of ["cuan", "GRANDE cuan", "  es  el ", "himno", "gran him", ""]) {
+    for (const text of ["cuan", "GRANDE cuan", "  es  el ", "himno", "gran him", "cena", ""]) {
       expect(finds(text)(song), text).toBe(true);
     }
     for (const text of ["cuando", "grande otro"]) expect(finds(text)(song), text).toBe(false);

@@ -32,6 +32,7 @@ import {
   type Setlist,
 } from "../song/setlist";
 import type { Spoken } from "../song/suggest";
+import { LONGEST_THEME, MOST_THEMES } from "../song/themes";
 import { type Check, either, flag, list, maybe, number, oneOf, shape, text, whole } from "./checks";
 
 /** Así se llama adentro del ZIP. Con él al lado, las pistas vuelven a ser la canción tal como estaba. */
@@ -202,6 +203,7 @@ const recording = shape<Recording>({
   wave: list(number(0, 100), MOST_BARS * WAVE),
   spoken: list(spoken, 500),
   manner: maybe(manner),
+  themes: maybe(list(text(LONGEST_THEME), MOST_THEMES)),
   source: maybe(source),
   score: maybe(score),
 });

@@ -1,8 +1,17 @@
-import { ArrowDown, ArrowUp, ListOrdered, Music2, SlidersHorizontal, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Headphones,
+  ListOrdered,
+  Music2,
+  SlidersHorizontal,
+  Trash2,
+} from "lucide-react";
 import { SMALL } from "../adjust/card";
 import { calledIn } from "../song/arrangements";
 import { type Notation, spell } from "../song/chords";
 import { HYMN } from "../song/demo";
+import { rehearsalOf } from "../song/rehearsal";
 import type { Entry } from "../song/setlist";
 import { Button } from "../ui/button";
 import { Sheet } from "../ui/sheet";
@@ -29,6 +38,8 @@ interface EntrySheetProps {
   onRemove: () => void;
   onClose: () => void;
 }
+
+const LINK = `key inline-flex items-center justify-center gap-3 font-semibold tracking-tight ${SMALL}`;
 
 /** Lo que se puede cambiar de un renglón del repertorio. */
 export function EntrySheet(props: EntrySheetProps) {
@@ -94,13 +105,19 @@ export function EntrySheet(props: EntrySheetProps) {
                 </Button>
               </>
             )}
-            {about && !moment && entry.song !== HYMN && (
+            {about && !moment && (
               <a
-                href={`#ajustar/${entry.song}/repertorio/${setlist}`}
-                className={`key col-span-2 inline-flex items-center justify-center gap-3 font-semibold tracking-tight ${SMALL}`}
+                href={rehearsalOf(entry.song, setlist)}
+                className={`${LINK} ${entry.song === HYMN ? "col-span-2" : ""}`}
               >
+                <Headphones aria-hidden className="size-5" />
+                Ensayar
+              </a>
+            )}
+            {about && !moment && entry.song !== HYMN && (
+              <a href={`#ajustar/${entry.song}/repertorio/${setlist}`} className={LINK}>
                 <SlidersHorizontal aria-hidden className="size-5" />
-                Ajustar la canción
+                Ajustar
               </a>
             )}
           </div>

@@ -14,9 +14,9 @@ export type Tab = "list" | "song" | "band";
 /** Lo que es de quien toca y no de la canción: sigue igual cuando se pasa a otra. */
 export type Desk = ReturnType<typeof useDesk>;
 
-export function useDesk(program: Program, home: boolean) {
+export function useDesk(program: Program, home: boolean, first: Panel = "chart") {
   useSyncExternalStore(program.subscribe, program.version);
-  const [panel, setPanel] = useState<Panel>("chart");
+  const [panel, setPanel] = useState<Panel>(first);
   const [tab, setTab] = useState<Tab | null>(null);
   const [notation, setNotation] = useState<Notation>(savedNotation);
   /** Volver atrás sin querer cortaría algo. Lo sabe la canción que está en la pantalla. */

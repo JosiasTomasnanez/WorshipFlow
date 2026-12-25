@@ -20,7 +20,7 @@ function aboutHymn(): About {
   const recorded = { key, tempo, seconds };
   const manner = savedManner(HYMN);
   return {
-    ...{ title, credits, recorded, manner, parts, forms, unready: null },
+    ...{ title, credits, recorded, manner, parts, forms, unready: null, themes: [] },
     ...factsIn(recorded, manner),
   };
 }

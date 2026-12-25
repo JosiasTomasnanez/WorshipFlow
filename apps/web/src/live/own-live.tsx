@@ -3,6 +3,7 @@ import { NoSong } from "../no-song";
 import { library } from "../song/library";
 import { AS_RECORDED, isRecorded, type Manner } from "../song/manner";
 import type { Recording } from "../song/recording";
+import { rehearsalOf } from "../song/rehearsal";
 import { useSong } from "../song/use-saved";
 import { useHeldWorkshop } from "../song/workshop";
 import { LiveScreen } from "./live-screen";
@@ -25,5 +26,5 @@ function Ready({ recording }: { recording: Recording }) {
     // Aunque no se pueda guardar, ahora se toca igual.
     library.change(recording.id, (now) => ({ ...now, manner: kept })).catch(() => {});
   };
-  return <LiveScreen {...playable} home onManner={choose} />;
+  return <LiveScreen {...playable} home onManner={choose} rehearse={rehearsalOf(recording.id)} />;
 }

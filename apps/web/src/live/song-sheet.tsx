@@ -11,7 +11,7 @@ import { minutes } from "../ui/time";
 import type { Click } from "./click";
 import { ClickSettings } from "./click-settings";
 import { HelpList, LIST_HELP, LIVE_HELP, MIX_HELP } from "./help";
-import { SHORTCUTS, SONG_KEYS } from "./keys";
+import { listedKeys, SONG_KEYS } from "./keys";
 import type { Mix } from "./mix";
 import type { PadPlan } from "./pad-plan";
 import { sceneWords } from "./scene-panel";
@@ -205,18 +205,21 @@ export function SongSheet(props: SongSheetProps) {
 
           <Part title="Con teclado o pedal">
             <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2.5">
-              {[...SHORTCUTS, ...(listed ? SONG_KEYS : []), ...VIEW_KEYS].map(({ label, does }) => (
-                <div key={label} className="contents">
-                  <dt className="justify-self-start rounded-md bg-raised px-2 py-1 font-mono text-sm inset-ring inset-ring-line">
-                    {label}
-                  </dt>
-                  <dd className="text-soft">{does}</dd>
-                </div>
-              ))}
+              {[...listedKeys(), ...(listed ? SONG_KEYS : []), ...VIEW_KEYS].map(
+                ({ label, does }) => (
+                  <div key={label} className="contents">
+                    <dt className="justify-self-start rounded-md bg-raised px-2 py-1 font-mono text-sm inset-ring inset-ring-line">
+                      {label}
+                    </dt>
+                    <dd className="text-soft">{does}</dd>
+                  </div>
+                ),
+              )}
             </dl>
             <p className="mt-3 text-sm text-soft text-pretty">
               Los pedales de pasar páginas andan en el modo «Page Up / Page Down» o en el de
-              flechas.
+              flechas. Qué hace cada uno se cambia desde el inicio, en «Pedales y teclas», donde
+              también se suma un teclado MIDI.
             </p>
           </Part>
 

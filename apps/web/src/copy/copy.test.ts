@@ -67,6 +67,7 @@ const recording: Recording = {
   wave: Array.from({ length: 128 }, (_, n) => n % 100),
   spoken: [{ name: "Coro", said: [{ start: 8, end: 9 }] }],
   manner: { shift: -2, speed: 1.05 },
+  themes: ["Santa Cena"],
 };
 const setlist: Setlist = {
   id: "domingo",
