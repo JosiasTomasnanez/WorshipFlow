@@ -52,17 +52,18 @@ finish() {
 trap finish EXIT
 
 xcode() {
-  xcodebuild "$1" -project "$OUT/Safari.xcodeproj" -scheme Host \
-    -destination "platform=iOS Simulator,id=$id" -derivedDataPath "$OUT/build" "${@:2}"
+  xcodebuild "$1" -project "$OUT/Safari.xcodeproj" -scheme Host -derivedDataPath "$OUT/build" "${@:2}"
 }
 # De todo lo que escribe Xcode interesan el resultado y las mediciones, que empiezan con una barra. A una
 # prueba que se cuelga la corta a los diez minutos: si no, se llevaría el tiempo y el registro de todas.
 run() {
-  xcode test-without-building -test-timeouts-enabled YES -resultBundlePath "$OUT/$1.xcresult" "${@:2}" |
+  xcode test-without-building -destination "platform=iOS Simulator,id=$id" -destination-timeout 300 \
+    -test-timeouts-enabled YES -resultBundlePath "$OUT/$1.xcresult" "${@:2}" |
     grep -E "^\| |^Test Case .*(passed|failed)|error:|\*\* TEST"
 }
 
-xcode build-for-testing -quiet
+# Se compila para cualquiera: mientras el iPhone termina de prenderse, Xcode puede no encontrarlo.
+xcode build-for-testing -quiet -destination "generic/platform=iOS Simulator"
 xcrun simctl bootstatus "$id" -b >/dev/null
 # La misma canción, donde quedaría si la hubieran bajado.
 folder=$(xcrun simctl get_app_container "$id" com.apple.DocumentsApp groups |

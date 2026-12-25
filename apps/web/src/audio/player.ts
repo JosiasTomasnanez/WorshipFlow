@@ -13,6 +13,7 @@ import {
   encodeOrder,
   LOWEST_MARGIN,
   type SharedBuffers,
+  type Speech,
   started,
   type Timeline,
   words,
@@ -31,6 +32,8 @@ export interface PlayerOptions {
   files: readonly string[];
   /** Tocar igual si alguna pista no se puede leer. Va en silencio, y queda en `unreadable`. */
   anyway?: boolean | undefined;
+  /** Para anunciar las partes. */
+  speech?: Speech | undefined;
 }
 
 /** Cuánto se espera a que una canción termine de cerrarse, en milisegundos. */
@@ -121,7 +124,7 @@ export class Player extends Deck {
   }
 
   static async open(options: PlayerOptions): Promise<Player> {
-    const { context, timeline, files } = options;
+    const { context, timeline, files, speech } = options;
     const media = await Media.start();
     let buffers: SharedBuffers | undefined;
     try {
@@ -133,7 +136,7 @@ export class Player extends Deck {
       const outputs = Math.max(2, context.destination.channelCount);
       buffers = share(files.length, outputs);
       const reader = await read(media, options, buffers);
-      const setup: EngineSetup = { wasm, buffers, timeline };
+      const setup: EngineSetup = { wasm, buffers, timeline, speech };
       const output = new AudioWorkletNode(context, "worshipflow", {
         numberOfInputs: 0,
         outputChannelCount: [outputs],

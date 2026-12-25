@@ -6,7 +6,9 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
 use common::{frame_number, noise, song, Dice, Rig, BAR, BEAT, RATE, SECTION};
-use wf_engine::{Beat, Engine, Marking, Phase, Rest, Route, Section, Song, Sound, Speech, When};
+use wf_engine::{
+    Beat, Engine, Marking, Phase, Rest, Role, Route, Section, Song, Sound, Speech, When,
+};
 
 thread_local! {
     static WATCHING: Cell<bool> = const { Cell::new(false) };
@@ -51,7 +53,7 @@ fn random_order(engine: &mut Engine, dice: &mut Dice, length: i64) {
         }
         11 => engine.set_click(dice.roll(200) as f32 / 100.0, Route::LEFT),
         12 => engine.lower_band(dice.roll(2) == 0, dice.roll(20_000)),
-        13 => engine.set_guide(dice.roll(20) as usize, dice.roll(2) == 0),
+        13 => engine.set_role(dice.roll(20) as usize, Role::ALL[dice.roll(3) as usize]),
         14 => engine.enter(place, dice.roll(9), dice.roll(2) == 0),
         15 => engine.return_band(),
         17 => engine.try_click(),
@@ -76,6 +78,7 @@ fn eager(stems: usize) -> Song {
     song.sections[3].quiet = true;
     for (at, section) in song.sections.iter_mut().enumerate() {
         section.name = Some(6 + at);
+        section.flows = at % 2 == 0;
     }
     song
 }
@@ -130,6 +133,8 @@ fn random_orders_never_break_the_engine() {
                     hold: dice.roll(3) == 0,
                     quiet: dice.roll(3) == 0,
                     name: (dice.roll(3) > 0).then_some(dice.roll(9) as usize),
+                    flows: dice.roll(2) == 0,
+                    tail: dice.roll(4) == 0,
                 })
                 .collect(),
         };
@@ -150,8 +155,9 @@ fn random_orders_never_break_the_engine() {
             // Las dos pistas siempre con la misma mezcla: tienen que anularse.
             rig.engine.set_stem(0, 1.0, Route::STEREO);
             rig.engine.set_stem(1, 1.0, Route::STEREO);
-            rig.engine.set_guide(0, false);
-            rig.engine.set_guide(1, false);
+            let role = Role::ALL[seed as usize % 3];
+            rig.engine.set_role(0, role);
+            rig.engine.set_role(1, role);
             rig.engine.set_click(0.0, Route::STEREO);
             rig.block();
         }

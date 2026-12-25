@@ -4,7 +4,7 @@
 mod common;
 
 use common::{decode, frame_number, noise, song, Dice, Rig, BAR, BEAT, FADE, RATE, SECTION};
-use wf_engine::{Marking, Phase, Rest, Route, Section, Sound, When};
+use wf_engine::{Marking, Phase, Rest, Role, Route, Section, Sound, When};
 
 /// Los tramos que sonaron de corrido: primer cuadro y último. Ignora silencios y fundidos.
 fn stretches(heard: &[i64]) -> Vec<(i64, i64)> {
@@ -254,7 +254,7 @@ fn band_and_guide() -> Rig {
     let mut rig = Rig::new(song(2, 16), frame_number);
     rig.engine.set_stem(0, 1.0, Route::LEFT);
     rig.engine.set_stem(1, 1.0, Route::RIGHT);
-    rig.engine.set_guide(1, true);
+    rig.engine.set_role(1, Role::Guide);
     silent_click(rig)
 }
 
@@ -341,7 +341,7 @@ fn the_click_and_the_guides_can_have_their_own_master() {
         let mut rig = Rig::new(song(2, 16), |_, _, _| 0.4);
         rig.engine.set_stem(0, 1.0, Route::LEFT);
         rig.engine.set_stem(1, 0.5, Route::RIGHT);
-        rig.engine.set_guide(1, true);
+        rig.engine.set_role(1, Role::Guide);
         rig.engine.set_click(0.5, Route::RIGHT);
         rig.engine.set_master(room, ears);
         rig.play();

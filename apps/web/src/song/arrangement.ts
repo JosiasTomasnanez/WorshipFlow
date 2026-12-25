@@ -83,6 +83,9 @@ export function recorded(song: Song): Arrangement {
 
 const same = (one: unknown, other: unknown) => JSON.stringify(one) === JSON.stringify(other);
 
+/** Para una parte después de la que no viene lo mismo que en la grabación. */
+const TURNS = { turns: true } as const;
+
 export const sameArrangement = (one: Arrangement, other: Arrangement) =>
   same(one.order, other.order) && same(one.parts, other.parts);
 
@@ -109,6 +112,7 @@ export function recut(song: Song, parts: readonly Part[]): Song {
     (section, index): Entry => ({
       start: section.start,
       early: pickup(song, section, sections[index - 1]),
+      ...(index === sections.length - 1 && song.timeline.sections.at(-2)?.turns && TURNS),
     }),
   );
   const end = { start: sections.at(-1)?.end ?? 0, early: 0 };
@@ -170,7 +174,9 @@ export function arrange(song: Song, { parts, order }: Arrangement): Song {
       }
     }
     sections.push({ ...section, start: at, end: at + end - start });
-    entries.push({ start: at, early });
+    const usual = section === source.sections.at(-1) ? undefined : (item as number) + 1;
+    const turns = order[place + 1] !== usual || timeline.sections[item as number]?.turns;
+    entries.push({ start: at, early, ...(turns && TURNS) });
     at += end - start;
     next = end;
   }

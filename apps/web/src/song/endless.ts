@@ -90,6 +90,7 @@ export function endlessPart(song: Song, what: Endless, place: Place): Stretch {
       until: at + (before + LOOP) * length,
       hold: true,
       quiet: what === "pad",
+      turns: true,
     },
     beats: Array.from({ length: bars }, (_, bar) =>
       beats.map((beat, n) => ({ frame: at + bar * length + beat, downbeat: n === 0 })),

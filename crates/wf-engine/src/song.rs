@@ -29,13 +29,26 @@ pub struct Section {
     pub quiet: bool,
     /// Con qué palabra la anuncia la voz.
     pub name: Option<usize>,
+    /// Después viene lo mismo que en la grabación. Si no, la voz que traiga la canción anunciaría otra cosa.
+    pub flows: bool,
+    /// No es una parte: es lo que queda sonando después de la última. No hay nada que anunciar.
+    pub tail: bool,
 }
 
 impl Section {
     /// Una parte común, que empieza justo en el compás.
     pub fn at(start: i64) -> Self {
-        let until = i64::MAX;
-        Self { start, early: 0, again: start, until, hold: false, quiet: false, name: None }
+        Self {
+            start,
+            early: 0,
+            again: start,
+            until: i64::MAX,
+            hold: false,
+            quiet: false,
+            name: None,
+            flows: true,
+            tail: false,
+        }
     }
 }
 

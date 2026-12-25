@@ -23,6 +23,22 @@ impl Route {
     }
 }
 
+/// Qué hace una pista además de sonar.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Role {
+    /// Es de la banda: se baja con ella.
+    #[default]
+    Band,
+    /// Orienta a los músicos: sigue sonando con la banda baja.
+    Guide,
+    /// También, y es la voz que anuncia las partes en el orden en que se grabaron.
+    Cues,
+}
+
+impl Role {
+    pub const ALL: [Self; 3] = [Self::Band, Self::Guide, Self::Cues];
+}
+
 /// Un canal de la mezcla. Los cambios de volumen y de salida son graduales, para que mover una
 /// perilla no haga ruido.
 pub(crate) struct Strip {

@@ -61,6 +61,15 @@ describe("la misma canción en otro tono y a otro tempo", () => {
     }
   });
 
+  it("sigue sabiendo si termina antes que la grabación", () => {
+    const { timeline } = song;
+    const sections = timeline.sections.map((entry, n) =>
+      n === 7 ? { ...entry, turns: true } : entry,
+    );
+    const short = inManner({ ...song, timeline: { ...timeline, sections } }, FASTER);
+    expect(short.timeline.sections.flatMap(({ turns }, n) => (turns ? [n] : []))).toEqual([7]);
+  });
+
   it("se la puede armar igual que a la grabada", () => {
     // Se saltea una parte, se repite otra, y en el medio queda el click.
     const arrangement: Arrangement = { ...recorded(song), order: [0, 1, 3, 3, "click", 2, 7] };

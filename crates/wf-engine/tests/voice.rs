@@ -3,8 +3,8 @@
 
 mod common;
 
-use common::{song, Rig, BAR, BEAT, FADE, SECTION};
-use wf_engine::{Beat, Phase, Rest, Route, Section, Song, Speech, When};
+use common::{song, Content, Rig, BAR, BEAT, FADE, SECTION};
+use wf_engine::{Beat, Phase, Rest, Role, Route, Section, Song, Speech, When};
 
 /// Cuánto antes del golpe empieza cada palabra.
 const LEAD: i64 = 2000;
@@ -21,11 +21,15 @@ fn speech(name: i64) -> Speech {
 }
 
 /// Un motor donde solo suena la voz. Las partes se llaman A, B, C y D.
-fn talking(mut song: Song, name: i64) -> Rig {
+fn talking(song: Song, name: i64) -> Rig {
+    talking_over(song, name, |_, _, _| 0.0)
+}
+
+fn talking_over(mut song: Song, name: i64, content: Content) -> Rig {
     for (at, section) in song.sections.iter_mut().enumerate() {
         section.name = Some(NUMBERS + at % 4);
     }
-    let mut rig = Rig::new(song, |_, _, _| 0.0);
+    let mut rig = Rig::new(song, content);
     rig.engine.set_speech(speech(name));
     rig.engine.set_click(0.0, Route::STEREO);
     rig.blocks(40);
@@ -302,6 +306,160 @@ fn compound_meters_are_counted_in_two() {
     rig.until_position(25 * eighth);
     // El nombre va un compás antes, y en el último se cuenta: uno, dos.
     assert_eq!(said_late(&rig), "B12");
+}
+
+/// Una canción que trae su propia voz, grabada en la segunda pista. Va por la derecha y suena siempre igual, así
+/// se ve cuándo la callan. La de la app va por la izquierda.
+fn with_its_own_voice(song: Song) -> Rig {
+    let mut rig = talking_over(song, BEAT * 9 / 10, |stem, _, _| stem as f32 * 0.5);
+    rig.engine.set_role(1, Role::Cues);
+    rig.engine.set_stem(1, 1.0, Route::RIGHT);
+    rig.engine.set_voice(1.0, Route::LEFT);
+    rig.blocks(10);
+    (rig.left, rig.right) = (Vec::new(), Vec::new());
+    rig
+}
+
+/// Entre qué golpes estuvo callada la voz grabada, desde que empezó a sonar, en medios golpes.
+fn hushed(rig: &Rig) -> Vec<(f32, f32)> {
+    let half = |at: usize| {
+        let since = at as i64 - rig.engine.latency() as i64 - FADE;
+        (since as f32 / BEAT as f32 * 2.0).round() / 2.0
+    };
+    let start = rig.right.iter().position(|sample| *sample > 0.0).expect("nunca sonó");
+    let mut found = Vec::new();
+    let mut from = None;
+    for (at, sample) in rig.right.iter().enumerate().skip(start) {
+        match (*sample == 0.0, from) {
+            (true, None) => from = Some(at),
+            (false, Some(since)) => {
+                found.push((half(since), half(at)));
+                from = None;
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
+#[test]
+fn the_songs_own_voice_speaks_when_it_is_right() {
+    let mut rig = with_its_own_voice(song(2, 16));
+    rig.play();
+    rig.until_position(4 * SECTION - BEAT);
+    assert_eq!(said_from(&rig, FADE), []);
+    assert_eq!(hushed(&rig), []);
+}
+
+#[test]
+fn the_songs_own_voice_is_hushed_when_it_would_be_wrong() {
+    // Se pidió un salto: lo grabado anunciaría la que venía.
+    let mut rig = with_its_own_voice(song(2, 16));
+    rig.play();
+    rig.until_position(BAR);
+    rig.engine.jump(3 * SECTION, When::SectionEnd);
+    rig.until_position(3 * SECTION + BAR);
+    assert_eq!(said_from(&rig, FADE), bar(16, 'D'));
+    assert_eq!(hushed(&rig), [(7.5, 16.0)]);
+
+    // Le cambiaron el orden: después de la primera venía otra.
+    let mut moved = song(2, 16);
+    moved.sections[0].flows = false;
+    let mut rig = with_its_own_voice(moved);
+    rig.play();
+    rig.until_position(4 * SECTION - BEAT);
+    assert_eq!(said_from(&rig, FADE), bar(16, 'B'));
+    assert_eq!(hushed(&rig), [(7.5, 16.0)]);
+}
+
+#[test]
+fn what_rings_after_the_last_part_is_not_announced() {
+    let mut ending = song(1, 12);
+    ending.sections[2].tail = true;
+    let mut rig = talking(ending, BEAT * 9 / 10);
+    rig.play();
+    rig.until(|engine| engine.status().phase == Phase::Stopped);
+    assert_eq!(said_from(&rig, FADE), bar(16, 'B'));
+}
+
+#[test]
+fn a_song_that_ends_sooner_does_not_announce_more() {
+    let mut shorter = song(2, 8);
+    shorter.sections[1].flows = false;
+    let mut rig = with_its_own_voice(shorter);
+    rig.play();
+    rig.until(|engine| engine.status().phase == Phase::Stopped);
+    rig.blocks(10);
+    assert_eq!(said_from(&rig, FADE), []);
+    let heard = rig.right.iter().rposition(|sample| *sample > 0.0).unwrap() as i64;
+    let quiet = heard - rig.engine.latency() as i64 - FADE - (2 * SECTION - 2 * BAR);
+    assert!((-BEAT..0).contains(&quiet), "{quiet}");
+}
+
+#[test]
+fn asking_for_what_was_coming_anyway_changes_nothing() {
+    let mut rig = with_its_own_voice(song(2, 16));
+    rig.play();
+    rig.until_position(BAR);
+    rig.engine.jump(SECTION, When::SectionEnd);
+    rig.until_position(SECTION + BAR);
+    assert_eq!(said_from(&rig, FADE), []);
+    assert_eq!(hushed(&rig), []);
+}
+
+#[test]
+fn a_change_of_mind_gives_the_songs_own_voice_back() {
+    let mut rig = with_its_own_voice(song(2, 16));
+    rig.play();
+    rig.until_position(2 * BAR);
+    rig.engine.jump(2 * SECTION, When::SectionEnd);
+    rig.until_position(3 * BAR + 2 * BEAT + BEAT / 2);
+    rig.engine.cancel_jump();
+    rig.until_position(SECTION + BAR);
+    assert_eq!(said_from(&rig, FADE), [(12, 'C'), (13, '2'), (14, '3')]);
+    assert_eq!(hushed(&rig), [(8.0, 14.5)]);
+}
+
+#[test]
+fn a_repeated_part_does_not_promise_the_next_one() {
+    // Para orar, sin la banda: nadie anuncia nada en cada vuelta.
+    let mut rig = with_its_own_voice(song(2, 16));
+    rig.play();
+    rig.engine.set_loop(Some(0));
+    rig.engine.lower_band(true, 0);
+    for _ in 0..2 {
+        rig.until_position(3 * BAR + 3 * BEAT);
+        rig.until(|engine| engine.status().position < BAR);
+    }
+    // Al soltarla sigue como se grabó, y lo grabado vuelve a tener razón.
+    rig.engine.set_loop(None);
+    rig.until_position(SECTION + BAR);
+    assert_eq!(said_from(&rig, FADE), []);
+    assert_eq!(hushed(&rig), [(7.5, 16.0), (23.5, 32.0)]);
+
+    // Con la banda se cuenta cada vuelta, y habla la de la app.
+    let mut rig = with_its_own_voice(song(2, 16));
+    rig.play();
+    rig.engine.set_loop(Some(0));
+    rig.until_position(3 * BAR + 3 * BEAT);
+    rig.until(|engine| engine.status().position < BAR);
+    assert_eq!(said_from(&rig, FADE), bar(16, 'A'));
+}
+
+#[test]
+fn before_entering_there_is_nothing_on_tape() {
+    let mut rig = with_its_own_voice(song(2, 16));
+    rig.engine.enter(2 * SECTION, 4, false);
+    rig.until_position(2 * SECTION + BAR);
+    assert_eq!(said_late(&rig), "C234");
+
+    // Si esa parte se adelanta, desde ahí ya se oye la voz grabada, que termina la cuenta.
+    let mut early = song(2, 16);
+    early.sections[2].early = 2 * BEAT;
+    let mut rig = with_its_own_voice(early);
+    rig.engine.enter(2 * SECTION, 4, false);
+    rig.until_position(2 * SECTION + BAR);
+    assert_eq!(said_late(&rig), "C2");
 }
 
 #[test]

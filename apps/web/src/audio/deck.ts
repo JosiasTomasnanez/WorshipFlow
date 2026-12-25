@@ -2,6 +2,8 @@ import {
   type Command,
   type Marking,
   meters,
+  OWN,
+  type Role,
   type Route,
   readStatus,
   type SharedBuffers,
@@ -105,12 +107,11 @@ export abstract class Deck {
     this.send({ type: "returnBand" });
   }
 
-  /** Marca una pista como guía: sigue sonando con la banda baja. */
-  setGuide(stem: number) {
-    this.send({ type: "guide", stem });
+  setRole(stem: number, role: Role) {
+    this.send({ type: "role", stem, role });
   }
 
-  /** El volumen general de la banda, y el del click y las guías. */
+  /** El volumen general de la banda, y el del click y las voces que orientan. */
   setMaster(band: number, guides = band) {
     this.send({ type: "master", band, guides });
   }
@@ -121,6 +122,11 @@ export abstract class Deck {
 
   setClick(gain: number, route = STEREO) {
     this.send({ type: "click", gain, route });
+  }
+
+  /** La voz que anuncia las partes. */
+  setVoice(gain: number, route = STEREO) {
+    this.send({ type: "voice", gain, route });
   }
 
   /** Cómo suena el click y qué golpes marca. Se puede cambiar sonando. */
@@ -169,7 +175,11 @@ export abstract class Deck {
     return this.stemLevel(this.stems, side);
   }
 
+  voiceLevel(side: number): number {
+    return this.stemLevel(this.stems + 1, side);
+  }
+
   outputLevel(channel: number): number {
-    return this.stemLevel(this.stems + 1, channel);
+    return this.stemLevel(this.stems + OWN, channel);
   }
 }

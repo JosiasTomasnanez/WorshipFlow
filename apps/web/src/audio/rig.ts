@@ -15,6 +15,7 @@ import {
   type Route,
   readStatus,
   type SharedBuffers,
+  type Speech,
   type Status,
   type Timeline,
 } from "./protocol";
@@ -103,6 +104,7 @@ interface RigOptions {
   mail?: Mail | undefined;
   /** Qué hora es cuando se la abre, en segundos. */
   time?: number;
+  speech?: Speech;
 }
 
 /** Todo el camino del audio, avanzando de a un bloque. */
@@ -121,7 +123,7 @@ export class Rig {
   constructor(
     files: MemoryFile[],
     { timeline }: Pick<Song, "timeline">,
-    { audio, mail, time = 0 }: RigOptions = {},
+    { audio, mail, time = 0, speech }: RigOptions = {},
   ) {
     this.time = time;
     this.#files = files;
@@ -131,7 +133,12 @@ export class Rig {
       const [engineSide, screenSide] = mail.channel();
       const [readerSide, towardsReader] = mail.channel();
       const receiver = new Receiver(structuredClone(this.buffers), engineSide);
-      this.engine = new EngineHost({ wasm: engineWasm, buffers: receiver.buffers, timeline });
+      this.engine = new EngineHost({
+        wasm: engineWasm,
+        buffers: receiver.buffers,
+        timeline,
+        speech,
+      });
       screenSide.onmessage = ({ data }) => update(this.buffers, data);
       const copy = structuredClone(this.buffers);
       const sender = new Sender(readerSide, copy);
@@ -141,7 +148,7 @@ export class Rig {
     } else {
       this.buffers = allocate(files.length, 2, SharedArrayBuffer, audio);
       const { buffers } = this;
-      this.engine = new EngineHost({ wasm: engineWasm, buffers, timeline });
+      this.engine = new EngineHost({ wasm: engineWasm, buffers, timeline, speech });
       this.media = new MediaHost(mediaModule, files, buffers);
     }
     this.media.open(encodeOrder(timeline));

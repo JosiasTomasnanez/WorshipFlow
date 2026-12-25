@@ -48,6 +48,8 @@ export const apart = ({ control }: SharedBuffers) => control instanceof ArrayBuf
 
 /** Izquierda y derecha: los medidores van por separado. */
 export const SIDES = 2;
+/** Lo que genera el motor, además de las pistas: el click y la voz. */
+export const OWN = 2;
 
 /**
  * Sin hilos aparte alcanza con memoria común: `Memory` permite elegirla. `audio` puede venir de otra
@@ -59,7 +61,7 @@ export function allocate(
   Memory: new (bytes: number) => ArrayBufferLike = SharedArrayBuffer,
   audio: ArrayBufferLike = new Memory(audioBytes(stems)),
 ): SharedBuffers {
-  const levels = (stems + 1) * SIDES + outputs;
+  const levels = (stems + OWN) * SIDES + outputs;
   const control = new Memory(LEVELS_BYTES + levels * 4);
   Atomics.store(new Int32Array(control), LOWEST_MARGIN, CAPACITY);
   return { control, audio, stems, outputs };
@@ -182,8 +184,9 @@ export type Command =
   | { type: "tryClick" }
   /** El volumen general de la banda, y el de lo que orienta a los músicos. */
   | { type: "master"; band: number; guides: number }
-  /** Una guía sigue sonando con la banda baja, igual que el click. */
-  | { type: "guide"; stem: number }
+  /** La voz que anuncia las partes. */
+  | { type: "voice"; gain: number; route: Route }
+  | { type: "role"; stem: number; role: Role }
   | { type: "band"; lowered: boolean; fade: number }
   /** La banda está baja, y tiene que volver justo cuando empiece otra parte. */
   | { type: "returnBand" }
@@ -195,6 +198,13 @@ export interface Timed {
   at: number;
   command: Command;
 }
+
+/**
+ * Qué hace una pista además de sonar: es de la banda y se baja con ella, orienta a los músicos y sigue, o además
+ * es la voz grabada que anuncia las partes. El orden es el que espera el motor.
+ */
+export const ROLES = ["band", "guide", "cues"] as const;
+export type Role = (typeof ROLES)[number];
 
 /** Cómo suena el click. El orden es el que espera el motor. */
 export const SOUNDS = ["beep", "wood", "cowbell", "sticks"] as const;
@@ -228,6 +238,20 @@ export interface Entry {
   hold?: boolean;
   /** Va sin click, salvo el compás de antes de salir. */
   quiet?: boolean;
+  /** Después no viene lo mismo que en la grabación: la voz que traiga la canción anunciaría otra cosa. */
+  turns?: boolean;
+}
+
+/** Lo que sabe decir la voz que anuncia las partes, para una canción. */
+export interface Speech {
+  /** Una grabación por palabra, en un solo canal y con las muestras por segundo de la canción. */
+  words: readonly Float32Array[];
+  /** Las primeras son los números, desde el uno. */
+  numbers: number;
+  /** Cuadros que hay en cada una antes de lo que tiene que caer justo en el golpe. */
+  lead: number;
+  /** Con cuál se anuncia cada parte, en el orden de la canción. */
+  names: readonly (number | null)[];
 }
 
 /** Desde el cuadro `at`, la canción suena como lo que está grabado desde `from`. */
@@ -262,20 +286,35 @@ export function encodeOrder({ cuts, fades = [], fadeFrom, length }: Timeline): I
 
 /** Más allá del final de cualquier canción. */
 const LAST = 2 ** 31 - 1;
+/** Una parte que la voz no sabe nombrar. */
+const NOBODY = -1;
+
+/** Los avisos de cada parte, como los suma `load` del lado de Rust. */
+const HOLD = 1;
+const QUIET = 2;
+const TURNS = 4;
+const TAIL = 8;
 
 /**
  * Las marcas de la canción, como las lee `load` del lado de Rust. Con muchos tempos caen entre dos
  * cuadros: van al más cercano, que es lo mismo que hace `Deck.jump`.
  */
-export function encodeMarks({ beats, sections }: Timeline): Int32Array {
+export function encodeMarks(
+  { beats, sections }: Timeline,
+  names: Speech["names"] = [],
+): Int32Array {
   return Int32Array.from([
     ...beats.map(({ frame, downbeat }) => Math.round(frame) * 2 + Number(downbeat)),
-    ...sections.flatMap(({ start, early, again = start, until = LAST, hold, quiet }) => [
+    ...sections.flatMap(({ start, early, again = start, until = LAST, ...is }, index) => [
       Math.round(start),
       Math.round(early),
       Math.round(again),
       Math.round(until),
-      Number(hold ?? false) + 2 * Number(quiet ?? false),
+      (is.hold ? HOLD : 0) +
+        (is.quiet ? QUIET : 0) +
+        (is.turns ? TURNS : 0) +
+        (index === sections.length - 1 ? TAIL : 0),
+      names[index] ?? NOBODY,
     ]),
   ]);
 }

@@ -13,6 +13,7 @@ import {
   isArranged,
   isClickApart,
   isGuide,
+  isGuided,
   isHushed,
   LOUDEST,
   levels,
@@ -25,11 +26,14 @@ import {
   sides,
   toggleSide,
   withoutSolo,
+  withVoice,
 } from "./mix";
 
 const song = demoSong("full");
 const fresh = freshMix(song);
 const count = song.stems.length;
+/** La misma, con la voz guía en su propia pista. */
+const guided = { ...song, stems: [...song.stems, { id: "voz", name: "Voz", kind: "guide" }] };
 const [bass, piano] = ["bass", "piano"].map((id) => song.stems.findIndex((s) => s.id === id));
 const drums = song.stems.flatMap((stem, index) => (stem.kind === "drums" ? [index] : []));
 const find = (mix: Mix, id: string) =>
@@ -39,10 +43,11 @@ const gains = (mix: Mix) => levels(mix, count).stems.map((stem) => stem.gain);
 const heard = (mix: Mix) => gains(mix).flatMap((gain, stem) => (gain > 0 ? [stem] : []));
 
 describe("la mezcla de fábrica", () => {
-  it("tiene el click, el pad, las familias y cada pista", () => {
+  it("tiene el click, el pad, la voz guía, las familias y cada pista", () => {
     expect(fresh.groups.map((group) => group.name)).toEqual([
       "Click",
       "Pad",
+      "Guía",
       "Batería",
       "Bajo",
       "Guitarras",
@@ -97,10 +102,77 @@ describe("las perillas", () => {
   });
 
   it("la voz guía orienta a los músicos: el solo de otra no la calla", () => {
-    const guided = { ...song, stems: [...song.stems, { id: "voz", name: "Voz", kind: "guide" }] };
     const mix = change(freshMix(guided), "bass", { solo: true });
     expect(isGuide("guide")).toBe(true);
     expect(levels(mix, count + 1).stems[count]?.gain).toBe(1);
+    expect(levels(change(fresh, "bass", { solo: true }), count).voice.gain).toBe(1);
+  });
+});
+
+describe("quién anuncia las partes", () => {
+  const own = freshMix(guided);
+  const voice = (mix: Mix) => levels(mix, count + 1).voice;
+  const tape = (mix: Mix) => levels(mix, count + 1).stems[count];
+  const lines = (mix: Mix) => mix.tracks.map(({ id }) => id);
+
+  it("la voz de la canción, si trae una; si no, la de la app", () => {
+    expect([isGuided(song), fresh.voice, voice(fresh).gain]).toEqual([false, "app", 1]);
+    expect([isGuided(guided), own.voice, tape(own)?.gain]).toEqual([true, "song", 1]);
+    expect(find(own, "guide").stems).toEqual([count]);
+  });
+
+  it("eligiendo la de la app, la que trae la canción no se oye ni aparece", () => {
+    const app = withVoice(change(own, "bass", { level: 0.5 }), guided, "app");
+    expect([app.voice, tape(app)?.gain, voice(app).gain]).toEqual(["app", 0, 1]);
+    expect(lines(app)).toEqual(lines(own).filter((id) => id !== "stem:voz"));
+    // Lo demás no cambia, y se puede volver.
+    expect(find(app, "bass").level).toBe(0.5);
+    expect(withVoice(app, guided, "song")).toEqual(change(own, "bass", { level: 0.5 }));
+  });
+
+  it("la perilla es la misma para las dos: donde se oye una, se oye la otra", () => {
+    const low = change(own, "guide", { level: 0.5, route: LEFT });
+    expect(voice(low)).toEqual({ gain: 0.25, route: LEFT });
+    expect(voice(withVoice(low, guided, "app"))).toEqual({ gain: 0.25, route: LEFT });
+    // La de la app habla cuando la grabada se equivocaría: callada una, callada la otra.
+    expect(voice(change(own, "stem:voz", { muted: true })).gain).toBe(0);
+    const muted = withVoice(change(own, "guide", { muted: true }), guided, "app");
+    expect([voice(muted).gain, audible(levels(muted, count + 1), find(muted, "guide"))]).toEqual([
+      0,
+      "none",
+    ]);
+  });
+
+  it("si son varias pistas, va como la que más se oye", () => {
+    const more = { id: "cuenta", name: "Cuenta", kind: "guide" };
+    const two = freshMix({ ...guided, stems: [...guided.stems, more] });
+    const mix = change(change(two, "stem:voz", { muted: true }), "stem:cuenta", { route: RIGHT });
+    expect(levels(mix, count + 2).voice).toEqual({ gain: 1, route: RIGHT });
+  });
+
+  it("sigue al click si iban por el mismo lado: en el otro la oiría la iglesia", () => {
+    for (const mix of [fresh, own]) {
+      const left = change(mix, "click", { route: LEFT });
+      expect([find(left, "guide").route, voice(left).route]).toEqual([LEFT, LEFT]);
+      // Separadas a mano, cada una va por su lado.
+      const apart = change(change(left, "guide", { route: RIGHT }), "click", { route: STEREO });
+      expect(voice(apart).route).toEqual(RIGHT);
+    }
+  });
+
+  it("también va aparte con el click", () => {
+    const apart = setClickApart(fresh, true);
+    expect([voice(apart).route, isClickApart(apart), guidesApart(apart)]).toEqual([
+      LEFT,
+      true,
+      true,
+    ]);
+    expect(guidesApart(change(apart, "guide", { route: STEREO }))).toBe(false);
+  });
+
+  it("volver a los volúmenes de fábrica no cambia la voz", () => {
+    const app = withVoice(own, guided, "app");
+    expect(resetLevels(change(app, "guide", { muted: true }), guided)).toEqual(app);
   });
 });
 
@@ -129,7 +201,7 @@ describe("el volumen general y el click", () => {
     expect(guides(fresh)).toBe(0.25);
     expect(guides(setClickApart(fresh, true))).toBe(1);
     // Al revés también: lo que importa es que por ese lado no salga nada más.
-    const swapped = arrange(fresh, (id) => (id === "click" ? RIGHT : LEFT));
+    const swapped = arrange(fresh, (id) => (isGuide(id) ? RIGHT : LEFT));
     expect(guides(swapped)).toBe(1);
   });
 
@@ -142,7 +214,6 @@ describe("el volumen general y el click", () => {
   });
 
   it("la voz guía cuenta como el click, venga de la familia o de la pista", () => {
-    const guided = { ...song, stems: [...song.stems, { id: "voz", name: "Voz", kind: "guide" }] };
     const apart = setClickApart(freshMix(guided), true);
     expect(guidesApart(apart)).toBe(true);
     expect(guidesApart(change(apart, "stem:voz", { route: RIGHT }))).toBe(false);
@@ -371,6 +442,34 @@ describe("la mezcla guardada", () => {
     // Con la banda repartida no se sabe: por los dos, así no falta en ninguno.
     saveMix(song, change(setClickApart(fresh, true), "bass", { route: LEFT }));
     expect(route("winds")).toEqual(STEREO);
+  });
+
+  it("la voz elegida es de cada canción, y la suya no pierde su volumen", () => {
+    const quiet = change(freshMix(guided), "stem:voz", { level: 0.3 });
+    saveMix(guided, quiet);
+    const app = withVoice(quiet, guided, "app");
+    saveMix(guided, app);
+    expect(savedMix(guided)).toEqual(app);
+    expect(savedMix({ ...guided, id: "Otra" }).voice).toBe("song");
+    const back = withVoice(app, guided, "song");
+    expect(back).toEqual(quiet);
+    saveMix(guided, back);
+    expect(savedMix(guided)).toEqual(quiet);
+  });
+
+  it("quien ya tenía callado el click no se encuentra con la voz en los parlantes", () => {
+    const before = (click: object) =>
+      store.set("mezcla", JSON.stringify({ master: 1, channels: { click } }));
+    before({ level: 0.85, muted: true, route: [0, 1] });
+    expect(find(savedMix(song), "guide").muted).toBe(true);
+    before({ level: 0, muted: false, route: [0, 1] });
+    expect(find(savedMix(song), "guide").muted).toBe(true);
+    before({ level: 0.6, muted: false, route: [0, 0] });
+    expect(find(savedMix(song), "guide")).toMatchObject({ muted: false, route: LEFT });
+    // Si después la prenden, queda prendida.
+    before({ level: 0.85, muted: true, route: [0, 1] });
+    saveMix(song, change(savedMix(song), "guide", { muted: false }));
+    expect(find(savedMix({ ...song, id: "Otra" }), "guide").muted).toBe(false);
   });
 
   it("si no hay nada o no se entiende, es la de fábrica", () => {

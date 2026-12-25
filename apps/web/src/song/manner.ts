@@ -86,7 +86,8 @@ export function inManner(song: Song, manner: Manner): Song {
       ...timeline,
       length: now(timeline.length),
       beats: timeline.beats.map((beat) => ({ ...beat, frame: now(beat.frame) })),
-      sections: timeline.sections.map(({ start, early }) => ({
+      sections: timeline.sections.map(({ start, early, turns }) => ({
+        ...(turns && { turns }),
         start: now(start),
         // Se entra en un golpe, y ese golpe también se corrió.
         early: now(start) - now(start - early),

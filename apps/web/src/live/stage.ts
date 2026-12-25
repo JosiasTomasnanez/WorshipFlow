@@ -112,11 +112,7 @@ export class Stage {
     this.#click = click;
     this.#plan = plan;
     this.#mark();
-    // La original tampoco es parte de la banda: al bajarla no se va.
-    const originals = mix.tracks.flatMap(({ original, stems }) => (original ? stems : []));
-    song.stems.forEach(({ kind }, index) => {
-      if (isGuide(kind) || originals.includes(index)) deck.setGuide(index);
-    });
+    this.#cast(mix);
     this.setMix(mix);
   }
 
@@ -654,8 +650,18 @@ export class Stage {
     this.#deck.setMarking({ sound, accent, every, split });
   }
 
+  /** Qué pistas no se van con la banda. Ahí está la original, y la voz que anuncia las partes. */
+  #cast({ voice, tracks }: Mix) {
+    const originals = tracks.flatMap(({ original, stems }) => (original ? stems : []));
+    for (const [index, { kind }] of this.song.stems.entries()) {
+      if (kind === "guide" && voice === "song") this.#deck.setRole(index, "cues");
+      else if (isGuide(kind) || originals.includes(index)) this.#deck.setRole(index, "guide");
+    }
+  }
+
   /** Le pasa al motor solo lo que cambió. */
   setMix(mix: Mix) {
+    if (mix.voice !== this.#mix.voice) this.#cast(mix);
     this.#mix = mix;
     const next = levels(mix, this.song.stems.length, this.#pad.loud);
     const last = this.#levels;
@@ -666,6 +672,7 @@ export class Stage {
       this.#deck.setMaster(band, guides);
     }
     if (moved(last?.click, next.click)) this.#deck.setClick(next.click.gain, next.click.route);
+    if (moved(last?.voice, next.voice)) this.#deck.setVoice(next.voice.gain, next.voice.route);
     if (moved(last?.pad, next.pad)) this.#pad.setLevel(next.pad.gain, next.pad.route);
     for (const [stem, now] of next.stems.entries()) {
       if (moved(last?.stems[stem], now)) this.#deck.setStem(stem, now.gain, now.route);
@@ -677,7 +684,9 @@ export class Stage {
   level({ id, stems }: Channel, side: 0 | 1): number {
     if (id === "pad") return this.#padLevel(side);
     if (id === "click") return this.#deck.clickLevel(side);
-    return stems.reduce((most, stem) => Math.max(most, this.#deck.stemLevel(stem, side)), 0);
+    // La de la app también habla cuando la de la canción se equivocaría.
+    const own = id === "guide" ? this.#deck.voiceLevel(side) : 0;
+    return stems.reduce((most, stem) => Math.max(most, this.#deck.stemLevel(stem, side)), own);
   }
 
   /** Lo mismo para la salida. El pad va por su cuenta. */

@@ -10,10 +10,12 @@ import {
   HAVE_GENERATION,
   LOWEST_MARGIN,
   meters,
+  ROLES,
   readStatus,
   SEQUENCE,
   type SharedBuffers,
   SOUNDS,
+  type Speech,
   STATUS,
   STATUS_WORDS,
   type Timed,
@@ -30,6 +32,8 @@ export interface EngineSetup {
   wasm: ArrayBuffer;
   buffers: SharedBuffers;
   timeline: Timeline;
+  /** Sin esto, nadie anuncia las partes. */
+  speech?: Speech | undefined;
 }
 
 interface EngineExports extends WebAssembly.Exports {
@@ -43,6 +47,8 @@ interface EngineExports extends WebAssembly.Exports {
     length: number,
     beats: number,
   ): void;
+  word(length: number): number;
+  set_speech(numbers: number, lead: number): void;
   process(frames: number): number;
   status(): number;
   levels(): number;
@@ -55,16 +61,17 @@ interface EngineExports extends WebAssembly.Exports {
   set_loop(section: number): void;
   lower_band(lowered: number, fade: number): void;
   return_band(): void;
-  set_guide(stem: number, guide: number): void;
+  set_role(stem: number, role: number): void;
   set_master(band: number, guides: number): void;
   set_stem(stem: number, gain: number, left: number, right: number): void;
   set_click(gain: number, left: number, right: number): void;
+  set_voice(gain: number, left: number, right: number): void;
   set_marking(sound: number, accent: number, every: number, split: number): void;
   try_click(): void;
 }
 
 /** Lo que queda como se lo dejó. Hay que reponerlo si se levanta otro motor. */
-const SETTINGS: ReadonlySet<Command["type"]> = new Set(["click", "marking", "master"]);
+const SETTINGS: ReadonlySet<Command["type"]> = new Set(["click", "marking", "master", "voice"]);
 
 /** Hoy todos los navegadores piden de a 128 cuadros, pero la norma permite que cambie. */
 const MAX_FRAMES = 2048;
@@ -176,11 +183,11 @@ export class EngineHost {
   }
 
   #start() {
-    const { buffers, timeline } = this.#setup;
+    const { buffers, timeline, speech } = this.#setup;
     this.#life++;
     const instance = new WebAssembly.Instance(this.#module, { feed: this.#feed() });
     this.#engine = instance.exports as EngineExports;
-    const marks = encodeMarks(timeline);
+    const marks = encodeMarks(timeline, speech?.names);
     const at = this.#engine.marks(marks.length);
     new Int32Array(this.#engine.memory.buffer, at, marks.length).set(marks);
     this.#engine.load(
@@ -191,6 +198,11 @@ export class EngineHost {
       timeline.length,
       timeline.beats.length,
     );
+    for (const word of speech?.words ?? []) {
+      const at = this.#engine.word(word.length);
+      new Float32Array(this.#engine.memory.buffer, at, word.length).set(word);
+    }
+    if (speech) this.#engine.set_speech(speech.numbers, speech.lead);
     // Después de cargar, el motor ya no pide memoria: estas vistas valen para siempre.
     this.#floats = new Float32Array(this.#engine.memory.buffer);
     this.#ints = new Int32Array(this.#engine.memory.buffer);
@@ -248,8 +260,10 @@ export class EngineHost {
         return engine.try_click();
       case "master":
         return engine.set_master(command.band, command.guides);
-      case "guide":
-        return engine.set_guide(command.stem, 1);
+      case "voice":
+        return engine.set_voice(command.gain, command.route.left, command.route.right);
+      case "role":
+        return engine.set_role(command.stem, ROLES.indexOf(command.role));
       case "band":
         return engine.lower_band(Number(command.lowered), command.fade);
       case "returnBand":

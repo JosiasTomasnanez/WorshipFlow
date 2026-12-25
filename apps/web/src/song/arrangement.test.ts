@@ -109,6 +109,33 @@ describe("la canción en otro orden", () => {
   });
 });
 
+describe("lo que viene después de cada parte", () => {
+  const turns = (song: Song) => entries(song).map((section) => section.turns ?? false);
+
+  it("si no es lo que venía en la grabación, se sabe", () => {
+    expect(turns(inOrder(INTRO, VERSE, VERSE, CHORUS))).toEqual([false, true, false, true]);
+    // Desde el medio hasta el final de la grabación, todo viene como se grabó.
+    const rest = parts.map((_, part) => part).slice(CHORUS);
+    expect(turns(inOrder(...rest))).toEqual(rest.map(() => false));
+    expect(turns(inOrder(...rest, INTRO)).slice(-2)).toEqual([true, true]);
+  });
+
+  it("como se grabó no cambia nada, aunque la hayan cortado distinto", () => {
+    expect(turns(song)).not.toContain(true);
+    expect(turns(recut(song, changed(CHORUS, { name: "Estribillo" })))).not.toContain(true);
+  });
+
+  it("si la terminaron antes, después de la última ya no viene lo grabado", () => {
+    const { timeline } = song;
+    const sections = [{ start: 0, early: 0, turns: true }, ...timeline.sections.slice(-1)];
+    const short = { ...song, timeline: { ...timeline, sections } };
+    const cut = recut(short, changed(CHORUS, { name: "Estribillo" }));
+    expect(turns(cut)).toEqual(parts.map((_, part) => part === ENDING));
+    const last = { parts: changed(CHORUS, { name: "Estribillo" }), order: [CHORUS, ENDING] };
+    expect(turns(arrange(short, last))).toEqual([true, true]);
+  });
+});
+
 describe("la voz que entra antes del compás", () => {
   const early = changed(CHORUS, { early: 2 });
 

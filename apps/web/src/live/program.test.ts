@@ -2,7 +2,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Deck } from "../audio/deck";
 import type { Command } from "../audio/protocol";
-import { BLOCK, Mail, type MemoryFile, Rig, renderDemo } from "../audio/rig";
+import { BLOCK, Mail, type MemoryFile, Rig, RUN_UP, renderDemo } from "../audio/rig";
 import { arrange, type Item, recorded } from "../song/arrangement";
 import { demoSong, type Song } from "../song/demo";
 import { momentSong } from "../song/moment";
@@ -328,8 +328,9 @@ describe("cómo se pasa a la que sigue", () => {
     const { end } = table("una");
     await turned();
     // La pantalla ya es la de la otra: es lo que hay que leer para entrar.
-    expect(now).toBeGreaterThanOrEqual(end - 2 * BEAT);
-    expect(now).toBeLessThan(end - 2 * BEAT + 0.05);
+    const entering = end - 2 * BEAT;
+    expect(now).toBeGreaterThanOrEqual(entering - RUN_UP / 44_100);
+    expect(now).toBeLessThan(entering + 0.05);
     await pass(3);
     expect(Math.abs(table("otra").entrance - end)).toBeLessThan(EXACT);
     steady();

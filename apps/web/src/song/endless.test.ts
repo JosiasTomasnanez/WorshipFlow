@@ -33,6 +33,7 @@ describe("una parte sin final", () => {
       until: 5 * BAR + LOOP,
       hold: true,
       quiet: false,
+      turns: true,
     });
     expect(timeline.fades).toEqual([{ from: 4 * BAR, to: 5 * BAR }]);
     // Lo que se lee de antes de que empiecen los archivos es silencio.

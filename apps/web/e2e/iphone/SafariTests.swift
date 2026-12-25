@@ -77,7 +77,7 @@ class PhoneTest: XCTestCase {
     }
 
     /// La abre desde su ícono, como cualquier otra app. Dice si apareció.
-    func openInstalled() -> Bool {
+    func openInstalled(within seconds: TimeInterval = 30) -> Bool {
         if webApp.state != .notRunning { webApp.terminate() }
         XCUIDevice.shared.press(.home)
         let icon = springboard.icons["WorshipFlow"].firstMatch
@@ -85,12 +85,15 @@ class PhoneTest: XCTestCase {
         for _ in 1...3 where !icon.isHittable { springboard.swipeLeft() }
         icon.tap()
         app = webApp
-        return text("Modo pianista").waitForExistence(timeout: 30)
+        return text("Modo pianista").waitForExistence(timeout: seconds)
     }
 
     /// Además toca el principio de la canción.
     func playInstalled() {
-        XCTAssertTrue(openInstalled(), "no abrió la app instalada")
+        // En una Mac muy ocupada, el iPhone tardó 18 segundos solo en arrancar el proceso que muestra la página.
+        let start = Date()
+        XCTAssertTrue(openInstalled(within: 100), "no abrió la app instalada")
+        tell("La app instalada abrió en \(Int(Date().timeIntervalSince(start))) s")
         seeEventually("Ya funciona sin internet", within: 240)
         photo("instalada")
         text("Modo pianista").tap()
@@ -335,9 +338,11 @@ final class Online: PhoneTest {
         UIPasteboard.general.string = sheet
         let paste = safari.descendants(matching: .any)
             .matching(NSPredicate(format: "label == 'Paste'")).firstMatch
-        // Bien arriba, que ahí no llega el teclado. El primer toque a veces solo pone el cursor.
+        // Bien arriba, que ahí no llega el teclado. Un toque pone el cursor, y al dejar el dedo sale «Paste».
         let top = paper.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15))
+        top.tap()
         for _ in 1...3 where !paste.exists {
+            Thread.sleep(forTimeInterval: 1.5)
             top.press(forDuration: 1.2)
             _ = paste.waitForExistence(timeout: 5)
         }
@@ -346,6 +351,9 @@ final class Online: PhoneTest {
         Thread.sleep(forTimeInterval: 1)
         if (paper.value as? String)?.contains("Sube con el viento") != true {
             tell("No se pudo pegar la letra: se la escribe")
+            top.tap()
+            Thread.sleep(forTimeInterval: 1.5)
+            photo("para escribir")
             paper.typeText(sheet)
         }
         // El teclado tapa lo de abajo.

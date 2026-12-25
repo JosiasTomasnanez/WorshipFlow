@@ -198,7 +198,8 @@ export function toSong(recording: Recording): Song {
       length,
       beats,
       sections: [
-        { start, early: start },
+        // Si termina antes de lo que se grabó, la voz que traiga la canción anunciaría una parte que no está.
+        { start, early: start, ...(cut && { turns: true }) },
         { start: end, early: 0 },
       ],
       cuts: [{ at: 0, from: base }],

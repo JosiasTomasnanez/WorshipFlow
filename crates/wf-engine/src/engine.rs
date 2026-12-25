@@ -1,6 +1,6 @@
 use crate::click::{Click, Marking, Stroke};
 use crate::limiter::Limiter;
-use crate::mixer::{decay, Ramp, Route, Strip};
+use crate::mixer::{decay, Ramp, Role, Route, Strip};
 use crate::song::{Pulse, Song, When};
 use crate::voice::{Count, Cue, Speech, Voice};
 
@@ -164,8 +164,9 @@ pub struct Engine {
     /// En qué parte está baja la banda, si tiene que volver sola al salir de ahí.
     away: Option<usize>,
     strips: Box<[Strip]>,
-    /// Las pistas que orientan a los músicos, que siguen sonando con la banda baja.
-    guides: Box<[bool]>,
+    roles: Box<[Role]>,
+    /// Calla a la voz que trae la canción mientras diría una parte que no es la que viene.
+    cues: Ramp,
     click: Click,
     click_strip: Strip,
     voice: Voice,
@@ -220,7 +221,8 @@ impl Engine {
             band: Ramp::at(1.0),
             away: None,
             strips: (0..song.stems).map(|_| Strip::new(outputs)).collect(),
-            guides: vec![false; song.stems].into(),
+            roles: vec![Role::Band; song.stems].into(),
+            cues: Ramp::at(1.0),
             click: Click::new(sample_rate),
             click_strip: Strip::new(outputs),
             voice: Voice::new(sample_rate),
@@ -370,10 +372,9 @@ impl Engine {
         self.away = here.filter(|_| self.band.target() == 0.0);
     }
 
-    /// Una guía sigue sonando aunque se baje la banda.
-    pub fn set_guide(&mut self, stem: usize, guide: bool) {
-        if let Some(slot) = self.guides.get_mut(stem) {
-            *slot = guide;
+    pub fn set_role(&mut self, stem: usize, role: Role) {
+        if let Some(slot) = self.roles.get_mut(stem) {
+            *slot = role;
         }
     }
 
@@ -520,6 +521,10 @@ impl Engine {
         self.open_fade(feed);
         self.tick();
         self.tell();
+        let volume = if self.is_misled() { 0.0 } else { 1.0 };
+        if self.cues.target() != volume {
+            self.cues.go(volume, self.curve.len());
+        }
     }
 
     /// Cuadros que se pueden generar de corrido hasta que algo cambie.
@@ -536,6 +541,10 @@ impl Engine {
         }
         if let Some(left) = self.next_word() {
             frames = frames.min(left);
+        }
+        if let Some((from, end)) = self.taped_cue().filter(|_| self.has_cues()) {
+            let mark = if self.position < from { from } else { end };
+            frames = frames.min((mark - self.position).max(1));
         }
         if self.phase == Phase::Playing {
             let stroke = self.stroke.map(|(frame, _)| frame - self.position);
@@ -604,22 +613,28 @@ impl Engine {
         let mut gains = [1.0; MAX_BLOCK];
         let gains = &mut gains[..frames];
         let lowering = self.band.fill(gains);
+        let mut others = [1.0; MAX_BLOCK];
+        let others = &mut others[..frames];
+        let hushing = self.cues.fill(others);
         let apart = &mut self.apart[..self.outputs * frames];
         apart.fill(0.0);
-        let stems = playing.chunks_exact_mut(frames * 2).zip(&self.guides);
-        for (strip, (input, guide)) in self.strips.iter_mut().zip(stems) {
-            if *guide {
+        let stems = playing.chunks_exact_mut(frames * 2).zip(&self.roles);
+        for (strip, (input, role)) in self.strips.iter_mut().zip(stems) {
+            let falling = match role {
+                Role::Band => lowering.then_some(&*gains),
+                Role::Guide => None,
+                Role::Cues => hushing.then_some(&*others),
+            };
+            for (frame, gain) in input.chunks_exact_mut(2).zip(falling.into_iter().flatten()) {
+                // Al cuadrado se oye parejo: si no, casi todo el cambio pasa al final.
+                frame[0] *= gain * gain;
+                frame[1] *= gain * gain;
+            }
+            if *role == Role::Band {
+                strip.mix(input, out, stride, at);
+            } else {
                 strip.mix(input, apart, frames, 0);
-                continue;
             }
-            if lowering {
-                for (frame, gain) in input.chunks_exact_mut(2).zip(&*gains) {
-                    // Al cuadrado se oye parejo: si no, casi todo el cambio pasa al final.
-                    frame[0] *= gain * gain;
-                    frame[1] *= gain * gain;
-                }
-            }
-            strip.mix(input, out, stride, at);
         }
         let click = &mut self.incoming[..frames * 2];
         self.click.read(click);
@@ -632,8 +647,6 @@ impl Engine {
 
         let room = self.room.fill(gains).then_some(&*gains);
         turn(out, stride, at, frames, room);
-        let mut others = [1.0; MAX_BLOCK];
-        let others = &mut others[..frames];
         let ears = self.ears.fill(others).then_some(&*others);
         turn(apart, frames, 0, frames, ears);
         for (channel, extra) in out.chunks_exact_mut(stride).zip(apart.chunks_exact(frames)) {
@@ -947,20 +960,76 @@ impl Engine {
         if !self.voice.can_talk() || self.phase == Phase::Stopped || self.rest.is_some() {
             return None;
         }
-        if self.phase == Phase::Playing && self.position < self.entry {
-            // Ya suena lo que se adelanta, pero todavía no se entró.
-            return Some((self.entry - self.position, self.entry));
+        // Lo que da vueltas solo, y lo que se repite sin la banda para orar o hablar, no se anuncia.
+        if !self.is_entering() && self.is_resting() && self.next.is_some_and(|next| next.looped) {
+            return None;
         }
+        let (left, target) = self.ahead()?;
+        let part = self.song.section_at(target).map(|at| self.song.sections[at]);
+        let over = target >= self.song.length || part.is_some_and(|part| part.tail);
+        if over || (self.has_cues() && self.is_on_tape(left, target)) {
+            return None;
+        }
+        Some((left, target))
+    }
+
+    /// Por dónde sigue la música, y cuántos cuadros faltan: un salto, otra vuelta o la parte de al lado.
+    fn ahead(&self) -> Option<(i64, i64)> {
         match self.next {
-            // Lo que da vueltas solo, y lo que se repite sin la banda para orar o hablar, no se anuncia.
-            Some(next) if next.looped && self.is_resting() => None,
+            _ if self.is_entering() => Some((self.entry - self.position, self.entry)),
             Some(Next { target, start: Start::In(lead), .. }) => Some((lead, target)),
             Some(_) => None,
             None => {
                 let end = self.song.section_range(self.song.section_at(self.position)?)?.end;
-                (end < self.song.length).then_some((end - self.position, end))
+                Some((end - self.position, end))
             }
         }
+    }
+
+    /// Ya suena lo que se adelanta de una parte, pero todavía no se entró.
+    fn is_entering(&self) -> bool {
+        self.phase == Phase::Playing && self.position < self.entry
+    }
+
+    /// Alguna pista es una voz que anuncia las partes.
+    fn has_cues(&self) -> bool {
+        self.roles.contains(&Role::Cues)
+    }
+
+    /// Lo próximo que hay que decir ya lo dice la voz grabada.
+    fn is_on_tape(&self, left: i64, target: i64) -> bool {
+        // Lo que se adelanta de una parte se grabó encima de su propia cuenta.
+        let early = match self.next {
+            _ if self.is_entering() => left,
+            Some(next) => next.early,
+            None => 0,
+        };
+        left <= early + self.voice.lead() || self.goes_on(left, target)
+    }
+
+    /// Llegar a `target` dentro de `left` cuadros es seguir de largo, como en la grabación.
+    fn goes_on(&self, left: i64, target: i64) -> bool {
+        let flows = |at: usize| self.song.sections[at].flows;
+        self.phase == Phase::Playing
+            && self.position + left == target
+            && self.song.section_at(target - 1).is_some_and(flows)
+    }
+
+    /// La voz grabada está por anunciar una parte que no es la que viene.
+    fn is_misled(&self) -> bool {
+        if self.phase != Phase::Playing || self.is_entering() || !self.has_cues() {
+            return false;
+        }
+        let right = self.ahead().is_some_and(|(left, target)| self.goes_on(left, target));
+        !right && self.taped_cue().is_some_and(|(from, _)| self.position >= from)
+    }
+
+    /// Entre qué cuadros la voz grabada puede estar anunciando la parte que venía después de esta.
+    fn taped_cue(&self) -> Option<(i64, i64)> {
+        let end = self.song.section_range(self.song.section_at(self.position)?)?.end;
+        let Pulse { interval, per_bar } = self.song.pulse_at(end - 1)?;
+        // A veces avisa con dos compases, y empieza un poco antes del uno.
+        Some((end - 2 * per_bar * interval - interval / 2, end))
     }
 
     fn is_resting(&self) -> bool {

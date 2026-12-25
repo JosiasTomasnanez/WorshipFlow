@@ -6,7 +6,7 @@ import { arrange, type Item, recorded } from "../song/arrangement";
 import { demoSong } from "../song/demo";
 import { tonic } from "../song/key";
 import { PLAIN } from "./click";
-import { type Channel, change, freshMix, setClickApart } from "./mix";
+import { type Channel, change, freshMix, type Mix, setClickApart, withVoice } from "./mix";
 import { NO_PAD, type PadPlan } from "./pad-plan";
 import { Stage } from "./stage";
 
@@ -55,10 +55,11 @@ const deck = {
   repeat: vi.fn(),
   cancelJump: vi.fn(),
   lowerBand: vi.fn(),
-  setGuide: vi.fn(),
+  setRole: vi.fn(),
   setMaster: vi.fn(),
   setStem: vi.fn(),
   setClick: vi.fn(),
+  setVoice: vi.fn(),
   setMarking: vi.fn(),
   tryClick: vi.fn(),
   returnBand: vi.fn(),
@@ -67,6 +68,7 @@ const deck = {
   heardPosition: () => current.position,
   outputLevel: (side: number) => [0.2, 0.3][side],
   clickLevel: (side: number) => [0.1, 0.05][side],
+  voiceLevel: (side: number) => [0.02, 0][side],
   /** Las pares suenan más de un lado y las impares del otro. */
   stemLevel: (stem: number, side: number) => (stem % 2 === side ? stem / 100 : 0),
 };
@@ -1069,9 +1071,10 @@ describe("la mezcla", () => {
   it("al cargar le llega entera al motor, y avisa cuáles son guías", () => {
     const again = new Stage(song, deck as unknown as Deck, pad as unknown as Pad, mix);
     expect(again.view().section).toBe(INTRO);
-    expect(deck.setGuide.mock.calls).toEqual([[0]]);
+    expect(deck.setRole.mock.calls).toEqual([[0, "guide"]]);
     expect(deck.setStem).toHaveBeenCalledTimes(song.stems.length);
     expect(deck.setClick).toHaveBeenCalledWith(0.85 ** 2, STEREO);
+    expect(deck.setVoice).toHaveBeenCalledWith(1, STEREO);
     expect(deck.setMaster).toHaveBeenCalledWith(1, 1);
   });
 
@@ -1079,7 +1082,37 @@ describe("la mezcla", () => {
     const stems = [...song.stems, { id: "mezcla", name: "Full Mix", kind: "reference" }];
     const both = { ...song, stems };
     new Stage(both, deck as unknown as Deck, pad as unknown as Pad, freshMix(both));
-    expect(deck.setGuide.mock.calls).toEqual([[0], [song.stems.length]]);
+    expect(deck.setRole.mock.calls).toEqual([
+      [0, "guide"],
+      [song.stems.length, "guide"],
+    ]);
+  });
+
+  it("la voz que trae la canción anuncia las partes, salvo que se elija la de la app", () => {
+    const stems = [...song.stems, { id: "voz", name: "Voz", kind: "guide" }];
+    const guided = { ...song, stems };
+    const own = freshMix(guided);
+    const at = song.stems.length;
+    const other = new Stage(guided, deck as unknown as Deck, pad as unknown as Pad, own);
+    expect(deck.setRole.mock.calls).toEqual([
+      [0, "guide"],
+      [at, "cues"],
+    ]);
+    const guide = (one: Mix) => one.groups.find(({ id }) => id === "guide") as Channel;
+    // Se ve la que esté hablando: la grabada, o la de la app cuando esa se equivocaría.
+    expect([other.level(guide(own), 0), other.level(guide(own), 1)]).toEqual([at / 100, 0]);
+    vi.clearAllMocks();
+
+    const app = withVoice(change(own, "guide", { level: 0.5, route: LEFT }), guided, "app");
+    other.setMix(app);
+    expect(deck.setRole).toHaveBeenCalledWith(at, "guide");
+    expect(deck.setStem.mock.calls).toEqual([[at, 0, STEREO]]);
+    expect(deck.setVoice.mock.calls).toEqual([[0.25, LEFT]]);
+    expect([other.level(guide(app), 0), other.level(guide(app), 1)]).toEqual([0.02, 0]);
+    // Mover otra perilla no se lo dice de nuevo.
+    vi.clearAllMocks();
+    other.setMix(change(app, "bass", { level: 0.5 }));
+    expect([deck.setRole, deck.setVoice].flatMap(({ mock }) => mock.calls)).toEqual([]);
   });
 
   it("con el click aparte, el volumen general baja solo la banda", () => {

@@ -5,7 +5,9 @@
 
 use std::cell::RefCell;
 
-use wf_engine::{Beat, Engine, Feed, Marking, Phase, Rest, Route, Section, Song, Sound, When};
+use wf_engine::{
+    Beat, Engine, Feed, Marking, Phase, Rest, Role, Route, Section, Song, Sound, Speech, When,
+};
 
 #[link(wasm_import_module = "feed")]
 extern "C" {
@@ -43,7 +45,11 @@ impl Feed for Shared {
 const STATUS_WORDS: usize = 12;
 /// Izquierda y derecha: lo que muestra el medidor de cada pista.
 const SIDES: usize = 2;
+/// Lo que genera el motor, además de las pistas: el click y la voz.
+const OWN: usize = 2;
 const NONE: i32 = -1;
+/// Cuántos números lleva cada sección en [`marks`].
+const SECTION_WORDS: usize = 6;
 
 struct Player {
     engine: Engine,
@@ -56,6 +62,7 @@ struct Player {
 
 thread_local! {
     static MARKS: RefCell<Vec<i32>> = const { RefCell::new(Vec::new()) };
+    static WORDS: RefCell<Vec<Vec<f32>>> = const { RefCell::new(Vec::new()) };
     static PLAYER: RefCell<Option<Player>> = const { RefCell::new(None) };
 }
 
@@ -64,9 +71,10 @@ fn with<T: Default>(action: impl FnOnce(&mut Player) -> T) -> T {
 }
 
 /// Reserva lugar para escribir las marcas de la canción antes de llamar a [`load`]: primero los
-/// golpes (el cuadro por dos, más uno si es el primero del compás) y después, de a cinco números, cada
-/// sección: dónde empieza, cuánto se adelanta, adónde vuelve al repetirse, desde dónde, y dos avisos sumados
-/// (uno si se repite sola, dos si va sin click).
+/// golpes (el cuadro por dos, más uno si es el primero del compás) y después, de a seis números, cada
+/// sección: dónde empieza, cuánto se adelanta, adónde vuelve al repetirse, desde dónde, los avisos sumados
+/// (uno si se repite sola, dos si va sin click, cuatro si después no viene lo mismo que en la grabación, ocho si
+/// es lo que queda sonando después de la última) y con qué palabra se la anuncia, o un número negativo.
 #[no_mangle]
 pub extern "C" fn marks(count: u32) -> *mut i32 {
     MARKS.with_borrow_mut(|marks| {
@@ -94,7 +102,7 @@ pub extern "C" fn load(
             .map(|mark| Beat { frame: i64::from(mark >> 1), downbeat: mark & 1 == 1 })
             .collect(),
         sections: sections
-            .chunks_exact(5)
+            .chunks_exact(SECTION_WORDS)
             .map(|section| Section {
                 start: section[0].into(),
                 early: section[1].into(),
@@ -102,7 +110,9 @@ pub extern "C" fn load(
                 until: section[3].into(),
                 hold: section[4] & 1 != 0,
                 quiet: section[4] & 2 != 0,
-                name: None,
+                flows: section[4] & 4 == 0,
+                tail: section[4] & 8 != 0,
+                name: usize::try_from(section[5]).ok(),
             })
             .collect(),
     };
@@ -113,8 +123,25 @@ pub extern "C" fn load(
         outputs,
         out: vec![0.0; outputs * max_frames as usize],
         status: [0; STATUS_WORDS],
-        levels: vec![0.0; (stems + 1) * SIDES + outputs],
+        levels: vec![0.0; (stems + OWN) * SIDES + outputs],
     }));
+}
+
+/// Reserva lugar para escribir otra palabra de la voz que anuncia las partes. Los números van primero.
+#[no_mangle]
+pub extern "C" fn word(length: u32) -> *mut f32 {
+    WORDS.with_borrow_mut(|words| {
+        words.push(vec![0.0; length as usize]);
+        words.last_mut().map_or(std::ptr::null_mut(), |word| word.as_mut_ptr())
+    })
+}
+
+/// Le da al motor las palabras que se fueron escribiendo. Va después de [`load`] y antes de tocar. Las primeras
+/// `numbers` son para contar, y en cada una hay `lead` cuadros antes de lo que tiene que caer en el golpe.
+#[no_mangle]
+pub extern "C" fn set_speech(numbers: u32, lead: u32) {
+    let (words, numbers, lead) = (WORDS.take(), numbers as usize, i64::from(lead));
+    with(|player| player.engine.set_speech(Speech { words, numbers, lead }));
 }
 
 /// Genera lo que sigue y devuelve dónde quedó: un tramo por canal de salida, uno tras otro.
@@ -155,19 +182,19 @@ pub extern "C" fn status() -> *const i32 {
     })
 }
 
-/// Niveles para los medidores: los dos lados de cada pista, los del click y cada canal de salida.
+/// Niveles para los medidores: los dos lados de cada pista, los del click, los de la voz y cada canal de salida.
 #[no_mangle]
 pub extern "C" fn levels() -> *const f32 {
     PLAYER.with_borrow_mut(|player| {
         let Some(player) = player else { return std::ptr::null() };
         let stems = player.shared.stems;
-        let (strips, outputs) = player.levels.split_at_mut((stems + 1) * SIDES);
+        let (strips, outputs) = player.levels.split_at_mut((stems + OWN) * SIDES);
         for (index, level) in strips.iter_mut().enumerate() {
             let (stem, side) = (index / SIDES, index % SIDES);
-            *level = if stem < stems {
-                player.engine.stem_level(stem, side)
-            } else {
-                player.engine.click_level(side)
+            *level = match stem.checked_sub(stems) {
+                None => player.engine.stem_level(stem, side),
+                Some(0) => player.engine.click_level(side),
+                Some(_) => player.engine.voice_level(side),
             };
         }
         for (output, level) in outputs.iter_mut().enumerate() {
@@ -231,12 +258,14 @@ pub extern "C" fn return_band() {
     with(|player| player.engine.return_band());
 }
 
+/// `role` es el lugar en [`Role::ALL`].
 #[no_mangle]
-pub extern "C" fn set_guide(stem: u32, guide: u32) {
-    with(|player| player.engine.set_guide(stem as usize, guide != 0));
+pub extern "C" fn set_role(stem: u32, role: u32) {
+    let role = Role::ALL.get(role as usize).copied().unwrap_or_default();
+    with(|player| player.engine.set_role(stem as usize, role));
 }
 
-/// El volumen general de la banda, y el del click con las guías.
+/// El volumen general de la banda, y el del click con las voces que orientan.
 #[no_mangle]
 pub extern "C" fn set_master(room: f32, ears: f32) {
     with(|player| player.engine.set_master(safe(room), safe(ears)));
@@ -250,6 +279,11 @@ pub extern "C" fn set_stem(stem: u32, gain: f32, left: u32, right: u32) {
 #[no_mangle]
 pub extern "C" fn set_click(gain: f32, left: u32, right: u32) {
     with(|player| player.engine.set_click(safe(gain), route(left, right)));
+}
+
+#[no_mangle]
+pub extern "C" fn set_voice(gain: f32, left: u32, right: u32) {
+    with(|player| player.engine.set_voice(safe(gain), route(left, right)));
 }
 
 /// `sound` es el lugar en [`Sound::ALL`], y `every` y `split`, los de [`Marking`].

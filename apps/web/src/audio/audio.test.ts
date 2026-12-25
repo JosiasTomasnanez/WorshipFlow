@@ -16,9 +16,11 @@ import {
   LOWEST_MARGIN,
   type Marking,
   meters,
+  OWN,
   type Route,
   SIDES,
   SOUNDS,
+  type Speech,
   type Status,
   words,
 } from "./protocol";
@@ -126,8 +128,23 @@ describe("la canción armada en otro orden", () => {
     ];
     expect([...encodeMarks({ ...song.timeline, beats, sections })]).toEqual([
       ...[1, 1001 * 2 + 1, 2001 * 2],
-      ...[1001, 100, 1001, 2 ** 31 - 1, 0],
-      ...[2001, 0, 2500, 2901, 3],
+      ...[1001, 100, 1001, 2 ** 31 - 1, 0, -1],
+      ...[2001, 0, 2500, 2901, 3 + 8, -1],
+    ]);
+  });
+
+  it("y dicen con qué palabra se anuncia cada parte, y si después viene otra cosa", () => {
+    const sections = [
+      { start: 0, early: 0, turns: true },
+      { start: 1000, early: 0 },
+      { start: 2000, early: 0 },
+    ];
+    // La última marca no es una parte: es lo que queda sonando.
+    const marks = encodeMarks({ ...song.timeline, beats: [], sections }, [7, null]);
+    expect([...marks]).toEqual([
+      ...[0, 0, 0, 2 ** 31 - 1, 4, 7],
+      ...[1000, 0, 1000, 2 ** 31 - 1, 0, -1],
+      ...[2000, 0, 2000, 2 ** 31 - 1, 8, -1],
     ]);
   });
 });
@@ -232,7 +249,10 @@ describe("los volúmenes de todo", () => {
       rig.run({ type: "stem", stem, gain: stem === click ? 1 : 0.5, route: right });
     }
     rig.run({ type: "stem", stem: click as number, gain: 1, route: LEFT });
-    rig.run({ type: "guide", stem: click as number }, { type: "click", gain: 0, route: LEFT });
+    rig.run(
+      { type: "role", stem: click as number, role: "guide" },
+      { type: "click", gain: 0, route: LEFT },
+    );
     rig.run(...start);
     rig.blocks(20);
     const [guide, band] = rig.blocks(300);
@@ -281,7 +301,7 @@ describe("los volúmenes de todo", () => {
     for (const [stem] of song.stems.entries()) {
       if (stem !== click) rig.run({ type: "stem", stem, gain: 1, route: { left: 1, right: 1 } });
     }
-    rig.run({ type: "guide", stem: click as number }, ...start);
+    rig.run({ type: "role", stem: click as number, role: "guide" }, ...start);
     rig.blocks(100);
     const { position } = rig.status();
     rig.run({ type: "band", lowered: true, fade: 10_000 });
@@ -557,6 +577,85 @@ describe("un momento sin canción", () => {
 /** Entrar por el principio, sin cuenta. */
 const SOON = { target: 0, countIn: 0, keep: false };
 
+describe("la voz que anuncia las partes", () => {
+  const { parts } = recorded(song);
+  /** Cuatro números y después el nombre de cada parte, en el orden en que se grabaron. */
+  const NUMBERS = 4;
+  /** Cada palabra es un nivel parejo: así se sabe cuál suena. La primera es el 1. */
+  const spoken = (order: readonly number[]): Speech => ({
+    words: Array.from({ length: NUMBERS + parts.length }, (_, word) =>
+      new Float32Array(5000).fill((word + 1) / 100),
+    ),
+    ...{ numbers: NUMBERS, lead: 0 },
+    names: order.map((part) => NUMBERS + part),
+  });
+  const named = (part: number) => [NUMBERS + part + 1, 2, 3, 4];
+  /** Empieza a contar, sin nada más que se oiga. */
+  const alone = (rig: Rig) => {
+    for (const stem of song.stems.keys()) {
+      rig.run({ type: "stem", stem, gain: 0, route: STEREO });
+    }
+    // El click que viene de fábrica termina de apagarse.
+    rig.blocks(10);
+    rig.run({ type: "enter", target: 0, countIn: 4, keep: false });
+    return rig;
+  };
+  const talking = (order: readonly number[], mail?: Mail) =>
+    alone(new Rig(demo, arrange(song, { parts, order }), { speech: spoken(order), mail }));
+  /** Qué dice hasta que termina, o en esa cantidad de golpes. */
+  const said = (rig: Rig, beats = Number.POSITIVE_INFINITY) => {
+    const heard = [0];
+    for (let at = 0; at < beats * BEAT; at += BLOCK) {
+      const word = Math.round(rig.blocks(1)[0] * 100);
+      if (word !== heard.at(-1)) heard.push(word);
+      if (at > 0 && rig.engineStatus().phase === "stopped") break;
+    }
+    return heard.filter((word) => word > 0);
+  };
+
+  it.each([
+    ["compartiendo memoria", () => undefined],
+    ["por mensajes", () => new Mail()],
+  ])("dice la que viene, en el orden en que se toca: %s", (_, mail) => {
+    expect(said(talking([0, 1, 2, 3], mail()))).toEqual([0, 1, 2, 3].flatMap(named));
+    expect(said(talking([0, 2, 1], mail()))).toEqual([0, 2, 1].flatMap(named));
+  });
+
+  it("si la canción trae su voz, habla solo donde esa se equivocaría", () => {
+    const cues = { type: "role", stem: piano as number, role: "cues" } as const;
+    const usual = talking([0, 1, 2, 3]);
+    usual.run(cues);
+    expect(said(usual)).toEqual(named(0));
+    // Después de la intro y del coro no viene lo que se grabó. Después del verso, sí.
+    const moved = talking([0, 2, 1, 2]);
+    moved.run(cues);
+    expect(said(moved)).toEqual([0, 2, 1].flatMap(named));
+  });
+
+  it("con otro motor sigue diciendo lo mismo, y por donde se la mandó", () => {
+    const rig = talking([0, 1, 2, 3]);
+    rig.run({ type: "voice", gain: 0.5, route: LEFT });
+    // Ya terminó la cuenta.
+    rig.blocks(Math.ceil((5 * BEAT) / BLOCK));
+    crash(rig);
+    rig.blocks(60);
+    let most = [0, 0];
+    while (rig.status().position < VERSE) {
+      const now = rig.blocks(1);
+      most = most.map((peak, side) => Math.max(peak, now[side] as number));
+    }
+    // Lo más fuerte es el nombre. Con las dos partes sumadas en un solo lado, va al mismo volumen.
+    expect(most[0]).toBeCloseTo((NUMBERS + 2) / 200, 3);
+    expect(most[1]).toBe(0);
+  });
+
+  it("si nadie le enseñó palabras, no hace ruido", () => {
+    const rig = new Rig(demo, song);
+    rig.run({ type: "voice", gain: 1, route: STEREO });
+    expect(said(alone(rig), 40)).toEqual([]);
+  });
+});
+
 describe("sin memoria compartida", () => {
   it("suena exactamente igual, muestra por muestra", () => {
     const together = new Rig(demo, song);
@@ -597,7 +696,7 @@ describe("sin memoria compartida", () => {
     expect(late).toBeGreaterThanOrEqual(0);
     expect(late).toBeLessThan(0.03);
     expect(now.position - position).toBeCloseTo(late * song.timeline.sampleRate, 0);
-    expect(meters(rig.buffers)[(demo.length + 1) * SIDES]).toBeGreaterThan(0.05);
+    expect(meters(rig.buffers)[(demo.length + OWN) * SIDES]).toBeGreaterThan(0.05);
   });
 
   it("cuenta lo menos que hubo guardado, y vuelve a empezar cuando se lo consulta", () => {
@@ -776,7 +875,7 @@ describe("cuando algo falla", () => {
 
   it("si la banda estaba baja, no vuelve de golpe", () => {
     const rig = new Rig(demo, song);
-    rig.run({ type: "guide", stem: click as number });
+    rig.run({ type: "role", stem: click as number, role: "guide" });
     rig.run({ type: "master", band: 0.5, guides: 0.5 });
     rig.run({ type: "stem", stem: click as number, gain: 0, route: STEREO });
     rig.run({ type: "jump", target: CHORUS, when: "now" }, { type: "play" });
