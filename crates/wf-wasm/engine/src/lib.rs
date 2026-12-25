@@ -102,6 +102,7 @@ pub extern "C" fn load(
                 until: section[3].into(),
                 hold: section[4] & 1 != 0,
                 quiet: section[4] & 2 != 0,
+                name: None,
             })
             .collect(),
     };

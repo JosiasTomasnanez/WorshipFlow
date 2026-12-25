@@ -6,7 +6,7 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 
 use common::{frame_number, noise, song, Dice, Rig, BAR, BEAT, RATE, SECTION};
-use wf_engine::{Beat, Engine, Marking, Phase, Rest, Route, Section, Song, Sound, When};
+use wf_engine::{Beat, Engine, Marking, Phase, Rest, Route, Section, Song, Sound, Speech, When};
 
 thread_local! {
     static WATCHING: Cell<bool> = const { Cell::new(false) };
@@ -74,12 +74,22 @@ fn eager(stems: usize) -> Song {
     (song.sections[2].hold, song.sections[2].again) = (true, 2 * SECTION + BAR);
     song.sections[2].until = 3 * SECTION - BAR;
     song.sections[3].quiet = true;
+    for (at, section) in song.sections.iter_mut().enumerate() {
+        section.name = Some(6 + at);
+    }
     song
+}
+
+/// Seis números y tres nombres, que suenan distinto.
+fn speech() -> Speech {
+    let word = |n: i64| (0..12_000 + n * 2000).map(|at| 0.3 * noise(40, at, 0)).collect();
+    Speech { words: (0..9).map(word).collect(), numbers: 6, lead: 1500 }
 }
 
 #[test]
 fn the_audio_thread_never_asks_for_memory() {
     let mut rig = Rig::new(eager(16), noise);
+    rig.engine.set_speech(speech());
     let mut dice = Dice(5);
     let mut out = [0.0; 256];
     for _ in 0..20_000 {
@@ -119,10 +129,13 @@ fn random_orders_never_break_the_engine() {
                     until: mark(&mut dice),
                     hold: dice.roll(3) == 0,
                     quiet: dice.roll(3) == 0,
+                    name: (dice.roll(3) > 0).then_some(dice.roll(9) as usize),
                 })
                 .collect(),
         };
         let mut rig = Rig::new(broken, mirrored);
+        rig.engine.set_speech(speech());
+        rig.engine.set_voice(0.0, Route::STEREO);
         rig.engine.set_click(0.0, Route::STEREO);
         rig.blocks(4);
         rig.left.clear();
@@ -163,6 +176,7 @@ fn random_orders_never_break_the_engine() {
 fn the_block_size_does_not_change_the_result() {
     let render = |size: usize| {
         let mut rig = Rig::new(eager(2), noise);
+        rig.engine.set_speech(speech());
         rig.blocks(20);
         rig.engine.set_loop(Some(1));
         rig.engine.jump(SECTION + BAR, When::Now);

@@ -27,12 +27,15 @@ pub struct Section {
     pub hold: bool,
     /// Va sin click. El compás de antes de salir se cuenta igual, para que nadie entre de sorpresa.
     pub quiet: bool,
+    /// Con qué palabra la anuncia la voz.
+    pub name: Option<usize>,
 }
 
 impl Section {
     /// Una parte común, que empieza justo en el compás.
     pub fn at(start: i64) -> Self {
-        Self { start, early: 0, again: start, until: i64::MAX, hold: false, quiet: false }
+        let until = i64::MAX;
+        Self { start, early: 0, again: start, until, hold: false, quiet: false, name: None }
     }
 }
 
@@ -168,6 +171,18 @@ impl Song {
             let beat = self.beats[marked.next()?];
             Some((beat.frame, if beat.downbeat { Stroke::First } else { Stroke::Beat }))
         })
+    }
+
+    /// El último golpe que empieza en `frame` o antes.
+    pub(crate) fn beat_before(&self, frame: i64) -> Option<i64> {
+        let after = self.beats.partition_point(|beat| beat.frame <= frame);
+        after.checked_sub(1).map(|at| self.beats[at].frame)
+    }
+
+    /// El primero que empieza después de `frame`.
+    pub(crate) fn beat_after(&self, frame: i64) -> Option<i64> {
+        let after = self.beats.partition_point(|beat| beat.frame <= frame);
+        self.beats.get(after).map(|beat| beat.frame)
     }
 
     /// Si a ese golpe le toca sonar cuando va uno de cada `every`, contando desde el primero del compás.

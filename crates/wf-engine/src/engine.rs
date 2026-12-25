@@ -2,6 +2,7 @@ use crate::click::{Click, Marking, Stroke};
 use crate::limiter::Limiter;
 use crate::mixer::{decay, Ramp, Route, Strip};
 use crate::song::{Pulse, Song, When};
+use crate::voice::{Count, Cue, Speech, Voice};
 
 pub const DECKS: usize = 2;
 /// Cuadros que tiene que tener listos un plato para empezar a sonar.
@@ -151,6 +152,7 @@ pub struct Engine {
     rest: Option<Rest>,
     ready: bool,
     dropouts: u32,
+    rate: f32,
 
     /// Baja todo para terminar.
     ending: Ramp,
@@ -166,6 +168,12 @@ pub struct Engine {
     guides: Box<[bool]>,
     click: Click,
     click_strip: Strip,
+    voice: Voice,
+    voice_strip: Strip,
+    /// El golpe de la cuenta por el que va la voz: el cuadro de la canción o, antes de entrar, cuántos faltan.
+    told: Option<i64>,
+    /// Por dónde se entra a lo último que se anunció.
+    announced: Option<i64>,
     limiters: Box<[Limiter]>,
     levels: Box<[f32]>,
     /// Volumen del plato que entra, cuadro por cuadro. El que sale lo recorre al revés.
@@ -205,6 +213,7 @@ impl Engine {
             rest: None,
             ready: false,
             dropouts: 0,
+            rate: sample_rate as f32,
             ending: Ramp::at(1.0),
             room: Ramp::at(1.0),
             ears: Ramp::at(1.0),
@@ -214,6 +223,10 @@ impl Engine {
             guides: vec![false; song.stems].into(),
             click: Click::new(sample_rate),
             click_strip: Strip::new(outputs),
+            voice: Voice::new(sample_rate),
+            voice_strip: Strip::new(outputs),
+            told: None,
+            announced: None,
             limiters: (0..outputs).map(|_| Limiter::new(sample_rate, CEILING)).collect(),
             levels: vec![0.0; outputs].into(),
             curve,
@@ -397,6 +410,15 @@ impl Engine {
         self.click_strip.set(gain, route, self.curve.len());
     }
 
+    /// Le enseña a la voz lo que puede decir. Pide memoria: va antes de tocar.
+    pub fn set_speech(&mut self, speech: Speech) {
+        self.voice.learn(speech);
+    }
+
+    pub fn set_voice(&mut self, gain: f32, route: Route) {
+        self.voice_strip.set(gain, route, self.curve.len());
+    }
+
     // Consultas
 
     pub fn song(&self) -> &Song {
@@ -434,6 +456,10 @@ impl Engine {
 
     pub fn click_level(&self, output: usize) -> f32 {
         self.click_strip.level(output)
+    }
+
+    pub fn voice_level(&self, output: usize) -> f32 {
+        self.voice_strip.level(output)
     }
 
     pub fn output_level(&self, output: usize) -> f32 {
@@ -493,6 +519,7 @@ impl Engine {
         }
         self.open_fade(feed);
         self.tick();
+        self.tell();
     }
 
     /// Cuadros que se pueden generar de corrido hasta que algo cambie.
@@ -506,6 +533,9 @@ impl Engine {
             let gone = self.pulse.gone(lead);
             let middle = self.click.marking.middles(self.pulse.interval).find(|at| *at > gone);
             frames = frames.min(middle.unwrap_or(self.pulse.interval) - gone);
+        }
+        if let Some(left) = self.next_word() {
+            frames = frames.min(left);
         }
         if self.phase == Phase::Playing {
             let stroke = self.stroke.map(|(frame, _)| frame - self.position);
@@ -594,6 +624,11 @@ impl Engine {
         let click = &mut self.incoming[..frames * 2];
         self.click.read(click);
         self.click_strip.mix(click, apart, frames, 0);
+        if self.voice.can_talk() {
+            let words = &mut self.incoming[..frames * 2];
+            self.voice.read(words);
+            self.voice_strip.mix(words, apart, frames, 0);
+        }
 
         let room = self.room.fill(gains).then_some(&*gains);
         turn(out, stride, at, frames, room);
@@ -745,6 +780,10 @@ impl Engine {
         self.position = next.target - next.early;
         // Si el golpe quedó marcado apenas antes de la sección, igual tiene que sonar.
         self.stroke = self.song.stroke_from(self.position - self.fade() / 2, self.click.marking);
+        self.told = None;
+        if self.position >= self.entry {
+            self.announced = None;
+        }
         if let Some((target, when)) = self.queued.take() {
             self.jump(target, when);
         }
@@ -794,7 +833,9 @@ impl Engine {
             // Al volver el volumen se oiría lo que quedaba del golpe. En la cuenta, en cambio, no se
             // bajó nada: ahí el último golpe suena entero.
             self.click.silence();
+            self.voice.silence();
         }
+        (self.told, self.announced) = (None, None);
         self.phase = Phase::Stopped;
         (self.position, self.entry) = (position, position);
         self.fading = false;
@@ -841,6 +882,90 @@ impl Engine {
             }
             _ => {}
         }
+    }
+
+    /// En cada golpe del último compás, la voz dice qué parte viene o por cuánto va la cuenta.
+    fn tell(&mut self) {
+        let Some((beat, count, target)) = self.counting_down() else { return };
+        if self.told.replace(beat) == Some(beat) {
+            return;
+        }
+        let cue = match count.cue(self.rate) {
+            // La cuenta puede durar más que lo que se avisa tocando: el nombre va al empezar.
+            Cue::Nothing if self.phase == Phase::CountIn => Cue::Name,
+            Cue::Nothing => return,
+            cue => cue,
+        };
+        if self.announced != Some(target) {
+            let name = self.song.section_at(target).and_then(|at| self.song.sections[at].name);
+            // Si lo piden sobre la hora, se lo dice mientras entre casi todo.
+            let room = count.left * count.interval;
+            if let Some(name) = name.filter(|name| self.voice.length(*name) * 2 <= room * 3) {
+                self.announced = Some(target);
+                return self.voice.say(name);
+            }
+        }
+        if let Cue::Number(number) = cue {
+            self.voice.count(number);
+        }
+    }
+
+    /// El golpe que la voz ya tiene que empezar a decir, cuánto falta desde él para entrar en otra parte, y en
+    /// qué cuadro se entra.
+    fn counting_down(&self) -> Option<(i64, Count, i64)> {
+        let (left, target) = self.coming()?;
+        let lead = self.voice.lead();
+        if self.phase == Phase::CountIn {
+            let Pulse { interval, per_bar } = self.pulse;
+            let beats = (left - lead + interval - 1).div_euclid(interval);
+            let count = Count { left: beats, interval, per_bar: per_bar.max(1) };
+            return (beats > 0).then_some((-beats, count, target));
+        }
+        let beat = self.song.beat_before(self.position + lead)?;
+        let Pulse { interval, per_bar } = self.song.pulse_at(beat)?;
+        // Entrando por el medio de un golpe, ese ya pasó.
+        let late = self.position - beat > self.fade();
+        let beats = (self.position + left - beat + interval / 2).div_euclid(interval);
+        let count = Count { left: beats, interval, per_bar: per_bar.max(1) };
+        (!late).then_some((beat, count, target))
+    }
+
+    /// Cuadros hasta que la voz tenga que decir algo más.
+    fn next_word(&self) -> Option<i64> {
+        let (left, _) = self.coming()?;
+        let lead = self.voice.lead();
+        let wait = if self.phase == Phase::CountIn {
+            (left - lead - 1).rem_euclid(self.pulse.interval) + 1
+        } else {
+            self.song.beat_after(self.position + lead)? - lead - self.position
+        };
+        Some(wait).filter(|wait| *wait > 0)
+    }
+
+    /// Cuántos cuadros faltan para entrar en otra parte, y por dónde se entra. Nada si no hace falta avisarlo.
+    fn coming(&self) -> Option<(i64, i64)> {
+        if !self.voice.can_talk() || self.phase == Phase::Stopped || self.rest.is_some() {
+            return None;
+        }
+        if self.phase == Phase::Playing && self.position < self.entry {
+            // Ya suena lo que se adelanta, pero todavía no se entró.
+            return Some((self.entry - self.position, self.entry));
+        }
+        match self.next {
+            // Lo que da vueltas solo, y lo que se repite sin la banda para orar o hablar, no se anuncia.
+            Some(next) if next.looped && self.is_resting() => None,
+            Some(Next { target, start: Start::In(lead), .. }) => Some((lead, target)),
+            Some(_) => None,
+            None => {
+                let end = self.song.section_range(self.song.section_at(self.position)?)?.end;
+                (end < self.song.length).then_some((end - self.position, end))
+            }
+        }
+    }
+
+    fn is_resting(&self) -> bool {
+        let here = self.looping.and_then(|section| self.song.sections.get(section));
+        here.is_some_and(|section| section.hold) || self.band.target() == 0.0
     }
 
     fn start_from(&self, earliest: i64, when: When) -> Start {
