@@ -248,6 +248,8 @@ export interface Speech {
   words: readonly Float32Array[];
   /** Las primeras son los números, desde el uno. */
   numbers: number;
+  /** Con qué número termina cada una, o cero: después de «Verso dos» no se cuenta «dos». */
+  ends: readonly number[];
   /** Cuadros que hay en cada una antes de lo que tiene que caer justo en el golpe. */
   lead: number;
   /** Con cuál se anuncia cada parte, en el orden de la canción. */

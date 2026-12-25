@@ -14,6 +14,8 @@ pub struct Speech {
     pub words: Vec<Vec<f32>>,
     /// Las primeras son los números, desde el uno.
     pub numbers: usize,
+    /// Con qué número termina cada una, o cero. Las que falten no terminan con ninguno.
+    pub ends: Vec<usize>,
     /// Cuántos cuadros hay en cada una antes de lo que tiene que caer justo en el golpe. Una palabra
     /// empieza un poco antes de que se la oiga: «tres» se sigue por la vocal.
     pub lead: i64,
@@ -138,9 +140,12 @@ impl Voice {
         self.now = Some(Spoken { word, at: 0 });
     }
 
-    /// Un número no pisa al nombre: si todavía se lo está diciendo, ese golpe va sin voz.
+    /// Un número no pisa al nombre: si todavía se lo está diciendo, ese golpe va sin voz. Tampoco lo repite:
+    /// «Verso dos, dos, tres, cuatro» confunde, y el nombre ya lo dijo.
     pub fn count(&mut self, number: usize) {
-        if number < self.speech.numbers && self.left() <= self.tail {
+        let ends = self.now.and_then(|now| self.speech.ends.get(now.word)).copied().unwrap_or(0);
+        let repeats = number > 0 && ends == number + 1;
+        if number < self.speech.numbers && self.left() <= self.tail && !repeats {
             self.say(number);
         }
     }
@@ -228,7 +233,11 @@ mod tests {
     #[test]
     fn a_word_cuts_the_one_before_without_a_click() {
         let mut voice = Voice::new(RATE as u32);
-        voice.learn(Speech { words: vec![vec![0.5; 4000], vec![0.25; 300]], numbers: 1, lead: 0 });
+        voice.learn(Speech {
+            words: vec![vec![0.5; 4000], vec![0.25; 300]],
+            numbers: 1,
+            ..Speech::default()
+        });
         let mut heard = Vec::new();
         let mut block = [9.0; 200];
         voice.say(0);
@@ -250,7 +259,11 @@ mod tests {
     #[test]
     fn a_number_waits_for_the_name_to_end() {
         let mut voice = Voice::new(RATE as u32);
-        voice.learn(Speech { words: vec![vec![0.1; 10], vec![0.2; 6000]], numbers: 1, lead: 0 });
+        voice.learn(Speech {
+            words: vec![vec![0.1; 10], vec![0.2; 6000]],
+            numbers: 1,
+            ..Speech::default()
+        });
         voice.say(1);
         voice.read(&mut [0.0; 200]);
         voice.count(0);

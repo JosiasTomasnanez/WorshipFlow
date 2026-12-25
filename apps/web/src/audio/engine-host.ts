@@ -47,7 +47,7 @@ interface EngineExports extends WebAssembly.Exports {
     length: number,
     beats: number,
   ): void;
-  word(length: number): number;
+  word(length: number, ends: number): number;
   set_speech(numbers: number, lead: number): void;
   process(frames: number): number;
   status(): number;
@@ -198,8 +198,8 @@ export class EngineHost {
       timeline.length,
       timeline.beats.length,
     );
-    for (const word of speech?.words ?? []) {
-      const at = this.#engine.word(word.length);
+    for (const [index, word] of speech?.words.entries() ?? []) {
+      const at = this.#engine.word(word.length, speech?.ends[index] ?? 0);
       new Float32Array(this.#engine.memory.buffer, at, word.length).set(word);
     }
     if (speech) this.#engine.set_speech(speech.numbers, speech.lead);

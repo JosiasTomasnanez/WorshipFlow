@@ -39,7 +39,9 @@ export function speechOf(
 ): Speech {
   const scale = sampleRate / voice.rate;
   const words: Float32Array[] = [];
+  const ends: number[] = [];
   const say = (word: string) => {
+    ends.push(Number(/ (\d+)$/.exec(word)?.[1] ?? 0));
     const [from, length] = voice.words[word] as readonly [number, number];
     return words.push(sound.slice(Math.round(from * scale), Math.round((from + length) * scale)));
   };
@@ -53,7 +55,7 @@ export function speechOf(
     if (!places.has(word)) places.set(word, say(word) - 1);
     return places.get(word) as number;
   });
-  return { words, numbers, lead: Math.round(voice.lead * scale), names };
+  return { words, numbers, ends, lead: Math.round(voice.lead * scale), names };
 }
 
 /** Todas las palabras, listas para una salida de audio. Se abren una sola vez. */

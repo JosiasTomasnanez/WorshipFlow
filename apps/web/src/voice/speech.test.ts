@@ -24,6 +24,7 @@ describe("lo que dice la voz en una canción", () => {
     const speech = speechOf(voice, sound, 2000, named("Coro", "Vamp", "Verso 2", "Coro"));
     expect(speech.numbers).toBe(3);
     expect(speech.names).toEqual([3, null, 4, 3]);
+    expect(speech.ends).toEqual([0, 0, 0, 0, 2]);
     // Al doble de cuadros por segundo, el doble de cuadros.
     expect(speech.lead).toBe(40);
     expect(speech.words.map((word) => word.length)).toEqual(Array(5).fill(200));

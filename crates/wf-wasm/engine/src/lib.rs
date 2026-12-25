@@ -63,6 +63,7 @@ struct Player {
 thread_local! {
     static MARKS: RefCell<Vec<i32>> = const { RefCell::new(Vec::new()) };
     static WORDS: RefCell<Vec<Vec<f32>>> = const { RefCell::new(Vec::new()) };
+    static ENDS: RefCell<Vec<usize>> = const { RefCell::new(Vec::new()) };
     static PLAYER: RefCell<Option<Player>> = const { RefCell::new(None) };
 }
 
@@ -127,9 +128,11 @@ pub extern "C" fn load(
     }));
 }
 
-/// Reserva lugar para escribir otra palabra de la voz que anuncia las partes. Los números van primero.
+/// Reserva lugar para escribir otra palabra de la voz que anuncia las partes. Los números van primero. `ends` es el
+/// número con el que termina un nombre, o cero.
 #[no_mangle]
-pub extern "C" fn word(length: u32) -> *mut f32 {
+pub extern "C" fn word(length: u32, ends: u32) -> *mut f32 {
+    ENDS.with_borrow_mut(|all| all.push(ends as usize));
     WORDS.with_borrow_mut(|words| {
         words.push(vec![0.0; length as usize]);
         words.last_mut().map_or(std::ptr::null_mut(), |word| word.as_mut_ptr())
@@ -141,7 +144,8 @@ pub extern "C" fn word(length: u32) -> *mut f32 {
 #[no_mangle]
 pub extern "C" fn set_speech(numbers: u32, lead: u32) {
     let (words, numbers, lead) = (WORDS.take(), numbers as usize, i64::from(lead));
-    with(|player| player.engine.set_speech(Speech { words, numbers, lead }));
+    let ends = ENDS.take();
+    with(|player| player.engine.set_speech(Speech { words, numbers, ends, lead }));
 }
 
 /// Genera lo que sigue y devuelve dónde quedó: un tramo por canal de salida, uno tras otro.

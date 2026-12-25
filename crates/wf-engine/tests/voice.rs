@@ -17,7 +17,12 @@ fn speech(name: i64) -> Speech {
         let length = if n < NUMBERS { BEAT / 2 } else { name };
         vec![(n + 1) as f32 * LEVEL; (LEAD + length) as usize]
     };
-    Speech { words: (0..NUMBERS + 4).map(word).collect(), numbers: NUMBERS, lead: LEAD }
+    Speech {
+        words: (0..NUMBERS + 4).map(word).collect(),
+        numbers: NUMBERS,
+        lead: LEAD,
+        ..Speech::default()
+    }
 }
 
 /// Un motor donde solo suena la voz. Las partes se llaman A, B, C y D.
@@ -99,6 +104,21 @@ fn announces_the_part_that_comes_next_and_counts() {
 fn a_long_name_takes_the_place_of_the_numbers_it_covers() {
     for (length, numbers) in [(BEAT * 9 / 10, "234"), (BEAT * 3 / 2, "34"), (BEAT * 5 / 2, "4")] {
         let mut rig = talking(song(1, 8), length);
+        rig.play();
+        rig.until_position(SECTION + BAR);
+        let heard: String = said_from(&rig, FADE).into_iter().map(|(_, word)| word).collect();
+        assert_eq!(heard, format!("B{numbers}"));
+    }
+}
+
+#[test]
+fn a_number_the_name_just_said_is_not_repeated() {
+    // «B dos, tres, cuatro», aunque el nombre sea corto. Si termina con otro número, se cuenta entero.
+    for (ends, numbers) in [(2, "34"), (1, "234"), (3, "234")] {
+        let mut rig = short(8);
+        let words = speech(BEAT * 9 / 10);
+        let names = [vec![0; NUMBERS], vec![ends; 4]].concat();
+        rig.engine.set_speech(Speech { ends: names, ..words });
         rig.play();
         rig.until_position(SECTION + BAR);
         let heard: String = said_from(&rig, FADE).into_iter().map(|(_, word)| word).collect();

@@ -86,7 +86,7 @@ fn eager(stems: usize) -> Song {
 /// Seis números y tres nombres, que suenan distinto.
 fn speech() -> Speech {
     let word = |n: i64| (0..12_000 + n * 2000).map(|at| 0.3 * noise(40, at, 0)).collect();
-    Speech { words: (0..9).map(word).collect(), numbers: 6, lead: 1500 }
+    Speech { words: (0..9).map(word).collect(), numbers: 6, ends: vec![0, 2, 9, 2], lead: 1500 }
 }
 
 #[test]

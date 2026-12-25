@@ -586,7 +586,7 @@ describe("la voz que anuncia las partes", () => {
     words: Array.from({ length: NUMBERS + parts.length }, (_, word) =>
       new Float32Array(5000).fill((word + 1) / 100),
     ),
-    ...{ numbers: NUMBERS, lead: 0 },
+    ...{ numbers: NUMBERS, ends: [], lead: 0 },
     names: order.map((part) => NUMBERS + part),
   });
   const named = (part: number) => [NUMBERS + part + 1, 2, 3, 4];
