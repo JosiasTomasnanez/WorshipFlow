@@ -105,8 +105,8 @@ async function open() {
   await connect();
 }
 
-/** Toca algo de otra app, buscándolo por lo que dice. */
-async function tap(text, patience = 15_000) {
+/** Toca algo de otra app, buscándolo por lo que dice. Con `hold`, lo mantiene apretado tantos milisegundos. */
+async function tap(text, patience = 15_000, hold = 0) {
   const until = Date.now() + patience;
   // Un botón puede decir «Save» y mostrarse «SAVE».
   const wanted = text.toLowerCase();
@@ -127,7 +127,8 @@ async function tap(text, patience = 15_000) {
       .map(Number);
     if (edges) {
       const [left, top, right, bottom] = edges;
-      await shell(`input tap ${(left + right) >> 1} ${(top + bottom) >> 1}`);
+      const spot = `${(left + right) >> 1} ${(top + bottom) >> 1}`;
+      await shell(hold ? `input swipe ${spot} ${spot} ${hold}` : `input tap ${spot}`);
       return true;
     }
     await wait(1000);
@@ -266,6 +267,33 @@ await step("Tocarla en otro tono", async () => {
   await button("Pausa").click();
   await wait(DOUBLE_TAP);
   await button("Volver al inicio").click();
+  await listed();
+});
+
+await step("Cargar varias juntas, sin repetir la que ya está", async () => {
+  const other = song.name.replace("Firme", "Santo");
+  await device.push(song.buffer, `/sdcard/Download/${other}`);
+  await page.goto(`${PAGE}#cargar`);
+  await page.getByText("Elegir archivos").click();
+  await wait(3000);
+  // Como en una carpeta de Drive: se mantiene apretada una, y se tocan las demás.
+  if (!(await tap(other, 8000, 1200))) {
+    await tap("Show roots");
+    await tap("Downloads");
+    await tap(other, 15_000, 1200);
+  }
+  await wait(1000);
+  await tap(song.name);
+  await wait(1000);
+  await photo("varias");
+  check("se eligen las dos", (await tap("Select", 5000)) || (await tap("Open", 5000)));
+  await page.getByText("Se cargó una canción").waitFor({ timeout: 240_000 });
+  check("saltea la que ya estaba", await page.getByText("ya estaba en este equipo").isVisible());
+  await photo("varias-listas");
+  // Queda solo la primera, que es la que usan los pasos que siguen.
+  await page.getByRole("link", { name: /^Santo/ }).click();
+  await button("Borrar la canción").click();
+  await button("Borrar").click();
   await listed();
 });
 
