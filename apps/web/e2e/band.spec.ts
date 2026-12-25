@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { apart } from "./apart";
 import { type Band, lead } from "./band";
 import { button, DOUBLE_TAP, expect, load, playing, stored, test } from "./help";
 import { bare, broken, cut, lyrics, SIZES } from "./looks";
@@ -36,6 +37,11 @@ test("cada músico ve en su celu lo que suena, y el director lo maneja", async (
   await button(page, "Empezar").click();
   await expect(other.getByText(/^Compás \d+ de \d+$/)).toBeAttached({ timeout: 15_000 });
   await expect(playing(other)).toHaveText(await playing(page).innerText());
+  // Pasan de compás a la vez: ni mirándolas juntas se nota.
+  const gaps = await apart(page, other, 9000);
+  console.log(`Diferencia entre las dos pantallas, en milisegundos: ${gaps.join(", ")}`);
+  expect(gaps.length).toBeGreaterThan(1);
+  expect(Math.max(...gaps.map(Math.abs))).toBeLessThan(100);
 
   // Quien mira no puede tocar nada.
   await expect(button(other, "Pausa")).toHaveCount(0);

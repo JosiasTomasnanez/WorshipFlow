@@ -26,10 +26,10 @@ y no tiene que faltar, en `docs/comparacion.md`.
 | `crates/wf-feeder`   | Llena los buffers del motor desde otro hilo, en el orden armado |
 | `crates/wf-demo`     | Himno de ejemplo: genera sus 16 pistas                     |
 | `crates/wf-wasm`     | El motor y el lector, compilados para el navegador         |
-| `apps/web/src`       | `audio/` puente con el motor, `song/` la canción, su orden y dónde se guarda, `home/` inicio y lista, `load/` cargar, `adjust/` revisar, `setlist/` armar repertorios, `live/` modo pianista, `check/` prueba del equipo |
+| `apps/web/src`       | `audio/` puente con el motor, `song/` la canción, su orden y dónde se guarda, `home/` inicio y lista, `load/` cargar, `adjust/` revisar, `setlist/` armar repertorios, `live/` modo pianista, `band/` la banda conectada, `check/` prueba del equipo |
 | `apps/web/sw`        | Guarda la app para abrirla sin internet. Corre aparte de la página |
 | `apps/web/maqueta`   | El modo pianista como página suelta, para mostrar          |
-| `apps/android`       | La app web como APK. Suma lo que un navegador no da: seguir sonando con otra app adelante |
+| `apps/android`       | La app web como APK. Suma lo que un navegador no da: seguir sonando con otra app adelante y atender a la banda por el wifi |
 | `vendor/libretracks` | Análisis de tempo y tono, reglas de salto, letra y acordes |
 
 ## Comandos
@@ -39,7 +39,7 @@ cargo test --workspace      # motor y piezas de LibreTracks; necesita ffmpeg
 cargo clippy -p <crate> --all-targets
 cargo fmt -p <crate>        # nunca `cargo fmt --all`: tocaría vendor/
 npm run wasm                # compila los módulos; hace falta antes de `npm test` y `npm run dev`
-npm test                    # interfaz y charts
+npm test                    # interfaz, charts y el servidor de la banda, que necesita Java
 npm run build && npm run test:e2e -- --trace off   # en un navegador, con sonido y sin internet
 npm run lint                # `npm run format` corrige lo que se puede
 npm run check:repo && npm run check:vendor
@@ -94,6 +94,15 @@ scripts/sign-apk.sh         # lo firma. Sin la clave en `ANDROID_KEY`, con una d
   lector, sin cortar la música. Si no se puede, un cartel dice qué hacer, nunca un código de error.
 - Las funciones que también tiene Playback, la app de Secuencias, van con las mismas ideas y teclas.
   El nombre que usa ella se aclara en la ayuda (`live/help.tsx`).
+
+## Banda conectada
+
+- **Por la red nunca viaja «cambiá ahora».** Viaja por dónde iba la canción y a qué hora, y cada pantalla sigue
+  sola (`band/forward.ts`). El sonido no depende de la red en ningún caso.
+- La página de los demás (`banda.html`) llega sin `https`. Ahí no hay `wakeLock`, `crypto.randomUUID`,
+  `navigator.storage` ni `serviceWorker`: lo que comparta con la app no puede contar con eso.
+- Lo que llega de otro equipo puede ser cualquier cosa: pasa por `readUp`, y lo que no se entiende no se hace.
+- `e2e/apart.ts` mide cuánto difieren dos pantallas. Más de 100 milisegundos es una falla.
 
 ## Audio
 

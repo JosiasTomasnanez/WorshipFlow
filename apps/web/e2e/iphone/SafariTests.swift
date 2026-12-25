@@ -28,6 +28,12 @@ class PhoneTest: XCTestCase {
         }
     }
 
+    /// Algo que tiene cada pantalla y las demás no.
+    let signs = [
+        "inicio": "Modo pianista", "prueba": "Empezar la prueba", "pianista": "Cargar la canción",
+        "cargar": "Elegir archivos",
+    ]
+
     func openInSafari(_ screen: String, port: Int = 4173) {
         let address = URL(string: "http://localhost:\(port)/#\(screen)")!
         launchSafari()
@@ -52,6 +58,13 @@ class PhoneTest: XCTestCase {
         XCTAssertTrue(something.waitForExistence(timeout: 100), "la página quedó en blanco")
         let seconds = Int(Date().timeIntervalSince(start))
         if seconds > 15 { tell("Safari tardó \(seconds) s en mostrar la página") }
+        // Si justo estaba trayendo la pestaña de la prueba anterior, el pedido se pierde y queda esa. La copia que
+        // elige sola la canción no muestra lo mismo.
+        guard port == 4173, let sign = signs[screen] else { return }
+        for _ in 1...3 where !text(sign).waitForExistence(timeout: 10) {
+            photo("Safari se quedó en otra pantalla")
+            safari.open(address)
+        }
     }
 
     /// En una Mac muy ocupada, abrir Safari puede tardar más de lo que espera el XCTest.
@@ -82,7 +95,7 @@ class PhoneTest: XCTestCase {
         text("Modo pianista").tap()
         load()
         tap("Empezar", within: 120)
-        see("Compás 2 de 4")
+        seePlaying()
         photo("instalada y tocando")
     }
 
@@ -148,6 +161,20 @@ class PhoneTest: XCTestCase {
         see(words, within: 1)
     }
 
+    /// Está sonando, y avanza. No se fija en un compás puntual: dura dos segundos, y una Mac muy ocupada puede
+    /// tardar más que eso en contestar qué hay en la pantalla. Por lo mismo, `part` es para las partes largas.
+    func seePlaying(_ part: String? = nil, within seconds: TimeInterval = 40) {
+        if let part {
+            // En el mapa las partes son botones: como texto suelto está solo la que suena.
+            let name = page.staticTexts[part].firstMatch
+            XCTAssertTrue(name.waitForExistence(timeout: seconds), "no llegó a «\(part)»")
+        }
+        let bar = page.descendants(matching: .any).matching(
+            NSPredicate(format: "label MATCHES %@", "Compás ([2-9]|[1-9][0-9]) de [0-9]+")
+        ).firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: seconds), "la canción no avanza")
+    }
+
     func text(_ words: String) -> XCUIElement {
         page.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
@@ -189,7 +216,7 @@ final class Online: PhoneTest {
         photo("antes de cargar")
         load()
         tap("Empezar", within: 120)
-        see("Compás 2 de 4")
+        seePlaying()
         photo("intro")
 
         // Un toque espera a que termine la parte. «Saltar ya» va en el próximo compás.
@@ -197,7 +224,7 @@ final class Online: PhoneTest {
         let jump = button(startingWith: "Saltar ya")
         XCTAssertTrue(jump.waitForExistence(timeout: 5), "no ofrece saltar ya")
         tapIfThere(jump)
-        see("Compás 2 de 8")
+        seePlaying("Verso 2")
         photo("verso")
         XCUIDevice.shared.orientation = .landscapeLeft
         Thread.sleep(forTimeInterval: 2)
@@ -208,8 +235,7 @@ final class Online: PhoneTest {
         see("Suena solo el pad")
         photo("solo pad")
         tap("Coro")
-        // Sin decir de cuántos: el orden que armó otra prueba queda guardado, y ahí el coro está partido.
-        see("Compás 2 de")
+        seePlaying("Coro")
         photo("coro")
         tap("Mezcla", as: .switch)
         tap("Click a la izquierda, banda a la derecha", as: .switch)
@@ -242,7 +268,7 @@ final class Online: PhoneTest {
         tap("Parar")
         tap("Listo")
         tap("Empezar", within: 60)
-        see("Compás 2 de 4")
+        seePlaying()
         photo("otro orden")
         // La intro va dos veces y la segunda empieza sola.
         see("vez 2 de 2")
@@ -258,8 +284,7 @@ final class Online: PhoneTest {
         tap("Parte 3")
         let jump = button(startingWith: "Saltar ya")
         if jump.waitForExistence(timeout: 5) { tapIfThere(jump) }
-        XCTAssertTrue(
-            page.staticTexts["Parte 3"].waitForExistence(timeout: 40), "no saltó a la Parte 3")
+        seePlaying("Parte 3")
         photo("salto en la propia")
 
         // En otro tono se hacen archivos nuevos, leyendo los de la grabación.
@@ -276,7 +301,7 @@ final class Online: PhoneTest {
             button(startingWith: "Empezar").waitForExistence(timeout: 90), "no preparó el otro tono")
         tell("Preparó otro tono en \(Int(Date().timeIntervalSince(start))) s")
         tap("Empezar")
-        see("Compás 2 de 4")
+        seePlaying()
         photo("tocando en otro tono")
     }
 
@@ -315,7 +340,7 @@ final class Online: PhoneTest {
         tapFirst("Tocar", as: .link)
         load()
         tap("Empezar", within: 60)
-        see("Compás 3 de 4")
+        seePlaying()
         photo("tocando la propia")
     }
 
@@ -397,7 +422,7 @@ final class Offline: PhoneTest {
         openInSafari("pianista")
         load()
         tap("Empezar", within: 60)
-        see("Compás 2 de 4")
+        seePlaying()
         photo("sin internet")
     }
 }

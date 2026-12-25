@@ -1,62 +1,80 @@
 # La banda, en la misma parte
 
-Un equipo dirige y los demás ven lo mismo al mismo tiempo: la parte, el compás, el golpe y la letra
-por donde va. Es un requisito de la Etapa 3. Acá está decidido cómo va a funcionar, para que lo que
-se haga antes no lo complique.
+Un equipo dirige y los demás ven lo mismo al mismo tiempo: la parte, el compás, el golpe y la letra por
+donde va.
+
+## Cómo se usa
+
+1. En la app de Android, entrar a **Banda conectada** y prender **Compartir por el wifi**. Queda prendido
+   para las próximas veces.
+2. Los demás apuntan la cámara al código que aparece, o escriben la dirección y el número en su navegador.
+   No instalan nada: sirve cualquier celu, tablet o compu, también un iPhone.
+3. Cuando se abre una canción o un repertorio, les aparece solo.
+
+No hace falta internet, solo que todos estén en el mismo wifi. Si en el lugar no hay, sirve la **Zona wifi**
+del celu que dirige.
 
 ## Qué ve cada uno
 
 - **El que dirige** es el equipo conectado a la consola. Es el único que suena.
-- **Los demás** se suman desde su celu o tablet y eligen qué ver: letra grande, solo acordes, la
-  mezcla. Lo que elige cada uno no cambia nada en los otros.
-- **Permisos:** al sumarse solo miran. El que dirige le da el permiso de manejar a quien quiera, por
-  ejemplo a quien canta, y lo puede sacar cuando quiera.
-- **Si a un celu se le corta el wifi**, su pantalla sigue sola y se acomoda al volver. El sonido no
+- **Los demás** ven la letra, los acordes, la parte que viene y el repertorio. Lo que cada uno acomoda en
+  **Mi pantalla** vale solo ahí: la cejilla, que cambia los acordes a la forma que hace la mano, y si se
+  leen `C D E` o `Do Re Mi`.
+- **Permisos:** al entrar solo miran. Quien dirige elige a quién dejar manejar, y desde ese equipo aparecen
+  los mismos botones. También lo pueden pedir ellos: un punto amarillo avisa sin tapar nada.
+- **Si a un celu se le corta el wifi**, su pantalla lo dice, sigue sola y se acomoda al volver. El sonido no
   depende de la red en ningún caso.
 
 ## Por qué no se nota la demora
 
-Por la red no viaja sonido ni «ahora cambiá de parte». Viaja un dato chico: *a tal hora íbamos por
-tal compás, y en tal compás se salta al coro*. Cada pantalla dibuja con su propio reloj, así que da
-igual si el mensaje tardó 5 o 200 milisegundos.
+Por la red no viaja sonido ni «ahora cambiá de parte». Viaja un dato chico: *a tal hora íbamos por tal
+compás, y en tal compás se salta al coro*. Cada pantalla dibuja con su propio reloj, así que da igual si el
+mensaje tardó 5 o 200 milisegundos. Mientras la canción sigue derecho, casi no hace falta mandar nada.
 
-Para eso cada equipo tiene que saber cuánto difiere su reloj del que dirige. Lo pregunta varias veces
-y se queda con la respuesta más rápida, que es la que menos esperó en el camino. Medido con dos
-navegadores conectados entre sí, sin servidor en el medio y con demoras de wifi simuladas:
+Para eso cada equipo tiene que saber cuánto difiere su reloj del que dirige. Lo pregunta varias veces y se
+queda con la respuesta más rápida, que es la que menos esperó en el camino.
 
-| Red | Ida y vuelta: típica / mala | Peor error del reloj |
-| --- | --- | --- |
-| Normal | 15 / 175 ms | 1,5 ms |
-| Cargada, con uno de cada diez mensajes perdidos | 75 / 280 ms | 5,4 ms |
+| Prueba | Diferencia entre las dos pantallas |
+| --- | --- |
+| Con el servidor de verdad y dos navegadores en la misma computadora | 17 milisegundos, un solo cuadro de pantalla |
+| Con demoras de wifi simuladas, de 8 a 180 milisegundos por mensaje | Menos de 20 milisegundos en lo que se oye |
 
-Una pantalla cambia cada 16 milisegundos: con ese error, los equipos se ven iguales.
+Los saltos se deciden antes de que ocurran, porque siempre esperan al compás, y el aviso llega a tiempo. La
+excepción es un «saltar ya» pedido sobre el final de un compás: ahí una pantalla lejana puede cambiar una
+fracción de segundo más tarde.
 
-Los saltos se deciden antes de que ocurran, porque siempre esperan al compás, y el aviso llega a
-tiempo. La excepción es un «saltar ya» pedido sobre el final de un compás: ahí una pantalla lejana
-puede cambiar una fracción de segundo más tarde.
+## Cómo está hecho
 
-## Cómo se conectan
+- **El que dirige es también el servidor.** La app de Android atiende a los demás en el puerto 7070
+  (`Band.java`): les da la página (`banda.html`) y después les va contando qué pasa. Un navegador común no
+  puede atender a otros, y por eso todavía no se puede dirigir desde un iPhone o una compu.
+- La página de los demás llega **sin `https`**, porque en una red local no hay cómo tenerlo. Ahí el navegador
+  no deja guardar la página para abrirla sin red ni pedir que la pantalla quede encendida. Para lo segundo se
+  repite un video mudo de un segundo; por si algún equipo no lo respeta, la pantalla también dice qué cambiar
+  en los ajustes.
+- **La app no sale a internet.** Android llama «acceso a internet» a cualquier uso de la red, también la del
+  lugar, y por eso figura entre los permisos. La página de la app lo tiene prohibido.
+- Un equipo entra con un código de cuatro números. Quien no lo pone bien espera un segundo para probar de
+  nuevo. Con **Cambiar el código** salen todos.
+- Un toque de quien maneja lleva qué estaba viendo y a qué hora. Si tardó, o si mientras tanto el botón pasó
+  a ser otro, no se hace.
+- La pantalla de los demás es la misma que la del que dirige: se dibuja a partir de los mismos datos
+  (`live/look.ts`), y le da igual si vienen de su propio motor o de otro equipo.
 
-Directo entre equipos, por el wifi del lugar (WebRTC). Una página segura no puede hablarle a otro
-equipo de la red de ninguna otra manera.
-
-- **Con internet:** el que dirige muestra un código corto y los demás lo escriben o lo escanean. El
-  servidor los presenta y no interviene más. Si después se corta internet, siguen conectados.
-- **Sin internet:** se escanean un código QR el uno al otro. Una vez por equipo.
+El código está en `apps/web/src/band`. `npm run test:e2e` levanta el servidor de verdad, que está en Java, y lo
+prueba con varios navegadores.
 
 ## Lo que hay que probar en el lugar
 
-- **Muchas redes de invitados no dejan que los equipos se vean entre sí.** Si pasa, hace falta otra
-  red del mismo router o un router propio, que no necesita internet.
-- Los navegadores ocultan la dirección de cada equipo detrás de un nombre que se busca en la red
-  local (mDNS), y algunas redes bloquean esa búsqueda.
-- Un celu con la pantalla apagada se desconecta. En el modo en vivo la pantalla queda prendida.
+- **Muchas redes de invitados no dejan que los equipos se vean entre sí.** Si pasa, hace falta otra red del
+  mismo router o un router propio, que no necesita internet.
+- Un celu con la pantalla apagada se desconecta, y al prenderlo vuelve solo. Si se apaga mientras miran, hay
+  que alargar el tiempo de bloqueo en sus ajustes.
+- Los auriculares por Bluetooth atrasan el sonido. El click se escucha por cable, como siempre: esto es solo
+  para mirar.
 
-## Lo que ya está preparado
+## Lo que falta
 
-- El motor dice en qué muestra exacta va, a qué hora, y si hay un salto pendiente y cuándo ocurre
-  (`Status` en `apps/web/src/audio/protocol.ts`). Es justo lo que hay que mandar.
-- La pantalla se dibuja solo a partir de eso (`live/look.ts`): le da igual si viene de su propio
-  motor o de otro equipo.
-- El orden de una canción es un dato chico, separado del audio (`song/arrangement.ts`): los demás ven
-  el mismo sin tener las pistas.
+- Dirigir desde un iPhone, una tablet que no sea Android o una compu. Va a necesitar internet solo para
+  presentar a los equipos entre sí; lo que se dicen después es lo mismo.
+- Elegir qué ver: por ejemplo la letra bien grande, o la mezcla.

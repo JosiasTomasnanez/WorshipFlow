@@ -3,8 +3,10 @@
  * mostrar: que siga sonando con la pantalla bloqueada, que girar el celular no la reinicie, que «atrás»
  * no corte la música y que lo guardado siga ahí. Todo se prueba aunque algo falle, y al final se cuenta.
  */
+import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { _android } from "@playwright/test";
+import { _android, chromium } from "@playwright/test";
+import { apart } from "../../web/e2e/apart.ts";
 import { multitrack } from "../../web/e2e/multitrack.ts";
 
 const APP = "app.worshipflow";
@@ -12,6 +14,8 @@ const PAGE = "https://appassets.androidplatform.net/";
 const PHOTOS = "test-results/android";
 /** Dos toques más seguidos que esto son uno solo. */
 const DOUBLE_TAP = 700;
+/** Lo único que le pide al celular. Uno más es algo que hay que explicarle a quien la instala. */
+const PERMISSIONS = ["FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "INTERNET"];
 mkdirSync(PHOTOS, { recursive: true });
 
 const failures = [];
@@ -160,8 +164,12 @@ await step("Se instala y abre sola, sin internet", async () => {
   const agent = await page.evaluate(() => navigator.userAgent);
   console.log(`  ${/Chrome\/\S+/.exec(agent)?.[0]}`);
   check("la página conoce a la app", await page.evaluate(() => typeof shell.device() === "string"));
-  const asked = await shell(`dumpsys package ${APP}`);
-  check("no pide permiso de internet", !asked.includes("android.permission.INTERNET"));
+  const [, asked = ""] =
+    /requested permissions:(.*?)install permissions:/s.exec(
+      await shell(`dumpsys package ${APP}`),
+    ) ?? [];
+  const all = [...asked.matchAll(/permission\.(\w+)/g)].map(([, name]) => name).sort();
+  check("pide solo los permisos que usa", all.join() === PERMISSIONS.join(), all.join(", "));
   await photo("inicio");
 });
 
@@ -385,6 +393,89 @@ await step("Un repertorio se arma y se toca de corrido", async () => {
   // Con una canción por la mitad, la app no se va a otra pantalla si no se lo piden con la flecha.
   await button("Volver al inicio").click();
   await listed();
+});
+
+/** Un puerto de esta computadora que llega a ese otro del celular, como si fuera otro equipo del wifi. */
+const reach = (port) =>
+  execFileSync("adb", ["forward", "tcp:0", `tcp:${port}`], { encoding: "utf8" });
+
+await step("La banda la sigue desde otros equipos", async () => {
+  await page.goto(`${PAGE}#banda`);
+  await page.getByRole("switch", { name: "Compartir por el wifi" }).click();
+  await shell("cmd connectivity airplane-mode disable");
+  const address = await page.getByText(/^\d+(\.\d+){3}:\d+$/).innerText();
+  const code = await page.getByText(/^\d{4}$/).innerText();
+  await photo("banda");
+
+  const near = reach(address.split(":")[1]).trim();
+  const computer = await chromium.launch({ channel: "chrome" });
+  try {
+    const other = await computer.newPage({ viewport: { width: 390, height: 844 } });
+    const press = (name) => other.getByRole("button", { name }).click();
+    await other.goto(`http://localhost:${near}/#${code}`);
+    await other.getByRole("textbox", { name: /^Tu nombre/ }).fill("Director");
+    await press("Entrar");
+    await other.getByRole("heading", { name: "Ya estás adentro" }).waitFor();
+    await page.getByRole("switch", { name: /^Director/ }).click();
+    check("entra otro equipo", true, address);
+
+    await page.goto(`${PAGE}#inicio`);
+    await page.getByRole("link", { name: /2 canciones/ }).click();
+    await load();
+    await button("Parte 4").click();
+    await button("Empezar").click();
+    await page.getByText("Compás 1 de 4").waitFor();
+    await button("Repetir").click();
+    const gaps = await apart(page, other, 16_000);
+    const typical = gaps[gaps.length >> 1] ?? Number.POSITIVE_INFINITY;
+    // El celular simulado dibuja a los saltos: lo que difiere acá es sobre todo eso.
+    check("pasan de compás a la vez", Math.abs(typical) < 250, `${gaps.join(", ")} ms`);
+
+    // Un músico que la abre en el navegador de su celular. La app queda atrás, y sigue atendiendo.
+    const chrome = await device.launchBrowser();
+    const mine = await chrome.newPage();
+    mine.setDefaultTimeout(60_000);
+    await mine.goto(`http://${address}/#${code}`);
+    await mine.getByRole("button", { name: "Entrar" }).click();
+    await mine.getByRole("heading", { name: "Parte 4" }).waitFor();
+    await wait(3000);
+    const held = await shell(
+      "dumpsys window | grep -iE 'mHoldScreen|KEEP_SCREEN_ON'; dumpsys power | grep -E 'SCREEN_BRIGHT|WINDOW_MANAGER'",
+    );
+    check("en el navegador del celular la pantalla queda prendida", /chrome/i.test(held), held);
+    await photo("musico");
+    await chrome.close();
+    await shell(`am start -W -n ${APP}/.Main`);
+    await wait(1500);
+
+    // Con el que dirige bloqueado, el director suelta la parte que se repetía y pasa la canción siguiente.
+    await device.close();
+    [device] = await _android.devices();
+    await shell("input keyevent SLEEP");
+    await wait(10_000);
+    const state = await other.getByRole("status").first().innerText();
+    check("con el celular bloqueado sigue conectada", state === "En vivo", state);
+    await press("Repitiendo");
+    const title = other.getByRole("heading", { level: 1 });
+    await title.filter({ hasText: "En la cruz" }).waitFor({ timeout: 60_000 });
+    await other.getByText("Compás 2 de 4").waitFor();
+    await press("Pausa");
+    await other.getByRole("button", { name: /^Seguir/ }).waitFor();
+    check("y se lo maneja desde el otro", true);
+    await shell("input keyevent WAKEUP");
+    await shell("wm dismiss-keyguard");
+    await wait(1500);
+    await connect();
+    await button(/^Seguir/).waitFor();
+    check("los dos quedan igual", true);
+    await button("Volver al inicio").click();
+    await listed();
+    await page.goto(`${PAGE}#banda`);
+    await page.getByRole("switch", { name: "Compartir por el wifi" }).click();
+  } finally {
+    await computer.close();
+    await shell("cmd connectivity airplane-mode enable");
+  }
 });
 
 await step("Lo armado queda guardado", async () => {

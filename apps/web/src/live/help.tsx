@@ -1,3 +1,4 @@
+import { leader } from "../band/leader";
 import { Sheet } from "../ui/sheet";
 
 interface Help {
@@ -99,6 +100,15 @@ export const LIVE_HELP: readonly Help[] = [
     name: "Terminar",
     does: "Baja el volumen en cinco segundos. Mientras baja te podés arrepentir.",
   },
+  ...(leader
+    ? [
+        {
+          name: "Banda",
+          does: "Acá arriba. Los demás ven en su celu la letra, los acordes y la parte que viene, sin internet y sin instalar nada. A quien vos elijas, por ejemplo el director, le aparecen también los botones. Si alguien pide manejar, al lado del título se prende un punto.",
+          known: "Sync",
+        },
+      ]
+    : []),
 ];
 
 export const MIX_HELP: readonly Help[] = [

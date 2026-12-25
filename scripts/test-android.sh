@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Instala la app en un celular Android simulado y la usa como una persona: toca, gira, bloquea la
-# pantalla, sale y vuelve. Necesita apps/android/build/worshipflow.apk, que arma build-apk.sh.
+# pantalla, sale y vuelve. Necesita apps/android/build/worshipflow.apk, que arma build-apk.sh, y el Chrome de
+# siempre en la computadora, que hace de otro equipo de la banda.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
