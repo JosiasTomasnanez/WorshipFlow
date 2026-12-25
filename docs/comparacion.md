@@ -55,7 +55,7 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 
 | En Playback | Acá |
 | --- | --- |
-| Cargar canciones propias | Ya está, desde un ZIP, una carpeta o los archivos sueltos. Reconoce sola las pistas, el tempo, el tono y las partes. Quedan en ese equipo, y se llevan a otro en un archivo |
+| Cargar canciones propias | Ya está, desde un ZIP, una carpeta, los archivos sueltos o una carpeta de Google Drive para todos los equipos. Reconoce sola las pistas, el tempo, el tono y las partes. Quedan en ese equipo, y se llevan a otro en un archivo |
 | Buscar y acomodar la lista | Ya está: se busca por nombre, autor, tema, tono o tempo, y se acomoda por nombre, tono, tempo o hace cuánto no se toca. Los temas los inventa cada equipo |
 | Biblioteca en la nube, con permisos | Etapa 2 |
 | Repertorios: orden, notas, duplicar, descargar todo | Ya está, por fecha. No hay nada que descargar: lo que se arma ya está en ese equipo. A otro se lo lleva en un archivo, con todas sus canciones; en la Etapa 2, por la nube |

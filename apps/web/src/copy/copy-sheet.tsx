@@ -7,6 +7,7 @@ import { isApple } from "../ui/device";
 import { type Saved, saveFile } from "../ui/save-file";
 import { Sheet } from "../ui/sheet";
 import { shell } from "../ui/shell";
+import { sizeText } from "../ui/size-text";
 import { useWakeLock } from "../ui/use-wake-lock";
 import { CopyError } from "./format";
 
@@ -39,8 +40,6 @@ const failure = (error: unknown) =>
   error instanceof CopyError
     ? "No se pudo armar el archivo con esta canción. Contanos cuál es, para arreglarlo."
     : explain(error);
-
-const size = (bytes: number) => `${Math.max(1, Math.round(bytes / 1e6))} MB`;
 
 /** Arma el archivo apenas se abre: cuando toquen el botón ya tiene que estar, o el navegador no lo deja guardar. */
 export function CopySheet({ title, detail, make, onClose }: CopySheetProps) {
@@ -102,7 +101,7 @@ export function CopySheet({ title, detail, make, onClose }: CopySheetProps) {
                   ? shell
                     ? `Guardando ${percent(state.part)}`
                     : "Guardando"
-                  : `Guardar el archivo, ${size(state.file.size)}`}
+                  : `Guardar el archivo, ${sizeText(state.file.size)}`}
             </Button>
           )}
           {saved && (

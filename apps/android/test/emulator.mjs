@@ -336,6 +336,32 @@ await step("Grabar la voz guía", async () => {
   await listed();
 });
 
+await step("Conectar una carpeta de Drive", async () => {
+  // Con una llave inventada, que Google diga que no sirve prueba que hasta ahí se llega.
+  await page.goto(`${PAGE}#carpeta`);
+  const [link, key] = [/^El enlace de la carpeta/, "La llave de Google"].map((name) =>
+    page.getByRole("textbox", { name }),
+  );
+  await link.fill("https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz012345");
+  await key.fill(`AIza${"x".repeat(35)}`);
+  await button("Conectar").click();
+  const answer = page.getByRole("alert");
+  await answer.waitFor({ timeout: 30_000 });
+  await photo("carpeta");
+  const said = await answer.innerText();
+  check("Google contesta desde la app", said.includes("no acepta esa llave"), said);
+  // Lo demás de internet sigue cerrado, aunque la página lo pida.
+  const others = await page.evaluate(() =>
+    fetch("https://github.com/", { mode: "no-cors" }).then(
+      () => "salió",
+      () => "no salió",
+    ),
+  );
+  check("y a otro lado no puede ir", others === "no salió", others);
+  await page.goto(`${PAGE}#inicio`);
+  await listed();
+});
+
 await step("Llevar una canción a otro equipo, en un archivo", async () => {
   const copy = "Firme (WorshipFlow).zip";
   await page.getByRole("link", { name: "Ajustar Firme" }).click();

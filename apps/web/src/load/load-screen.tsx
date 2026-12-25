@@ -2,6 +2,7 @@ import {
   ArrowRight,
   CircleHelp,
   CircleX,
+  CloudDownload,
   Download,
   FileMusic,
   Files,
@@ -27,7 +28,7 @@ import { useWakeLock } from "../ui/use-wake-lock";
 import { type Chosen, dropped, type Refused } from "./collect";
 import { REFUSED } from "./reasons";
 import { forgetReceived, handReceived, useReceived } from "./received";
-import { type Loader, type Outcome, useLoader } from "./use-loader";
+import { isBusy, type Loader, type Outcome, useLoader } from "./use-loader";
 import { Working } from "./working";
 
 /**
@@ -46,12 +47,38 @@ const chosen = (files: FileList | null): Chosen[] =>
 
 /** Elegir una canción de este equipo, y dejarla lista para tocar. `id` es el repertorio en el que va. */
 export function LoadScreen({ id }: { id: string }) {
-  const { state, start, cancel, again } = useLoader(id);
-  const busy = state.step === "opening" || state.step === "loading";
-  useWakeLock(busy);
-  const { leave } = useStayPut(busy);
+  const loader = useLoader(id);
   const setlist = id && `#repertorio/${id}`;
   const back = setlist ? <BackLink href={setlist}>Repertorio</BackLink> : undefined;
+  if (loader.state.step === "choose") {
+    const score = `#armar/${NEW}${setlist.replace("#", "/")}`;
+    return (
+      <Choose
+        onChoose={loader.start}
+        score={score}
+        drive={`#carpeta${id && `/${id}`}`}
+        back={back}
+      />
+    );
+  }
+  return <Loading loader={loader} setlist={setlist} back={back} />;
+}
+
+interface LoadingProps {
+  loader: ReturnType<typeof useLoader>;
+  /** La dirección del repertorio en el que van, si es para uno. */
+  setlist: string;
+  back: ReactNode;
+  /** Vinieron de la carpeta compartida: cuando termina, se vuelve a ella. */
+  drive?: boolean;
+}
+
+/** Desde que eligieron hasta que está todo cargado. */
+export function Loading({ loader, setlist, back, drive = false }: LoadingProps) {
+  const { state, cancel, again } = loader;
+  const busy = isBusy(state);
+  useWakeLock(busy);
+  const { leave } = useStayPut(busy);
   /** Se la revisa, y de ahí se vuelve al repertorio. */
   const review = (song: string) => `#ajustar/${song}${setlist.replace("#", "/")}`;
 
@@ -61,9 +88,20 @@ export function LoadScreen({ id }: { id: string }) {
     if (ready) leave(ready);
   }, [ready]);
 
-  if (state.step === "choose") {
-    const score = `#armar/${NEW}${setlist.replace("#", "/")}`;
-    return <Choose onChoose={start} score={score} back={back} />;
+  if (state.step === "choose") return null;
+  if (state.step === "bringing") {
+    const { name, at, of, part } = state;
+    return (
+      <Working
+        above={of > 1 ? `Canción ${at + 1} de ${of}` : undefined}
+        title={name}
+        doing="Bajándola de la carpeta"
+        tracks={[]}
+        part={part}
+        onCancel={cancel}
+        back={back}
+      />
+    );
   }
   if (state.step === "opening") {
     const { name, at = 0, of = 1 } = state;
@@ -110,7 +148,9 @@ export function LoadScreen({ id }: { id: string }) {
     );
   }
   if (ready) return null;
-  return <Results {...state} again={again} back={back} setlist={setlist} review={review} />;
+  return (
+    <Results {...state} again={again} drive={drive} back={back} setlist={setlist} review={review} />
+  );
 }
 
 /**
@@ -180,10 +220,12 @@ interface ChooseProps {
   onChoose: (chosen: Promise<readonly Chosen[]>) => void;
   /** Dónde se arma una sin tener las pistas. */
   score: string;
+  /** Dónde se las trae de una carpeta compartida. */
+  drive: string;
   back: ReactNode;
 }
 
-function Choose({ onChoose, score, back }: ChooseProps) {
+function Choose({ onChoose, score, drive, back }: ChooseProps) {
   const [help, setHelp] = useState(false);
   const [over, setOver] = useState(false);
   const received = useReceived();
@@ -255,6 +297,13 @@ function Choose({ onChoose, score, back }: ChooseProps) {
             <p className="px-2 text-soft">o arrastralos hasta acá</p>
           </>
         )}
+        <a
+          href={drive}
+          className="key inline-flex min-h-14 items-center justify-center gap-3 rounded-2xl px-6 py-3 text-lg leading-tight font-semibold tracking-tight transition active:scale-[0.98]"
+        >
+          <CloudDownload aria-hidden className="size-6 shrink-0" />
+          De una carpeta de Drive
+        </a>
       </div>
       <ul className={`grid gap-4 text-[0.9375rem] leading-snug text-soft flat:gap-2.5 ${PANEL}`}>
         <Fact icon={ListMusic}>
@@ -264,8 +313,7 @@ function Choose({ onChoose, score, back }: ChooseProps) {
           Queda guardada solo en este equipo, y se toca sin internet. No se sube a ningún lado.
         </Fact>
         <Fact icon={Files}>
-          Podés elegir muchos ZIP juntos, también de una carpeta de Drive. Los carga de a uno, y
-          saltea los que ya tenés.
+          Podés elegir muchos ZIP juntos. Los carga de a uno, y saltea los que ya tenés.
         </Fact>
         <Fact icon={FileMusic}>Las pistas pueden ser WAV, AIFF, FLAC, MP3 o M4A.</Fact>
         <Fact icon={Smartphone}>
@@ -358,6 +406,7 @@ interface ResultsProps {
   already: readonly Recording[];
   unfinished: number;
   again: () => void;
+  drive: boolean;
   back: ReactNode;
   /** La dirección del repertorio en el que quedaron. */
   setlist: string;
@@ -367,7 +416,7 @@ interface ResultsProps {
 
 function Results(props: ResultsProps) {
   const { outcomes, refused, setlists, voice, already, unfinished } = props;
-  const { again, back, setlist, review } = props;
+  const { again, drive, back, setlist, review } = props;
   const [now] = useState(() => new Date());
   const ready = outcomes.filter(({ song }) => song);
   const failed = outcomes.filter(({ song }) => !song);
@@ -461,8 +510,13 @@ function Results(props: ResultsProps) {
           )}
         </ul>
       )}
-      <Button main={nothing} icon={Plus} onClick={again} className="self-start">
-        {nothing ? "Elegir otra vez" : "Cargar otra"}
+      <Button
+        main={nothing}
+        icon={drive ? FolderOpen : Plus}
+        onClick={again}
+        className="self-start"
+      >
+        {drive ? "Volver a la carpeta" : nothing ? "Elegir otra vez" : "Cargar otra"}
       </Button>
     </Page>
   );

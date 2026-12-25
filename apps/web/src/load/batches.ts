@@ -8,7 +8,22 @@ export interface Batch {
   files: readonly Chosen[];
   /** El ZIP, si es uno solo: con esto se sabe si ya se lo cargó. */
   zip: Zip | null;
+  /** Si está en otro lado, cómo traerlo. Se lo trae recién cuando le toca. */
+  distant?: Distant;
 }
+
+/** Un ZIP que todavía no está en este equipo. */
+export interface Distant extends Zip {
+  bring: (options: { signal: AbortSignal; onProgress: (part: number) => void }) => Promise<File>;
+  /** Ya está cargado: estas son las canciones que traía. */
+  onLoaded: (songs: readonly string[]) => void;
+}
+
+export const fromAfar = (distant: Distant): Batch => ({
+  files: [],
+  zip: { name: distant.name, size: distant.size },
+  distant,
+});
 
 /**
  * Cada ZIP va por su cuenta. Si están en la nube, el celular baja cada uno recién cuando se lo abre: todos juntos

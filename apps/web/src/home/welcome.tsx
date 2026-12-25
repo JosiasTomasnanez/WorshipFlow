@@ -10,7 +10,7 @@ const ENTRIES = [
     tone: "bridge",
     icon: FolderPlus,
     title: "Cargar una canción",
-    detail: "Con sus pistas, o solo con los acordes",
+    detail: "Con sus pistas, desde Drive o con los acordes",
   },
   {
     href: "#pianista",

@@ -52,8 +52,9 @@ fracción de segundo más tarde.
   no deja guardar la página para abrirla sin red ni pedir que la pantalla quede encendida. Para lo segundo se
   repite un video mudo de un segundo; por si algún equipo no lo respeta, la pantalla también dice qué cambiar
   en los ajustes.
-- **La app no sale a internet.** Android llama «acceso a internet» a cualquier uso de la red, también la del
-  lugar, y por eso figura entre los permisos. La página de la app lo tiene prohibido.
+- **La banda no sale a internet.** Android llama «acceso a internet» a cualquier uso de la red, también la del
+  lugar, y por eso figura entre los permisos. La página de la app tiene prohibido ir a internet, salvo a la carpeta de
+  Drive que conecten.
 - Un equipo entra con un código de cuatro números. Quien no lo pone bien espera un segundo para probar de
   nuevo. Con **Cambiar el código** salen todos.
 - Un toque de quien maneja lleva qué estaba viendo y a qué hora. Si tardó, o si mientras tanto el botón pasó

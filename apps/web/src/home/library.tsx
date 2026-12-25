@@ -1,6 +1,7 @@
 import {
   Cable,
   ChevronRight,
+  CloudDownload,
   Footprints,
   Gauge,
   Info,
@@ -13,6 +14,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { leader } from "../band/leader";
+import { useFolderNews } from "../load/use-folder";
 import { type About, everySong } from "../setlist/about";
 import { FirstSetlist, SetlistRow } from "../setlist/setlist-row";
 import { NEW } from "../setlist/use-setlist-edit";
@@ -28,7 +30,9 @@ import { FinderBar, useFinder } from "./finder";
 import { Install, SavedOffline } from "./status";
 import { Strip } from "./strip";
 
+const FOLDER = "#carpeta";
 const OTHERS = [
+  { href: FOLDER, icon: CloudDownload, title: "Carpeta de Drive" },
   ...(leader ? [{ href: "#banda", icon: Users, title: "Banda conectada" }] : []),
   { href: "#antes", icon: ListChecks, title: "Antes de tocar" },
   { href: "#pedales", icon: Footprints, title: "Pedales y teclas" },
@@ -55,6 +59,7 @@ export function Library({ songs, setlists }: LibraryProps) {
   const finder = useFinder(own, setlists);
   const { found, useful, sort, lastTime } = finder;
   useSamePlace("inicio");
+  const news = useFolderNews();
   return (
     <main className="screen-pad mx-auto flex min-h-dvh max-w-6xl flex-col gap-5 sm:gap-7 flat:gap-4">
       <header className="flex items-start justify-between gap-4">
@@ -105,6 +110,9 @@ export function Library({ songs, setlists }: LibraryProps) {
           >
             <Icon aria-hidden className="size-5 shrink-0" />
             {title}
+            {href === FOLDER && news > 0 && (
+              <span className="ml-auto text-ink">{news === 1 ? "1 nueva" : `${news} nuevas`}</span>
+            )}
           </a>
         ))}
       </nav>

@@ -69,12 +69,12 @@ Los repertorios ya andan, por ahora en cada equipo por separado:
 - **Llevar una canción o un repertorio a otro equipo** en un archivo: van las pistas, la letra, las partes, los
   órdenes y la mezcla. Allá se abre como cualquier canción y queda igual. También sirve de respaldo. En la app
   de Android se abre directo desde WhatsApp o Drive, como cualquier ZIP con pistas.
+- **Una carpeta de Drive para todos los equipos.** Se la conecta una vez, con su enlace. Cada equipo ve cuáles le
+  faltan y las trae con un toque; si se corta internet, sigue por donde iba. A los demás equipos se los invita con
+  un mensaje. Solo lee: a la carpeta no le cambia nada. Cómo se prepara está en [carpeta-de-drive.md](carpeta-de-drive.md).
 
 Falta:
 
-- **Conectar una carpeta de Drive.** Hoy, desde el selector de archivos del celu, se marcan todos los ZIP de una
-  carpeta y la app trae de a uno los que faltan. El paso que sigue es pegar el enlace de la carpeta una sola vez:
-  la app avisa qué hay de nuevo y lo baja con un toque.
 - **La biblioteca compartida**, con entrada por link de invitación, sin contraseñas, y con permisos (administrar,
   editar, tocar). La atiende un servidor, que es un programa aparte y sirve igual en la nube o en una compu chica
   en el lugar:

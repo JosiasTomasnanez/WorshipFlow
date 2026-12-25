@@ -13,9 +13,10 @@ import type { Setlist } from "../song/setlist";
 import { include, includeMissing, setlists } from "../song/setlists";
 import { useHeldWorkshop } from "../song/workshop";
 import { ownWords } from "../voice/own";
-import { allOf, type Batch, batches, loaded } from "./batches";
+import { allOf, type Batch, batches, type Distant, fromAfar, loaded } from "./batches";
 import { type Bundle, type Chosen, collect, type Refused } from "./collect";
 import { told } from "./compose";
+import { DriveError } from "./drive";
 import { type LoadProgress, loadSong } from "./load-song";
 import { isFull, unloaded } from "./reasons";
 
@@ -33,6 +34,8 @@ export type Loader =
   | { step: "choose" }
   /** Con varios ZIP, cuál y cuántos van. */
   | { step: "opening"; name?: string; at?: number; of?: number }
+  /** Baja uno de la carpeta compartida. `part` va de 0 a 1. */
+  | { step: "bringing"; name: string; at: number; of: number; part: number }
   /** Lo que trajeron ya está en este equipo, pero distinto. Hay que elegir con cuál se quedan. */
   | { step: "asking"; names: readonly string[]; answer: (replace: boolean) => void }
   | { step: "loading"; at: number; of: number; now: LoadProgress }
@@ -50,6 +53,10 @@ export type Loader =
       unfinished: number;
     };
 
+/** Está trabajando: no conviene irse, ni que se apague la pantalla. */
+export const isBusy = ({ step }: Loader) =>
+  step === "opening" || step === "bringing" || step === "loading";
+
 /** Cada cuánto se redibuja, en milisegundos. El equipo está ocupado en algo más importante. */
 const PACE = 120;
 /** Si abrir un ZIP tarda más que esto, en milisegundos, está bajando de la nube, y hay que decirlo. */
@@ -65,7 +72,7 @@ const titleOf = ({ name, tracks }: Bundle) =>
 export function useLoader(setlist: string) {
   const [state, setState] = useState<Loader>({ step: "choose" });
   const leaving = useRef<AbortController | null>(null);
-  useHeldWorkshop(state.step === "opening" || state.step === "loading");
+  useHeldWorkshop(isBusy(state));
 
   const abandon = useCallback(() => {
     leaving.current?.abort();
@@ -78,7 +85,7 @@ export function useLoader(setlist: string) {
     setState({ step: "choose" });
   };
 
-  const start = async (choosing: Promise<readonly Chosen[]>) => {
+  const run = async (choosing: Promise<readonly Batch[]>) => {
     abandon();
     const mine = new AbortController();
     leaving.current = mine;
@@ -94,7 +101,7 @@ export function useLoader(setlist: string) {
     const brought: Setlist[] = [];
     const refused: Refused[] = [];
     let voice = false;
-    const undecided: Arrived[] = [];
+    const undecided: { copy: Arrived; distant: Distant | undefined }[] = [];
     /** Las que ya estaban antes de empezar. Si eligieron un solo ZIP no se miran: es para cargarlo de nuevo. */
     let here: readonly Recording[] = [];
     const already: Recording[] = [];
@@ -164,15 +171,30 @@ export function useLoader(setlist: string) {
     };
     const many = ({ songs }: Arrived) => songs.length;
     const total = (counts: readonly number[]) => counts.reduce((sum, one) => sum + one, 0);
+    /** Trae uno de la carpeta compartida, y cuenta cuánto falta. */
+    const fetched = async (distant: Distant, after: number): Promise<Chosen[]> => {
+      const at = outcomes.length;
+      const shown = { name: told(distant.name, []).title, at, of: at + 1 + after };
+      const onProgress = (part: number) => {
+        const time = performance.now();
+        if (part > 0 && part < 1 && time - drawn < PACE) return;
+        drawn = time;
+        show({ step: "bringing", ...shown, part });
+      };
+      onProgress(0);
+      const file = await distant.bring({ signal, onProgress });
+      show({ step: "opening", ...shown });
+      return [{ path: distant.name, file }];
+    };
     /** Abre una tanda y carga lo que trae. `after` son las que quedan para después. */
-    const go = async ({ files, zip }: Batch, after: number) => {
-      const found = await collect(files);
+    const go = async ({ files, zip, distant }: Batch, after: number) => {
+      const found = await collect(distant ? await fetched(distant, after) : files);
       signal.throwIfAborted();
       refused.push(...found.refused);
       of = outcomes.length + found.bundles.length + total(found.copies.map(many)) + after;
       for (const copy of found.copies) {
         // Se pregunta una sola vez, al final: pueden haber dejado el celu cargando solo.
-        if ((await clashing([copy], new Date())).length > 0) undecided.push(copy);
+        if ((await clashing([copy], new Date())).length > 0) undecided.push({ copy, distant });
         else await bring(copy, false);
       }
       for (const [at, bundle] of found.bundles.entries()) {
@@ -193,7 +215,7 @@ export function useLoader(setlist: string) {
       }
     };
     try {
-      const all = batches(await choosing);
+      const all = await choosing;
       if (all.length > 1) here = await library.all();
       const pending: Batch[] = [];
       for (const batch of all) {
@@ -211,18 +233,40 @@ export function useLoader(setlist: string) {
             ...{ at: outcomes.length, of: outcomes.length + 1 + after },
           });
         // Lo que ya está en el equipo se abre en un instante, y no llega a verse.
-        const wait = setTimeout(opening, index === 0 ? 0 : A_WHILE);
-        await go(batch, after).finally(() => clearTimeout(wait));
+        const wait = batch.distant ? 0 : setTimeout(opening, index === 0 ? 0 : A_WHILE);
+        const before = [outcomes, refused, undecided, already].map(({ length }) => length);
+        try {
+          await go(batch, after).finally(() => clearTimeout(wait));
+        } catch (error) {
+          signal.throwIfAborted();
+          if (!(error instanceof DriveError)) throw error;
+          // Con las que siguen pasaría lo mismo. Lo que ya se cargó, queda.
+          const last = error.problem === "offline";
+          outcomes.push({ title: last ? "" : name, song: null, problem: unloaded(error) });
+          if (last) break;
+        }
+        const [first = 0, refusals, doubts, known] = before;
+        const mine = [...outcomes.slice(first).map(({ song }) => song), ...already.slice(known)];
+        const whole = refused.length === refusals && undecided.length === doubts;
+        if (whole && mine.every((song) => song !== null)) {
+          batch.distant?.onLoaded(mine.map(({ id }) => id));
+        }
         if (full) {
           unfinished += after + undecided.length;
           break;
         }
       }
       if (undecided.length > 0 && !full) {
-        const replace = await ask(await clashing(undecided, new Date()));
+        const copies = undecided.map(({ copy }) => copy);
+        const replace = await ask(await clashing(copies, new Date()));
         show({ step: "opening" });
-        of = outcomes.length + total(undecided.map(many));
-        for (const copy of undecided) await bring(copy, replace);
+        of = outcomes.length + total(copies.map(many));
+        for (const { copy, distant } of undecided) {
+          const first = outcomes.length;
+          await bring(copy, replace);
+          const mine = outcomes.slice(first).map(({ song }) => song);
+          if (mine.every((song) => song !== null)) distant?.onLoaded(mine.map(({ id }) => id));
+        }
       }
     } catch (error) {
       if (!signal.aborted) outcomes.push({ title: "", song: null, problem: unloaded(error) });
@@ -236,6 +280,9 @@ export function useLoader(setlist: string) {
     );
   };
 
+  const start = (choosing: Promise<readonly Chosen[]>) => run(choosing.then(batches));
+  const startFromAfar = (distant: readonly Distant[]) =>
+    run(Promise.resolve(distant.map(fromAfar)));
   const again = () => setState({ step: "choose" });
-  return { state, start, cancel, again };
+  return { state, start, startFromAfar, cancel, again };
 }

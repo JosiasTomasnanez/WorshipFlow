@@ -98,8 +98,9 @@ public final class Main extends Activity {
     settings.setJavaScriptEnabled(true);
     settings.setDomStorageEnabled(true);
     settings.setMediaPlaybackRequiresUserGesture(false);
-    // La red se usa solamente para atender a los equipos del wifi. La página no puede salir a internet.
-    settings.setBlockNetworkLoads(true);
+    // A internet sale solo a pedirle a Google la carpeta de canciones, si conectaron una. Lo demás lo frena
+    // `shouldInterceptRequest`.
+    settings.setBlockNetworkLoads(false);
     // La pantalla ya mide sus letras para que entren: agrandadas desde afuera quedarían cortadas.
     settings.setTextZoom(100);
     setContentView(web);
@@ -237,18 +238,29 @@ public final class Main extends Activity {
     return new WebResourceResponse(type, text, content);
   }
 
+  private static WebResourceResponse nothing(int status, String reason) {
+    return new WebResourceResponse("text/plain", "utf-8", status, reason,
+        Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+  }
+
+  /** De ahí se leen las carpetas de Google Drive. */
+  private static boolean isFolder(Uri address) {
+    return "https".equals(address.getScheme()) && "www.googleapis.com".equals(address.getHost());
+  }
+
   private final class Pages extends WebViewClient {
     @Override
     public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
       Uri address = request.getUrl();
-      if (!ours(address)) return null;
+      // Los dibujitos que van escritos en la misma página también pasan por acá, y no salen a ningún lado.
+      if (isFolder(address) || !String.valueOf(address.getScheme()).startsWith("http")) return null;
+      if (!ours(address)) return nothing(403, "Forbidden");
       String path = address.getPath();
       String name = path == null || path.equals("/") ? "index.html" : path.substring(1);
       try {
         return file(name, getAssets().open(name));
       } catch (IOException missing) {
-        return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found",
-            Collections.emptyMap(), new ByteArrayInputStream(new byte[0]));
+        return nothing(404, "Not Found");
       }
     }
 

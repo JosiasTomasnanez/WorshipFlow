@@ -140,6 +140,9 @@ scripts/sign-apk.sh         # lo firma. Sin la clave en `ANDROID_KEY`, con una d
   que oye el micrófono no sale del equipo, y se suelta apenas se termina de grabar.
 - Adentro un acorde se escribe de una sola manera (`song/spelling.ts`), venga como venga: si no, la banda, el
   cambio de tono y la pantalla lo entenderían distinto.
+- La app sale a internet para una sola cosa: leer la carpeta de Drive que conectaron (`load/drive.ts`). Lo demás está
+  cerrado en `public/_headers` y, en Android, en `Main.java`. La llave de Google la escribe cada equipo: no va al
+  repositorio, ni en una dirección, donde quedaría anotada.
 - Una canción que llega de otro equipo (`copy/`) se revisa entera antes de reemplazar a la que está: el archivo
   pudo cortarse en el camino o cambiarlo cualquiera. Lo que se sume a `Recording` se suma también en
   `copy/format.ts`; el tipo lo exige.

@@ -12,6 +12,7 @@ import { PartsScreen } from "./live/parts-screen";
 import { PedalsScreen } from "./live/pedals-screen";
 import { RehearsalScreen } from "./live/rehearsal-screen";
 import { SetlistLive } from "./live/setlist-live";
+import { FolderScreen, InvitedScreen } from "./load/folder-screen";
 import { LoadScreen } from "./load/load-screen";
 import { welcome } from "./load/received";
 import { ScoreScreen } from "./score/score-screen";
@@ -30,6 +31,8 @@ interface ScreenProps {
 /** En la dirección van las tres cosas: `#ajustar/1a2b3c4d/repertorio/5e6f7a8b`. */
 const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   cargar: LoadScreen,
+  carpeta: FolderScreen,
+  conectar: InvitedScreen,
   armar: ScoreScreen,
   tocar: OwnLive,
   ensayar: RehearsalScreen,

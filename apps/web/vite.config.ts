@@ -51,7 +51,7 @@ const withPolicy: Plugin = {
     const base = policy.replace(/;\s*frame-ancestors[^;]*/, "");
     // Esa habla con el equipo que se la dio, y deja la pantalla encendida con un video que lleva adentro.
     const own = page.endsWith(BAND)
-      ? `${base.replace("connect-src 'self'", "connect-src 'self' ws:")}; media-src data:`
+      ? `${base.replace(/connect-src [^;]*/, "connect-src 'self' ws:")}; media-src data:`
       : base;
     return [
       {

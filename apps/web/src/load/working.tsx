@@ -15,16 +15,18 @@ interface WorkingProps {
   tracks: readonly TrackProgress[];
   /** Ya no va pista por pista: no se sabe cuánto falta. */
   thinking?: boolean;
+  /** Cuánto va, de 0 a 1, si no es la suma de las pistas. */
+  part?: number;
   onCancel: () => void;
   back: ReactNode;
 }
 
 /** Una canción mientras se la prepara, pista por pista. */
 export function Working(props: WorkingProps) {
-  const { above, title, doing, tracks, thinking = false, onCancel, back } = props;
+  const { above, title, doing, tracks, thinking = false, part, onCancel, back } = props;
   const parts = tracks.reduce((sum, { part }) => sum + part, 0);
   /** Sin nada que contar, la barra entera late. */
-  const done = tracks.length > 0 ? parts / tracks.length : 1;
+  const done = part ?? (tracks.length > 0 ? parts / tracks.length : 1);
   return (
     <Page back={back}>
       <div role="status">
