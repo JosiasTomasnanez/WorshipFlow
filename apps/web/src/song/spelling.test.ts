@@ -1,5 +1,5 @@
-import { isChord } from "@libretracks/chordNotation";
 import { expect, it } from "vitest";
+import { isChord } from "./chord";
 import { chordFrom } from "./lyrics";
 import { usual } from "./spelling";
 

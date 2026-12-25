@@ -1,7 +1,7 @@
 /** Una hoja con letra y acordes: qué partes tiene la canción, y cómo se la vuelve a escribir. */
 
-import { parseLyricLine } from "@libretracks/chordChart";
 import { kindOf, LONGEST_NAME } from "./arrangement";
+import { segments } from "./brackets";
 import type { Notation } from "./chords";
 import {
   type Block,
@@ -258,7 +258,7 @@ export function pieceText({ rows }: Pick<LaidPiece, "rows">, notation: Notation)
   return pages.join("\n");
 }
 
-const chordsOf = ({ text }: Row) => `${parseLyricLine(text).flatMap(({ chord }) => chord ?? [])}`;
+const chordsOf = ({ text }: Row) => `${segments(text).flatMap(({ chord }) => chord ?? [])}`;
 
 /** Lee una parte corregida como texto. Los renglones que dicen lo mismo conservan sus compases. */
 export function reread(rows: readonly Row[], text: string): Row[] {

@@ -1,5 +1,5 @@
-import { parseLyricLine } from "@libretracks/chordChart";
 import { recall, remember } from "../ui/memory";
+import { segments } from "./brackets";
 
 /** Cómo se escriben los acordes: C D E, o Do Re Mi. */
 export type Notation = "letters" | "latin";
@@ -36,7 +36,7 @@ export interface Syllable {
 export function words(line: string): Syllable[][] {
   const result: Syllable[][] = [];
   let word: Syllable[] = [];
-  for (const { chord, text } of parseLyricLine(line)) {
+  for (const { chord, text } of segments(line)) {
     for (const [index, part] of (text.match(/\S*\s|\S+/g) ?? [""]).entries()) {
       word.push({ chord: index === 0 ? chord : null, text: part });
       if (/\s$/.test(part)) {

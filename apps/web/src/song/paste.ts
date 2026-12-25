@@ -1,9 +1,8 @@
 /** Una letra pegada como venga: con las costumbres de cada sitio, y con lo que se pierde al copiarla. */
 
-import { parseSectionHeader } from "@libretracks/chordChart";
-import { isChord, isChordLineFiller } from "@libretracks/chordNotation";
-import { canonicalLabel } from "@libretracks/sectionVocab";
 import { LONGEST_NAME } from "./arrangement";
+import { isBetweenChords, isChord } from "./chord";
+import { meaningInList, meaningOf } from "./names";
 import { usual } from "./spelling";
 
 /** Dónde empieza una parte, y cuántas veces seguidas se toca. */
@@ -22,7 +21,7 @@ export interface Sheet {
 }
 
 export const isTitle = (row: Written): row is Title => typeof row !== "string";
-export const isMusic = (word: string) => isChord(usual(word)) || isChordLineFiller(word);
+export const isMusic = (word: string) => isChord(usual(word)) || isBetweenChords(word);
 
 /** «Tono: Sol», «72 bpm», «Capo 2»: cosas que se anotan y no se cantan. */
 export const NOTED =
@@ -71,7 +70,7 @@ function known(text: string): string | null {
     if (noun !== text) return known(`${/^parte$/i.test(noun) ? "Verso" : noun} ${number}`);
   }
   if (/^\d{1,2}$/.test(text)) return Number(text) > 0 ? `Verso ${Number(text)}` : null;
-  return parseSectionHeader(text)?.label ?? null;
+  return meaningOf(text) && calm(text);
 }
 
 /** Un título, si el renglón no dice otra cosa. */
@@ -195,7 +194,7 @@ function orderIn(text: string): Title[] | null {
   const all = items.flatMap((item) => {
     const [name, times] = counted(item);
     const label = name.replace(EDGES, "").trim();
-    return label && (known(label) || canonicalLabel(label, "sequence")) ? { label, times } : [];
+    return label && (known(label) || meaningInList(label)) ? { label, times } : [];
   });
   return all.length > 1 && all.length >= items.length / 2 ? all : null;
 }

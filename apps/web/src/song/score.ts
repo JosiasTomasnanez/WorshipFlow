@@ -1,9 +1,9 @@
 /** Canciones sin pistas: de la letra con los acordes sale lo que toca la banda. */
 
-import { parseLyricLine, serializeLyricLine } from "@libretracks/chordChart";
 import entrances from "../../../../crates/wf-band/entrances.json";
 import type { BandScore, BandTrack } from "../audio/media-host";
 import { kindOf } from "./arrangement";
+import { joined, segments } from "./brackets";
 import { plain } from "./chords";
 import type { Line, SectionKind } from "./demo";
 import { inThrees } from "./grid";
@@ -82,7 +82,7 @@ export const secondsPerBar = ({ bpm, beatsPerBar, beatUnit }: Meter & Pick<Score
 
 /** Los que suenan en un compás, uno por uno. */
 export const split = (bar: string) => bar.split(/\s+/).filter(Boolean);
-const chordsOf = (text: string) => parseLyricLine(text).flatMap(({ chord }) => chord ?? []);
+const chordsOf = (text: string) => segments(text).flatMap(({ chord }) => chord ?? []);
 const letters = (text: string) => text.replace(/[^\p{L}\p{N}]+/gu, "").length;
 
 /** Lo que se tarda en cantar un renglón, en segundos, y en cuántos compases se lo puede acomodar. */
@@ -97,7 +97,7 @@ interface Weighed {
 }
 
 function weighed(text: string): Weighed[] {
-  const all = parseLyricLine(text).flatMap(({ chord, text }) =>
+  const all = segments(text).flatMap(({ chord, text }) =>
     chord ? { name: chord, letters: Math.max(1, letters(text)) } : [],
   );
   const last = all.at(-1);
@@ -170,7 +170,7 @@ function barsOf(row: Row, usual: number, pairs: boolean, most: number, each?: nu
 export function carried(chords: readonly string[], from: string, text: string): string {
   const all = Math.max(1, letters(plain(from)));
   let sung = 0;
-  const places = parseLyricLine(from).flatMap(({ chord, text }) => {
+  const places = segments(from).flatMap(({ chord, text }) => {
     const place = chord ? [sung / all] : [];
     sung += letters(text);
     return place;
@@ -517,10 +517,10 @@ function rechorded(row: LaidRow, bar: number, names: readonly string[]): string 
   }
   const first = lists.slice(0, bar).flat().length;
   const was = lists[bar]?.length ?? 0;
-  const segments = parseLyricLine(row.text);
-  const [opening] = segments;
+  const own = segments(row.text);
+  const [opening] = own;
   // Lo que se canta antes del primer acorde también cuenta como un pedazo.
-  const pieces = opening?.chord === null ? segments : [{ chord: null, text: "" }, ...segments];
+  const pieces = opening?.chord === null ? own : [{ chord: null, text: "" }, ...own];
   const at = (chord: number) => chord + 1;
   const kept = Math.min(was, names.length);
   const next = pieces.map((piece, index) =>
@@ -543,16 +543,15 @@ function rechorded(row: LaidRow, bar: number, names: readonly string[]): string 
         host.text,
         extra.map((name, index) => ({ name, at: (index + from) / (extra.length + from) })),
       );
-      next.splice(at(first + kept) - 1, 1, ...joined(host.chord, line));
+      next.splice(at(first + kept) - 1, 1, ...led(host.chord, line));
     }
   }
-  return serializeLyricLine(next.filter(({ chord, text }) => chord || text));
+  return joined(next.filter(({ chord, text }) => chord || text));
 }
 
 /** Los pedazos de una letra a la que se le agregaron acordes, el primero con el que ya tenía. */
-function joined(chord: string | null, line: string) {
-  const segments = parseLyricLine(line);
-  const [first] = segments;
-  if (first?.chord === null) return [{ ...first, chord }, ...segments.slice(1)];
-  return [{ chord, text: "" }, ...segments];
+function led(chord: string | null, line: string) {
+  const [first, ...rest] = segments(line);
+  if (first?.chord === null) return [{ ...first, chord }, ...rest];
+  return [{ chord, text: "" }, ...segments(line)];
 }

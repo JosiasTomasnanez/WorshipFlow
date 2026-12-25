@@ -1,7 +1,5 @@
 /** Los tonos: cómo se llaman, y cómo cambian los acordes al pasar de uno a otro. */
-import { keyPrefersFlats, transposeChord } from "@libretracks/chordNotation";
-
-const LETTERS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+import { pitch, transposed } from "./chord";
 
 /** Los doce, desde Do, como se los nombra en la iglesia. */
 const MAJOR = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
@@ -14,10 +12,7 @@ export const isMinor = (key: string) => /^[A-G][#b]?m/.test(key);
 
 /** "F#m" y "Gb" dan la misma nota: 6. Si no se sabe el tono, ninguna: podría chocar con la canción. */
 export function tonic(key: string): number | null {
-  const [, note, accidental] = /^([A-G])([#b]?)/.exec(key) ?? [];
-  if (!note) return null;
-  const shift = accidental === "#" ? 1 : accidental === "b" ? -1 : 0;
-  return ((LETTERS[note] ?? 0) + shift + 12) % 12;
+  return pitch(/^[A-G][#b]?/.exec(key)?.[0] ?? "");
 }
 
 /** El mismo tono con el nombre que usa todo el mundo: a Si bemol nadie le dice La sostenido. */
@@ -41,9 +36,7 @@ export function distance(from: string, to: string): number {
 
 /** Acordes sueltos, separados por espacios. `key` es el tono al que van: de él sale si se escribe Bb o A#. */
 export const raisedChords = (chords: string, semitones: number, key: string) =>
-  semitones === 0
-    ? chords
-    : chords.replace(/\S+/g, (chord) => transposeChord(chord, semitones, keyPrefersFlats(key)));
+  semitones === 0 ? chords : chords.replace(/\S+/g, (chord) => transposed(chord, semitones, key));
 
 /** Un renglón de letra, con los acordes entre corchetes. */
 export const raisedLine = (line: string, semitones: number, key: string) =>

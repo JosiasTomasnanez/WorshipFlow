@@ -1,13 +1,13 @@
 /** La letra y los acordes: cómo se leen de lo que pegan, y en qué compás va cada renglón. */
 
-import { type ChartLine, parseLyricLine, serializeLyricLine } from "@libretracks/chordChart";
-import { isChord } from "@libretracks/chordNotation";
-import { plainToSectionLines, sectionToPlain } from "@libretracks/plainChart";
-import { canonicalLabel, sectionFamily } from "@libretracks/sectionVocab";
 import { assign } from "./assign";
+import { joined, segments } from "./brackets";
+import { isChord } from "./chord";
 import { type Notation, plain, spell } from "./chords";
 import type { Line } from "./demo";
 import { barAt, bars } from "./grid";
+import { meaningInList } from "./names";
+import { fromTwoRows, onTwoRows } from "./paper";
 import { cleaned, counted, isMusic, isTitle, type Sheet, type Title } from "./paste";
 import { type Recording, renamed, spanOf } from "./recording";
 import { usual } from "./spelling";
@@ -85,17 +85,14 @@ export function musicOf(row: string): Music | null {
   return { bars: Array.from({ length: times }, () => once).flat(), marked };
 }
 
-const isInline = (row: string) => parseLyricLine(row).some(({ chord }) => chord && isChord(chord));
+const isInline = (row: string) => segments(row).some(({ chord }) => chord && isChord(chord));
 
 /** Los acordes pueden ir adentro de la letra, o en el renglón de arriba. */
-function linesOf(rows: readonly string[]): ChartLine[] {
+function linesOf(rows: readonly string[]): string[] {
   const inline = rows.filter(isInline).length;
   const above = rows.filter((row) => musicOf(row) && !isInline(row)).length;
-  if (inline <= above) return plainToSectionLines(rows.join("\n"));
-  return rows.map((row) => ({
-    kind: "lyrics",
-    segments: parseLyricLine(musicOf(row) ? onlyChords(chordsIn(row)) : row),
-  }));
+  if (inline <= above) return fromTwoRows(rows);
+  return rows.map((row) => (musicOf(row) ? onlyChords(chordsIn(row)) : row));
 }
 
 /** Un renglón sin letra. */
@@ -128,23 +125,17 @@ const spread = (lines: readonly string[], count: number): Line[] =>
 const nudged = (line: string) =>
   line.replace(/((?:\[[^\]]*\])+)(\s+)(?=[^\s[])/g, (_, chords, space) => space + chords);
 
-const lineOf = (line: ChartLine): string[] =>
-  line.kind === "lyrics"
-    ? [
-        nudged(
-          serializeLyricLine(
-            line.segments.map(({ chord, text }) => ({ chord: chord && inLetters(chord), text })),
-          ),
-        ).trim(),
-      ].filter(Boolean)
-    : [];
+const tidied = (line: string) =>
+  nudged(
+    joined(segments(line).map(({ chord, text }) => ({ chord: chord && inLetters(chord), text }))),
+  ).trim();
 
 export const isSung = (line: string) => plain(line).trim() !== "";
 const said = (row: string) => row.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 
 /** Un pedazo ya separado. Las barras se pierden al leerlo: se las busca en los renglones de donde salió. */
 function blockOf(label: string | null, before: readonly string[]): Block {
-  const own = linesOf(before).flatMap(lineOf);
+  const own = linesOf(before).map(tidied).filter(Boolean);
   const known = new Map(before.map((row) => [chordsIn(row).join(" "), musicOf(row)] as const));
   const above = (text: string) => {
     const at = before.findIndex((row) => said(row) === said(plain(text)));
@@ -153,7 +144,7 @@ function blockOf(label: string | null, before: readonly string[]): Block {
   };
   const rows = own.map((text) => {
     if (isSung(text)) return { text, music: above(text) };
-    const chords = parseLyricLine(text).flatMap(({ chord }) => chord ?? []);
+    const chords = segments(text).flatMap(({ chord }) => chord ?? []);
     return { text, music: known.get(chords.join(" ")) ?? { bars: chords, marked: false } };
   });
   const played = own.some(isSung) ? null : together(rows.flatMap(({ music }) => music ?? []));
@@ -218,11 +209,6 @@ const sayings = ({ label, lines, music }: Block) =>
     )
     .join("\n");
 
-const meaningOf = (label: string) => {
-  const meaning = canonicalLabel(label, "sequence");
-  return meaning && { family: sectionFamily(meaning.kind), number: meaning.number };
-};
-
 /**
  * Un título sin nada abajo repite lo que ya se escribió: «Coro» y nada más. Si ninguno se llama igual, es el último
  * de los que son lo mismo.
@@ -232,13 +218,13 @@ function named(label: string, known: readonly Named[]): number | undefined {
     (one) => label.localeCompare(one.label, "es", { sensitivity: "base" }) === 0,
   );
   if (same) return same.block;
-  const wanted = meaningOf(label);
+  const wanted = meaningInList(label);
   const alike = known.filter((one) => {
-    const own = meaningOf(one.label);
+    const own = meaningInList(one.label);
     return wanted && own && own.family === wanted.family;
   });
-  const numbers = new Set(alike.map((one) => meaningOf(one.label)?.number));
-  const exact = alike.findLast((one) => meaningOf(one.label)?.number === wanted?.number);
+  const numbers = new Set(alike.map((one) => meaningInList(one.label)?.number));
+  const exact = alike.findLast((one) => meaningInList(one.label)?.number === wanted?.number);
   return (exact ?? (wanted?.number === null || numbers.size === 1 ? alike.at(-1) : undefined))
     ?.block;
 }
@@ -247,9 +233,9 @@ function named(label: string, known: readonly Named[]): number | undefined {
 function inOrder(order: readonly Title[], known: readonly Named[]): number[] | null {
   const seen = new Map<string, number>();
   const all = order.flatMap(({ label, times }) => {
-    const wanted = meaningOf(label);
+    const wanted = meaningInList(label);
     const family = wanted?.family ?? "";
-    const alike = known.filter((one) => meaningOf(one.label)?.family === family);
+    const alike = known.filter((one) => meaningInList(one.label)?.family === family);
     let block = named(label, known);
     if (wanted?.number === null && new Set(alike.map((one) => one.block)).size > 1) {
       const time = seen.get(family) ?? 0;
@@ -348,15 +334,13 @@ export function withPasted(
 
 /** Unos renglones cantados, con cada acorde arriba de su sílaba. */
 export const onPaper = (lines: readonly string[], notation: Notation) =>
-  sectionToPlain({
-    lines: lines.map((line) => ({
-      kind: "lyrics",
-      segments: parseLyricLine(line).map(({ chord, text }) => ({
-        chord: chord && spell(chord, notation),
-        text,
-      })),
-    })),
-  });
+  lines
+    .map((line) =>
+      onTwoRows(
+        segments(line).map(({ chord, text }) => ({ chord: chord && spell(chord, notation), text })),
+      ),
+    )
+    .join("\n");
 
 /** Los acordes de varios compases, separados con barras. */
 export const inBars = (chords: readonly string[], notation: Notation) =>

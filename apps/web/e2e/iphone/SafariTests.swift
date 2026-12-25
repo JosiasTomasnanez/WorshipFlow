@@ -318,7 +318,8 @@ final class Online: PhoneTest {
     func testCopy() {
         openInSafari("cargar", port: 4174)
         waitUntilLoaded()
-        tap("Llevarla a otro equipo")
+        // Abre un panel, y para el iPhone eso no es un botón común.
+        tap("Llevarla a otro equipo", as: .any)
         let save = button(startingWith: "Guardar el archivo")
         XCTAssertTrue(save.waitForExistence(timeout: 90), "no preparó el archivo")
         photo("para guardar")
@@ -405,12 +406,13 @@ final class Online: PhoneTest {
         ).firstMatch
         let phone = safari.cells.matching(NSPredicate(format: "label BEGINSWITH 'On My'")).firstMatch
         // Abre en lo último que se usó. El segundo toque a «Browse» vuelve a la lista de lugares.
-        for _ in 1...3 where !song.waitForExistence(timeout: 5) {
+        for _ in 1...4 where !song.waitForExistence(timeout: 5) {
             photo("explorador")
             let next = phone.exists ? phone : safari.buttons["Browse"].firstMatch
             if next.exists { next.tap() }
         }
-        XCTAssertTrue(song.exists, "la canción no está para elegir")
+        // Después del último toque, la carpeta tarda en abrirse.
+        XCTAssertTrue(song.waitForExistence(timeout: 10), "la canción no está para elegir")
         song.tap()
         let open = safari.buttons["Open"].firstMatch
         if open.waitForExistence(timeout: 5) { open.tap() }

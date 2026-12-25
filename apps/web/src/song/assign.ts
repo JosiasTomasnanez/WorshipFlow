@@ -2,7 +2,7 @@
  * Qué pedazo de la letra va en cada parte. Las partes pueden no tener nombre todavía, y la letra puede venir
  * sin títulos: se busca el reparto que mejor cierra entre el orden, los nombres y cuánto dura cada una.
  */
-import { canonicalLabel, isLyricless, sectionFamily } from "@libretracks/sectionVocab";
+import { isPlayed, meaningOf } from "./names";
 
 /** Una parte de la canción. */
 export interface Place {
@@ -29,12 +29,11 @@ interface Meaning {
 }
 
 function meaning(name: string | null): Meaning {
-  const found = name ? canonicalLabel(name, "header") : null;
-  const family = sectionFamily(found?.kind);
+  const found = name ? meaningOf(name) : null;
   return {
-    family: family === "refrain" ? "chorus" : family,
+    family: found?.family ?? null,
     number: found?.number ?? null,
-    played: isLyricless(found?.kind),
+    played: found !== null && isPlayed(found.family),
   };
 }
 

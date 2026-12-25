@@ -1,9 +1,7 @@
 /** Un mismo acorde se escribe de muchas maneras: «DO7+», «C7M» y «CM7» son el que acá va como «Cmaj7». */
 
-import { isChord } from "@libretracks/chordNotation";
+import { isChord, NOTE } from "./chord";
 
-// «Fadd9» es un acorde de F, no de Fa.
-const NOTE = "(?:Do|Re|Mi|Fa(?!dd|ug)|Sol|La|Si|[A-G])(?:##|bb|#|b|♯|♭)?";
 const PARTS = new RegExp(`^(${NOTE})(.*?)(\\/${NOTE})?(\\*?)$`);
 
 /** Lo que va después de la nota. Cada una se fija en lo que dejó la anterior. */
