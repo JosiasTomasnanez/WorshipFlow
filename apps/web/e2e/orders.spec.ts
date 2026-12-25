@@ -270,17 +270,23 @@ test("con muchas canciones se las acomoda y se busca, y al volver se sigue por d
   await expect(list).toHaveCount(9);
 
   // Se acuerda de cómo la dejaron. Lo nuevo se abre por arriba, y a lo de antes se vuelve donde estaba.
+  await page.addInitScript(() => {
+    addEventListener("click", () => Object.assign(globalThis, { left: Math.round(scrollY) }), true);
+  });
   await page.reload();
   await expect(button(page, "Última vez")).toHaveAttribute("aria-pressed", "true");
+  // Mientras se guarda para usar sin internet, el aviso de arriba ocupa un renglón más.
+  await expect(page.getByText("Ya funciona sin internet")).toBeVisible({ timeout: 30_000 });
   const at = () => page.evaluate(() => Math.round(scrollY));
-  await page.getByRole("link", { name: "Ajustar Eterno" }).scrollIntoViewIfNeeded();
-  const home = await at();
-  expect(home).toBeGreaterThan(300);
+  /** Por dónde iba la pantalla justo al tocar: para llegar al botón, la prueba también la desliza. */
+  const left = () => page.evaluate(() => (globalThis as unknown as { left: number }).left);
   await page.getByRole("link", { name: "Ajustar Eterno" }).click();
+  const home = await left();
+  expect(home).toBeGreaterThan(300);
   await expect(card(page, "Partes")).toBeVisible();
   expect(await at()).toBe(0);
   await page.getByRole("link", { name: "Cortar y ordenar" }).click();
-  const adjusting = await at();
+  const adjusting = await left();
   await button(page, "Salir").click();
   await expect(card(page, "Partes")).toBeVisible();
   expect(await at()).toBe(adjusting);

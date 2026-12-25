@@ -18,6 +18,7 @@ import {
   meters,
   OWN,
   type Route,
+  readStatus,
   SIDES,
   SOUNDS,
   type Speech,
@@ -40,6 +41,12 @@ let demo: MemoryFile[];
 beforeAll(() => {
   demo = song.stems.map((_, stem) => renderDemo(stem, song.timeline.length));
 }, 60_000);
+
+it("hasta que el motor habla, no se está saltando ni repitiendo nada", () => {
+  const status = readStatus(allocate(2, 2));
+  expect(status).toMatchObject({ phase: "stopped", ready: false, position: 0, entry: 0 });
+  expect(status).toMatchObject({ pending: null, queued: null, looping: null, dropouts: 0 });
+});
 
 describe("la canción de ejemplo", () => {
   it("suena entera, con saltos, sin que falte audio", () => {

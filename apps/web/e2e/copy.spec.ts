@@ -114,7 +114,15 @@ test("una canción se lleva a otro equipo en un archivo, y queda igual", async (
 
 test("un repertorio se lleva entero, con sus canciones", async ({ page, browser }) => {
   await own(page, "Firme");
-  await own(page, "Santo");
+  // Una de las canciones la toca la banda de la app: van sus pistas y también los acordes, para seguir cambiándola.
+  await page.goto("/#armar/nueva");
+  await page
+    .getByRole("textbox", { name: "Letra y acordes" })
+    .fill("Santo\nTempo: 120\n\nVerso\nD    A\nSube con el viento\nBm   G\nsube sin apuro");
+  await button(page, "Seguir").click();
+  await button(page, "Armar la canción").click();
+  await expect(page.getByRole("link", { name: "Tocar" })).toBeVisible({ timeout: 60_000 });
+  await page.goto("/#inicio");
   await page.getByRole("link", { name: /^Armar un repertorio/ }).click();
   await button(page, "Agregar canciones").click();
   for (const name of [/^En la cruz/, /^Santo/, /^Firme/]) await button(page, name).click();
@@ -138,7 +146,10 @@ test("un repertorio se lleva entero, con sus canciones", async ({ page, browser 
   await other.getByRole("link", { name: "Tocar" }).click();
   await expect(button(other, "Cargar la canción")).toBeVisible();
   await other.goto("/#inicio");
-  await expect(other.getByRole("link", { name: /^Santo/ }).first()).toBeVisible();
+  await other.getByRole("link", { name: "Ajustar Santo" }).click();
+  await other.getByRole("link", { name: "Cambiar acordes, letra o banda" }).click();
+  await expect(button(other, /^Verso/)).toContainText("8 compases");
+  await other.goto("/#inicio");
   await expect(other.getByRole("link", { name: /^Firme/ }).first()).toBeVisible();
   await other.context().close();
 });

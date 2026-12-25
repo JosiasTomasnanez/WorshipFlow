@@ -64,6 +64,7 @@ export function allocate(
   const levels = (stems + OWN) * SIDES + outputs;
   const control = new Memory(LEVELS_BYTES + levels * 4);
   Atomics.store(new Int32Array(control), LOWEST_MARGIN, CAPACITY);
+  new Int32Array(control, STATUS * 4, STATUS_WORDS).set(SILENT);
   return { control, audio, stems, outputs };
 }
 
@@ -119,6 +120,9 @@ type StatusWords = [
   entry: number,
   queued: number,
 ];
+
+/** Lo que vale hasta que el motor habla: ni salta, ni repite. Con ceros estaría repitiendo la primera parte. */
+const SILENT = [0, 0, 0, -1, -1, 0, -1, 0, 0, 0, 0, -1] satisfies StatusWords;
 
 /** Lee el estado, o `null` si justo se estaba escribiendo. */
 export function readStatus(buffers: SharedBuffers): Status | null {

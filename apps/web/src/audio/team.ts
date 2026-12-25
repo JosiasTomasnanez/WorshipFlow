@@ -7,7 +7,7 @@ const MOST = 4;
 export class Team {
   readonly #signal: AbortSignal | undefined;
   readonly #size: number;
-  readonly #media: Media[] = [];
+  readonly #media = new Map<number, Media>();
   readonly #leave = () => this.stop();
   #stopped = false;
 
@@ -22,14 +22,14 @@ export class Team {
 
   async #member(index: number): Promise<Media> {
     this.#signal?.throwIfAborted();
-    const media = this.#media[index] ?? (await Media.start());
+    const media = this.#media.get(index) ?? (await Media.start());
     if (this.#stopped) {
       // Se canceló mientras se prendía.
       media.stop();
       this.#signal?.throwIfAborted();
       throw new Error("el trabajo se frenó");
     }
-    this.#media[index] = media;
+    this.#media.set(index, media);
     return media;
   }
 
@@ -59,6 +59,8 @@ export class Team {
   stop() {
     this.#stopped = true;
     this.#signal?.removeEventListener("abort", this.#leave);
-    for (const media of this.#media.splice(0)) media.stop();
+    // Pueden no estar todos: cada uno se prende a su tiempo.
+    for (const media of this.#media.values()) media.stop();
+    this.#media.clear();
   }
 }

@@ -543,6 +543,48 @@ test("un doble toque no hace dos cosas", async ({ page }) => {
   }
 });
 
+/** Con la canción ya lista, el sonido tarda todo esto en arrancar. A un iPhone exigido le pasa. */
+const slowStart = (page: Page, late: number) =>
+  page.addInitScript((late) => {
+    const { suspend, resume } = AudioContext.prototype;
+    globalThis.AudioContext = class extends AudioContext {
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        void suspend.call(this);
+      }
+      override async resume() {}
+    };
+    globalThis.AudioWorkletNode = class extends AudioWorkletNode {
+      constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
+        super(context, name, options);
+        setTimeout(() => void resume.call(context as AudioContext), late);
+      }
+    };
+  }, late);
+
+test("si el sonido tarda en arrancar, lo espera", async ({ page }) => {
+  await slowStart(page, 3000);
+  await page.goto("/#pianista");
+  // Aunque aparezca un instante, justo ahí pueden estar por tocar «Empezar».
+  await page.evaluate(() => {
+    new MutationObserver(() => {
+      if (/Volver a sonar|Otra vez/.test(document.body.textContent)) document.title = "de más";
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  await button(page, "Cargar la canción").click();
+  await expect(button(page, /^Empezar/)).toBeEnabled({ timeout: 30_000 });
+  await expect(page).not.toHaveTitle("de más");
+});
+
+test("y si no arranca, lo dice", async ({ page }) => {
+  await slowStart(page, 600_000);
+  await page.goto("/#pianista");
+  await button(page, "Cargar la canción").click();
+  await expect(button(page, /^Volver a sonar/)).toBeVisible({ timeout: 30_000 });
+  // Con el motor callado, tampoco parece que se esté repitiendo una parte.
+  await expect(page.getByText(/^Otra vez/)).toHaveCount(0);
+});
+
 test("todo lo que se usa tocando entra en la pantalla, sin deslizar", async ({ page }) => {
   await page.goto("/#pianista");
   await load(page);

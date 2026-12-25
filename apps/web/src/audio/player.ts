@@ -40,6 +40,8 @@ export interface PlayerOptions {
 const PATIENCE = 1000;
 /** Y a que el motor dé la primera señal. Con todo bien tarda menos de una décima de segundo. */
 const FIRST_SIGNAL = 8000;
+/** Y a que arranque el sonido recién prendido. Si no, la pantalla avisa y ofrece «Volver a sonar». */
+const WARM_UP = 5000;
 /** Veces que se reemplaza al lector en un minuto. Si se sigue cayendo, no es mala suerte. */
 const SPARE_READERS = 3;
 
@@ -196,12 +198,19 @@ export class Player extends Deck {
 
   /**
    * Una canción está lista cuando el motor contesta, no antes: si no pudo arrancar, tocar «Empezar» no
-   * haría nada. Con el sonido frenado por el equipo no contesta, y está bien.
+   * haría nada. Con el sonido frenado por el equipo no contesta, y está bien: se avisa en la pantalla. Pero
+   * recién prendido puede tardar en arrancar, sobre todo en un iPhone, y eso no es que esté frenado.
    */
   async #firstSignal() {
-    const until = performance.now() + FIRST_SIGNAL;
-    while (!this.#broken && this.context.state === "running" && !started(this.#buffers)) {
-      if (performance.now() > until) throw new Error("el motor no contesta");
+    const { context } = this;
+    const from = performance.now();
+    let until = from + FIRST_SIGNAL;
+    while (!this.#broken && !started(this.#buffers)) {
+      const now = performance.now();
+      if (context.state !== "running") {
+        if (now > from + WARM_UP) break;
+        until = now + FIRST_SIGNAL;
+      } else if (now > until) throw new Error("el motor no contesta");
       await new Promise((resolve) => setTimeout(resolve, 15));
     }
     if (this.#broken) throw this.#broken;

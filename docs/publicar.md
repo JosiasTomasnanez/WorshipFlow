@@ -67,8 +67,9 @@ Store.
 | Windows y Mac | En Chrome o Edge, tocá **Instalar en este equipo** |
 
 En iPhone y iPad conviene instalarla antes de armar nada: lo que se guarda en Safari no pasa a la app
-instalada. Si alguna vez queda en blanco, o dice que no se puede abrir la página, cerrala del todo y
-abrila otra vez.
+instalada. Lo que ya esté en Safari se pasa con un archivo: tocá **Llevarla a otro equipo** al ajustar una
+canción, o **Llevarlo a otro equipo** en un repertorio. Si la app alguna vez queda en blanco, o dice que no se
+puede abrir la página, cerrala del todo y abrila otra vez.
 
 Después abrí **Probar este equipo**. En un minuto dice si sirve para tocar en vivo y qué conviene
 ajustar.
