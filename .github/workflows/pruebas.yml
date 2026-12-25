@@ -32,6 +32,15 @@ jobs:
             target
           key: motor-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
           restore-keys: motor-${{ hashFiles('Cargo.lock') }}-
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # Los instrumentos de «Con los acordes». Sin esto habría que bajar la biblioteca entera cada vez.
+      - uses: actions/cache@v6
+        with:
+          path: apps/web/src/audio/wasm/instruments.*
+          key: instrumentos-${{ hashFiles('scripts/build-instruments.mjs') }}
+      - run: node scripts/build-instruments.mjs
       # Las pruebas de lectura generan sus archivos con ffmpeg.
       - run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg
       # Solo lo nuestro: `vendor/` no se toca.
@@ -61,6 +70,11 @@ jobs:
             target
           key: interfaz-${{ hashFiles('Cargo.lock', 'crates/**') }}
           restore-keys: interfaz-
+      # Los instrumentos de «Con los acordes». Sin esto habría que bajar la biblioteca entera cada vez.
+      - uses: actions/cache@v6
+        with:
+          path: apps/web/src/audio/wasm/instruments.*
+          key: instrumentos-${{ hashFiles('scripts/build-instruments.mjs') }}
       - run: npm ci
       - run: npm run check:repo
       - run: npm run check:vendor
@@ -159,6 +173,11 @@ jobs:
             target
           key: interfaz-${{ hashFiles('Cargo.lock', 'crates/**') }}
           restore-keys: interfaz-
+      # Los instrumentos de «Con los acordes». Sin esto habría que bajar la biblioteca entera cada vez.
+      - uses: actions/cache@v6
+        with:
+          path: apps/web/src/audio/wasm/instruments.*
+          key: instrumentos-${{ hashFiles('scripts/build-instruments.mjs') }}
       - run: npm ci
       - run: npm run wasm
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;36.0.0" >/dev/null || true

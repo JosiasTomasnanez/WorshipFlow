@@ -1,4 +1,4 @@
-//! Cargar una canción nueva, y rehacerla en otro tono o a otro tempo.
+//! Cargar una canción nueva, rehacerla en otro tono o a otro tempo, y tocarla a partir de sus acordes.
 //!
 //! Los pedidos y las respuestas van como JSON, porque son pocos y con muchos datos distintos. El audio
 //! va aparte, en listas de números.
@@ -7,9 +7,13 @@ use std::cell::RefCell;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
+use wf_band::score::Score;
+use wf_band::sounds::{Broken, Sounds};
+use wf_band::{play, Track, SAMPLE_RATE};
 use wf_decode::{DecodeError, Source, StemReader};
+use wf_encode::FlacWriter;
 use wf_intake::listen::{self, ClickAnalysis, GuideAnalysis, KeyAnalysis};
-use wf_intake::{keep, names, piece, small, FOR_GUIDES, FOR_MUSIC};
+use wf_intake::{keep, names, piece, small, Outline, FOR_GUIDES, FOR_MUSIC};
 use wf_stretch::{change, Cut, Has, Manner};
 
 use crate::File;
@@ -50,6 +54,8 @@ enum Request {
     Cuts { files: u32, speed: f64 },
     /// Rehace el archivo 0 en otro tono y a otra velocidad, y lo guarda en el 1.
     Change { semitones: f32, speed: f64, has: Recorded },
+    /// Toca una pista con los instrumentos del archivo 0 y la guarda en el 1. Deja su dibujo en la lista 0.
+    Band { score: Score, track: Track },
 }
 
 /// Qué hay grabado. El ritmo va con sus cortes: el cuadro nuevo, el de la grabación y el fundido.
@@ -78,6 +84,10 @@ enum Reply {
     Ready {},
     Listen(Box<Heard>),
     Cuts(Vec<(u64, u64, u32)>),
+    Band {
+        frames: u64,
+        peak: f32,
+    },
     /// El archivo no sirve, o no se pudo leer o guardar.
     Problem(&'static str),
 }
@@ -205,7 +215,62 @@ fn answer(request: Request, lists: [Vec<f32>; LISTS]) -> Result<Reply, &'static 
             )?;
             Reply::Ready {}
         }
+        Request::Band { score, track } => {
+            let (frames, outline, peak) =
+                record(&score, track, &mut told).map_err(|Why(why)| why)?;
+            LISTS_OF_NUMBERS.set([outline, Vec::new(), Vec::new(), Vec::new()]);
+            Reply::Band { frames, peak }
+        }
     })
+}
+
+/// Por qué no se pudo tocar.
+struct Why(&'static str);
+
+impl From<Broken> for Why {
+    fn from(_: Broken) -> Self {
+        Self("damaged")
+    }
+}
+
+/// Devuelve cuánto dura, su dibujo y lo más fuerte que suena.
+fn record(
+    score: &Score,
+    track: Track,
+    progress: &mut dyn FnMut(f32),
+) -> Result<(u64, Vec<f32>, f32), Why> {
+    let mut package = vec![0; File(0).len() as usize];
+    let mut read = 0;
+    while read < package.len() {
+        match File(0).read_at(read as u64, &mut package[read..]) {
+            Ok(got) if got > 0 => read += got,
+            _ => return Err(Why("unreadable")),
+        }
+    }
+    let sounds = Sounds::open(package)?;
+    let sheet = score.sheet().map_err(|_| Why("unknown"))?;
+    let frames = sheet.frames();
+    let sides = if track.is_mono() { 1 } else { 2 };
+    let unwritable = |_| Why("unwritable");
+    let mut writer =
+        FlacWriter::new(File(1), SAMPLE_RATE, sides, 16, frames).map_err(unwritable)?;
+    let mut outline = Outline::new(SAMPLE_RATE);
+    let mut one = Vec::new();
+    play(&sounds, &sheet, track, |piece, done| {
+        outline.hear(piece);
+        let written = if track.is_mono() {
+            one.clear();
+            one.extend(piece.iter().step_by(2));
+            writer.write(&one)
+        } else {
+            writer.write(piece)
+        };
+        progress(done);
+        written.map_err(unwritable)
+    })?;
+    writer.finish().map_err(unwritable)?;
+    let (points, peak) = outline.finish();
+    Ok((frames, points, peak))
 }
 
 /// Con los mismos nombres que usa la app.

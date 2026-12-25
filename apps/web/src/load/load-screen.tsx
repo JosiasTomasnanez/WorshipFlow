@@ -4,24 +4,24 @@ import {
   CircleX,
   Files,
   FolderOpen,
+  Guitar,
   ListMusic,
   type LucideIcon,
   Plus,
   WifiOff,
 } from "lucide-react";
 import { type DragEvent, type ReactNode, useEffect, useId, useState } from "react";
-import { unpack } from "../song/recording";
+import { NEW } from "../score/draft";
 import { BackLink } from "../ui/back-link";
 import { Button } from "../ui/button";
 import { PANEL, Page, Title } from "../ui/page";
 import { Sheet } from "../ui/sheet";
 import { useStayPut } from "../ui/use-stay-put";
 import { useWakeLock } from "../ui/use-wake-lock";
-import { Wave } from "../ui/wave";
 import { type Chosen, dropped, type Refused } from "./collect";
-import type { LoadProgress, TrackProgress } from "./load-song";
-import { LEFT, REFUSED } from "./reasons";
+import { REFUSED } from "./reasons";
 import { type Outcome, useLoader } from "./use-loader";
+import { Working } from "./working";
 
 /**
  * Los tipos generales van porque un celu puede no saber qué es un archivo, y sin ellos lo muestra apagado.
@@ -56,7 +56,10 @@ export function LoadScreen({ id }: { id: string }) {
     if (ready) leave(review(ready));
   }, [ready]);
 
-  if (state.step === "choose") return <Choose onChoose={start} back={back} />;
+  if (state.step === "choose") {
+    const score = `#armar/${NEW}${setlist.replace("#", "/")}`;
+    return <Choose onChoose={start} score={score} back={back} />;
+  }
   if (state.step === "opening") {
     return (
       <Page back={back}>
@@ -69,17 +72,34 @@ export function LoadScreen({ id }: { id: string }) {
       </Page>
     );
   }
-  if (state.step === "loading") return <Working {...state} onCancel={cancel} back={back} />;
+  if (state.step === "loading") {
+    const { at, of, now } = state;
+    const thinking = now.step === "listening";
+    const count = now.tracks.length === 1 ? "la pista" : `las ${now.tracks.length} pistas`;
+    return (
+      <Working
+        above={of > 1 ? `Canción ${at + 1} de ${of}` : undefined}
+        title={now.title}
+        doing={thinking ? "Buscando el tempo, el tono y las partes" : `Preparando ${count}`}
+        tracks={now.tracks}
+        thinking={thinking}
+        onCancel={cancel}
+        back={back}
+      />
+    );
+  }
   if (ready) return null;
   return <Results {...state} again={again} back={back} setlist={setlist} review={review} />;
 }
 
 interface ChooseProps {
   onChoose: (chosen: Promise<readonly Chosen[]>) => void;
+  /** Dónde se arma una sin tener las pistas. */
+  score: string;
   back: ReactNode;
 }
 
-function Choose({ onChoose, back }: ChooseProps) {
+function Choose({ onChoose, score, back }: ChooseProps) {
   const [help, setHelp] = useState(false);
   const [over, setOver] = useState(false);
   const files = useId();
@@ -129,6 +149,27 @@ function Choose({ onChoose, back }: ChooseProps) {
           Sirven WAV, AIFF, FLAC, MP3 y M4A. Con varios ZIP, carga una canción atrás de la otra.
         </Fact>
       </ul>
+      <section
+        data-tone="interlude"
+        className={`grid gap-4 sm:grid-cols-[1fr_auto] sm:items-center ${PANEL}`}
+      >
+        <div>
+          <h2 className="text-xl leading-tight font-semibold tracking-tight">
+            ¿No tenés las pistas?
+          </h2>
+          <p className="mt-1.5 text-[0.9375rem] leading-snug text-soft">
+            Pegá la letra con sus acordes, y la toca la banda de la app: batería, bajo, guitarras,
+            piano y cuerdas.
+          </p>
+        </div>
+        <a
+          href={score}
+          className="key inline-flex min-h-14 items-center justify-center gap-3 rounded-2xl px-6 py-3 text-lg leading-tight font-semibold tracking-tight transition active:scale-[0.98]"
+        >
+          <Guitar aria-hidden className="size-6 shrink-0 text-bright" />
+          Armarla con los acordes
+        </a>
+      </section>
       <Button
         icon={CircleHelp}
         onClick={() => setHelp(true)}
@@ -181,81 +222,6 @@ const Pick = ({ id, icon: Icon, main, folder, onPick, children }: PickProps) => 
     />
   </label>
 );
-
-interface WorkingProps {
-  at: number;
-  of: number;
-  now: LoadProgress;
-  onCancel: () => void;
-  back: ReactNode;
-}
-
-function Working({ at, of, now, onCancel, back }: WorkingProps) {
-  const { title, step, tracks } = now;
-  const done = tracks.reduce((sum, { part }) => sum + part, 0) / Math.max(1, tracks.length);
-  const listening = step === "listening";
-  const count = tracks.length === 1 ? "la pista" : `las ${tracks.length} pistas`;
-  return (
-    <Page back={back}>
-      <div role="status">
-        {of > 1 && <p className="mb-1 text-soft">{`Canción ${at + 1} de ${of}`}</p>}
-        <Title>{title}</Title>
-        <p className="mt-3 text-lg text-soft">
-          {listening ? "Buscando el tempo, el tono y las partes" : `Preparando ${count}`}
-        </p>
-      </div>
-      <div className="flex items-center gap-4">
-        <span className="block h-2 flex-1 overflow-hidden rounded-full bg-white/10">
-          <span
-            className={`block size-full origin-left rounded-full bg-bright transition-transform duration-200 ${listening ? "motion-safe:animate-pulse" : ""}`}
-            style={{ transform: `scaleX(${done})` }}
-          />
-        </span>
-        <Button onClick={onCancel} className="min-h-11! px-5! py-2! text-base!">
-          Cancelar
-        </Button>
-      </div>
-      <ul className={`grid gap-x-8 gap-y-1 sm:grid-cols-2 ${PANEL}`}>
-        {tracks.map((track, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: las pistas no cambian de lugar.
-          <Track key={index} track={track} />
-        ))}
-      </ul>
-      <p className="text-sm text-soft">Dejá la app a la vista hasta que termine.</p>
-    </Page>
-  );
-}
-
-function Track({ track: { name, part, left, outline } }: { track: TrackProgress }) {
-  return (
-    <li className="grid h-10 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-3 text-sm">
-      <span className={`truncate ${part === 1 && !left ? "text-ink" : "text-soft"}`}>{name}</span>
-      {left ? (
-        <span data-tone="careful" className="truncate text-bright">
-          {LEFT[left]}
-        </span>
-      ) : outline ? (
-        <Outline outline={outline} />
-      ) : (
-        <span className="block h-1 overflow-hidden rounded-full bg-white/10">
-          <span
-            className="block size-full origin-left bg-bright transition-transform duration-200"
-            style={{ transform: `scaleX(${part})` }}
-          />
-        </span>
-      )}
-    </li>
-  );
-}
-
-/** Lo que tiene grabado, apenas está lista: así se ve qué instrumento entra dónde. */
-function Outline({ outline }: { outline: Uint8Array }) {
-  const [values] = useState(() => {
-    const loudest = unpack(outline.reduce((max, one) => Math.max(max, one), 1));
-    return Array.from(outline, (byte) => 100 * Math.min(1, unpack(byte) / loudest) ** 0.7);
-  });
-  return <Wave values={values} bar={1.5} gap={1.5} className="h-7 text-bright/70" />;
-}
 
 interface ResultsProps {
   outcomes: readonly Outcome[];
@@ -351,6 +317,10 @@ const Sources = ({ onClose }: { onClose: () => void }) => (
         <Source title="Grabarlas ustedes">
           Sirve lo que sale de cualquier programa de grabación: un archivo por instrumento, todos
           desde el mismo comienzo. Si se puede, que uno sea el click.
+        </Source>
+        <Source title="Armarlas con los acordes">
+          Con la letra y sus acordes, la app toca la canción con una banda propia. No suena como la
+          original, pero no cuesta nada y sirve para cualquiera.
         </Source>
         <Source title="Con la canción entera">
           También se puede cargar una sola pista. Suena completa, con el click, las partes y la

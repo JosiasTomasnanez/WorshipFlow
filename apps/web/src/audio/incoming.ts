@@ -57,6 +57,21 @@ class Chosen implements OpenFile {
   close() {}
 }
 
+/** Algo que ya está en la memoria, para leerlo como un archivo. */
+export const inMemory = (bytes: Uint8Array): OpenFile => ({
+  getSize: () => bytes.length,
+  read(to, { at }) {
+    const part = bytes.subarray(at, at + to.length);
+    to.set(part);
+    return part.length;
+  },
+  write() {
+    throw new Error("este archivo no se toca");
+  },
+  flush() {},
+  close() {},
+});
+
 /** Una pista guardada, solo para leerla. Se puede aunque esté sonando. */
 export const openShared = async (name: string): Promise<OpenFile> =>
   new Chosen(await storedFile(name));

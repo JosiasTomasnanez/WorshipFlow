@@ -93,6 +93,13 @@ export const withLicenses: Plugin = {
       if (folder && existsSync(`${folder}/package.json`)) folders.add(folder);
     }
     const all: License[] = JSON.parse(local("src/audio/wasm/licenses.json"));
+    all.push({
+      name: "MuseScore General HQ",
+      version: "0.2.1",
+      license: "MIT",
+      source: "https://packages.ubuntu.com/musescore-general-soundfont",
+      text: local("src/audio/wasm/instruments.txt"),
+    });
     for (const folder of folders) {
       const { name, version, license } = JSON.parse(readFileSync(`${folder}/package.json`, "utf8"));
       const source = `https://www.npmjs.com/package/${name}/v/${version}`;
@@ -114,6 +121,9 @@ export const withLicenses: Plugin = {
   },
 };
 
+/** Los instrumentos pesan más que toda la app, y para tocar no hacen falta. */
+const isExtra = (file: string) => file.endsWith(".bin");
+
 /** Arma `sw.js`, el que guarda la app para abrirla sin internet, con la lista de todo lo publicado. */
 const withOfflineCopy: Plugin = {
   name: "copia-sin-internet",
@@ -133,7 +143,11 @@ const withOfflineCopy: Plugin = {
     files.sort();
     const source = readFileSync(new URL("sw/sw.ts", import.meta.url), "utf8");
     const { code } = await transformWithOxc(source, "sw.ts");
-    const known = { FILES: files, VERSION: version.digest("hex").slice(0, 16) };
+    const known = {
+      FILES: files.filter((file) => !isExtra(file)),
+      LATER: files.filter(isExtra),
+      VERSION: version.digest("hex").slice(0, 16),
+    };
     const constants = Object.entries(known).map(
       ([name, value]) => `const ${name} = ${JSON.stringify(value)};\n`,
     );

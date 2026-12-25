@@ -85,6 +85,33 @@ describe("leer lo que pegan", () => {
     expect(readPasted(TITLED).sequence).toEqual([0, 1, 2, 3, 2, 2]);
   });
 
+  it("el título puede venir entre corchetes, con los acordes al lado", () => {
+    const [intro] = readPasted("[Intro] G D/F# Em7 C x2\n\n[Verso]\nG     D\nUno y dos").blocks;
+    expect(intro?.label).toBe("Intro");
+    expect(intro?.music?.bars).toEqual(["G", "D/F#", "Em7", "C", "G", "D/F#", "Em7", "C"]);
+  });
+
+  it("con los acordes adentro de la letra, uno que son solo acordes no se canta", () => {
+    const { blocks } = readPasted("Intro: G | D\n\nVerso\n[G]Uno y [D]dos\n[Em]tres y [C]cuatro");
+    expect(blocks[0]?.music).toEqual({ bars: ["G", "D"], marked: true });
+    expect(blocks[1]?.lines).toEqual(["[G]Uno y [D]dos", "[Em]tres y [C]cuatro"]);
+  });
+
+  it("un renglón marcado con barras arriba de la letra dice cuándo entra cada acorde", () => {
+    const [bridge] = readPasted("Puente\n| C | G | D  Em | % |\nCantamos esto").blocks;
+    expect(bridge?.music).toBe(null);
+    expect(bridge?.rows[0]?.music).toEqual({ bars: ["C", "G", "D Em", ""], marked: true });
+    // Los mismos acordes sin barras, en otro lado, no dicen nada.
+    const [, verse] = readPasted("Intro: G | D\n\nVerso\nG   D\nUno dos").blocks;
+    expect(verse?.rows).toEqual([{ text: "[G]Uno [D]dos", music: null }]);
+  });
+
+  it("un acorde que cae entre dos palabras es de la que sigue", () => {
+    expect(readPasted("Verso\n[G]Uno[D] dos [Em] tres [C]").blocks[0]?.lines).toEqual([
+      "[G]Uno [D]dos  [Em]tres [C]",
+    ]);
+  });
+
   it("un coro escrito entero cada vez es uno solo", () => {
     const pasted = readPasted("uno\n\nCoro a coro,\ndos\n\ntres\n\ncoro a coro\nDos");
     expect(texts(pasted)).toEqual([

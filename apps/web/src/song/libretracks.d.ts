@@ -30,6 +30,8 @@ declare module "@libretracks/chordNotation" {
 declare module "@libretracks/chartImport" {
   /** «INTRO: C G» pasa a ser un título y, abajo, sus acordes. */
   export function splitSectionHeaderLines(text: string, chordPro: false): string;
+  /** Los acordes van entre corchetes adentro de la letra, y no en el renglón de arriba. */
+  export function looksLikeChordPro(text: string): boolean;
 }
 
 declare module "@libretracks/plainChart" {

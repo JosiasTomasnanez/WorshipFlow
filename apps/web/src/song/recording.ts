@@ -13,6 +13,7 @@ import {
   trim,
 } from "./grid";
 import type { Manner } from "./manner";
+import type { Score } from "./score";
 import { calledBy, partsByEar, partsByVoice, type Spoken } from "./suggest";
 
 /** Una pista guardada en el equipo. */
@@ -92,6 +93,8 @@ export interface Recording extends Span {
   spoken: readonly Spoken[];
   /** En qué tono y a qué tempo la tocan siempre. Sin esto, como se grabó. */
   manner?: Manner | undefined;
+  /** Si la armaron con los acordes, qué escribieron: de acá salieron las pistas. */
+  score?: Score | undefined;
 }
 
 /** Pedacitos por compás del dibujo. */
@@ -362,8 +365,11 @@ export function retimed(
 }
 
 /** Con otras pistas prendidas, o de otra familia, puede cambiar dónde empieza la banda y cómo se la dibuja. */
-export const retracked = (recording: Recording, tracks: readonly Track[], outlines: Outlines) =>
-  retimed({ ...recording, tracks, sound: soundOf(tracks, outlines) }, recording.tempo, outlines);
+export function retracked(recording: Recording, tracks: readonly Track[], outlines: Outlines) {
+  // La que armó la app empieza y termina donde dicen sus acordes, toque quien toque.
+  const sound = recording.score ? recording.sound : soundOf(tracks, outlines);
+  return retimed({ ...recording, tracks, sound }, recording.tempo, outlines);
+}
 
 /** Cómo se llama algo que dice la voz guía, todas las veces que lo dice. Vacío: no anuncia una parte. */
 export function named(recording: Recording, which: number, name: string): Recording {

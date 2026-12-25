@@ -54,7 +54,26 @@ export type StretchCut = readonly [at: number, from: number, fade: number];
 /** Qué hay grabado, para cambiarlo sin que se note. El ritmo va con sus cortes. */
 export type Recorded = "notes" | "voices" | { rhythm: readonly StretchCut[] };
 
-/** Lo que se le puede pedir al cargar una canción o al rehacerla, y lo que contesta. */
+/** Quiénes tocan una canción armada con sus acordes. */
+export type BandTrack =
+  "drums" | "percussion" | "bass" | "acoustic" | "electric" | "piano" | "organ" | "strings";
+
+/** Una canción para que la toque la banda. Está en `crates/wf-band/src/score.rs`. */
+export interface BandScore {
+  /** Negras por minuto, también en 6/8. */
+  bpm: number;
+  beatsPerBar: number;
+  beatUnit: number;
+  style: "calm" | "steady" | "driving" | "cumbia";
+  parts: readonly {
+    /** De 1, la más suave, a 4. */
+    strength: number;
+    /** Cada acorde y cuántos tiempos dura. */
+    chords: readonly (readonly [name: string, beats: number])[];
+  }[];
+}
+
+/** Lo que se le puede pedir al cargar una canción, al rehacerla o al armarla, y lo que contesta. */
 interface Intake {
   families: { ask: { files: readonly string[]; song: string | null }; reply: (string | null)[] };
   probe: { ask: object; reply: { rate: number; frames: number | null } };
@@ -67,6 +86,7 @@ interface Intake {
   listen: { ask: { rate: number; together: boolean }; reply: Heard };
   cuts: { ask: { files: number; speed: number }; reply: readonly StretchCut[] };
   change: { ask: { semitones: number; speed: number; has: Recorded }; reply: null };
+  band: { ask: { score: BandScore; track: BandTrack }; reply: { frames: number; peak: number } };
 }
 
 export class IntakeError extends Error {

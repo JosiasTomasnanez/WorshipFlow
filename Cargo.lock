@@ -396,6 +396,7 @@ dependencies = [
  "symphonia-codec-aac",
  "symphonia-codec-alac",
  "symphonia-codec-pcm",
+ "symphonia-codec-vorbis",
  "symphonia-core",
  "symphonia-format-isomp4",
  "symphonia-format-riff",
@@ -455,6 +456,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e04ba75686acbe43542fdd374571195f0530c0b7785ca25cc6840e9c6c4b6eea"
 dependencies = [
  "log",
+ "symphonia-core",
+]
+
+[[package]]
+name = "symphonia-codec-vorbis"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "73d90b4fcf796137cc683c538282804ff9629f8ad9dbfd881fcbba331ac4e986"
+dependencies = [
+ "log",
+ "symphonia-common",
  "symphonia-core",
 ]
 
@@ -581,6 +593,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
+name = "wf-band"
+version = "0.1.0"
+dependencies = [
+ "hound",
+ "libretracks-analysis",
+ "serde",
+ "serde_json",
+ "symphonia",
+ "thiserror",
+]
+
+[[package]]
 name = "wf-decode"
 version = "0.1.0"
 dependencies = [
@@ -659,6 +683,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "wf-band",
  "wf-decode",
  "wf-demo",
  "wf-encode",

@@ -1,5 +1,8 @@
-import { type Incoming, openIncoming, openShared } from "./incoming";
+import { download } from "./download";
+import { type Incoming, inMemory, openIncoming, openShared } from "./incoming";
 import {
+  type BandScore,
+  type BandTrack,
   IntakeError,
   MediaHost,
   type MediaProblem,
@@ -10,6 +13,7 @@ import {
 import { type SharedBuffers, WAKE, words } from "./protocol";
 import { Sender } from "./relay";
 import { openFile, StorageError, type StorageProblem, storageError } from "./storage";
+import instrumentsUrl from "./wasm/instruments.bin?url";
 
 export type Problem = MediaProblem | StorageProblem | "unknown";
 
@@ -44,7 +48,9 @@ export type MediaRequest =
       semitones: number;
       speed: number;
       has: Recorded;
-    };
+    }
+  // Para armarla con sus acordes.
+  | { type: "band"; score: BandScore; track: BandTrack; file: string };
 
 export type MediaReply =
   | { id: number; result: unknown }
@@ -138,6 +144,20 @@ function close() {
   playing?.sender?.close();
   for (const file of playing?.files ?? []) file.close();
   playing = null;
+}
+
+/** Los instrumentos de la banda. Se bajan una vez y sirven para todas las pistas. */
+let instruments: Promise<Uint8Array> | null = null;
+function getInstruments() {
+  instruments ??= download(
+    instrumentsUrl,
+    async (response) => new Uint8Array(await response.arrayBuffer()),
+  );
+  // Si no se pudo, la próxima vez se prueba de nuevo.
+  instruments.catch(() => {
+    instruments = null;
+  });
+  return instruments;
 }
 
 /** Trabaja con archivos que se cierran al terminar, salga como salga. */
@@ -253,6 +273,17 @@ async function handle(request: MediaRequest, id: number): Promise<unknown> {
         host.onProgress = onProgress;
         host.intake("change", { semitones, speed, has });
         target.flush();
+      });
+    }
+    case "band": {
+      const { score, track, file } = request;
+      const from = inMemory(await getInstruments());
+      const target = await openFile(file, true);
+      return using([from, target], (host) => {
+        host.onProgress = onProgress;
+        const played = host.intake("band", { score, track });
+        target.flush();
+        return { ...played, outline: host.list(0) };
       });
     }
   }

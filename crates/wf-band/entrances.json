@@ -1,0 +1,18 @@
+{
+  "4/4": {
+    "calm": { "drums": 2, "percussion": 2, "bass": 2, "electric": 2, "organ": 2 },
+    "steady": { "electric": 2, "organ": 2 },
+    "driving": { "electric": 2, "organ": 2, "strings": 3 },
+    "cumbia": { "electric": 2, "organ": 2, "strings": 4 }
+  },
+  "3/4": {
+    "calm": { "percussion": 2, "bass": 2, "electric": 2, "organ": 2 },
+    "steady": { "percussion": 2, "electric": 2, "organ": 2 },
+    "driving": { "percussion": 2, "electric": 2, "organ": 2 }
+  },
+  "6/8": {
+    "calm": { "percussion": 2, "bass": 2, "electric": 2, "organ": 2 },
+    "steady": { "percussion": 2, "electric": 2, "organ": 2 },
+    "driving": { "percussion": 2, "electric": 2, "organ": 2 }
+  }
+}

@@ -4,7 +4,8 @@ import { arrange, recorded } from "../song/arrangement";
 import { demoSong } from "../song/demo";
 import { passing } from "../song/endless";
 import { momentSong } from "../song/moment";
-import { IntakeError, MediaHost, StemError } from "./media-host";
+import { inMemory } from "./incoming";
+import { type BandScore, type BandTrack, IntakeError, MediaHost, StemError } from "./media-host";
 import {
   allocate,
   audioBytes,
@@ -21,7 +22,7 @@ import {
   type Status,
   words,
 } from "./protocol";
-import { BLOCK, Mail, MemoryFile, mediaModule, Rig, RUN_UP, renderDemo } from "./rig";
+import { BLOCK, instruments, Mail, MemoryFile, mediaModule, Rig, RUN_UP, renderDemo } from "./rig";
 import { storageError } from "./storage";
 
 const LEFT: Route = { left: 0, right: 0 };
@@ -927,3 +928,57 @@ describe("cargar una canción nueva", () => {
     expect(host.failedStems()).toEqual([1]);
   });
 });
+
+describe("armar una canción con sus acordes", () => {
+  const around = ["G", "D/F#", "Em7", "C"].map((name) => [name, 4] as const);
+  const score: BandScore = {
+    bpm: 100,
+    beatsPerBar: 4,
+    beatUnit: 4,
+    style: "steady",
+    parts: [2, 4].map((strength) => ({ strength, chords: [...around, ...around] })),
+  };
+  const play = (track: BandTrack, sounds = instruments()) => {
+    const to = new MemoryFile();
+    const host = new MediaHost(mediaModule, [inMemory(sounds), to]);
+    const told: number[] = [];
+    host.onProgress = (part) => told.push(part);
+    return { ...host.intake("band", { score, track }), to, told, outline: host.list(0) };
+  };
+
+  it("todas las pistas duran lo mismo, y al escucharlas están el tempo y el tono", () => {
+    const seconds = (16 * 4 * 60) / 100;
+    const small = (["drums", "bass", "piano"] as const).map((track) => {
+      const { frames, peak, outline, told, to } = play(track);
+      expect(frames / 44_100).toBeCloseTo(seconds + 4, 2);
+      expect(peak).toBeGreaterThan(0.05);
+      expect(peak).toBeLessThan(1);
+      expect(outline.length).toBeCloseTo((seconds + 4) * 20, -1);
+      // La segunda parte va más fuerte que la primera.
+      const half = Math.round((seconds / 2) * 20);
+      expect(loudest(outline.subarray(half, 2 * half))).toBeGreaterThan(
+        loudest(outline.subarray(0, half)),
+      );
+      expect(told).toEqual([...told].sort((a, b) => a - b));
+      expect(told.at(-1)).toBeCloseTo(1);
+      const saved = new MediaHost(mediaModule, [to]);
+      expect(saved.intake("probe", {})).toEqual({ rate: 44_100, frames });
+      saved.intake("small", { guides: false });
+      return saved.list(1);
+    });
+    const [drums, low, high] = small as [Float32Array, Float32Array, Float32Array];
+    const listener = new MediaHost(mediaModule, []);
+    const request = { rate: 44_100, together: false };
+    const none = new Float32Array();
+    const { tempo } = listener.intake("listen", request, [none, none, drums, none]);
+    expect(tempo?.segments[0]?.bpm).toBeCloseTo(100, 0);
+    const notes = low.map((sample, at) => sample + (high[at] ?? 0));
+    expect(listener.intake("listen", request, [none, none, none, notes]).key?.key).toBe("G");
+  });
+
+  it("si los sonidos no se bajaron bien, lo dice", () => {
+    expect(() => play("bass", instruments().subarray(0, 1000))).toThrow("damaged");
+  });
+});
+
+const loudest = (outline: Float32Array) => outline.reduce((max, one) => Math.max(max, one), 0);

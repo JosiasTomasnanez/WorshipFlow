@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/wf-band",
     "crates/wf-decode",
     "crates/wf-demo",
     "crates/wf-encode",

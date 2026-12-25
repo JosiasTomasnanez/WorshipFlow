@@ -19,12 +19,9 @@ import { bars } from "../ui/time";
 import { Card, Hint, SMALL } from "./card";
 import { Hear } from "./hear";
 import { LEAD, LinesSheet } from "./lines-sheet";
+import { Paper, SHEET_EXAMPLE } from "./paper";
 import type { Listen } from "./use-listen";
 import type { Edit } from "./use-recording";
-
-/** Con letra de ancho fijo y sin cortar los renglones: si no, los acordes se corren de su sílaba. */
-const PAPER =
-  "block w-full resize-none overflow-auto whitespace-pre rounded-xl bg-deep p-4 font-mono text-base leading-snug inset-ring inset-ring-line select-text placeholder:text-soft/70";
 
 const isEmpty = ({ lines, chords }: Words) => lines.length === 0 && !chords.some(Boolean);
 
@@ -135,15 +132,6 @@ export function LyricsCard({ recording, notation, edit, listen }: LyricsCardProp
   );
 }
 
-const EXAMPLE = `Verso 1
-D            G
-Primer renglón
-A            D
-Segundo renglón
-
-Coro
-…`;
-
 /** Lo que se lee en la lista: el título y cómo empieza. */
 const summary = ({ label, lines }: Block) => {
   const [first = ""] = lines;
@@ -174,18 +162,12 @@ function PasteSheet({ recording, text, onText, onUse, listen, onClose }: PasteSh
       >
         {() => (
           <div className="space-y-3">
-            <textarea
-              aria-label="Letra y acordes"
+            <Paper
+              label="Letra y acordes"
               value={text}
               rows={12}
-              placeholder={EXAMPLE}
-              autoCapitalize="sentences"
-              autoComplete="off"
-              autoCorrect="off"
-              spellCheck={false}
-              wrap="off"
-              onChange={(event) => onText(event.target.value)}
-              className={PAPER}
+              placeholder={SHEET_EXAMPLE}
+              onChange={onText}
             />
             <Button
               main
@@ -331,17 +313,11 @@ function WordsSheet(props: WordsSheetProps) {
               </Button>
             )}
           </div>
-          <textarea
-            aria-label={`Letra y acordes de ${name}`}
+          <Paper
+            label={`Letra y acordes de ${name}`}
             value={text}
             rows={Math.min(14, Math.max(6, before.split("\n").length + 1))}
-            autoCapitalize="sentences"
-            autoComplete="off"
-            autoCorrect="off"
-            spellCheck={false}
-            wrap="off"
-            onChange={(event) => setText(event.target.value)}
-            className={PAPER}
+            onChange={setText}
           />
           {twins && <Hint>{`Los otros ${name} que digan lo mismo cambian con este.`}</Hint>}
           <div className="grid gap-2 pt-1">

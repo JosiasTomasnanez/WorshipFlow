@@ -87,7 +87,8 @@ export function About() {
           <h2 className="text-2xl font-bold tracking-tight text-ink">Licencias</h2>
           <p className="max-w-prose">
             La app lleva adentro piezas de otros proyectos libres, entre ellos Symphonia, flacenc,
-            React, Lucide y las tipografías Geist.
+            React, Lucide y las tipografías Geist. Los instrumentos con los que arma una canción a
+            partir de sus acordes son de MuseScore General HQ.
           </p>
           <LongText title="La de WorshipFlow (AGPL)" file="/agpl.txt" />
           <LongText title="Las de todas las piezas" file="/licencias.txt" />

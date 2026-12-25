@@ -20,12 +20,14 @@ import {
 } from "./protocol";
 import { Receiver, Sender, update } from "./relay";
 
-const wasm = (name: string) => {
-  const bytes = readFileSync(new URL(`./wasm/${name}.wasm`, import.meta.url));
+const built = (name: string) => {
+  const bytes = readFileSync(new URL(`./wasm/${name}`, import.meta.url));
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) as ArrayBuffer;
 };
-const engineWasm = wasm("engine");
-export const mediaModule = new WebAssembly.Module(wasm("media"));
+const engineWasm = built("engine.wasm");
+export const mediaModule = new WebAssembly.Module(built("media.wasm"));
+/** Los sonidos con los que toca la banda. */
+export const instruments = () => new Uint8Array(built("instruments.bin"));
 
 /** Un archivo que está solo en la memoria. */
 export class MemoryFile implements OpenFile {

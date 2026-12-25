@@ -35,21 +35,27 @@ export async function listen(page: Page) {
       }
       return (2 * Math.hypot(across, up)) / samples.length;
     };
+    /** Las que se pararon guardan lo último que sonó. */
+    const running = () => sides.filter(([left]) => left?.context.state === "running");
     Object.assign(globalThis, {
       strengths: (notes: number[]) =>
         notes.map((hertz) =>
           Math.max(
-            ...sides.flat().map((meter) => {
-              const samples = new Float32Array(32768);
-              meter.getFloatTimeDomainData(samples);
-              return strength(samples, meter.context.sampleRate, hertz);
-            }),
+            0,
+            ...running()
+              .flat()
+              .map((meter) => {
+                const samples = new Float32Array(32768);
+                meter.getFloatTimeDomainData(samples);
+                return strength(samples, meter.context.sampleRate, hertz);
+              }),
           ),
         ),
       heard: () =>
         [0, 1].map((side) =>
           Math.max(
-            ...sides.map((meters) => {
+            0,
+            ...running().map((meters) => {
               const samples = new Float32Array(32768);
               meters[side]?.getFloatTimeDomainData(samples);
               return samples.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
@@ -60,8 +66,15 @@ export async function listen(page: Page) {
   });
 }
 
-/** Cuál de estas notas suena más, de lo que se oyó en los últimos tres cuartos de segundo. Ninguna, si no hay nada. */
-export async function loudest<T extends string>(page: Page, notes: Record<T, number>) {
+/**
+ * Cuál de estas notas suena más, de lo que se oyó en los últimos tres cuartos de segundo. Ninguna, si no llegan a
+ * `least`: un instrumento de verdad reparte su fuerza en muchas.
+ */
+export async function loudest<T extends string>(
+  page: Page,
+  notes: Record<T, number>,
+  least = 0.02,
+) {
   const names = Object.keys(notes) as T[];
   const strengths = await page.evaluate(
     (hertz) =>
@@ -69,7 +82,7 @@ export async function loudest<T extends string>(page: Page, notes: Record<T, num
     names.map((name) => notes[name]),
   );
   const most = Math.max(...strengths);
-  return most > 0.02 ? names[strengths.indexOf(most)] : undefined;
+  return most > least ? names[strengths.indexOf(most)] : undefined;
 }
 
 /** Lo más fuerte que sonó de cada lado en los últimos tres cuartos de segundo. */

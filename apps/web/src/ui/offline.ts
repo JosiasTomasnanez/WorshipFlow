@@ -55,7 +55,11 @@ async function save() {
     update("saving");
     const worker = installing ?? waiting;
     const follow = () => {
-      if (worker?.state === "activated") update("yes");
+      if (worker?.state === "activated") {
+        update("yes");
+        // Al preguntarle, sigue con lo que no hacía falta para empezar.
+        void whole(worker);
+      }
       if (worker?.state === "redundant") fail();
     };
     worker?.addEventListener("statechange", follow);

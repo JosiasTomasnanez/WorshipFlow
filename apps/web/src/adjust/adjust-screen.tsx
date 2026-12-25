@@ -21,6 +21,7 @@ import { ListenBar } from "./listen-bar";
 import { LyricsCard } from "./lyrics-card";
 import { MannerCard } from "./manner-card";
 import { PartsCard } from "./parts-card";
+import { ScoreCard } from "./score-card";
 import { TracksCard } from "./tracks-card";
 import { useListen } from "./use-listen";
 import { useRecording } from "./use-recording";
@@ -49,8 +50,19 @@ function Adjust({ loaded, from }: AdjustProps) {
   const [notation] = useState(savedNotation);
   const [removing, setRemoving] = useState(false);
   const setlists = useSetlists() ?? [];
-  const { id, title, credits } = recording;
+  const { id, title, credits, score } = recording;
   const shared = { recording, edit, listen, notation };
+  const tone = (
+    <>
+      <KeyCard {...shared} />
+      <MannerCard {...shared} />
+    </>
+  );
+  const tracks = (
+    <div className="order-last lg:order-none">
+      <TracksCard {...shared} outlines={outlines} />
+    </div>
+  );
   return (
     <Page
       wide
@@ -96,16 +108,28 @@ function Adjust({ loaded, from }: AdjustProps) {
       {/* En un celu va todo seguido, y las pistas al final: es lo que menos se toca. */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-5">
         <div className="contents lg:flex lg:min-w-0 lg:flex-1 lg:flex-col lg:gap-5">
-          <ClickCard {...shared} ready={outlines !== null} />
-          <KeyCard {...shared} />
-          <MannerCard {...shared} />
-          <div className="order-last lg:order-none">
-            <TracksCard {...shared} outlines={outlines} />
-          </div>
+          {score ? (
+            <ScoreCard {...shared} from={from} />
+          ) : (
+            <>
+              <ClickCard {...shared} ready={outlines !== null} />
+              {tone}
+              {tracks}
+            </>
+          )}
         </div>
         <div className="contents lg:flex lg:min-w-0 lg:flex-1 lg:flex-col lg:gap-5">
-          <PartsCard {...shared} outlines={outlines} />
-          <LyricsCard {...shared} />
+          {score ? (
+            <>
+              {tone}
+              {tracks}
+            </>
+          ) : (
+            <>
+              <PartsCard {...shared} outlines={outlines} />
+              <LyricsCard {...shared} />
+            </>
+          )}
         </div>
       </div>
       <button

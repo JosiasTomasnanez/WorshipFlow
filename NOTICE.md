@@ -29,6 +29,9 @@ La app lleva adentro la lista completa, con la versión y la licencia de cada pi
 | [Tailwind CSS](https://tailwindcss.com) | Estilos | MIT |
 | [Lucide](https://lucide.dev) | Íconos | ISC |
 | [Geist y Geist Mono](https://github.com/vercel/geist-font) | Tipografías | OFL-1.1 |
+| [MuseScore General HQ](https://packages.ubuntu.com/musescore-general-soundfont) | Los instrumentos con los que se arma una canción a partir de sus acordes | MIT; partes, CC0 y dominio público |
+
+Los instrumentos son grabaciones de S. Christian Collins, Frank Wen, Michael Cowgill, Sam Gossner y otras personas, que las dejaron libres para cualquier uso. En el repositorio no están: `scripts/build-instruments.mjs` baja la biblioteca al compilar y se queda con las notas que hacen falta. La lista completa de autores va con la app, en `licencias.txt`.
 
 ## Himno de ejemplo
 

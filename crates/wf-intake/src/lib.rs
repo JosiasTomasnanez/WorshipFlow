@@ -151,35 +151,27 @@ pub fn piece(source: Arc<dyn Source>, from: u64, frames: usize) -> Result<Vec<f3
     Ok(both[..got * 2].chunks_exact(2).map(|frame| (frame[0] + frame[1]) / 2.0).collect())
 }
 
-/// Escucha mientras se guarda, sin quedarse con la canción entera en la memoria.
-struct Ears {
+/// El dibujo de una pista, que se va haciendo mientras se la guarda.
+pub struct Outline {
     window: usize,
     /// Suma de los cuadrados y cuadros del pedacito que se está midiendo.
     power: f64,
     filled: usize,
-    shrink: Resampler,
-    mono: Vec<f32>,
-    kept: Kept,
+    points: Vec<f32>,
+    peak: f32,
 }
 
-impl Ears {
-    fn new(rate: u32, smaller: u32) -> Self {
-        Self {
-            window: (rate / OUTLINE_PER_SECOND) as usize,
-            power: 0.0,
-            filled: 0,
-            shrink: Resampler::new(rate, rate / smaller.max(1), 1, ROUGH),
-            mono: Vec::new(),
-            kept: Kept::default(),
-        }
+impl Outline {
+    pub fn new(rate: u32) -> Self {
+        let window = (rate / OUTLINE_PER_SECOND) as usize;
+        Self { window, power: 0.0, filled: 0, points: Vec::new(), peak: 0.0 }
     }
 
-    fn hear(&mut self, samples: &[f32]) {
-        self.mono.clear();
+    /// Lo que sigue, con los dos canales entrelazados.
+    pub fn hear(&mut self, samples: &[f32]) {
         for frame in samples.chunks_exact(2) {
             let (left, right) = (frame[0], frame[1]);
-            self.mono.push((left + right) / 2.0);
-            self.kept.peak = self.kept.peak.max(left.abs()).max(right.abs());
+            self.peak = self.peak.max(left.abs()).max(right.abs());
             // Por separado: dos canales al revés se anularían, pero suenan.
             self.power += f64::from(left * left + right * right) / 2.0;
             self.filled += 1;
@@ -187,20 +179,53 @@ impl Ears {
                 self.point();
             }
         }
-        self.kept.frames += (samples.len() / 2) as u64;
-        self.shrink.push(&self.mono, &mut self.kept.small);
     }
 
     fn point(&mut self) {
-        self.kept.outline.push((self.power / self.filled as f64).sqrt() as f32);
+        self.points.push((self.power / self.filled as f64).sqrt() as f32);
         (self.power, self.filled) = (0.0, 0);
     }
 
-    fn learned(mut self) -> Kept {
+    /// Qué tan fuerte suena cada pedacito, y lo más fuerte que llega a sonar.
+    pub fn finish(mut self) -> (Vec<f32>, f32) {
         if self.filled > 0 {
             self.point();
         }
-        self.shrink.finish(&mut self.kept.small);
-        self.kept
+        (self.points, self.peak)
+    }
+}
+
+/// Escucha mientras se guarda, sin quedarse con la canción entera en la memoria.
+struct Ears {
+    frames: u64,
+    outline: Outline,
+    shrink: Resampler,
+    mono: Vec<f32>,
+    small: Vec<f32>,
+}
+
+impl Ears {
+    fn new(rate: u32, smaller: u32) -> Self {
+        Self {
+            frames: 0,
+            outline: Outline::new(rate),
+            shrink: Resampler::new(rate, rate / smaller.max(1), 1, ROUGH),
+            mono: Vec::new(),
+            small: Vec::new(),
+        }
+    }
+
+    fn hear(&mut self, samples: &[f32]) {
+        self.frames += (samples.len() / 2) as u64;
+        self.outline.hear(samples);
+        self.mono.clear();
+        self.mono.extend(samples.chunks_exact(2).map(|frame| (frame[0] + frame[1]) / 2.0));
+        self.shrink.push(&self.mono, &mut self.small);
+    }
+
+    fn learned(mut self) -> Kept {
+        self.shrink.finish(&mut self.small);
+        let (outline, peak) = self.outline.finish();
+        Kept { frames: self.frames, peak, outline, small: self.small, ..Kept::default() }
     }
 }
