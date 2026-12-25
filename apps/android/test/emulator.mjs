@@ -385,7 +385,8 @@ await step("Un repertorio se arma y se toca de corrido", async () => {
   await load();
   // Desde la última parte, para no esperar toda la canción.
   await button("Parte 4").click();
-  await button("Empezar").click();
+  // El botón dice también desde dónde, y puede tardar en cambiar.
+  await button(/^Empezar/).click();
   const title = page.getByRole("heading", { level: 1 });
   await title.filter({ hasText: "En la cruz" }).waitFor({ timeout: 120_000 });
   await page.getByText("Compás 2 de 4").waitFor();
@@ -425,10 +426,11 @@ await step("La banda la sigue desde otros equipos", async () => {
     await page.goto(`${PAGE}#inicio`);
     await page.getByRole("link", { name: /2 canciones/ }).click();
     await load();
-    // El repertorio se acuerda de por dónde iba, y quedó en la segunda.
-    await button("La anterior").click();
+    // El repertorio se acuerda de por dónde iba: si quedó en la segunda, se vuelve.
+    const before = button("La anterior");
+    if (await before.isVisible()) await before.click();
     await button("Parte 4").click();
-    await button("Empezar").click();
+    await button(/^Empezar/).click();
     await page.getByText("Compás 1 de 4").waitFor();
     await button("Repetir").click();
     const gaps = await apart(page, other, 16_000);
