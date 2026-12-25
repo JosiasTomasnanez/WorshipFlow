@@ -82,6 +82,9 @@ async function step(name, work) {
   } catch (error) {
     check(name, false, String(error).split("\n").slice(0, 6).join(" | "));
     await photo(`error-${failures.length}`).catch(() => {});
+    // El que sigue empieza de cero: con una canción a medio tocar, la app no deja ir a otra pantalla.
+    await shell(`am force-stop ${APP}`);
+    await open().catch(() => {});
   }
 }
 
@@ -422,6 +425,8 @@ await step("La banda la sigue desde otros equipos", async () => {
     await page.goto(`${PAGE}#inicio`);
     await page.getByRole("link", { name: /2 canciones/ }).click();
     await load();
+    // El repertorio se acuerda de por dónde iba, y quedó en la segunda.
+    await button("La anterior").click();
     await button("Parte 4").click();
     await button("Empezar").click();
     await page.getByText("Compás 1 de 4").waitFor();
