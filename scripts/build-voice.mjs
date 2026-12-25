@@ -9,7 +9,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { availableParallelism, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { cut, inPhrase, PHRASES, pack, settle } from "./voice-words.mjs";
+import { settle } from "../apps/web/src/voice/settle.ts";
+import { cut, inPhrase, PHRASES, pack } from "./voice-words.mjs";
 
 const OUT = "apps/web/src/audio/wasm/voice.pack";
 const LICENSE = "apps/web/src/audio/wasm/voice.txt";
@@ -94,7 +95,8 @@ function ready() {
 
 const here = fileURLToPath(import.meta.url);
 process.chdir(path.join(path.dirname(here), ".."));
-const made = hash(readFileSync(here), readFileSync("scripts/voice-words.mjs"));
+const sources = [here, "scripts/voice-words.mjs", "apps/web/src/voice/settle.ts"];
+const made = hash(...sources.map((file) => readFileSync(file)));
 if (!ready()) {
   const folder = mkdtempSync(path.join(tmpdir(), "voz-"));
   try {

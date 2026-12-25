@@ -65,6 +65,6 @@ describe("la mezcla para ensayar", () => {
     expect(names).toEqual(["drums", "bass", "guitar", "keys", "strings", "voices"]);
     // Con todo en un solo archivo no hay nada que sacar.
     expect(playable(rehearsalMix({ ...song, stems: [] }))).toEqual([]);
-    expect(playable(rehearsalMix(only)).length).toBeLessThanOrEqual(1);
+    expect(playable(rehearsalMix(only)).map(({ id }) => id)).toEqual([]);
   });
 });

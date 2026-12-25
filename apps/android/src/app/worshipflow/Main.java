@@ -1,5 +1,6 @@
 package app.worshipflow;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
@@ -7,6 +8,7 @@ import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.media.AudioAttributes;
@@ -47,6 +49,7 @@ public final class Main extends Activity {
   /** Con estos números vuelven los archivos elegidos, y el lugar donde guardar uno. */
   private static final int CHOOSING = 1;
   private static final int SAVING = 2;
+  private static final int LISTENING = 3;
 
   private WebView web;
 
@@ -61,6 +64,9 @@ public final class Main extends Activity {
 
   /** La página está esperando que elijan archivos. */
   private ValueCallback<Uri[]> waiting;
+
+  /** La página está esperando que dejen usar el micrófono. */
+  private PermissionRequest listening;
 
   /** Los que mandaron desde otra app, hasta que se los cargue. */
   private volatile Uri[] received = new Uri[0];
@@ -270,12 +276,29 @@ public final class Main extends Activity {
 
   /** Lo que el navegador de adentro no resuelve solo: elegir archivos y dar permisos. */
   private final class Files extends WebChromeClient {
-    /** El único que se da es el de los teclados MIDI enchufados. La página es siempre la de la app. */
+    /**
+     * Se dan dos: el de los teclados MIDI enchufados y el del micrófono, para grabar la voz guía. La página es
+     * siempre la de la app.
+     */
     @Override
     public void onPermissionRequest(PermissionRequest asked) {
       String[] keyboards = {PermissionRequest.RESOURCE_MIDI_SYSEX};
-      if (Arrays.equals(asked.getResources(), keyboards)) asked.grant(keyboards);
-      else asked.deny();
+      String[] microphone = {PermissionRequest.RESOURCE_AUDIO_CAPTURE};
+      if (Arrays.equals(asked.getResources(), keyboards)) {
+        asked.grant(keyboards);
+      } else if (Arrays.equals(asked.getResources(), microphone)) {
+        answer();
+        listening = asked;
+        if (canListen()) answer();
+        else requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, LISTENING);
+      } else {
+        asked.deny();
+      }
+    }
+
+    @Override
+    public void onPermissionRequestCanceled(PermissionRequest asked) {
+      if (asked == listening) listening = null;
     }
 
     @Override
@@ -301,6 +324,24 @@ public final class Main extends Activity {
       }
       return true;
     }
+  }
+
+  private boolean canListen() {
+    return checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+        == PackageManager.PERMISSION_GRANTED;
+  }
+
+  /** Le contesta a la página si puede usar el micrófono. */
+  private void answer() {
+    if (listening == null) return;
+    if (canListen()) listening.grant(listening.getResources());
+    else listening.deny();
+    listening = null;
+  }
+
+  @Override
+  public void onRequestPermissionsResult(int request, String[] names, int[] answers) {
+    if (request == LISTENING) answer();
   }
 
   /** Por dónde sale la música. Hasta Android 12 no lo dice: se mira qué hay conectado, y el cable va primero. */

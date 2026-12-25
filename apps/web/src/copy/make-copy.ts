@@ -8,9 +8,11 @@ import { library, outlinesOf } from "../song/library";
 import type { Recording } from "../song/recording";
 import { headline, type Setlist } from "../song/setlist";
 import { recall } from "../ui/memory";
+import { type OwnWord, ownWords } from "../voice/own";
 import {
   type Attached,
   type CopiedSong,
+  type CopiedWord,
   INDEX,
   OWN,
   type Own,
@@ -74,6 +76,28 @@ export const copySetlist = (setlist: Setlist, now: Date, options?: CopyOptions) 
   const name = [title, detail].filter(Boolean).join(", ");
   return copy([...new Set(songs)], [setlist], () => name, options, now);
 };
+
+/** La voz guía que grabaron. Pesa muy poco: va entera en la lista. */
+export async function copyVoice(now = new Date()): Promise<File> {
+  const index = written({ songs: [], setlists: [], voice: (await ownWords.all()).map(packed) });
+  readCopy(index);
+  return archive("Voz guía", [indexed(index)], now);
+}
+
+export const packed = ({ id, samples }: OwnWord): CopiedWord => ({
+  id,
+  samples: toBase64(new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength)),
+});
+
+function indexed(index: string): Packed {
+  const bytes = new TextEncoder().encode(index);
+  return { path: INDEX, content: new Blob([bytes]), crc: crc32(bytes) };
+}
+
+const archive = (name: string, files: readonly Packed[], now: Date) =>
+  new File([zip(files, now)], `${plainName(name, "Copia")} (WorshipFlow).zip`, {
+    type: "application/zip",
+  });
 
 async function copy(
   ids: readonly string[],
@@ -141,13 +165,11 @@ async function copy(
   const index = written({ songs: copied, setlists });
   // Si del otro lado no se fuera a poder leer, hay que saberlo ahora y no cuando haga falta.
   readCopy(index);
-  const bytes = new TextEncoder().encode(index);
-  const packed: Packed[] = [{ path: INDEX, content: new Blob([bytes]), crc: crc32(bytes) }];
+  const files = [indexed(index)];
   for (const [index, { path, crc }] of attached.entries()) {
     const { file } = tracks[index] as (typeof tracks)[number];
-    packed.push({ path, content: await storedFile(file), crc });
+    files.push({ path, content: await storedFile(file), crc });
   }
   signal?.throwIfAborted();
-  const name = plainName(title(songs), "Copia");
-  return new File([zip(packed, now)], `${name} (WorshipFlow).zip`, { type: "application/zip" });
+  return archive(title(songs), files, now);
 }

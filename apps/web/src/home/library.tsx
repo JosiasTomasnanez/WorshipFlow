@@ -5,6 +5,7 @@ import {
   Gauge,
   Info,
   ListChecks,
+  Mic,
   Piano,
   Plus,
   SlidersHorizontal,
@@ -31,6 +32,7 @@ const OTHERS = [
   ...(leader ? [{ href: "#banda", icon: Users, title: "Banda conectada" }] : []),
   { href: "#antes", icon: ListChecks, title: "Antes de tocar" },
   { href: "#pedales", icon: Footprints, title: "Pedales y teclas" },
+  { href: "#voz", icon: Mic, title: "Voz guía" },
   // En un celu no hay más que dos: se llega igual desde «Antes de tocar», si el equipo dice tener más.
   ...(matchMedia("(any-pointer: fine)").matches
     ? [{ href: "#salidas", icon: Cable, title: "Salidas a la consola" }]

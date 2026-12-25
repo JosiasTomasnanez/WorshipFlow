@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cut, LEAD, PHRASES, pack, settle } from "./voice-words.mjs";
+import { LEAD, settle } from "../apps/web/src/voice/settle.ts";
+import { cut, PHRASES, pack } from "./voice-words.mjs";
 
 const RATE = 24_000;
 const seconds = (length) => Math.round(length * RATE);

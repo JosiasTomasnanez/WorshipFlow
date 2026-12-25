@@ -34,6 +34,37 @@ const ROMAN = ["", "i", "ii", "iii", "iv", "v", "vi"];
 export const plainName = (name: string) =>
   name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
+/** Cómo se escriben las que llevan acento. */
+const ACCENTED: Record<string, string> = {
+  espontaneo: "Espontáneo",
+  ministracion: "Ministración",
+  oracion: "Oración",
+};
+
+/** Una palabra para grabar: con qué clave se guarda y cómo se la muestra. */
+export interface Wording {
+  key: string;
+  name: string;
+  /** La voz de la app también la sabe. */
+  known: boolean;
+}
+
+/**
+ * Qué hay que decir para anunciar una parte que se llama así. Todos los nombres que la voz diría igual son la
+ * misma palabra, y los que no conoce se dicen tal cual.
+ */
+export function wordingOf(name: string): Wording | null {
+  const own = name.replace(/\s+/g, " ").trim();
+  const known = spokenAs(own, (word) => !word.endsWith(" 0"));
+  if (!known) return own === "" ? null : { key: plainName(own), name: own, known: false };
+  const [, base = known, number = ""] = /^(.*?)( \d+)?$/.exec(known) ?? [];
+  return {
+    key: known,
+    name: (ACCENTED[base] ?? base.charAt(0).toUpperCase() + base.slice(1)) + number,
+    known: true,
+  };
+}
+
 /** Con qué palabra anuncia la voz una parte que se llama así, entre las que tiene. */
 export function spokenAs(name: string, has: (word: string) => boolean): string | null {
   const text = plainName(name);

@@ -14,9 +14,9 @@ const HEARD: Record<Share, Partial<Channel>> = {
   alone: { solo: true },
 };
 
-/** Las familias que alguien puede tocar en esta canción. */
+/** Las familias que alguien puede tocar en esta canción. La grabación entera no la toca nadie. */
 export const playable = ({ groups }: Mix) =>
-  groups.filter((one) => !isOwn(one) && !isGuide(one.id) && !one.original);
+  groups.filter((one) => !isOwn(one) && !isGuide(one.id) && one.id !== "reference");
 
 /** Cambia lo que toca, o cómo lo quiere oír. Las demás perillas quedan donde estén. */
 export function withMine(mix: Mix, before: Mine, after: Mine): Mix {

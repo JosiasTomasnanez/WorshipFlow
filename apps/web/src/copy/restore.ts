@@ -9,8 +9,9 @@ import type { Recording } from "../song/recording";
 import { headline, type Setlist } from "../song/setlist";
 import { setlists } from "../song/setlists";
 import { remember } from "../ui/memory";
-import { type CopiedSong, type Copy, CopyError, fromBase64, OWN } from "./format";
-import { carried, ownOf } from "./make-copy";
+import { ownWords } from "../voice/own";
+import { type CopiedSong, type CopiedWord, type Copy, CopyError, fromBase64, OWN } from "./format";
+import { carried, ownOf, packed } from "./make-copy";
 
 /** Una copia ya leída, con dónde está cada pista. */
 export interface Arrived extends Copy {
@@ -41,6 +42,9 @@ export async function standing({ recording, files, own }: CopiedSong, { setlists
   return "same" satisfies Standing;
 }
 
+/** Cómo se la nombra cuando hay que elegir. */
+export const VOICE = "La voz guía";
+
 /** Lo que ya está en este equipo, y es distinto: hay que preguntar con cuál se quedan. */
 export async function clashing(copies: readonly Copy[], now: Date): Promise<string[]> {
   const names: string[] = [];
@@ -51,6 +55,10 @@ export async function clashing(copies: readonly Copy[], now: Date): Promise<stri
     for (const setlist of copy.setlists) {
       const here = await setlists.find(setlist.id);
       if (here && !same(here, setlist)) names.push(headline(setlist, now).title);
+    }
+    if (copy.voice) {
+      const here = await ownWords.all();
+      if (here.length > 0 && !same(here.map(packed), copy.voice)) names.push(VOICE);
     }
   }
   return names;
@@ -122,3 +130,12 @@ async function restore(
 }
 
 export const restoreSetlist = (setlist: Setlist) => setlists.put(setlist);
+
+/** Es de una persona: la que hubiera se va entera, para que no se mezclen dos voces. */
+export const restoreVoice = (words: readonly CopiedWord[]) =>
+  ownWords.replace(
+    words.map(({ id, samples }) => ({
+      id,
+      samples: new Int16Array(fromBase64(samples).slice().buffer),
+    })),
+  );

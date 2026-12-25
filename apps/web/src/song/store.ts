@@ -7,6 +7,8 @@ const STORES = {
   /** El dibujo de cada pista. Ocupa bastante más que el resto, y solo hace falta para corregir algo. */
   dibujos: {},
   repertorios: { keyPath: "id" },
+  /** Las palabras de la voz guía que grabó el equipo. */
+  voz: { keyPath: "id" },
 } satisfies Record<string, IDBObjectStoreParameters>;
 
 export type Store = keyof typeof STORES;
@@ -150,6 +152,18 @@ export class Shelf<T extends { id: string }> {
       (all) => all.delete(id),
       (all) => all.filter((one) => one.id !== id),
       also,
+    );
+  }
+
+  /** Deja estos y ningún otro. */
+  replace(items: readonly T[]) {
+    return this.#write(
+      (all) => {
+        all.clear();
+        for (const item of items) all.put(item);
+      },
+      () => items,
+      {},
     );
   }
 

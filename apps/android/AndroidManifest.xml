@@ -3,6 +3,10 @@
   <!-- Es para mostrarles la pantalla a los demás equipos del mismo wifi, si se elige compartirla. La app trae
        todo adentro y no sale a internet: `Main` se lo prohíbe a la página. -->
   <uses-permission android:name="android.permission.INTERNET" />
+  <!-- Para grabar la voz guía. Se pide recién ahí, y sin eso todo lo demás anda igual. -->
+  <uses-permission android:name="android.permission.RECORD_AUDIO" />
+  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+  <uses-feature android:name="android.hardware.microphone" android:required="false" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 

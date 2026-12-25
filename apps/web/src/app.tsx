@@ -18,6 +18,7 @@ import { ScoreScreen } from "./score/score-screen";
 import { SetlistScreen } from "./setlist/setlist-screen";
 import { SetlistsScreen } from "./setlist/setlists-screen";
 import { workshop } from "./song/workshop";
+import { VoiceScreen } from "./voice/voice-screen";
 
 interface ScreenProps {
   /** De cuál es. */
@@ -41,6 +42,7 @@ const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   antes: BeforeScreen,
   pedales: PedalsScreen,
   salidas: OutputsScreen,
+  voz: VoiceScreen,
   prueba: CheckScreen,
   pianista: DemoLive,
   acerca: About,

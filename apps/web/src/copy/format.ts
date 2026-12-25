@@ -4,7 +4,7 @@ import { CLICK } from "../live/click";
 import { MIX } from "../live/mix";
 import { PAD_PLAN } from "../live/pad-plan";
 import type { Part } from "../song/arrangement";
-import { LONGEST } from "../song/arrangement";
+import { LONGEST, LONGEST_NAME } from "../song/arrangement";
 import type { Variant } from "../song/arrangements";
 import type { Line, SectionKind } from "../song/demo";
 import { isEndless } from "../song/endless";
@@ -33,13 +33,16 @@ import {
 } from "../song/setlist";
 import type { Spoken } from "../song/suggest";
 import { LONGEST_THEME, MOST_THEMES } from "../song/themes";
+import { RATE } from "../voice/own";
 import { type Check, either, flag, list, maybe, number, oneOf, shape, text, whole } from "./checks";
 
 /** Así se llama adentro del ZIP. Con él al lado, las pistas vuelven a ser la canción tal como estaba. */
 export const INDEX = "worshipflow.json";
 const APP = "worshipflow";
-/** Se sube cuando una app de antes ya no lo entendería. */
-const VERSION = 2;
+/** Se sube cuando una app de antes ya no lo entendería: desde esta puede traer la voz guía. */
+const VERSION = 3;
+/** Con cambios de sonido en alguna parte. */
+const STAGED = 2;
 /** La que alcanza si ninguna parte cambia cómo suena: esa la abren también las apps de antes. */
 const PLAIN = 1;
 /** Con más que esto no es una lista de canciones. */
@@ -65,16 +68,25 @@ export interface CopiedSong {
   own: Own;
 }
 
+/** Una palabra de la voz guía que grabaron: lo que dice, y el sonido en base 64. */
+export interface CopiedWord {
+  id: string;
+  samples: string;
+}
+
 export interface Copy {
   songs: readonly CopiedSong[];
   setlists: readonly Setlist[];
+  /** La voz guía va sola en su archivo, sin canciones. */
+  voice?: readonly CopiedWord[];
 }
 
-export function written({ songs, setlists }: Copy): string {
+export function written({ songs, setlists, voice }: Copy): string {
   const changes = songs.some(({ recording: { order, others = [] } }) =>
     [order ?? [], ...others.map((one) => one.order)].flat().some((item) => sceneOf(item)),
   );
-  return JSON.stringify({ app: APP, version: changes ? VERSION : PLAIN, songs, setlists });
+  const version = voice ? VERSION : changes ? STAGED : PLAIN;
+  return JSON.stringify({ app: APP, version, songs, setlists, voice });
 }
 
 /** `newer`: la hizo una app más nueva que esta. */
@@ -266,6 +278,15 @@ const setlist = shape<Setlist>({
   entries: list(isEntry, MOST),
 });
 
+/** Hasta cinco segundos cada una. Dos bytes por muestra, y en base 64 cuatro letras cada tres. */
+const word = shape<CopiedWord>({
+  id: (value) => value !== "" && text(LONGEST_NAME)(value),
+  samples: (value) =>
+    text(5 * RATE * 2 * (4 / 3))(value) &&
+    /^(?:[\w+/]{4})+(?:[\w+/]{2,3}={1,2})?$/.test(String(value)),
+});
+const isVoice = list(word, 300, 1);
+
 /** Lee lo que dice la copia. Vino de otro equipo: si algo no es lo que tendría que ser, no se usa nada. */
 export function readCopy(content: string): Copy {
   let found: Record<string, unknown>;
@@ -276,11 +297,16 @@ export function readCopy(content: string): Copy {
   }
   if (found.app !== APP) throw new CopyError("damaged");
   if (typeof found.version === "number" && found.version > VERSION) throw new CopyError("newer");
-  const { songs, setlists } = found;
+  const { songs, setlists, voice } = found;
   if (!list(isSong, MOST, 0)(songs) || !list(setlist, 100)(setlists)) {
     throw new CopyError("damaged");
   }
-  return { songs: songs as CopiedSong[], setlists: setlists as Setlist[] };
+  if (voice !== undefined && !isVoice(voice)) throw new CopyError("damaged");
+  return {
+    songs: songs as CopiedSong[],
+    setlists: setlists as Setlist[],
+    ...(voice !== undefined && { voice: voice as CopiedWord[] }),
+  };
 }
 
 export function toBase64(bytes: Uint8Array): string {

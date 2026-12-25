@@ -14,7 +14,7 @@ import {
   toBase64,
   written,
 } from "./format";
-import { carried, plainName } from "./make-copy";
+import { carried, packed, plainName } from "./make-copy";
 import { LARGEST, packedSize, zip } from "./zip";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -141,13 +141,38 @@ describe("el archivo para llevar una canción a otro equipo", () => {
     }
   });
 
+  it("la voz guía va sola, y una app de antes avisa que no la entiende", () => {
+    const samples = Int16Array.from([0, 1, -1, 32_767, -32_768]);
+    // Un pedazo de otro más grande: tienen que ir solo los suyos.
+    const some = Int16Array.from([9, ...samples, 9]).subarray(1, 6);
+    const voice = [packed({ id: "coro", samples: some })];
+    const text = written({ songs: [], setlists: [], voice });
+    expect(readCopy(text)).toEqual({ songs: [], setlists: [], voice });
+    expect(JSON.parse(text).version).toBe(3);
+    const back = fromBase64(voice[0]?.samples ?? "");
+    expect(new Int16Array(back.slice().buffer)).toEqual(samples);
+    for (const wrong of [
+      ...[
+        [],
+        "coro",
+        [{ id: "coro" }],
+        [{ id: "coro", samples: "" }],
+        [{ id: "", samples: "AAAA" }],
+      ],
+      ...[[{ id: "coro", samples: "no es" }], [{ id: "coro", samples: "A".repeat(400_000) }]],
+    ]) {
+      const other = JSON.stringify({ ...JSON.parse(text), voice: wrong });
+      expect(() => readCopy(other), JSON.stringify(wrong).slice(0, 60)).toThrow("damaged");
+    }
+  });
+
   it("lo que no se entiende no se usa", () => {
     const damaged = "copia: damaged";
     expect(() => readCopy("{")).toThrow(damaged);
     expect(() => readCopy("null")).toThrow(damaged);
     expect(read({ app: "otra" })).toThrow(damaged);
     expect(read({ songs: undefined })).toThrow(damaged);
-    expect(read({ version: 3 })).toThrow("copia: newer");
+    expect(read({ version: 4 })).toThrow("copia: newer");
     // Con ese nombre interno se escribiría en cualquier lado.
     expect(withSong({ id: "../otra" })).toThrow(damaged);
     expect(withSong({ title: 3 as unknown as string })).toThrow(damaged);

@@ -21,7 +21,7 @@ const named = (...names: string[]) => ({
 
 describe("lo que dice la voz en una canción", () => {
   it("lleva los números, y de los nombres solo los que hacen falta", () => {
-    const speech = speechOf(voice, sound, 2000, named("Coro", "Vamp", "Verso 2", "Coro"));
+    const speech = speechOf([{ voice, sound }], 2000, named("Coro", "Vamp", "Verso 2", "Coro"));
     expect(speech.numbers).toBe(3);
     expect(speech.names).toEqual([3, null, 4, 3]);
     expect(speech.ends).toEqual([0, 0, 0, 0, 2]);
@@ -32,7 +32,7 @@ describe("lo que dice la voz en una canción", () => {
   });
 
   it("sin ningún nombre conocido, igual cuenta", () => {
-    const speech = speechOf(voice, sound, 2000, named("Vamp"));
+    const speech = speechOf([{ voice, sound }], 2000, named("Vamp"));
     expect(speech).toMatchObject({ numbers: 3, names: [null] });
     expect(speech.words).toHaveLength(3);
   });

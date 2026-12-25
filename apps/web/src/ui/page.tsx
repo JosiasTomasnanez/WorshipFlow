@@ -8,6 +8,8 @@ interface PageProps {
   wide?: boolean;
   /** Para volver a otro lado que no sea el inicio. */
   back?: ReactNode;
+  /** Si en la misma dirección hay otra pantalla, su nombre: cada una recuerda por dónde iba. */
+  place?: string;
   /** Lo principal que se puede hacer: queda siempre a la vista. */
   action?: ReactNode;
   children: ReactNode;
@@ -15,9 +17,9 @@ interface PageProps {
 
 /** Una pantalla que no es para tocar: se lee de arriba abajo y se desliza. */
 export function Page(props: PageProps) {
-  const { tone, wide = false, action, children } = props;
+  const { tone, wide = false, place, action, children } = props;
   const back = props.back ?? <BackLink />;
-  useSamePlace();
+  useSamePlace(place);
   return (
     <main data-tone={tone} className="min-h-dvh bg-ground text-ink">
       <div

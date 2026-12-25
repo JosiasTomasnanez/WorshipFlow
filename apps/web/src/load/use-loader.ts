@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type Arrived, clashing, restoreSetlist, restoreSong, standing } from "../copy/restore";
+import {
+  type Arrived,
+  clashing,
+  restoreSetlist,
+  restoreSong,
+  restoreVoice,
+  standing,
+} from "../copy/restore";
 import { library } from "../song/library";
 import type { Recording } from "../song/recording";
 import type { Setlist } from "../song/setlist";
 import { include, includeMissing, setlists } from "../song/setlists";
 import { useHeldWorkshop } from "../song/workshop";
+import { ownWords } from "../voice/own";
 import { allOf, type Batch, batches, loaded } from "./batches";
 import { type Bundle, type Chosen, collect, type Refused } from "./collect";
 import { told } from "./compose";
@@ -34,6 +42,8 @@ export type Loader =
       refused: readonly Refused[];
       /** Los repertorios que vinieron con las canciones. */
       setlists: readonly Setlist[];
+      /** Vino la voz guía que grabaron en otro equipo. */
+      voice: boolean;
       /** Las que no hizo falta cargar: su ZIP es uno de antes. */
       already: readonly Recording[];
       /** Los ZIP que quedaron sin abrir, porque se llenó el equipo. */
@@ -83,6 +93,7 @@ export function useLoader(setlist: string) {
     const outcomes: Outcome[] = [];
     const brought: Setlist[] = [];
     const refused: Refused[] = [];
+    let voice = false;
     const undecided: Arrived[] = [];
     /** Las que ya estaban antes de empezar. Si eligieron un solo ZIP no se miran: es para cargarlo de nuevo. */
     let here: readonly Recording[] = [];
@@ -144,6 +155,11 @@ export function useLoader(setlist: string) {
         const now = await setlists.find(one.id);
         if (!now || replace) await restoreSetlist(one);
         brought.push(now && !replace ? now : one);
+      }
+      if (copy.voice) {
+        voice = true;
+        const here = await ownWords.all();
+        if (here.length === 0 || replace) await restoreVoice(copy.voice);
       }
     };
     const many = ({ songs }: Arrived) => songs.length;
@@ -211,11 +227,12 @@ export function useLoader(setlist: string) {
     } catch (error) {
       if (!signal.aborted) outcomes.push({ title: "", song: null, problem: unloaded(error) });
     }
-    const nothing = outcomes.length + refused.length + brought.length + already.length === 0;
+    const nothing =
+      !voice && outcomes.length + refused.length + brought.length + already.length === 0;
     show(
       nothing
         ? { step: "choose" }
-        : { step: "done", outcomes, refused, setlists: brought, already, unfinished },
+        : { step: "done", outcomes, refused, setlists: brought, voice, already, unfinished },
     );
   };
 

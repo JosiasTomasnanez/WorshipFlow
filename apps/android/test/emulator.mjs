@@ -318,6 +318,24 @@ await step("Un teclado MIDI", async () => {
   await listed();
 });
 
+await step("Grabar la voz guía", async () => {
+  await page.goto(`${PAGE}#voz`);
+  await button("Grabar Coro").click();
+  // La pregunta es de Android, y depende de la versión cómo se llama el botón.
+  const allowed =
+    (await tap("While using the app", 15_000)) ||
+    (await tap("Allow", 5000)) ||
+    (await tap("OK", 3000));
+  check("Android pregunta si puede usar el micrófono", allowed);
+  await wait(2000);
+  await photo("voz-guia");
+  // No hay nadie que hable: alcanza con que quede escuchando.
+  check("y la app escucha", await page.getByRole("region", { name: "Grabando" }).isVisible());
+  await button("Terminar").click();
+  await page.goto(`${PAGE}#inicio`);
+  await listed();
+});
+
 await step("Llevar una canción a otro equipo, en un archivo", async () => {
   const copy = "Firme (WorshipFlow).zip";
   await page.getByRole("link", { name: "Ajustar Firme" }).click();

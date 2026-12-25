@@ -65,15 +65,13 @@ Los repertorios ya andan, por ahora en cada equipo por separado:
 - **Varios órdenes por canción**, cada uno con su nombre: uno corto, uno largo. En un repertorio se elige cuál
   va, o se arma uno que vale solo esa vez.
 - Con muchas canciones se las busca por nombre, autor, tono o tempo, y se las acomoda también por hace cuánto
-  no se tocan.
-
+  no se tocan. También se separan por tema, con los que elija cada uno.
 - **Llevar una canción o un repertorio a otro equipo** en un archivo: van las pistas, la letra, las partes, los
   órdenes y la mezcla. Allá se abre como cualquier canción y queda igual. También sirve de respaldo. En la app
   de Android se abre directo desde WhatsApp o Drive, como cualquier ZIP con pistas.
 
 Falta:
 
-- Separar las canciones por tema.
 - **Conectar una carpeta de Drive.** Hoy, desde el selector de archivos del celu, se marcan todos los ZIP de una
   carpeta y la app trae de a uno los que faltan. El paso que sigue es pegar el enlace de la carpeta una sola vez:
   la app avisa qué hay de nuevo y lo baja con un toque.
@@ -102,6 +100,8 @@ Ya está. Para conectar a la banda, el equipo que dirige tiene que ser un Androi
   eligen al armar la canción, y tocando se pueden apagar.
 - **Voz guía** en español, en cualquier equipo. Anuncia la parte que de verdad sigue: la que viene grabada en un
   multitrack anuncia la original, aunque se haya cambiado el orden. Si la canción trae la suya, se elige.
+- **Voz guía grabada por el equipo:** se dice cada palabra de corrido, y la app las separa y las acomoda en el golpe.
+  Lo que no se grabó lo dice la voz de la app. Se lleva a otro equipo en un archivo.
 - **Pedales, teclas y teclados MIDI:** se aprieta uno y se elige qué hace. Safari no deja usar MIDI: en un iPhone van
   los pedales de pasar páginas.
 - **Antes de tocar:** la app dice si las canciones están enteras, si alcanzan la batería y el volumen, y prueba cada
@@ -113,7 +113,6 @@ Falta:
 
 - Dirigir también desde un iPhone o una compu.
 - **Operador:** el mezclador completo, desde otro equipo.
-- **Voz guía** grabada por el equipo, en lugar de la que trae la app.
 
 **Lista cuando:** quien toca el piano hace un ensayo completo sin ayuda.
 

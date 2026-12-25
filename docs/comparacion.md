@@ -39,7 +39,7 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | Sonido del click, subdivisiones y acentos | Ya está. El volumen también se cambia tocando, sin salir de la letra |
 | Partes de click o pad sin final, hasta que se las suelte | Ya está, y también con los dos juntos. Del pad solo se sale con una cuenta, para entrar todos a la vez |
 | Cómo se comporta el pad en cada canción | Ya está. Puede acompañar toda la canción o quedar sonando al terminar |
-| Voz guía que anuncia lo que viene, también si cambia el orden | Sí: la de la app o la que trae la canción |
+| Voz guía que anuncia lo que viene, también si cambia el orden | Sí: la de la app, la que trae la canción o una grabada por ustedes, palabra por palabra |
 
 ## Mezcla y salidas
 

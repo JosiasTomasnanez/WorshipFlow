@@ -27,7 +27,7 @@ y no tiene que faltar, en `docs/comparacion.md`.
 | `crates/wf-demo`     | Himno de ejemplo: genera sus 16 pistas                     |
 | `crates/wf-band`     | La banda de la app: toca una canción a partir de sus acordes, con instrumentos grabados |
 | `crates/wf-wasm`     | El motor y el lector, compilados para el navegador         |
-| `apps/web/src`       | `audio/` puente con el motor, `song/` la canción, su orden y dónde se guarda, `home/` inicio y lista, `load/` cargar, `score/` armar una con los acordes, `adjust/` revisar, `setlist/` armar repertorios, `copy/` llevar una canción a otro equipo, `live/` modo pianista, `band/` la banda conectada, `voice/` la voz que anuncia las partes, `check/` prueba del equipo y «Antes de tocar» |
+| `apps/web/src`       | `audio/` puente con el motor, `song/` la canción, su orden y dónde se guarda, `home/` inicio y lista, `load/` cargar, `score/` armar una con los acordes, `adjust/` revisar, `setlist/` armar repertorios, `copy/` llevar una canción a otro equipo, `live/` modo pianista, `band/` la banda conectada, `voice/` la voz que anuncia las partes, y cómo se graba una propia, `check/` prueba del equipo y «Antes de tocar» |
 | `apps/web/sw`        | Guarda la app para abrirla sin internet. Corre aparte de la página |
 | `apps/web/maqueta`   | El modo pianista como página suelta, para mostrar          |
 | `apps/android`       | La app web como APK. Suma lo que un navegador no da: seguir sonando con otra app adelante, abrir una canción desde WhatsApp y atender a la banda por el wifi |
@@ -136,7 +136,8 @@ scripts/sign-apk.sh         # lo firma. Sin la clave en `ANDROID_KEY`, con una d
   qué fuerza se suma cada músico está en `crates/wf-band/entrances.json`, que leen el motor y la pantalla.
 - La voz guía la decide el motor (`voice.rs`), que es el que sabe qué parte viene de verdad: la pantalla no
   puede llegar a tiempo. Las palabras las dice un modelo libre al compilar (`scripts/build-voice.mjs`), y la
-  primera vocal de cada una cae justo en el golpe.
+  primera vocal de cada una cae justo en el golpe. Una grabada por el equipo pasa por el mismo `voice/settle.ts`. Lo
+  que oye el micrófono no sale del equipo, y se suelta apenas se termina de grabar.
 - Adentro un acorde se escribe de una sola manera (`song/spelling.ts`), venga como venga: si no, la banda, el
   cambio de tono y la pantalla lo entenderían distinto.
 - Una canción que llega de otro equipo (`copy/`) se revisa entera antes de reemplazar a la que está: el archivo

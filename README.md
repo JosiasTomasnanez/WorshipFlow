@@ -14,7 +14,7 @@ Pistas, click, pad y letra en vivo para la iglesia. Se abre en el navegador de c
 - En cada parte un instrumento puede callarse, bajar o subir solo, y el pad entrar o irse.
 - Letra y acordes que acompañan, en la misma pantalla desde la que se maneja todo. Se pegan de cualquier lado.
 - Consola con volumen, silencio y solo; cada canal sale por la izquierda, por la derecha o por los dos lados. Con una consola conectada por USB a una compu, cada instrumento puede salir por su propio canal.
-- Una voz anuncia un compás antes la parte que viene y cuenta: «Coro, dos, tres, cuatro». Dice la que viene de verdad, también si se salta, se repite o se cambió el orden.
+- Una voz anuncia un compás antes la parte que viene y cuenta: «Coro, dos, tres, cuatro». Dice la que viene de verdad, también si se salta, se repite o se cambió el orden. Se puede grabar con la voz de alguien del equipo.
 - Se maneja también con un pedal, con el teclado o con un teclado MIDI, y se elige qué hace cada uno.
 - Para ensayar en casa: cada uno saca de la pista lo que toca, y la pone más lenta, sin cambiar cómo suena cuando tocan.
 - Antes de empezar dice si está todo: las canciones enteras, la batería, el volumen y qué sale por cada lado.

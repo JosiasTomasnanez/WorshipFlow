@@ -9,6 +9,7 @@ import {
   Guitar,
   ListMusic,
   type LucideIcon,
+  Mic,
   Plus,
   Smartphone,
   WifiOff,
@@ -117,11 +118,12 @@ export function LoadScreen({ id }: { id: string }) {
  * algo para leer antes.
  */
 function straightTo(
-  { outcomes, refused, setlists, already, unfinished }: Extract<Loader, { step: "done" }>,
+  { outcomes, refused, setlists, voice, already, unfinished }: Extract<Loader, { step: "done" }>,
   review: (song: string) => string,
 ): string | null {
   if (refused.length + already.length + unfinished > 0) return null;
   if (outcomes.some(({ song }) => !song)) return null;
+  if (voice) return outcomes.length + setlists.length === 0 ? "#voz" : null;
   const [setlist, another] = setlists;
   if (setlist) return another ? null : `#repertorio/${setlist.id}`;
   const [only] = outcomes;
@@ -352,6 +354,7 @@ interface ResultsProps {
   refused: readonly Refused[];
   /** Los que vinieron de otro equipo. */
   setlists: readonly Setlist[];
+  voice: boolean;
   already: readonly Recording[];
   unfinished: number;
   again: () => void;
@@ -363,14 +366,15 @@ interface ResultsProps {
 }
 
 function Results(props: ResultsProps) {
-  const { outcomes, refused, setlists, already, unfinished, again, back, setlist, review } = props;
+  const { outcomes, refused, setlists, voice, already, unfinished } = props;
+  const { again, back, setlist, review } = props;
   const [now] = useState(() => new Date());
   const ready = outcomes.filter(({ song }) => song);
   const failed = outcomes.filter(({ song }) => !song);
-  const nothing = ready.length + setlists.length + already.length === 0;
+  const nothing = !voice && ready.length + setlists.length + already.length === 0;
   const title = nothing
     ? "No se pudo cargar"
-    : setlists.length > 0
+    : voice || setlists.length > 0
       ? "Ya está en este equipo"
       : ready.length === 0
         ? "No hay canciones nuevas"
@@ -391,6 +395,16 @@ function Results(props: ResultsProps) {
           <ArrowRight aria-hidden className="size-5 shrink-0" />
         </a>
       ))}
+      {voice && (
+        <a
+          href="#voz"
+          className="key flex items-center gap-4 rounded-2xl p-4 text-lg leading-tight font-semibold tracking-tight"
+        >
+          <Mic aria-hidden className="size-6 shrink-0" />
+          <span className="min-w-0 flex-1">Voz guía</span>
+          <ArrowRight aria-hidden className="size-5 shrink-0 text-soft" />
+        </a>
+      )}
       {ready.length > 0 && (
         <ul className="grid gap-2.5">
           {ready.map(({ title, song, kept }) => (

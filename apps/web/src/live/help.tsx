@@ -99,7 +99,7 @@ export const LIVE_HELP: readonly Help[] = [
   },
   {
     name: "Voz guía",
-    does: "Un compás antes de cada parte dice cuál viene y cuenta: «Coro, dos, tres, cuatro». Si saltan, repiten o cambian el orden, anuncia la que viene de verdad. Se prende y se apaga acá arriba, y su volumen es «Guía» en la mezcla.",
+    does: "Un compás antes de cada parte dice cuál viene y cuenta: «Coro, dos, tres, cuatro». Si saltan, repiten o cambian el orden, anuncia la que viene de verdad. Se prende y se apaga acá arriba, y su volumen es «Guía» en la mezcla. En el inicio, «Voz guía» es para grabarla con la voz de ustedes.",
     known: "Guide Cues",
   },
   {

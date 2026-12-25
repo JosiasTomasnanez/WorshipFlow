@@ -49,7 +49,7 @@ export function VoiceSettings({ song, mix, onMix, missing }: VoiceSettingsProps)
         </p>
       ) : (
         <p className="mt-1 text-sm text-soft text-pretty">
-          {`${HOW[mix.voice]} Sale por donde sale el click.`}
+          {`${HOW[mix.voice]} Sale por donde sale el click. Se puede grabar con la voz de ustedes: está en el inicio, en «Voz guía».`}
         </p>
       )}
     </>
