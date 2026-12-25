@@ -74,6 +74,8 @@ pub fn pulse(hits: &[Hit], spoken: &[(f64, f64)]) -> Option<Pulse> {
         return None;
     }
     let beats = hits.len();
+    let by_place = if varied(hits) { placed(hits) } else { None };
+    let hits = by_place.as_deref().unwrap_or(hits);
     if let Some(ones) = accents(hits, spoken) {
         let bars = counted(hits, &whole(hits, &ones));
         return Some(Pulse { segments: segments(&bars, LOOSE), beats, sure: true });
@@ -114,8 +116,72 @@ fn evenness(times: &[f64]) -> f64 {
     even as f64 / (gaps.len() - 1) as f64
 }
 
+/// Una máquina tiene pocos sonidos. Si con cuatro no alcanza, esto lo toca otra cosa. Unos pocos de más pueden ser de
+/// una voz que se metió, pero esos caen fuera de lugar.
+fn varied(hits: &[Hit]) -> bool {
+    let mut many: Vec<usize> = kinds(hits).iter().map(|kind| times(hits, *kind).count()).collect();
+    many.sort_unstable_by(|a, b| b.cmp(a));
+    let usual = many.iter().take(4).sum::<usize>();
+    many.len() > 4 && (tidy(hits) || usual * 10 < hits.len() * 8)
+}
+
+/// Un shaker nunca suena dos veces igual, y comprimido cambia todavía más. Ahí no sirve comparar golpes sueltos: se
+/// mira cuánto suenan, en promedio, los que caen en el mismo lugar del compás. `None` si ninguno se destaca.
+fn placed(hits: &[Hit]) -> Option<Vec<Hit>> {
+    const APART: f64 = 2.5;
+    let gaps: Vec<f64> = hits.windows(2).map(|two| two[1].at - two[0].at).collect();
+    let (mut on, mut last) = (vec![(hits.first()?, 0)], hits.first()?.at);
+    for (index, hit) in hits.iter().enumerate().skip(1) {
+        let steps = (hit.at - last) / usual(&gaps, index - 1);
+        // Lo que cae en el medio de dos no es del click.
+        if steps > 0.5 && (steps - steps.round()).abs() < 0.12 {
+            on.push((hit, on[on.len() - 1].1 + steps.round() as usize));
+            last = hit.at;
+        }
+    }
+    if on.len() * 10 < hits.len() * 8 {
+        return None;
+    }
+    let averages = |count: usize| -> Vec<f64> {
+        let mut sums = vec![(0.0, 0.0); count];
+        for (hit, place) in &on {
+            let (sum, many) = &mut sums[place % count];
+            *sum += f64::from(hit.level);
+            *many += 1.0;
+        }
+        sums.iter().map(|(sum, many)| if *many > 0.0 { sum / many } else { -200.0 }).collect()
+    };
+    let sorted = |mut all: Vec<f64>| {
+        all.sort_by(|a, b| b.total_cmp(a));
+        all
+    };
+    // El compás es la vuelta más larga en la que un solo lugar se destaca: en las más cortas se destaca cada golpe
+    // entre sus mitades, y en las que son dos compases hay dos iguales.
+    let stands = |count: usize| {
+        let all = sorted(averages(count));
+        all[0] - all[1]
+    };
+    let most = (2..=16).map(stands).fold(0.0, f64::max);
+    let count = (2..=16).rev().find(|count| stands(*count) > APART.max(0.5 * most))?;
+    let levels = averages(count);
+    let steps = sorted(levels.clone());
+    let kind = |place: usize| {
+        let louder = steps.windows(2).filter(|two| two[0] > levels[place % count]);
+        louder.filter(|two| two[0] - two[1] > APART).count()
+    };
+    Some(on.iter().map(|(hit, place)| Hit { kind: kind(*place), ..(*hit).clone() }).collect())
+}
+
+/// Si ninguno cae fuera de lugar, son todos del click, suenen como suenen.
+fn tidy(hits: &[Hit]) -> bool {
+    evenness(&hits.iter().map(|hit| hit.at).collect::<Vec<_>>()) > 0.95
+}
+
 /// Solo los golpes que marca una máquina: los que suenan igual y vuelven parejo.
 fn regular(all: Vec<Hit>) -> Vec<Hit> {
+    if tidy(&all) {
+        return all;
+    }
     let keep: Vec<usize> = kinds(&all)
         .into_iter()
         .filter(|&kind| {
@@ -154,7 +220,17 @@ fn accents(hits: &[Hit], spoken: &[(f64, f64)]) -> Option<Vec<f64>> {
             .filter(|(index, gap)| **gap < 1.6 * usual(&gaps, *index))
             .map(|(_, gap)| gap)
             .sum();
-        if !(SHORTEST..LONGEST).contains(&bar) || covered < 0.5 * song {
+        // El uno vuelve parejo, aunque a veces falte. Lo que aparece salteado es otra cosa.
+        let even = gaps
+            .iter()
+            .enumerate()
+            .filter(|(index, gap)| {
+                let times = *gap / usual(&gaps, *index);
+                times > 0.9 && (times / times.round() - 1.0).abs() < OFF
+            })
+            .count();
+        if !(SHORTEST..LONGEST).contains(&bar) || covered < 0.5 * song || even * 10 < gaps.len() * 7
+        {
             continue;
         }
         let inside =
@@ -165,10 +241,13 @@ fn accents(hits: &[Hit], spoken: &[(f64, f64)]) -> Option<Vec<f64>> {
         if count < 2 || (count <= 3 && pulses > FAST) || (count > 12 && pulses < 240.0) {
             continue;
         }
-        let level = loudness(true, kind);
+        let (level, others) = (loudness(true, kind), loudness(false, kind));
+        // El uno puede sonar distinto, pero no mucho más suave: eso es una mitad.
+        if level < others - 3.0 {
+            continue;
+        }
         // Y despacio, si los otros son mucho más suaves o si la voz cuenta de a uno por fuerte.
-        let halves =
-            level > loudness(false, kind) + 5.0 || counts(spoken, bar) > counts(spoken, bar / 2.0);
+        let halves = level > others + 5.0 || counts(spoken, bar) > counts(spoken, bar / 2.0);
         if count == 2 && halves {
             continue;
         }
@@ -454,7 +533,7 @@ fn phase(beats: &[f64], spoken: &[(f64, f64)], usual: usize) -> (usize, usize, b
 
 #[cfg(test)]
 mod tests {
-    use crate::testing::{Tape, BEAT, CHORUS, FOUR, HALF, ONE, RATE, THREE, TWO};
+    use crate::testing::{Chance, Tape, BEAT, CHORUS, FOUR, HALF, ONE, RATE, THREE, TWO};
     use crate::{click, guides_together, Segment};
 
     /// Compases iguales: el tempo en golpes por minuto, cuántos tiene cada uno y cuántos compases.
@@ -503,6 +582,22 @@ mod tests {
             let heard = click(&tape.0, RATE).unwrap();
             assert_eq!(told(&heard.segments[0]), (pace, 4, 4, 16), "{parts}");
         }
+    }
+
+    #[test]
+    fn a_shaker_never_sounds_twice_the_same() {
+        let mut tape = Tape::new(90.0);
+        let mut chance = Chance(7);
+        for n in 0..128 {
+            let loud = [0.8, 0.13, 0.33, 0.13][n % 4] * if n % 8 == 4 { 0.42 } else { 1.0 };
+            tape.add(0.4 + 0.4 * n as f64, 0.02, |time| {
+                loud * chance.next() * (-250.0 * time).exp()
+            });
+        }
+        let heard = click(&tape.0, RATE).unwrap();
+        let [only] = &heard.segments[..] else { panic!("{:?}", heard.segments) };
+        assert_eq!(told(only), (75.0, 4, 4, 16));
+        assert!((only.start - 0.4).abs() < 0.004, "{}", only.start);
     }
 
     #[test]
