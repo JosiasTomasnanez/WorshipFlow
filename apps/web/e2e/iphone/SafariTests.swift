@@ -28,9 +28,9 @@ class PhoneTest: XCTestCase {
         }
     }
 
-    /// Algo que tiene cada pantalla y las demás no.
+    /// Algo que tiene cada pantalla y las demás no. El inicio cambia según haya canciones cargadas o no.
     let signs = [
-        "inicio": "Modo pianista", "prueba": "Empezar la prueba", "pianista": "Cargar la canción",
+        "inicio": "Acerca de", "prueba": "Empezar la prueba", "pianista": "Cargar la canción",
         "cargar": "Elegir archivos",
     ]
 
@@ -180,11 +180,16 @@ class PhoneTest: XCTestCase {
             .matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
     }
 
+    /// Son para mirarlas después. En una Mac muy ocupada, a veces el simulador no llega a sacarla.
     func photo(_ name: String) {
-        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        picture.name = name
-        picture.lifetime = .keepAlways
-        add(picture)
+        let patient = XCTExpectedFailure.Options()
+        patient.isStrict = false
+        XCTExpectFailure("no salió la foto", options: patient) {
+            let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            picture.name = name
+            picture.lifetime = .keepAlways
+            add(picture)
+        }
     }
 
     /// Lo escribe en el registro. El script deja pasar los renglones que empiezan con una barra.
@@ -349,7 +354,13 @@ final class Online: PhoneTest {
         openInSafari("inicio")
         // En iOS 26, «Share» está adentro de los tres puntitos.
         let more = safari.buttons["MoreMenuButton"].firstMatch
-        if more.waitForExistence(timeout: 5) { more.tap() }
+        let share = safari.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == 'Share'")).firstMatch
+        // Si la página todavía se estaba abriendo, el menú se cierra solo.
+        for _ in 1...3 where !share.exists && more.waitForExistence(timeout: 5) {
+            more.tap()
+            _ = share.waitForExistence(timeout: 5)
+        }
         photo("menú de Safari")
         choose("Share")
         photo("compartir")
