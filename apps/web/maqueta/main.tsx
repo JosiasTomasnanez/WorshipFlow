@@ -47,7 +47,7 @@ const load: LoadDeck = async (context, song, { onProgress }) => {
   try {
     const stems = await files;
     onProgress({ text: "Preparando", done: 1 });
-    return await InlinePlayer.open(context, song.timeline, stems);
+    return await InlinePlayer.open(context, song, stems);
   } catch (error) {
     files = null;
     throw error;

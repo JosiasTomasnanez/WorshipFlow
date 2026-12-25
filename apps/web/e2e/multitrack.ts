@@ -73,9 +73,19 @@ const FILES: Record<string, Voice> = {
 /** La canción entera en un solo archivo, que a veces viene de más. Suena de punta a punta. */
 const ORIGINAL: Voice = (since) => 0.5 * tone(700, since);
 
+/** La voz que anuncia las partes: habla en el último compás de cada una. Acá es una nota, para reconocerla. */
+export const GUIDE = 900;
+const ENDS = PARTS.map((_, part) => PARTS.slice(0, part + 1).reduce((sum, bars) => sum + bars, -1));
+const guide: Voice = (since, bar) =>
+  ENDS.includes(bar) && since < 0.35 ? 0.5 * tone(GUIDE, since) : 0;
+
 /** El ZIP, con el nombre que les ponen quienes las venden. */
-export async function multitrack({ original = false } = {}) {
-  const files = original ? { ...FILES, "Original.wav": ORIGINAL } : FILES;
+export async function multitrack({ original = false, guided = false } = {}) {
+  const files = {
+    ...FILES,
+    ...(original && { "Original.wav": ORIGINAL }),
+    ...(guided && { "Guia.wav": guide }),
+  };
   const items = Object.entries(files).map(([name, voice]) => ({
     name: `Firme/${name}`,
     content: wav(voice),

@@ -38,8 +38,8 @@ export async function load(page: Page) {
 }
 
 /** Elige una canción con ese nombre, y espera a que esté cargada. */
-export async function choose(page: Page, name: string) {
-  const file = await multitrack();
+export async function choose(page: Page, name: string, extra?: Parameters<typeof multitrack>[0]) {
+  const file = await multitrack(extra);
   await page
     .getByLabel("Elegir archivos")
     .setInputFiles({ ...file, name: `${name} - Grupo de Prueba - D - 120bpm.zip` });

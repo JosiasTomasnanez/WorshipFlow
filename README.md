@@ -16,6 +16,7 @@ Pistas, click, pad y letra en vivo para la iglesia. Se abre en el navegador de c
 - Antes de empezar se elige qué partes van, en qué orden y cuántas veces, y los cortes se pueden hacer a mano. Una canción puede tener varios órdenes, cada uno con su nombre.
 - Letra y acordes que acompañan, en la misma pantalla desde la que se maneja todo. Se pegan de cualquier lado.
 - Consola con volumen, silencio y solo; cada canal sale por la izquierda, por la derecha o por los dos lados.
+- Una voz anuncia un compás antes la parte que viene y cuenta: «Coro, dos, tres, cuatro». Dice la que viene de verdad, también si se salta, se repite o se cambió el orden.
 - Click propio, con el sonido, los acentos y la cuenta previa que se elijan, y pad en los 12 tonos.
 - Lleva la canción a otro tono o a otro tempo, con los acordes y el pad, para siempre o solo para una fecha.
 - Arma el repertorio de cada fecha y lo toca de corrido: cada canción espera, sigue sola o entra con un fundido, y se puede pasar a cualquiera en el momento.
@@ -27,7 +28,6 @@ Pistas, click, pad y letra en vivo para la iglesia. Se abre en el navegador de c
 
 - Biblioteca en la nube: lo que se arma en un equipo aparece en los demás, y se baja para tocar sin internet.
 - La banda conectada también cuando dirige un iPhone o una compu.
-- Voz guía que anuncia lo que viene.
 - Separar los instrumentos de una grabación, para armar las pistas de una canción que no las tiene.
 
 Las etapas están en la [hoja de ruta](./docs/hoja-de-ruta.md), y qué tiene y qué falta al lado de la app de Secuencias, en la [comparación](./docs/comparacion.md).

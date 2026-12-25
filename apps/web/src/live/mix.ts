@@ -129,11 +129,16 @@ export function resetLevels(mix: Mix, song: Song): Mix {
   return { ...rest, groups: keep(groups, mix.groups), tracks: keep(tracks, mix.tracks) };
 }
 
-/** Hay algo que no se va a oír: conviene saberlo antes de tocar. */
+/**
+ * Hay algo que no se va a oír: conviene saberlo antes de tocar. La voz de la app no cuenta: hay quien no la
+ * quiere nunca, y el aviso le quedaría siempre prendido.
+ */
 export const isHushed = ({ master, groups, tracks }: Mix) =>
   master === 0 ||
   [...groups, ...tracks].some(
-    (one) => one.solo || (!one.original && (one.muted || one.level === 0)),
+    (one) =>
+      one.solo ||
+      (!one.original && !(one.id === "guide" && isOwn(one)) && (one.muted || one.level === 0)),
   );
 
 /** Qué le toca a cada cosa que suena, una vez sumado todo lo que la afecta. */

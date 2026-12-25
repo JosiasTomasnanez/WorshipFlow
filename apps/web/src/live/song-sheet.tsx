@@ -12,7 +12,9 @@ import type { Click } from "./click";
 import { ClickSettings } from "./click-settings";
 import { HelpList, LIST_HELP, LIVE_HELP, MIX_HELP } from "./help";
 import { SHORTCUTS, SONG_KEYS } from "./keys";
+import type { Mix } from "./mix";
 import type { PadPlan } from "./pad-plan";
+import { VoiceSettings } from "./voice-settings";
 
 const VIEW_KEYS = [
   { label: "+ −", does: "El click, más fuerte o más bajo" },
@@ -43,6 +45,10 @@ interface SongSheetProps {
   onAdjust?: (() => void) | undefined;
   click: Click;
   onClickChange: (click: Click) => void;
+  mix: Mix;
+  onMix: (mix: Mix) => void;
+  /** La app no pudo traer su voz para anunciar las partes. */
+  voiceless: boolean;
   padPlan: PadPlan;
   onPadPlan: (plan: PadPlan) => void;
   /** Ya está cargada: al elegir cómo suena el click, se lo oye. */
@@ -57,7 +63,7 @@ interface SongSheetProps {
 /** Los datos de la canción y cómo se maneja todo. No hace falta para tocar. */
 export function SongSheet(props: SongSheetProps) {
   const { song, moment, tabs, listed, order, quiet, onArrange, onOrder, manner, onManner } = props;
-  const { onAdjust, click, onClickChange } = props;
+  const { onAdjust, click, onClickChange, mix, onMix, voiceless } = props;
   const { padPlan, onPadPlan, loaded, notation, onNotation, onReset, onClose } = props;
   const [reset, setReset] = useState(false);
   const lost = tonic(song.key) === null;
@@ -105,6 +111,12 @@ export function SongSheet(props: SongSheetProps) {
           <Part title="Click">
             <ClickSettings song={song} click={click} onChange={onClickChange} loaded={loaded} />
           </Part>
+
+          {!moment && (
+            <Part title="Voz guía">
+              <VoiceSettings song={song} mix={mix} onMix={onMix} missing={voiceless} />
+            </Part>
+          )}
 
           {!moment && (
             <Part title="Pad en esta canción">

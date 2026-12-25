@@ -100,6 +100,13 @@ export const withLicenses: Plugin = {
       source: "https://packages.ubuntu.com/musescore-general-soundfont",
       text: local("src/audio/wasm/instruments.txt"),
     });
+    all.push({
+      name: "Kokoro",
+      version: "1.0",
+      license: "Apache-2.0",
+      source: "https://github.com/hexgrad/kokoro",
+      text: local("src/audio/wasm/voice.txt"),
+    });
     for (const folder of folders) {
       const { name, version, license } = JSON.parse(readFileSync(`${folder}/package.json`, "utf8"));
       const source = `https://www.npmjs.com/package/${name}/v/${version}`;

@@ -271,6 +271,7 @@ await step("Armar una canción sin las pistas, con la letra y los acordes", asyn
   const length = Number(minutes) * 60 + Number(rest);
   // Se anota y no se exige: el simulado de GitHub anda mucho más lento que un celular.
   check("la banda la toca", length > 30, `${length} s de música en ${seconds.toFixed(0)} s`);
+  await wait(1500);
   await photo("armada");
   await play.click();
   await load();

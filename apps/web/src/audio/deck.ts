@@ -23,6 +23,8 @@ export abstract class Deck {
   onFail: ((error: unknown) => void) | null = null;
   /** Pistas que no se pudieron leer, enteras o en parte. En su lugar hay silencio. */
   unreadable: readonly number[] = [];
+  /** Tiene la voz con la que la app anuncia las partes. */
+  speaks = false;
   readonly context: AudioContext;
   readonly timeline: Timeline;
   readonly stems: number;

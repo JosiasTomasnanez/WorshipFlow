@@ -4,6 +4,7 @@ import { Player, settled } from "../audio/player";
 import { keepFiles, removeFile } from "../audio/storage";
 import type { Manner } from "../song/manner";
 import { canRemake, prepareTracks, type Tracks } from "../song/tracks";
+import { speechFor } from "../voice/speech";
 import type { LoadDeck } from "./opened";
 
 /** Con esto, el archivo guardado no sirve más. */
@@ -22,8 +23,10 @@ async function remove(files: readonly string[]) {
 export function loadTracks(tracks: Tracks, manner: Manner): LoadDeck {
   const remakeable = (file: string) => canRemake(tracks, file);
   let last: { player: Player; files: readonly string[] } | null = null;
-  return async (context, { timeline }, { onProgress, signal, aside }) => {
+  return async (context, song, { onProgress, signal, aside }) => {
+    const { timeline } = song;
     void keepFiles();
+    const spoken = speechFor(context, song);
     // Lo que la vez pasada falló tocando.
     if (last) {
       const { player, files } = last;
@@ -36,7 +39,8 @@ export function loadTracks(tracks: Tracks, manner: Manner): LoadDeck {
       const { files, incomplete } = await prepareTracks(tracks, manner, how);
       anyway ||= incomplete || !files.some(remakeable);
       try {
-        const player = await Player.open({ context, timeline, files, anyway });
+        const speech = await spoken;
+        const player = await Player.open({ context, timeline, files, anyway, speech });
         last = { player, files };
         return player;
       } catch (error) {

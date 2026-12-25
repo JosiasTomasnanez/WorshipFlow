@@ -27,7 +27,7 @@ y no tiene que faltar, en `docs/comparacion.md`.
 | `crates/wf-demo`     | Himno de ejemplo: genera sus 16 pistas                     |
 | `crates/wf-band`     | La banda de la app: toca una canción a partir de sus acordes, con instrumentos grabados |
 | `crates/wf-wasm`     | El motor y el lector, compilados para el navegador         |
-| `apps/web/src`       | `audio/` puente con el motor, `song/` la canción, su orden y dónde se guarda, `home/` inicio y lista, `load/` cargar, `score/` armar una con los acordes, `adjust/` revisar, `setlist/` armar repertorios, `live/` modo pianista, `band/` la banda conectada, `check/` prueba del equipo |
+| `apps/web/src`       | `audio/` puente con el motor, `song/` la canción, su orden y dónde se guarda, `home/` inicio y lista, `load/` cargar, `score/` armar una con los acordes, `adjust/` revisar, `setlist/` armar repertorios, `live/` modo pianista, `band/` la banda conectada, `voice/` la voz que anuncia las partes, `check/` prueba del equipo |
 | `apps/web/sw`        | Guarda la app para abrirla sin internet. Corre aparte de la página |
 | `apps/web/maqueta`   | El modo pianista como página suelta, para mostrar          |
 | `apps/android`       | La app web como APK. Suma lo que un navegador no da: seguir sonando con otra app adelante y atender a la banda por el wifi |
@@ -38,6 +38,7 @@ y no tiene que faltar, en `docs/comparacion.md`.
 ```bash
 cargo test --workspace      # motor y piezas de LibreTracks; necesita ffmpeg y los instrumentos
 node scripts/build-instruments.mjs   # baja los instrumentos de la banda. `npm run wasm` ya lo hace
+node scripts/build-voice.mjs         # arma la voz guía, unos 2 minutos. `npm run wasm` ya lo hace
 cargo clippy -p <crate> --all-targets
 cargo fmt -p <crate>        # nunca `cargo fmt --all`: tocaría vendor/
 npm run wasm                # compila los módulos; hace falta antes de `npm test` y `npm run dev`
@@ -123,6 +124,9 @@ scripts/sign-apk.sh         # lo firma. Sin la clave en `ANDROID_KEY`, con una d
   Si no hay tiempo o no está listo, se entra en el compás. Nunca demora un salto.
 - Los instrumentos de la banda son grabaciones libres que se bajan al compilar: al repositorio no entran. Con
   qué fuerza se suma cada músico está en `crates/wf-band/entrances.json`, que leen el motor y la pantalla.
+- La voz guía la decide el motor (`voice.rs`), que es el que sabe qué parte viene de verdad: la pantalla no
+  puede llegar a tiempo. Las palabras las dice un modelo libre al compilar (`scripts/build-voice.mjs`), y la
+  primera vocal de cada una cae justo en el golpe.
 - Adentro un acorde se escribe de una sola manera (`song/spelling.ts`), venga como venga: si no, la banda, el
   cambio de tono y la pantalla lo entenderían distinto.
 - Los archivos de prueba se generan en el momento, con código o con ffmpeg.

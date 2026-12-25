@@ -90,7 +90,7 @@ Falta:
 - **Pianista:** además del pedal, que ya anda, con el teclado por MIDI donde el equipo lo permita. Se elige qué hace cada pedal.
 - **Operador:** el mezclador completo, desde otro equipo.
 - **Ensayo en casa**, bajando el instrumento que cada uno toca.
-- **Voz guía** en español, o grabada por el equipo. Anuncia la parte que de verdad sigue: la que viene grabada en un multitrack anuncia la original, aunque se haya cambiado el orden.
+- **Voz guía** en español (**hecha**). Grabada por el equipo, más adelante. Anuncia la parte que de verdad sigue: la que viene grabada en un multitrack anuncia la original, aunque se haya cambiado el orden.
 - **Cambios por parte:** que un instrumento suba, baje o se calle solo al llegar al coro.
 - **Chequeo previo:** archivos, batería y prueba de izquierda y derecha.
 - **Plan B:** exportar el repertorio para abrirlo en LibreTracks.

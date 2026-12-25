@@ -89,6 +89,11 @@ export const LIVE_HELP: readonly Help[] = [
     does: "Tocá las luces que marcan el pulso y aparecen los botones. En una pantalla grande están siempre a la vista, al lado.",
   },
   {
+    name: "Voz guía",
+    does: "Un compás antes de cada parte dice cuál viene y cuenta: «Coro, dos, tres, cuatro». Si saltan, repiten o cambian el orden, anuncia la que viene de verdad. Se prende y se apaga acá arriba, y su volumen es «Guía» en la mezcla.",
+    known: "Guide Cues",
+  },
+  {
     name: "Solo pad",
     does: "Si algo sale mal: se apaga la banda y queda sonando el pad, en el tono de la canción. Después tocás la parte por la que quieren volver, y entra contando.",
   },

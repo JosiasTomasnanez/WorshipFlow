@@ -10,6 +10,8 @@ import {
 } from "../src/audio/protocol";
 import engineUrl from "../src/audio/wasm/engine.wasm?url";
 import mediaUrl from "../src/audio/wasm/media.wasm?url";
+import type { Song } from "../src/song/demo";
+import { speechFor } from "../src/voice/speech";
 
 /** Cuadros por bloque: unos 46 milisegundos. */
 const BLOCK = 2048;
@@ -33,6 +35,7 @@ interface Parts {
   buffers: SharedBuffers;
   engine: EngineHost;
   media: MediaHost;
+  speaks: boolean;
 }
 
 /**
@@ -45,8 +48,9 @@ export class InlinePlayer extends Deck {
   readonly #engine: EngineHost;
   readonly #output: ScriptProcessorNode;
 
-  private constructor({ context, timeline, buffers, engine, media }: Parts) {
+  private constructor({ context, timeline, buffers, engine, media, speaks }: Parts) {
     super(context, timeline, buffers);
+    this.speaks = speaks;
     this.#engine = engine;
     this.#output = context.createScriptProcessor(BLOCK, 0, 2);
     this.#output.onaudioprocess = ({ outputBuffer, playbackTime }) => {
@@ -61,18 +65,21 @@ export class InlinePlayer extends Deck {
     this.#output.connect(context.destination);
   }
 
-  static async open(context: AudioContext, timeline: Timeline, stems: readonly Uint8Array[]) {
-    const [wasm, module] = await Promise.all([
+  static async open(context: AudioContext, song: Song, stems: readonly Uint8Array[]) {
+    const { timeline } = song;
+    const [wasm, module, speech] = await Promise.all([
       fetch(engineUrl).then((response) => response.arrayBuffer()),
       fetch(mediaUrl)
         .then((response) => response.arrayBuffer())
         .then((bytes) => WebAssembly.compile(bytes)),
+      speechFor(context, song),
     ]);
     const buffers = allocate(stems.length, 2, ArrayBuffer);
     const media = new MediaHost(module, stems.map(inMemory), buffers);
     media.open(encodeOrder(timeline));
-    const engine = new EngineHost({ wasm, buffers, timeline });
-    return new InlinePlayer({ context, timeline, buffers, engine, media });
+    const engine = new EngineHost({ wasm, buffers, timeline, speech });
+    const speaks = speech !== undefined;
+    return new InlinePlayer({ context, timeline, buffers, engine, media, speaks });
   }
 
   close() {

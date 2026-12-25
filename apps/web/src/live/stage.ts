@@ -102,6 +102,11 @@ export class Stage {
   /** La última vez que se le pidió al motor empezar o parar. */
   #ordered = Number.NEGATIVE_INFINITY;
 
+  /** La app puede anunciar las partes con su voz. */
+  get speaks(): boolean {
+    return this.#deck.speaks;
+  }
+
   /** Sin pad es una que todavía espera su turno. */
   constructor(song: Song, deck: Deck, pad: Pad | null, mix: Mix, click = PLAIN, plan = NO_PAD) {
     this.song = song;

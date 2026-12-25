@@ -110,6 +110,7 @@ export class Player extends Deck {
     buffers: SharedBuffers,
   ) {
     super(options.context, options.timeline, buffers);
+    this.speaks = options.speech !== undefined;
     this.output = output;
     this.#options = options;
     this.#media = media;

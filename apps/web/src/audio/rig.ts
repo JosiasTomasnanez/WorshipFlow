@@ -21,7 +21,7 @@ import {
 } from "./protocol";
 import { Receiver, Sender, update } from "./relay";
 
-const built = (name: string) => {
+export const built = (name: string) => {
   const bytes = readFileSync(new URL(`./wasm/${name}`, import.meta.url));
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) as ArrayBuffer;
 };
