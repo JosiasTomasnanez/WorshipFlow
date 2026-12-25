@@ -1,7 +1,9 @@
+import { MicVocal, Projector } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { TextBox } from "../setlist/text-box";
 import { Button } from "../ui/button";
 import { Page, Title } from "../ui/page";
+import { fillScreen, keepScreen, type Screen } from "./projection";
 import { LONGEST_NAME } from "./wire";
 
 interface DoorProps {
@@ -13,6 +15,12 @@ interface DoorProps {
   out: "refused" | "moved" | undefined;
   onEnter: (name: string, code: string) => void;
 }
+
+/** Las que son solo la letra, en grande. Así las ve quien dirige, si no les pusieron otro nombre. */
+const BIG = [
+  { screen: "lyrics", icon: Projector, name: "Letra para la gente" },
+  { screen: "choir", icon: MicVocal, name: "Letra para los coristas" },
+] as const satisfies { screen: Screen; icon: unknown; name: string }[];
 
 const isCode = (text: string) => /^\d{4}$/.test(text);
 
@@ -26,9 +34,12 @@ export function Door(props: DoorProps) {
   const [code, setCode] = useState(out === "refused" ? "" : props.code);
   // Si vino en el link no se muestra: es una cosa menos para mirar.
   const [asked] = useState(!isCode(code));
+  const own = BIG.some((one) => one.name === name.trim()) ? "" : name.trim();
   const enter = (event: FormEvent) => {
     event.preventDefault();
-    if (isCode(code)) onEnter(name.trim(), code);
+    if (!isCode(code)) return;
+    keepScreen("band");
+    onEnter(own, code);
   };
   return (
     <Page back={null} tone="ready">
@@ -70,6 +81,23 @@ export function Door(props: DoorProps) {
         <Button main type="submit" disabled={!isCode(code)}>
           Entrar
         </Button>
+        <div className="grid gap-3 pt-2">
+          <p className="text-[0.9375rem] text-soft">En una tele o en un proyector:</p>
+          {BIG.map(({ screen, icon, name }) => (
+            <Button
+              key={screen}
+              icon={icon}
+              disabled={!isCode(code)}
+              onClick={() => {
+                keepScreen(screen);
+                fillScreen(true);
+                onEnter(own || name, code);
+              }}
+            >
+              {name}
+            </Button>
+          ))}
+        </div>
       </form>
       <p className="max-w-prose text-soft text-pretty">
         El sonido sale del otro equipo. Acá solo se mira, y la pantalla queda encendida.

@@ -153,6 +153,6 @@ Falta:
 
 ## Ideas para después, sin compromiso
 
-- Señales para la compu que proyecta la letra y para las luces (MIDI y SMPTE), o proyectarla desde acá.
+- Señales para la compu que proyecta la letra y para las luces (MIDI y SMPTE).
 - Un segundo equipo tocando en paralelo, que sigue si el primero falla.
 - Grabar ensayos.

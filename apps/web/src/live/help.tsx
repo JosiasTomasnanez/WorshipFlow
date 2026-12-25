@@ -130,6 +130,10 @@ export const LIVE_HELP: readonly Help[] = [
           does: "Acá arriba. Los demás ven en su celu la letra, los acordes y la parte que viene, sin internet y sin instalar nada. A quien vos elijas, por ejemplo el director, le aparecen también los botones. Si alguien pide manejar, al lado del título se prende un punto.",
           known: "Sync",
         },
+        {
+          name: "La letra en una tele",
+          does: "Con «Banda» prendida, abrí el mismo link en la compu de la tele o del proyector y elegí «Letra para la gente» o «Letra para los coristas». Pasa sola, con la canción.",
+        },
       ]
     : []),
 ];

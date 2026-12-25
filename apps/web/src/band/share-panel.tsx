@@ -85,6 +85,10 @@ function Door({ leader, address, others }: DoorProps) {
           )}
         </div>
       </div>
+      <p className="text-soft text-pretty">
+        Para una tele o un proyector, abrilo en esa compu y elegí «Letra para la gente» o «Letra
+        para los coristas».
+      </p>
     </section>
   );
 }

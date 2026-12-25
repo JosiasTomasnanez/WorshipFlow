@@ -22,6 +22,7 @@ import { useFreeKeys } from "../ui/use-free-keys";
 import { capoFor, fingered, hasChords, keepCapo } from "./capo";
 import type { Follower, Link } from "./follower";
 import { OwnSheet } from "./own-sheet";
+import { keepScreen, Projection, type Screen, savedScreen } from "./projection";
 import { Remote } from "./remote";
 import type { Turn } from "./wire";
 
@@ -45,7 +46,42 @@ export function Watch({ follower }: { follower: Follower }) {
   }, [follower]);
   const [notation, setNotation] = useState<Notation>(savedNotation);
   const [shown, show] = useState<Shown | null>(null);
+  const [screen, setScreen] = useState<Screen>(savedScreen);
   const { song, turn, lineup, link } = follower;
+  const changeNotation = (next: Notation) => {
+    setNotation(next);
+    saveNotation(next);
+  };
+  const changeScreen = (next: Screen) => {
+    setScreen(next);
+    keepScreen(next);
+    show(null);
+  };
+  if (screen !== "band") {
+    return (
+      <>
+        <Projection
+          // Con otras cosas alrededor, la letra se mide de nuevo.
+          key={screen}
+          follower={follower}
+          choir={screen === "choir"}
+          onOptions={() => show("own")}
+        />
+        {shown === "own" && (
+          <OwnSheet
+            follower={follower}
+            tabs={null}
+            screen={screen}
+            onScreen={changeScreen}
+            notation={notation}
+            onNotation={changeNotation}
+            capo={null}
+            onClose={() => show(null)}
+          />
+        )}
+      </>
+    );
+  }
   if (!song || !turn) return <Empty link={link} />;
   return (
     <Followed
@@ -56,10 +92,8 @@ export function Watch({ follower }: { follower: Follower }) {
       turn={turn}
       lineup={lineup}
       notation={notation}
-      onNotation={(next) => {
-        setNotation(next);
-        saveNotation(next);
-      }}
+      onNotation={changeNotation}
+      onScreen={changeScreen}
       shown={shown}
       show={show}
     />
@@ -73,12 +107,13 @@ interface FollowedProps {
   lineup: Lineup | null;
   notation: Notation;
   onNotation: (notation: Notation) => void;
+  onScreen: (screen: Screen) => void;
   shown: Shown | null;
   show: (what: Shown | null) => void;
 }
 
 function Followed(props: FollowedProps) {
-  const { follower, song: real, turn, lineup, notation, onNotation, shown, show } = props;
+  const { follower, song: real, turn, lineup, notation, onNotation, onScreen, shown, show } = props;
   const { may } = follower.you;
   const [fret, setFret] = useState(() => capoFor(real));
   const song = useMemo(() => fingered(real, fret), [real, fret]);
@@ -187,6 +222,8 @@ function Followed(props: FollowedProps) {
         <OwnSheet
           follower={follower}
           tabs={tabs}
+          screen="band"
+          onScreen={onScreen}
           notation={notation}
           onNotation={onNotation}
           capo={

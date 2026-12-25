@@ -1,4 +1,4 @@
-import { type ReactNode, useSyncExternalStore } from "react";
+import type { ReactNode } from "react";
 import { LongText, SOURCE } from "../about";
 import { Field } from "../adjust/field";
 import { type Notation, spell } from "../song/chords";
@@ -10,12 +10,15 @@ import { Switch } from "../ui/switch";
 import { FRETS } from "./capo";
 import type { Follower } from "./follower";
 import { keepName, myName } from "./me";
+import { fillScreen, type Screen, useWhole } from "./projection";
 import { LONGEST_NAME } from "./wire";
 
 interface OwnSheetProps {
   follower: Follower;
   /** Para pasar al repertorio, si se está tocando uno. */
   tabs: ReactNode;
+  screen: Screen;
+  onScreen: (screen: Screen) => void;
   notation: Notation;
   onNotation: (notation: Notation) => void;
   /** En qué traste va la cejilla, si la canción tiene acordes. `key` es el tono en el que suena. */
@@ -30,7 +33,7 @@ const FRET_NAMES = Array.from({ length: FRETS + 1 }, (_, fret) => ({
 
 /** Lo que es de quien mira, y no cambia nada en las demás pantallas. */
 export function OwnSheet(props: OwnSheetProps) {
-  const { follower, tabs, notation, onNotation, capo, onClose } = props;
+  const { follower, tabs, screen, onScreen, notation, onNotation, capo, onClose } = props;
   const { may, wishes } = follower.you;
   return (
     <Sheet
@@ -42,6 +45,22 @@ export function OwnSheet(props: OwnSheetProps) {
       {() => (
         <>
           {tabs}
+          <Part title="Qué se ve">
+            <Segments<Screen>
+              label="Qué se ve"
+              options={[
+                { value: "band", name: "Todo" },
+                { value: "lyrics", name: "Letra" },
+                { value: "choir", name: "Coristas" },
+              ]}
+              value={screen}
+              onChange={onScreen}
+            />
+            <p className="mt-2 text-sm text-soft text-pretty">
+              «Letra» es para proyectarle a la gente: grande, sin acordes y en fondo negro.
+              «Coristas» suma en qué parte van y cómo empieza lo que sigue.
+            </p>
+          </Part>
           {capo && (
             <Part title="Cejilla">
               <Segments
@@ -59,32 +78,36 @@ export function OwnSheet(props: OwnSheetProps) {
             </Part>
           )}
 
-          <Part title="Acordes">
-            <NotationChoice value={notation} onChange={onNotation} />
-          </Part>
+          {screen === "band" && (
+            <Part title="Acordes">
+              <NotationChoice value={notation} onChange={onNotation} />
+            </Part>
+          )}
 
-          <Part title="Manejar la música">
-            {may ? (
-              <p className="text-soft text-pretty">
-                Podés manejarla desde acá, con los mismos botones que en el equipo que dirige.
-              </p>
-            ) : (
-              <>
-                <p className="mb-3 text-soft text-pretty">
-                  {wishes
-                    ? "Ya lo pediste. Te lo tienen que habilitar en el equipo que dirige, tocando el título y «Banda»."
-                    : "Para el director: repetir, saltar a otra parte o terminar desde este equipo. Hace falta que te lo habiliten."}
+          {screen === "band" && (
+            <Part title="Manejar la música">
+              {may ? (
+                <p className="text-soft text-pretty">
+                  Podés manejarla desde acá, con los mismos botones que en el equipo que dirige.
                 </p>
-                <Button
-                  onClick={() => follower.wish(!wishes)}
-                  disabled={follower.link !== "in"}
-                  className="w-full min-h-12! text-base!"
-                >
-                  {wishes ? "Ya no hace falta" : "Pedir para manejar"}
-                </Button>
-              </>
-            )}
-          </Part>
+              ) : (
+                <>
+                  <p className="mb-3 text-soft text-pretty">
+                    {wishes
+                      ? "Ya lo pediste. Te lo tienen que habilitar en el equipo que dirige, tocando el título y «Banda»."
+                      : "Para el director: repetir, saltar a otra parte o terminar desde este equipo. Hace falta que te lo habiliten."}
+                  </p>
+                  <Button
+                    onClick={() => follower.wish(!wishes)}
+                    disabled={follower.link !== "in"}
+                    className="w-full min-h-12! text-base!"
+                  >
+                    {wishes ? "Ya no hace falta" : "Pedir para manejar"}
+                  </Button>
+                </>
+              )}
+            </Part>
+          )}
 
           <Part title="Tu nombre">
             <Field
@@ -123,20 +146,11 @@ export function OwnSheet(props: OwnSheetProps) {
   );
 }
 
-const watchScreen = (listener: () => void) => {
-  document.addEventListener("fullscreenchange", listener);
-  return () => document.removeEventListener("fullscreenchange", listener);
-};
-
 /** Sin las barras del navegador entra más letra. Un iPhone no lo permite, y ahí no aparece. */
 function FullScreen() {
-  const whole = useSyncExternalStore(watchScreen, () => document.fullscreenElement !== null);
+  const whole = useWhole();
   if (!document.fullscreenEnabled) return null;
-  const change = (on: boolean) =>
-    (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => {
-      // Se puede mirar igual.
-    });
-  return <Switch label="Sin las barras del navegador" on={whole} onChange={change} />;
+  return <Switch label="Sin las barras del navegador" on={whole} onChange={fillScreen} />;
 }
 
 const Part = ({ title, children }: { title: string; children: ReactNode }) => (

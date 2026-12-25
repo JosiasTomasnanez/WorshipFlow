@@ -73,6 +73,7 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 - **Funciona en cualquier equipo.** Playback necesita un iPad, un iPhone o una Mac.
 - **No hay suscripción.** En Playback, por ejemplo, guardar un arreglo depende del plan.
 - **La letra y los acordes están en la misma pantalla** desde la que se maneja la canción.
+- **También muestra la letra para la gente y para los coristas**, en una tele o en un proyector, y pasa sola.
 - **No trae catálogo.** Las canciones se compran sueltas o se arman. Más adelante, también se van a poder separar
   de una grabación.
 - **Una canción sin pistas también se toca.** Con la letra y los acordes, la acompaña una banda de instrumentos

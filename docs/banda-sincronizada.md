@@ -20,6 +20,11 @@ del celu que dirige.
 - **Los demás** ven la letra, los acordes, la parte que viene y el repertorio. Lo que cada uno acomoda en
   **Mi pantalla** vale solo ahí: la cejilla, que cambia los acordes a la forma que hace la mano, y si se
   leen `C D E` o `Do Re Mi`.
+- **En una tele o en un proyector** se puede ver la letra sola, en grande y en fondo negro. Se elige al entrar,
+  o después en **Mi pantalla**:
+  - **Letra para la gente:** hasta cuatro renglones por vez, sin acordes. Pasa sola medio compás antes, así la
+    llegan a leer, y en los solos la pantalla queda negra. Con la tecla `B` se apaga y se prende.
+  - **Letra para los coristas:** suma en qué parte van y cómo empieza lo que sigue.
 - **Permisos:** al entrar solo miran. Quien dirige elige a quién dejar manejar, y desde ese equipo aparecen
   los mismos botones. También lo pueden pedir ellos: un punto amarillo avisa sin tapar nada.
 - **Si a un celu se le corta el wifi**, su pantalla lo dice, sigue sola y se acomoda al volver. El sonido no

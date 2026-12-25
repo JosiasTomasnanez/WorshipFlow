@@ -187,3 +187,56 @@ test("lo que ve cada músico entra entero en su pantalla, también en un reperto
     await expect(other.getByText("Suena el pad")).toBeInViewport({ ratio: 1 });
   });
 });
+
+test("la letra se proyecta para la gente, sola y sin acordes", async ({ page }) => {
+  await page.goto("/#banda");
+  const code = await share(page);
+  const wall = await band.follow({ code, as: { viewport: { width: 1280, height: 720 } } });
+  await button(wall, "Letra para la gente").click();
+  await expect(wall.getByText(/^Lista\. Cuando abran una canción/)).toBeVisible();
+  await expect(page.getByRole("switch", { name: /^Letra para la gente/ })).toBeVisible();
+
+  await page.goto("/#pianista");
+  await expect(wall.getByRole("heading", { name: "En la cruz" })).toBeVisible();
+  await load(page);
+  await page.getByRole("group", { name: "Partes de la canción" }).getByText("Verso 1").click();
+  await button(page, "Empezar desde Verso 1").click();
+  const onWall = async () =>
+    (await wall.locator("main [aria-hidden=false]").innerText()).split("\n").filter(Boolean);
+  await expect.poll(onWall).toHaveLength(4);
+  const verse = await onWall();
+  expect(verse.join(" ")).not.toMatch(/\[|\]/);
+  // Se lee desde el fondo, y nada se sale de la pantalla.
+  const size = await wall
+    .locator("main [aria-hidden=false] p")
+    .first()
+    .evaluate((line) => Number.parseFloat(getComputedStyle(line).fontSize));
+  expect(size).toBeGreaterThan(40);
+  expect(await cut(wall)).toEqual([]);
+
+  // La del coro aparece antes de que empiece, para que la lleguen a leer.
+  await expect.poll(onWall, { timeout: 40_000, intervals: [50] }).not.toEqual(verse);
+  await expect(playing(page)).toHaveText("Verso 1");
+  await expect(playing(page)).toHaveText("Coro", { timeout: 5000 });
+
+  // Sin tocar nada no queda ni un botón a la vista. Se apaga y se prende con la tecla de siempre.
+  await expect(wall.locator("main > div").last()).toHaveCSS("opacity", "0", { timeout: 5000 });
+  await wall.keyboard.press("b");
+  await expect(wall.locator("main [aria-hidden=false]")).toHaveCount(0);
+  await wall.keyboard.press("b");
+  await expect(wall.locator("main [aria-hidden=false]")).toHaveCount(1);
+
+  // Para los coristas: en qué parte van, y cómo empieza lo que sigue.
+  await wall.mouse.move(300, 300);
+  await button(wall, "Mi pantalla").click();
+  await wall.getByRole("group", { name: "Qué se ve" }).getByText("Coristas").click();
+  await expect(wall.locator("main p:visible").first()).toHaveText(await playing(page).innerText());
+  await expect(wall.locator("main p:visible").last()).toHaveText(/^Sigue \S+/);
+  expect(await cut(wall)).toEqual([]);
+
+  // Es de ese equipo: al volver a entrar sigue siendo la de la gente, hasta que elijan otra cosa.
+  await wall.mouse.move(300, 300);
+  await button(wall, "Mi pantalla").click();
+  await wall.getByRole("group", { name: "Qué se ve" }).getByText("Todo").click();
+  await expect(playing(wall)).toHaveText(await playing(page).innerText());
+});
