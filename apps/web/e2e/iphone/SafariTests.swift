@@ -394,13 +394,23 @@ final class Online: PhoneTest {
         }
         photo("para pegar")
         tapIfThere(paste)
-        Thread.sleep(forTimeInterval: 1)
-        if (paper.value as? String)?.contains("Sube con el viento") != true {
+        // En una Mac muy ocupada tarda, y seguir antes de tiempo arma una canción vacía.
+        let written = { (seconds: TimeInterval) -> Bool in
+            let limit = Date(timeIntervalSinceNow: seconds)
+            var there = false
+            while !there, Date() < limit {
+                Thread.sleep(forTimeInterval: 1)
+                there = (paper.value as? String)?.contains("y no se cae más") == true
+            }
+            return there
+        }
+        if !written(15) {
             tell("No se pudo pegar la letra: se la escribe")
             top.tap()
             Thread.sleep(forTimeInterval: 1.5)
             photo("para escribir")
             paper.typeText(sheet)
+            XCTAssertTrue(written(60), "no entró la letra")
         }
         // El teclado tapa lo de abajo.
         tapIfThere(safari.buttons["Done"].firstMatch)
