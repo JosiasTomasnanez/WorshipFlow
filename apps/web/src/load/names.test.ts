@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { label, sharedTitle, trackNames } from "./names";
+import { label, recording, sharedTitle, trackNames } from "./names";
 
 describe("lo que dice el nombre de un ZIP", () => {
   it.each([
@@ -35,8 +35,47 @@ describe("lo que dice el nombre de un ZIP", () => {
     ["Archivo comprimido.zip", "", "", null, null],
     ["Nueva carpeta.zip", "", "", null, null],
     ["DOC-20261223-WA0012.zip", "", "", null, null],
+    ["AUD-20261223-WA0004.mp3", "", "", null, null],
+    ["WhatsApp Audio 2026-12-23 at 10.15.00.mp3", "", "", null, null],
   ])("%s", (name, title, credits, key, bpm) => {
     expect(label(name)).toEqual({ title, credits, key, bpm });
+  });
+});
+
+describe("cómo se llama una grabación entera", () => {
+  it.each([
+    ["Coro Unido - Digno.mp3", "Digno", "Coro Unido"],
+    ["01 - Coro Unido - Digno.mp3", "Digno", "Coro Unido"],
+    ["Coro_Unido_-_Digno_320kbps.mp3", "Digno", "Coro Unido"],
+    ["Coro Unido - Digno (Video Oficial) [HD].mp3", "Digno", "Coro Unido"],
+    ["pagina.com - Coro Unido - Digno (Letra).mp3", "Digno", "Coro Unido"],
+    ["Coro Unido - Digno (feat. Otro).mp3", "Digno", "Coro Unido · feat. Otro"],
+    ["07 Digno.mp3", "Digno", ""],
+    ["7 Veces.mp3", "7 Veces", ""],
+    ["10,000 Razones.mp3", "10,000 Razones", ""],
+    ["Santo, Santo, Santo.mp3", "Santo, Santo, Santo", ""],
+    // Lo que sigue al guion no es el nombre.
+    ["Digno - En vivo.mp3", "Digno", "En vivo"],
+    ["Digno - Letra.mp3", "Digno", ""],
+    // Así se llaman los multitracks.
+    ["Digno - Coro Unido - D - 72bpm.mp3", "Digno", "Coro Unido"],
+  ])("%s", (name, title, credits) => {
+    expect(recording(name)).toMatchObject({ title, credits });
+  });
+
+  it.each([
+    ["pista.mp3", "Digno (En Vivo)", "Coro Unido", "Digno", "Coro Unido · En Vivo"],
+    ["pista.mp3", "Coro Unido - Digno (Video Oficial)", "Coro Unido", "Digno", "Coro Unido"],
+    ["Digno - Coro Unido.mp3", "", "Coro Unido", "Digno", "Coro Unido"],
+    ["Coro Unido - Digno.mp3", "Track 1", "Unknown Artist", "Digno", "Coro Unido"],
+    ["Coro Unido - Digno.mp3", "www.pagina.com", "", "Digno", "Coro Unido"],
+  ])("%s, con «%s» de «%s» anotado", (name, title, artist, called, credits) => {
+    expect(recording(name, { title, artist })).toMatchObject({ title: called, credits });
+  });
+
+  it("el tono y el tempo los dice el nombre del archivo", () => {
+    const tags = { title: "Digno", artist: "Coro Unido" };
+    expect(recording("Digno - D - 72bpm.mp3", tags)).toMatchObject({ key: "D", bpm: 72 });
   });
 });
 

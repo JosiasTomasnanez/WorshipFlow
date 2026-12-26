@@ -62,10 +62,11 @@ const PACE = 120;
 /** Si abrir un ZIP tarda más que esto, en milisegundos, está bajando de la nube, y hay que decirlo. */
 const A_WHILE = 400;
 
-const titleOf = ({ name, tracks }: Bundle) =>
+const titleOf = ({ name, tracks, tags }: Bundle) =>
   told(
     name,
     tracks.map(({ path }) => path),
+    tags,
   ).title;
 
 const nameOf = ({ title, name }: Distant) => title ?? told(name, []).title;

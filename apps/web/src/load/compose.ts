@@ -15,10 +15,11 @@ import {
   UNTITLED,
 } from "../song/recording";
 import { announcements } from "../song/suggest";
-import { asNamed, type Label, label, sharedTitle } from "./names";
+import { asNamed, type Label, label, recording, sharedTitle } from "./names";
+import type { Tags } from "./tags";
 
 /** Lo que dicen los nombres, empezando por el que más vale: el ZIP, las carpetas y las pistas. */
-export function told(name: string, paths: readonly string[]): Label {
+export function told(name: string, paths: readonly string[], tags?: Tags): Label {
   const [first = ""] = paths;
   const folders = first
     .split("/")
@@ -26,6 +27,8 @@ export function told(name: string, paths: readonly string[]): Label {
     .filter((folder) => folder && paths.every((path) => path.startsWith(`${folder}/`)));
   // «Digno/Stems»: si la de adentro no dice nada, puede decirlo la de afuera.
   const all = [name, ...folders.reverse(), sharedTitle(paths)].filter(Boolean).map(label);
+  // Una sola es la canción entera.
+  if (first && paths.length === 1) all.push(recording(first, tags));
   const best = all.find(({ title }) => title);
   return {
     title: best?.title ?? (asNamed(name) || UNTITLED),

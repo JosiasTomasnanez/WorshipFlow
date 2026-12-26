@@ -1,6 +1,7 @@
 import type { Incoming } from "../audio/incoming";
 import { CopyError, type CopyProblem, INDEX, LONGEST_INDEX, readCopy } from "../copy/format";
 import type { Arrived } from "../copy/restore";
+import { readTags, type Tags } from "./tags";
 import { unzip, ZipError, type ZipProblem } from "./zip";
 
 /** Algo que se eligió o se arrastró. Si vino dentro de una carpeta, `path` la incluye. */
@@ -19,6 +20,8 @@ export interface Bundle {
   /** El ZIP o la carpeta de donde salieron. Vacío si se eligieron sueltas. */
   name: string;
   tracks: Loose[];
+  /** Si es la canción entera, lo que lleva anotado adentro. */
+  tags?: Tags;
 }
 
 export interface Refused {
@@ -127,7 +130,9 @@ export async function collect(chosen: readonly Chosen[]): Promise<Collected> {
       refused.push({ name: last(one.path), problem: "away" });
     });
   }
-  return { bundles: [...groups.values()].flatMap(songs).map(tidy), copies, refused };
+  const bundles = [...groups.values()].flatMap(songs).map(tidy);
+  await Promise.all(bundles.map(sign));
+  return { bundles, copies, refused };
 }
 
 const isIndex = ({ path }: Loose) => last(path) === INDEX;
@@ -199,6 +204,13 @@ function songs(bundle: Bundle): Bundle[] {
     name: last(home) || bundle.name,
     tracks: bundle.tracks.filter(({ path }) => owner(path) === home),
   }));
+}
+
+/** Un MP3 suelto casi siempre dice adentro cómo se llama. Comprimido no se lo puede mirar por partes. */
+async function sign(bundle: Bundle) {
+  const [only, ...others] = bundle.tracks;
+  if (!only || others.length > 0 || only.source.unpacked !== null) return;
+  bundle.tags = await readTags(only.source.blob);
 }
 
 const tidy = ({ name, tracks }: Bundle): Bundle => ({

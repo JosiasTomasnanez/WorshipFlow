@@ -38,8 +38,15 @@ describe("lo que dicen los nombres", () => {
   });
 
   it("si es un solo archivo, se llama como él", () => {
-    expect(told("", ["Digno - Autor.mp3"])).toMatchObject({ title: "Digno", credits: "Autor" });
+    expect(told("", ["Autor - Digno.mp3"])).toMatchObject({ title: "Digno", credits: "Autor" });
     expect(told("audio.zip", ["cuan_grande_es.mp3"]).title).toBe("Cuan grande es");
+    // El nombre del ZIP lo eligió alguien: vale más.
+    expect(told("Santo.zip", ["Autor - Digno.mp3"]).title).toBe("Santo");
+    const tags = { title: "Digno de gloria", artist: "Coro Unido" };
+    expect(told("", ["pista_final_2.mp3"], tags)).toMatchObject({
+      title: "Digno de gloria",
+      credits: "Coro Unido",
+    });
   });
 });
 

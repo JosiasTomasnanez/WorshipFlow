@@ -81,7 +81,7 @@ async function load(
   void keepFiles();
 
   const paths = bundle.tracks.map(({ path }) => path);
-  const label = told(bundle.name, paths);
+  const label = told(bundle.name, paths, bundle.tags);
   const names = trackNames(paths, label.title);
   const id = crypto.randomUUID().slice(0, 8);
   const progress: TrackProgress[] = names.map((name) => ({ name, part: 0 }));

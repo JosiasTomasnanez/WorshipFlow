@@ -1,3 +1,5 @@
+import type { Tags } from "./tags";
+
 /** Lo que se puede sacar del nombre de un ZIP, una carpeta o un archivo. */
 export interface Label {
   title: string;
@@ -16,11 +18,11 @@ const isTempo = (bpm: number) => bpm >= 30 && bpm <= 300;
 
 /** Palabras que dicen qué es el archivo y no cómo se llama la canción. */
 const FILLER =
-  /(?<![\p{L}\d])(multi[\s-]?tracks?(\.com)?|multipistas?|stems?|secuencias?(\.com)?|pistas?|tracks|wav|mp3|m4a|flac|aiff?|zip|\d+([.,]\d+)?\s*k?hz|(16|24|32)\s*-?\s*bits?)(?![\p{L}\d])/giu;
+  /(?<![\p{L}\d])(multi[\s-]?tracks?(\.com)?|multipistas?|stems?|secuencias?(\.com)?|pistas?|tracks|wav|mp3|m4a|flac|aiff?|zip|\d+([.,]\d+)?\s*k?hz|\d+\s*kbps|(16|24|32)\s*-?\s*bits?)(?![\p{L}\d])/giu;
 
 /** Los que ponen solos el navegador, Drive, WhatsApp o la compu al juntar archivos. No los eligió nadie. */
 const AUTOMATIC =
-  /^(drive[\s-]download|downloads?|descargas?|archivos?|archives?|files?|audios?|documentos?|carpeta( nueva)?|nueva carpeta|(new )?folder|untitled( folder)?|sin t[ií]tulo|doc-\d{8}-wa\d+)([\s-]?\d+| comprimidos?)?$/i;
+  /^(drive[\s-]download|downloads?|descargas?|archivos?|archives?|files?|audios?|documentos?|carpeta( nueva)?|nueva carpeta|(new )?folder|untitled( folder)?|sin t[ií]tulo|(doc|aud|ptt|vid)-\d{8}-wa\d+|whatsapp (audio|ptt|video) .*)([\s-]?\d+| comprimidos?)?$/i;
 
 const NOTES: Record<string, string> = {
   do: "C",
@@ -47,6 +49,12 @@ function keyIn(text: string): string | null {
 
 /** Título, autor, tono y tempo, si el nombre los dice. Si no habla de la canción, el título queda vacío. */
 export function label(name: string): Label {
+  const { parts, ...rest } = pieces(name);
+  const [title = "", ...credits] = parts;
+  return { title, credits: credits.join(" · "), ...rest };
+}
+
+function pieces(name: string): { parts: string[] } & Pick<Label, "key" | "bpm"> {
   let text = clean(name).replace(DOWNLOAD, "").replace(AUTOMATIC, "");
   const [found, before, after] = BPM.exec(text) ?? [];
   let bpm = found ? Number((before ?? after ?? "").replace(",", ".")) : null;
@@ -70,12 +78,50 @@ export function label(name: string): Label {
     } else if (number !== null && key && !bpm && isTempo(number)) bpm = number;
     else parts.push(part);
   }
-  const [title = "", ...credits] = parts.map((part) => cased(part, true));
   return {
-    title,
-    credits: credits.join(" · "),
+    parts: parts.map((part) => cased(part, true)),
     key,
     bpm: bpm && isTempo(bpm) ? bpm : null,
+  };
+}
+
+/** Con qué se numera una canción de un disco. «7 Veces» se llama así; «07 Digno», no. */
+const NUMBER = /^(?:0\d{1,2}|\d{1,3}\s*[.)–—-])\s*[–—-]?\s*(?=.*\p{L})/u;
+/** Lo que se le agrega a un video para que lo encuentren. */
+const EXTRAS =
+  /^(?:(?:v[ií]deo|audio|m[uú]sica|music|oficial|official|con|letras?|lyrics?|visualizer|full|h[dq]|4k)\s*)+$/i;
+/** «pagina.com - Digno»: de dónde se bajó. */
+const SITE = /^(?:www\.)?[\w-]+\.(?:com|net|org|io|cc)\s*[-–—_]\s*/i;
+/** De qué versión se trata. No es cómo se llama. */
+const VERSION =
+  /^(?:en vivo|live|ac[uú]stic|acoustic|instrumental|karaoke|remix|cover|demo|versi[oó]n|remaster|feat|ft\b)/i;
+/** Lo que anotan los programas y las páginas cuando no saben. */
+const NOBODY =
+  /^(?:(?:audio )?(?:track|pista)\s*\d*|(?:unknown|various|desconocido|varios)(?:\s.*)?|(?:artista|autor|int[eé]rprete)s? (?:desconocido|varios)s?|sin t[ií]tulo|untitled)$|\bwww\.|\.(?:com|net|org|io|cc)\b/i;
+
+/**
+ * Una grabación entera, como se baja o se compra. Ahí el nombre suele empezar por quién la canta: «Autor -
+ * Digno». Un multitrack es al revés, y casi siempre dice el tono o el tempo. Lo que trae anotado vale más.
+ */
+export function recording(name: string, tags: Tags = { title: "", artist: "" }): Label {
+  const known = (value: string) => (NOBODY.test(value.trim()) ? "" : value.trim());
+  const file = pieces(name);
+  const text = (known(tags.title) || clean(name)).replace(SITE, "").replace(NUMBER, "");
+  const [, first = "", rest = ""] = /^(.+?)\s+[-–—]+\s+(.+)$/.exec(text) ?? [];
+  const signed = known(tags.artist);
+  const same = (one: string, other: string) => plain(one) === plain(other);
+  const before = signed
+    ? same(first, signed)
+    : first && !file.key && !file.bpm && !VERSION.test(rest) && !EXTRAS.test(rest);
+  const artist = signed || (before ? cased(known(first), true) : "");
+  const [title, ...more] = pieces(before ? rest : text).parts.filter(
+    (part) => !EXTRAS.test(part) && !NOBODY.test(part) && !same(part, artist),
+  );
+  return {
+    title: title ?? file.parts[0] ?? "",
+    credits: [artist, ...more].filter(Boolean).join(" · "),
+    key: file.key,
+    bpm: file.bpm,
   };
 }
 
@@ -189,11 +235,10 @@ function withoutCommon(names: readonly string[], side: 1 | -1): string[] {
   return rest.every((name) => /\p{L}/u.test(name)) ? rest : [...names];
 }
 
-/** El título, cuando se eligieron sueltas: lo que se repite al principio de todas. Una sola es la canción entera. */
+/** El título, cuando se eligieron sueltas: lo que se repite al principio de todas. */
 export function sharedTitle(paths: readonly string[]): string {
   const names = paths.map(clean);
   const [first = ""] = names;
-  if (names.length === 1) return first;
   if (names.length < 3) return "";
   const short = withoutCommon(names, 1)[0] ?? first;
   const title = first.slice(0, first.length - short.length).replace(/[\s._–—-]+$/, "");
