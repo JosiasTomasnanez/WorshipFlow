@@ -1,3 +1,5 @@
+import type { Lender } from "../copy/lender";
+import { type Answer, readAsk } from "../copy/pass";
 import { recall, remember } from "../ui/memory";
 import { ON_DESK } from "../ui/shell";
 import { SharedClock } from "./clock";
@@ -25,6 +27,9 @@ export interface Server {
   clock(): number;
 }
 
+/** Piden canciones, y acá no abrieron la pantalla para darlas. */
+const NOT_NOW = JSON.stringify({ type: "closed" } satisfies Answer);
+
 const SHARING = "banda: compartir";
 const CODE = "banda: código";
 /** Lo que se demora en contestar que el código no es: así no se pueden probar todos. En milisegundos. */
@@ -51,6 +56,8 @@ export class Leader {
   #failed = false;
   #addresses: readonly string[] = [];
   #code: string;
+  /** El que da las canciones de este equipo, mientras tienen abierta la pantalla para eso. */
+  #lender: Pick<Lender, "asked" | "left"> | null = null;
   readonly #listeners = new Set<() => void>();
   #version = 0;
 
@@ -110,6 +117,14 @@ export class Leader {
     this.#tell();
   }
 
+  /** Atiende a los que vienen a buscar canciones. Con `null`, ya no: y si no estaba compartiendo, deja de atender. */
+  lend(lender: Pick<Lender, "asked" | "left"> | null) {
+    this.#lender = lender;
+    if (lender && !this.on) this.#open();
+    else if (!lender && recall(SHARING) !== true) this.#close();
+    this.#tell();
+  }
+
   #open() {
     remember(CODE, this.#code);
     this.#wanted = true;
@@ -166,8 +181,19 @@ export class Leader {
     } else if (what === "joined") {
       if (text === this.#code) this.#let.add(who);
       else setTimeout(() => this.#server.drop(who, WRONG_CODE), DOUBT);
-    } else if (what === "said" && this.#let.has(who)) this.host.said(who, text);
-    else if (what === "left" && this.#let.delete(who)) this.host.left(who);
+    } else if (what === "said" && this.#let.has(who)) this.#said(who, text);
+    else if (what === "left" && this.#let.delete(who)) {
+      this.#lender?.left(who);
+      this.host.left(who);
+    }
+  }
+
+  #said(who: number, text: string) {
+    const ask = readAsk(text);
+    const send = (message: string) => this.#server.send(who, message);
+    if (!ask) this.host.said(who, text);
+    else if (this.#lender) this.#lender.asked(who, ask, send);
+    else send(NOT_NOW);
   }
 
   /** La hora que comparten todos. La página y el servidor están en el mismo equipo: difieren siempre en lo mismo. */

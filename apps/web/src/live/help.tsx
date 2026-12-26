@@ -134,7 +134,7 @@ export const LIVE_HELP: readonly Help[] = [
         },
         {
           name: "Equipo de respaldo",
-          does: "En «Banda». Un segundo equipo, con las mismas canciones y su propio cable a la consola, sigue en silencio al que dirige. Si el primero falla, en el segundo tocás «Tomar la posta» y entra en el compás que viene, sin que la banda pare.",
+          does: "En «Banda». Un segundo equipo, con las mismas canciones (se las pasás desde el inicio, en «Pasar por el wifi») y su propio cable a la consola, sigue en silencio al que dirige. Si el primero falla, en el segundo tocás «Tomar la posta» y entra en el compás que viene, sin que la banda pare.",
         },
       ]
     : []),

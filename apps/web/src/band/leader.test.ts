@@ -171,3 +171,37 @@ it("lo que se anuncia lleva la hora del servidor", () => {
   const now = messages.find(({ type }) => type === "now");
   expect(Math.abs(now.at - (performance.now() + AHEAD))).toBeLessThan(1);
 });
+
+describe("dar canciones", () => {
+  const ask = '{"type":"songs"}';
+  const lender = { asked: vi.fn(), left: vi.fn() };
+
+  it("solo a quien puso el código, y solo mientras está abierta la pantalla", () => {
+    const leader = new Leader(server);
+    leader.share(true);
+    hear(`joined 3 ${leader.code}`);
+    hear(`said 3 ${ask}`);
+    expect(server.send).toHaveBeenCalledWith(3, '{"type":"closed"}');
+    leader.lend(lender);
+    hear(`said 4 ${ask}`);
+    expect(lender.asked).not.toHaveBeenCalled();
+    hear(`said 3 ${ask}`);
+    expect(lender.asked).toHaveBeenCalledWith(3, { type: "songs" }, expect.any(Function));
+    // No es uno que mira.
+    expect(names(leader)).toEqual([]);
+    hear("left 3 ");
+    expect(lender.left).toHaveBeenCalledWith(3);
+  });
+
+  it("si no estaba compartiendo, comparte solo mientras tanto", () => {
+    const leader = new Leader(server);
+    leader.lend(lender);
+    expect(leader.on).toBe(true);
+    leader.lend(null);
+    expect(leader.on).toBe(false);
+    leader.share(true);
+    leader.lend(lender);
+    leader.lend(null);
+    expect(leader.on).toBe(true);
+  });
+});

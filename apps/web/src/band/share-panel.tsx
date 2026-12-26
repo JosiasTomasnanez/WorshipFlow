@@ -13,14 +13,19 @@ const LOOK_AGAIN = 2000;
 /** El sistema que pregunta antes de dejar que un programa atienda a otros equipos. */
 const ASKS = ON_DESK && /Windows|Mac/.exec(navigator.userAgent)?.[0];
 
-/** Compartir la pantalla con la banda: cómo entran los demás, quiénes están y quién puede manejar. */
-export function SharePanel({ leader }: { leader: Leader }) {
+/** Se entera si el equipo se conecta a otra red. */
+function useAddresses(leader: Leader) {
   useSyncExternalStore(leader.subscribe, leader.version);
   useEffect(() => {
     leader.refresh();
     const timer = setInterval(leader.refresh, LOOK_AGAIN);
     return () => clearInterval(timer);
   }, [leader]);
+}
+
+/** Compartir la pantalla con la banda: cómo entran los demás, quiénes están y quién puede manejar. */
+export function SharePanel({ leader }: { leader: Leader }) {
+  useAddresses(leader);
   const { on, failed, addresses } = leader;
   const [address, ...others] = addresses;
   // Con gente adentro, lo que se viene a buscar es a quién dejar manejar. Una vez abierto no se mueve.
@@ -37,11 +42,9 @@ export function SharePanel({ leader }: { leader: Leader }) {
           </p>
         )}
         {failed && (
-          <p role="alert" data-tone="careful" className="mt-3 text-bright">
-            {ON_DESK
-              ? "No se puede compartir desde acá. Si WorshipFlow quedó abierto en otra ventana, compartí desde esa. Si no, cerralo, abrilo de nuevo y probá otra vez."
-              : "Este equipo no dejó compartir. Cerrá la app, abrila de nuevo y probá otra vez."}
-          </p>
+          <div className="mt-3">
+            <Failed />
+          </div>
         )}
       </div>
       {on && !peopled && door}
@@ -70,6 +73,64 @@ interface DoorProps {
   others: readonly string[];
 }
 
+/** Por dónde entra otro equipo que tiene la app. No hay nada para abrir con la cámara: se escribe allá. */
+export function AppDoor({ leader }: { leader: Leader }) {
+  useAddresses(leader);
+  const [address, ...others] = leader.addresses;
+  if (leader.failed) return <Failed />;
+  if (!leader.on) return null;
+  if (!address) return <NoNetwork />;
+  return (
+    <section aria-label="Cómo entra el otro equipo" className={`${PANEL} grid gap-4`}>
+      <p className="text-lg leading-snug text-pretty">
+        En el otro equipo, entrá a «Cargar», tocá «De otro equipo por el wifi» y escribí:
+      </p>
+      <Written address={address} code={leader.code} others={others} />
+      {ASKS && <Asks />}
+    </section>
+  );
+}
+
+interface WrittenProps {
+  address: string;
+  code: string;
+  others: readonly string[];
+}
+
+const Written = ({ address, code, others }: WrittenProps) => (
+  <div className="flex flex-wrap gap-x-10 gap-y-3">
+    <div>
+      <p className="text-soft">La dirección</p>
+      <p className="mt-1 font-mono text-2xl font-semibold tracking-tight select-text sm:text-3xl">
+        {address}
+      </p>
+    </div>
+    <div>
+      <p className="text-soft">El código</p>
+      <p className="mt-1 font-mono text-2xl font-semibold tracking-widest sm:text-3xl">{code}</p>
+    </div>
+    {others.length > 0 && (
+      <p className="w-full text-sm text-soft text-pretty">
+        {`Si no llega, probá con ${others.join(" o con ")}.`}
+      </p>
+    )}
+  </div>
+);
+
+const Asks = () => (
+  <p className="text-soft text-pretty">
+    {`La primera vez, ${ASKS} puede preguntar si WorshipFlow puede usar la red. Decile que sí: si no, a los demás no les abre.`}
+  </p>
+);
+
+const Failed = () => (
+  <p role="alert" data-tone="careful" className="text-bright">
+    {ON_DESK
+      ? "No se puede compartir desde acá. Si WorshipFlow quedó abierto en otra ventana, compartí desde esa. Si no, cerralo, abrilo de nuevo y probá otra vez."
+      : "Este equipo no dejó compartir. Cerrá la app, abrila de nuevo y probá otra vez."}
+  </p>
+);
+
 function Door({ leader, address, others }: DoorProps) {
   const { code } = leader;
   return (
@@ -94,11 +155,7 @@ function Door({ leader, address, others }: DoorProps) {
           )}
         </div>
       </div>
-      {ASKS && leader.host.guests.length === 0 && (
-        <p className="text-soft text-pretty">
-          {`La primera vez, ${ASKS} puede preguntar si WorshipFlow puede usar la red. Decile que sí: si no, a los demás no les abre.`}
-        </p>
-      )}
+      {ASKS && leader.host.guests.length === 0 && <Asks />}
       <p className="text-soft text-pretty">
         Para una tele o un proyector, abrilo en esa compu y elegí «Letra para la gente» o «Letra
         para los coristas».

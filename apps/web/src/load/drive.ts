@@ -3,6 +3,7 @@
  * lo único que pide Google es una llave, que dice qué proyecto pregunta. Solo se lee, nunca se sube nada.
  */
 import { recall, remember } from "../ui/memory";
+import { Unreached } from "./batches";
 import { isWholeZip } from "./collect";
 
 const HOME = "https://www.googleapis.com/drive/v3/files";
@@ -39,11 +40,11 @@ export type DriveProblem =
   | "busy"
   | "unknown";
 
-export class DriveError extends Error {
+export class DriveError extends Unreached {
   readonly problem: DriveProblem;
 
   constructor(problem: DriveProblem) {
-    super(`carpeta: ${problem}`);
+    super(`carpeta: ${problem}`, problem === "offline");
     this.problem = problem;
   }
 }

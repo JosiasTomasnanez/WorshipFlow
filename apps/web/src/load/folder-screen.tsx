@@ -41,7 +41,7 @@ export function FolderScreen({ id }: { id: string }) {
     setFolder(next);
   };
   if (loader.state.step !== "choose") {
-    return <Loading loader={loader} setlist={setlist} back={back} drive />;
+    return <Loading loader={loader} setlist={setlist} back={back} from="drive" />;
   }
   if (!folder) return <Connect onConnect={connect} back={back} />;
   return (

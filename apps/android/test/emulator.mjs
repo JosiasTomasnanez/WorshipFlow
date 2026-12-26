@@ -761,6 +761,99 @@ await step("Queda de respaldo de otro equipo", async () => {
   }
 });
 
+await step("Pasar una canción por el wifi, ida y vuelta", async () => {
+  const PIECE = 3 * 65_536;
+  let file = Buffer.alloc(0);
+  let offer = { songs: [], setlists: [], voice: "" };
+  // Esta computadora hace del otro equipo. Primero la pide, y después la da como si allá la hubieran cambiado.
+  const desk = await startDesk(PHOTOS, (line) => {
+    const [, who, text] = /^said (\d+) (.*)$/.exec(line) ?? [];
+    const ask = text ? JSON.parse(text) : {};
+    const answer = (what) => desk.send(Number(who), JSON.stringify(what));
+    if (ask.type === "songs") answer({ type: "songs", offer });
+    if (ask.type === "take") answer({ type: "ready", of: "1", size: file.length });
+    if (ask.type !== "piece") return;
+    const piece = file.subarray(ask.at, ask.at + PIECE).toString("base64");
+    desk.send(Number(who), `p 1 ${ask.at} ${piece}`);
+  });
+  const computer = await chromium.launch({ channel: "chrome" });
+  try {
+    await shell("cmd connectivity airplane-mode disable");
+    await page.goto(`${PAGE}#inicio`);
+    await page.getByRole("link", { name: "Pasar por el wifi" }).click();
+    await button("Dar las de este equipo").click();
+    const address = await page.getByText(/^\d+(\.\d+){3}:\d+$/).innerText();
+    const code = await page.getByText(/^\d{4}$/).innerText();
+    const near = reach(address.split(":")[1]).trim();
+    const other = await computer.newPage();
+    await other.goto(`http://localhost:${near}/`);
+    const got = await other.evaluate(
+      async ([code, size]) => {
+        const socket = new WebSocket(`ws://${location.host}/?${code}`);
+        const heard = [];
+        let wake = () => {};
+        socket.onmessage = ({ data }) => {
+          heard.push(data);
+          wake();
+        };
+        await new Promise((done) => {
+          socket.onopen = done;
+        });
+        /** Lo próximo que contesta y no es de la banda. */
+        const answer = async (ask) => {
+          socket.send(JSON.stringify(ask));
+          for (;;) {
+            const next = heard.shift();
+            if (/^p |"type":"(songs|ready|failed|gone|closed)"/.test(next)) return next;
+            if (next === undefined) {
+              await new Promise((done) => {
+                wake = done;
+              });
+            }
+          }
+        };
+        const { offer } = JSON.parse(await answer({ type: "songs" }));
+        const song = offer.songs.find(({ title }) => title === "Firme");
+        const wants = { type: "take", song: song.id, setlists: [], voice: false };
+        const ready = JSON.parse(await answer(wants));
+        const start = performance.now();
+        const pieces = [];
+        for (let at = 0; at < ready.size; at += size) {
+          const [, , , piece] = (await answer({ type: "piece", of: ready.of, at })).split(" ");
+          pieces.push(piece);
+        }
+        socket.close();
+        return { offer, song, size: ready.size, pieces, took: performance.now() - start };
+      },
+      [code, PIECE],
+    );
+    file = Buffer.concat(got.pieces.map((piece) => Buffer.from(piece, "base64")));
+    const whole = file.length === got.size && file.toString("latin1", 0, 2) === "PK";
+    const speed = (got.size / 1000 / got.took).toFixed(1);
+    check("la da entera", whole, `${got.size} bytes, a ${speed} MB por segundo`);
+    await photo("dar-por-el-wifi");
+
+    offer = { songs: [{ ...got.song, mark: "otra" }], setlists: [], voice: "" };
+    await page.getByRole("link", { name: "Pasar canciones por el wifi" }).click();
+    await page.getByRole("textbox", { name: /^La dirección/ }).fill(`10.0.2.2:${desk.port}`);
+    await page.getByRole("textbox", { name: "Su código" }).fill("4821");
+    await button("Ver qué tiene el otro").click();
+    await page.getByText("Firme", { exact: true }).click();
+    await wait(DOUBLE_TAP);
+    await photo("traer-por-el-wifi");
+    await button(/^Traer una canción/).click();
+    const title = page.getByRole("textbox", { name: "Nombre de la canción" });
+    await title.waitFor({ timeout: 90_000 });
+    check("y la trae", (await title.inputValue()) === "Firme");
+    await page.goto(`${PAGE}#inicio`);
+    await listed();
+  } finally {
+    desk.stop();
+    await computer.close();
+    await shell("cmd connectivity airplane-mode enable");
+  }
+});
+
 await step("Lo armado queda guardado", async () => {
   await open();
   await page.goto(`${PAGE}#pianista`);

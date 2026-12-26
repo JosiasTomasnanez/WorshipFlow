@@ -1,49 +1,19 @@
-import { createServer, type Server } from "node:http";
-import type { Browser, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { apart, changes } from "./apart";
-import { type Band, lead, NOWHERE_ELSE } from "./band";
+import { type Band, lead, type Second, secondApp } from "./band";
 import { button, DOUBLE_TAP, expect, load, playing, stored, test } from "./help";
-import { heard, listen } from "./listen";
+import { heard } from "./listen";
 
 let band: Band;
-let desk: Server;
+let desk: Second;
 test.beforeEach(async ({ page, browser, baseURL }) => {
   band = await lead(page, browser);
-  // La misma app, en la dirección donde la muestra el programa de la compu: desde ahí se puede seguir a otro.
-  desk = createServer(async ({ url }, response) => {
-    const file = await fetch(new URL(url ?? "/", baseURL));
-    const sent = [...file.headers].filter(
-      ([name]) => !/^(content-(encoding|length)|transfer)/.test(name),
-    );
-    response.writeHead(file.status, Object.fromEntries(sent));
-    response.end(Buffer.from(await file.arrayBuffer()));
-  });
-  await new Promise<void>((done) => desk.listen(7077, "127.0.0.1", done));
+  desk = await secondApp(browser, baseURL);
 });
 test.afterEach(async () => {
   await band.stop();
-  desk.closeAllConnections();
-  desk.close();
+  desk.stop();
 });
-
-/** Otro equipo con la app, que podría dirigir. */
-async function second(browser: Browser): Promise<Page> {
-  const context = await browser.newContext({
-    baseURL: "http://localhost:7077",
-    serviceWorkers: "block",
-    proxy: { ...NOWHERE_ELSE, bypass: `${NOWHERE_ELSE.bypass},localhost` },
-  });
-  const page = await context.newPage();
-  page.on("pageerror", (error) => {
-    throw error;
-  });
-  await listen(page);
-  await page.addInitScript(() => {
-    const server = { open: () => 0, addresses: () => "", clock: () => performance.now() };
-    Object.assign(globalThis, { bandServer: { ...server, close() {}, send() {}, drop() {} } });
-  });
-  return page;
-}
 
 /** Comparte desde la canción que está en la pantalla. Devuelve por dónde se entra, y con qué código. */
 async function share(page: Page) {
@@ -67,15 +37,12 @@ async function back(page: Page, { address, code }: Awaited<ReturnType<typeof sha
 const news = (page: Page) => page.getByRole("status").filter({ hasText: /otro|entrar|canción/ });
 const loud = async (page: Page) => Math.max(...Object.values(await heard(page)));
 
-test("si el que dirige se apaga, el de respaldo entra en el compás que viene", async ({
-  page,
-  browser,
-}) => {
+test("si el que dirige se apaga, el de respaldo entra en el compás que viene", async ({ page }) => {
   test.setTimeout(Number(process.env.LIMITE ?? 150_000));
   await page.goto("/#pianista");
   await load(page);
   const address = await share(page);
-  const other = await second(browser);
+  const other = await desk.open();
   await other.goto("/#pianista");
   await back(other, address);
   await expect(news(other)).toHaveText(/^Listo para entrar/, {
@@ -127,7 +94,6 @@ test("si el que dirige se apaga, el de respaldo entra en el compás que viene", 
 
 test("toma la posta sin que se corte, y el otro se calla solo si se lo permiten", async ({
   page,
-  browser,
 }) => {
   test.setTimeout(Number(process.env.LIMITE ?? 150_000));
   const entry = { id: "a", song: "En la cruz", title: "En la cruz", note: "", pass: "wait" };
@@ -144,7 +110,7 @@ test("toma la posta sin que se corte, y el otro se calla solo si se lo permiten"
   await load(page);
   const address = await share(page);
   // Se lo copiaron de antes.
-  const other = await second(browser);
+  const other = await desk.open();
   await stored(other, { canciones: [], repertorios: [setlist] });
   await other.goto("/#vivo/uno");
   await back(other, address);

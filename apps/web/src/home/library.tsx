@@ -1,5 +1,6 @@
 import {
   Archive,
+  ArrowLeftRight,
   Cable,
   ChevronRight,
   CloudDownload,
@@ -37,6 +38,16 @@ const FOLDER = "#carpeta";
 const BACKUP = "#copia";
 const OTHERS = [
   ...(leader ? [{ href: "#banda", icon: Users, tone: "interlude", title: "Banda conectada" }] : []),
+  ...(leader
+    ? [
+        {
+          href: "#pasar",
+          icon: ArrowLeftRight,
+          tone: "chorus",
+          title: "Pasar por el wifi",
+        },
+      ]
+    : []),
   { href: "#antes", icon: ListChecks, tone: "ready", title: "Antes de tocar" },
   { href: FOLDER, icon: CloudDownload, tone: "verse", title: "Carpeta de Drive" },
   { href: "#voz", icon: Mic, tone: "chorus", title: "Voz guía" },

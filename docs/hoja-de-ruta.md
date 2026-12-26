@@ -72,6 +72,9 @@ Los repertorios ya andan, por ahora en cada equipo por separado:
 - **Llevar una canción o un repertorio a otro equipo** en un archivo: van las pistas, la letra, las partes, los
   órdenes y la mezcla. Allá se abre como cualquier canción y queda igual. En la app de Android se abre directo
   desde WhatsApp o Drive, como cualquier ZIP con pistas.
+- **Pasar canciones por el wifi**, entre dos equipos que tengan la app de Android o el programa para la compu, sin archivos
+  ni internet. Uno las da y muestra un código; en el otro se ve qué falta y qué es distinto, y se elige qué traer. Si se
+  corta el wifi, sigue desde donde iba.
 - **Copia de todo**, por si al equipo le pasa algo: canciones, repertorios y la voz guía. La primera vez va entera, en
   archivos de hasta 1 GB, y después solo lo nuevo o lo que cambió. Para recuperarla se eligen todos los archivos
   juntos, en cualquier orden: de cada canción queda la más nueva.

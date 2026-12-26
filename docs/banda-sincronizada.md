@@ -40,8 +40,8 @@ que sí: si no, a los demás no les abre.
 
 Un segundo equipo con la app puede seguir al que dirige sin sonar, y entrar si el primero falla.
 
-1. Pasarle el mismo repertorio, con **Llevarlo a otro equipo**. Tiene que ser la misma copia: así las canciones, los
-   órdenes y los tonos son los mismos.
+1. Pasarle el mismo repertorio, con **Pasar canciones por el wifi** o en un archivo. Tiene que ser la misma copia: así las
+   canciones, los órdenes y los tonos son los mismos.
 2. Conectarlo a la consola **por su propio cable**, en otros dos canales.
 3. En el que dirige, prender **Compartir por el wifi**. En el de respaldo, abrir el repertorio, entrar a **Banda** y poner
    la dirección y el código que muestra el otro.

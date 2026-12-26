@@ -35,7 +35,7 @@ export function noted(): Noted | null {
 }
 
 /** Un número corto que cambia si cambia cualquier cosa. */
-const mark = (value: unknown) =>
+export const mark = (value: unknown) =>
   crc32(new TextEncoder().encode(JSON.stringify(value))).toString(36);
 
 /** Cómo está una canción. El nombre de sus archivos en este equipo no importa. */

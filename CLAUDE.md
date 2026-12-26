@@ -172,7 +172,9 @@ scripts/build-desk.sh       # el programa para esta compu. Los tres los arma Git
   repositorio, ni en una dirección, donde quedaría anotada.
 - Una canción que llega de otro equipo (`copy/`) se revisa entera antes de reemplazar a la que está: el archivo
   pudo cortarse en el camino o cambiarlo cualquiera. Lo que se sume a `Recording` se suma también en
-  `copy/format.ts`; el tipo lo exige. Si dos copias traen la misma, gana la más nueva (`made`), sin preguntar.
+  `copy/format.ts`; el tipo lo exige. Por el wifi (`copy/lender.ts`, `copy/borrower.ts`) viaja ese mismo archivo, de a pedazos
+  que pide el que recibe, y solo mientras el que las da tiene abierta esa pantalla. Lo que acá es distinto no se reemplaza
+  si no lo marcaron. Si dos copias traen la misma, gana la más nueva (`made`), sin preguntar.
 - Qué falta guardar en la copia de todo se sabe por una marca de cada canción (`copy/backup.ts`), que se anota cuando
   el archivo ya salió del equipo. Lo que cambie al tocar y no sea para guardar, que no entre en esa marca.
 - Al cargar, la app escucha la voz guía y les pone nombre a las partes (`load/naming.ts`, `wf-words`). No transcribe:

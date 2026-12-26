@@ -1,6 +1,7 @@
 import { explain } from "../audio/explain";
 import { MediaError } from "../audio/media";
 import { NoRoom } from "../audio/room";
+import { PassError, type PassProblem } from "../copy/borrower";
 import { CopyError } from "../copy/format";
 import type { LeftOut } from "../song/recording";
 import type { Refused } from "./collect";
@@ -36,6 +37,17 @@ export const UNREACHED: Record<DriveProblem, string> = {
   unknown: "Google contestó algo que la app no entiende. Probá de nuevo en un rato.",
 };
 
+/** Por qué no se pudieron traer las canciones de otro equipo. */
+export const UNPASSED: Record<PassProblem, string> = {
+  code: "Ese código no es, o lo cambiaron. Fijate cuál muestra ahora el otro equipo.",
+  closed:
+    "El otro equipo no las está dando. Allá tienen que abrir esta misma pantalla, tocar «Dar las de este equipo» y dejarla abierta.",
+  cut: "No se llega al otro equipo. Fijate que los dos estén en el mismo wifi y que allá siga abierta la pantalla. Lo que ya llegó quedó cargado.",
+  silent: "El otro equipo no contesta. Fijate que tenga la última versión de la app.",
+  failed:
+    "Al otro equipo le falta una pista de esta canción. Allá hay que cargarla de nuevo y después traerla.",
+};
+
 /** Con esto tampoco va a entrar ninguna otra. */
 export const isFull = (error: unknown) =>
   error instanceof NoRoom || (error instanceof MediaError && error.problem === "full");
@@ -46,6 +58,7 @@ export function unloaded(error: unknown): string {
     return "No se pudo leer ninguna pista. Si están en la nube, bajalas primero a este equipo.";
   }
   if (error instanceof CopyError) return REFUSED[error.problem];
+  if (error instanceof PassError) return UNPASSED[error.problem];
   if (error instanceof DriveError) return UNREACHED[error.problem];
   if (error instanceof NoRoom) {
     return `No entra en este equipo: hacen falta unos ${error.needed} MB libres. Borrá algo y probá de nuevo.`;

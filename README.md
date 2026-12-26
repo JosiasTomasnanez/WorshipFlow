@@ -23,7 +23,7 @@ Pistas, click, pad y letra en vivo para la iglesia. Se abre en el navegador de c
 - Click propio, con el sonido, los acentos y la cuenta previa que se elijan, y pad en los 12 tonos.
 - Lleva la canción a otro tono o a otro tempo, con los acordes y el pad, para siempre o solo para una fecha.
 - Arma el repertorio de cada fecha y lo toca de corrido: cada canción espera, sigue sola o entra con un fundido, y se puede pasar a cualquiera en el momento.
-- Pasa una canción o un repertorio entero a otro equipo en un archivo, tal como quedó armado.
+- Pasa canciones y repertorios a otro equipo tal como quedaron armados: por el wifi, sin internet, o en un archivo.
 - Guarda una copia de todo, por si se rompe el equipo. La primera vez va entera, y después solo lo nuevo.
 - Momentos sin apuro: repetir la parte con el pad de un toque, o partes de click o de pad que duran hasta que se las suelta.
 - En Android también se puede instalar como APK, y ahí sigue sonando con otra app adelante.

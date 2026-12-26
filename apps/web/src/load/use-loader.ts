@@ -14,10 +14,9 @@ import type { Setlist } from "../song/setlist";
 import { include, includeMissing, setlists } from "../song/setlists";
 import { useHeldWorkshop } from "../song/workshop";
 import { ownWords } from "../voice/own";
-import { allOf, type Batch, batches, type Distant, fromAfar, loaded } from "./batches";
+import { allOf, type Batch, batches, type Distant, fromAfar, loaded, Unreached } from "./batches";
 import { type Bundle, type Chosen, collect, type Refused } from "./collect";
 import { told } from "./compose";
-import { DriveError } from "./drive";
 import { type LoadProgress, loadSong } from "./load-song";
 import { isFull, unloaded } from "./reasons";
 
@@ -68,6 +67,8 @@ const titleOf = ({ name, tracks }: Bundle) =>
     name,
     tracks.map(({ path }) => path),
   ).title;
+
+const nameOf = ({ title, name }: Distant) => title ?? told(name, []).title;
 
 /** Carga una canción atrás de otra, y cuenta cómo va. Si son para un repertorio, las suma. */
 export function useLoader(setlist: string) {
@@ -197,7 +198,7 @@ export function useLoader(setlist: string) {
     /** Trae uno de la carpeta compartida, y cuenta cuánto falta. */
     const fetched = async (distant: Distant, after: number): Promise<Chosen[]> => {
       const at = outcomes.length;
-      const shown = { name: told(distant.name, []).title, at, of: at + 1 + after };
+      const shown = { name: nameOf(distant), at, of: at + 1 + after };
       const onProgress = (part: number) => {
         const time = performance.now();
         if (part > 0 && part < 1 && time - drawn < PACE) return;
@@ -218,9 +219,10 @@ export function useLoader(setlist: string) {
       of = outcomes.length + found.bundles.length + total(copies.map(many)) + after;
       for (const copy of copies) {
         // Se pregunta una sola vez, al final: pueden haber dejado el celu cargando solo.
-        const doubts = await clashing([copy], known, new Date());
+        const sure = distant?.replace ?? false;
+        const doubts = sure ? [] : await clashing([copy], known, new Date());
         if (doubts.length > 0) undecided.push({ copy, distant });
-        else await bring(copy, false);
+        else await bring(copy, sure);
       }
       for (const [at, bundle] of found.bundles.entries()) {
         const before = loaded(here, zip, at);
@@ -266,11 +268,11 @@ export function useLoader(setlist: string) {
           await go(batch, after).finally(() => clearTimeout(wait));
         } catch (error) {
           signal.throwIfAborted();
-          if (!(error instanceof DriveError)) throw error;
-          // Con las que siguen pasaría lo mismo. Lo que ya se cargó, queda.
-          const last = error.problem === "offline";
-          outcomes.push({ title: last ? "" : name, song: null, problem: unloaded(error) });
-          if (last) break;
+          if (!(error instanceof Unreached)) throw error;
+          const title = error.ends ? "" : (batch.distant?.title ?? name);
+          outcomes.push({ title, song: null, problem: unloaded(error) });
+          // Lo que ya se cargó, queda.
+          if (error.ends) break;
         }
         const [first = 0, refusals, doubts, skipped, passed] = before;
         const mine = [...outcomes.slice(first).map(({ song }) => song), ...already.slice(skipped)];

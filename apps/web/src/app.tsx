@@ -5,6 +5,7 @@ import { BandScreen } from "./band/band-screen";
 import { BeforeScreen } from "./check/before-screen";
 import { CheckScreen } from "./check/check-screen";
 import { BackupScreen } from "./copy/backup-screen";
+import { PassScreen } from "./copy/pass-screen";
 import { Home } from "./home/home";
 import { DemoLive } from "./live/demo-live";
 import { OutputsScreen } from "./live/outputs-screen";
@@ -56,6 +57,7 @@ const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   avisos: SignalsScreen,
   voz: VoiceScreen,
   copia: BackupScreen,
+  pasar: PassScreen,
   prueba: CheckScreen,
   pianista: DemoLive,
   acerca: About,

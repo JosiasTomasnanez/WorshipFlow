@@ -14,9 +14,24 @@ export interface Batch {
 
 /** Un ZIP que todavía no está en este equipo. */
 export interface Distant extends Zip {
+  /** Cómo se llama la canción, si se sabe. Si no, sale del nombre del ZIP. */
+  title?: string;
+  /** Ya eligieron traerla sabiendo que acá hay otra: no se vuelve a preguntar. */
+  replace?: boolean;
   bring: (options: { signal: AbortSignal; onProgress: (part: number) => void }) => Promise<File>;
   /** Ya está cargado: estas son las canciones que traía. */
   onLoaded: (songs: readonly string[]) => void;
+}
+
+/** No se pudo llegar a donde está. */
+export class Unreached extends Error {
+  /** Con las que siguen pasaría lo mismo. */
+  readonly ends: boolean;
+
+  constructor(message: string, ends: boolean) {
+    super(message);
+    this.ends = ends;
+  }
 }
 
 export const fromAfar = (distant: Distant): Batch => ({

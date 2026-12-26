@@ -9,15 +9,18 @@ import {
   Files,
   FolderOpen,
   Guitar,
+  ListChecks,
   ListMusic,
   type LucideIcon,
   Mic,
   Plus,
   Scissors,
   Smartphone,
+  Wifi,
   WifiOff,
 } from "lucide-react";
 import { type DragEvent, type ReactNode, useEffect, useId, useState } from "react";
+import { leader } from "../band/leader";
 import { canJoin, NEW as NEW_MEDLEY } from "../medley/draft";
 import { NEW } from "../score/draft";
 import type { Recording } from "../song/recording";
@@ -74,12 +77,18 @@ interface LoadingProps {
   /** La dirección del repertorio en el que van, si es para uno. */
   setlist: string;
   back: ReactNode;
-  /** Vinieron de la carpeta compartida: cuando termina, se vuelve a ella. */
-  drive?: boolean;
+  /** De dónde vienen, si no son archivos de este equipo: cuando termina, se vuelve ahí. */
+  from?: Afar | undefined;
 }
 
+type Afar = "drive" | "wifi";
+const AFAR = {
+  drive: { bringing: "Bajándola de la carpeta", again: "Volver a la carpeta", icon: FolderOpen },
+  wifi: { bringing: "Trayéndola del otro equipo", again: "Volver a la lista", icon: ListChecks },
+};
+
 /** Desde que eligieron hasta que está todo cargado. */
-export function Loading({ loader, setlist, back, drive = false }: LoadingProps) {
+export function Loading({ loader, setlist, back, from }: LoadingProps) {
   const { state, cancel, again } = loader;
   const busy = isBusy(state);
   useWakeLock(busy);
@@ -100,7 +109,7 @@ export function Loading({ loader, setlist, back, drive = false }: LoadingProps) 
       <Working
         above={of > 1 ? `Canción ${at + 1} de ${of}` : undefined}
         title={name}
-        doing="Bajándola de la carpeta"
+        doing={AFAR[from ?? "drive"].bringing}
         tracks={[]}
         part={part}
         onCancel={cancel}
@@ -160,7 +169,7 @@ export function Loading({ loader, setlist, back, drive = false }: LoadingProps) 
   }
   if (ready) return null;
   return (
-    <Results {...state} again={again} drive={drive} back={back} setlist={setlist} review={review} />
+    <Results {...state} again={again} from={from} back={back} setlist={setlist} review={review} />
   );
 }
 
@@ -326,6 +335,15 @@ function Choose({ onChoose, score, medley, drive, back }: ChooseProps) {
           <CloudDownload aria-hidden className="size-6 shrink-0" />
           De una carpeta de Drive
         </a>
+        {leader && (
+          <a
+            href="#pasar"
+            className="key inline-flex min-h-14 items-center justify-center gap-3 rounded-2xl px-6 py-3 text-lg leading-tight font-semibold tracking-tight transition active:scale-[0.98]"
+          >
+            <Wifi aria-hidden className="size-6 shrink-0" />
+            De otro equipo por el wifi
+          </a>
+        )}
       </div>
       <ul className={`grid gap-4 text-[0.9375rem] leading-snug text-soft flat:gap-2.5 ${PANEL}`}>
         <Fact icon={ListMusic}>
@@ -343,7 +361,8 @@ function Choose({ onChoose, score, medley, drive, back }: ChooseProps) {
           voz, batería, bajo y lo demás.
         </Fact>
         <Fact icon={Smartphone}>
-          Para traer una de otro equipo, allá entrá a ajustarla y tocá «Llevarla a otro equipo».
+          Para traer una de otro equipo en un archivo, allá entrá a ajustarla y tocá «Llevarla a
+          otro equipo».
         </Fact>
       </ul>
       <Other
@@ -460,7 +479,7 @@ interface ResultsProps {
   already: readonly Recording[];
   unfinished: number;
   again: () => void;
-  drive: boolean;
+  from: Afar | undefined;
   back: ReactNode;
   /** La dirección del repertorio en el que quedaron. */
   setlist: string;
@@ -470,7 +489,7 @@ interface ResultsProps {
 
 function Results(props: ResultsProps) {
   const { outcomes, refused, setlists, voice, already, unfinished } = props;
-  const { again, drive, back, setlist, review } = props;
+  const { again, from, back, setlist, review } = props;
   const [now] = useState(() => new Date());
   const ready = outcomes.filter(({ song }) => song);
   const failed = outcomes.filter(({ song }) => !song);
@@ -574,23 +593,29 @@ function Results(props: ResultsProps) {
           {unfinished > 0 && (
             <Trouble
               name={
-                unfinished === 1
-                  ? "Quedó un ZIP sin cargar"
-                  : `Quedaron ${unfinished} ZIP sin cargar`
+                from === "wifi"
+                  ? unfinished === 1
+                    ? "Quedó una sin traer"
+                    : `Quedaron ${unfinished} sin traer`
+                  : unfinished === 1
+                    ? "Quedó un ZIP sin cargar"
+                    : `Quedaron ${unfinished} ZIP sin cargar`
               }
             >
-              Hacé lugar y elegí los mismos otra vez: los que ya están no se repiten.
+              {from === "wifi"
+                ? "Hacé lugar y volvé a la lista: las que ya llegaron no se repiten."
+                : "Hacé lugar y elegí los mismos otra vez: los que ya están no se repiten."}
             </Trouble>
           )}
         </ul>
       )}
       <Button
         main={nothing}
-        icon={drive ? FolderOpen : Plus}
+        icon={from ? AFAR[from].icon : Plus}
         onClick={again}
         className="self-start"
       >
-        {drive ? "Volver a la carpeta" : nothing ? "Elegir otra vez" : "Cargar otra"}
+        {from ? AFAR[from].again : nothing ? "Elegir otra vez" : "Cargar otra"}
       </Button>
     </Page>
   );

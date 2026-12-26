@@ -1,10 +1,12 @@
 /** El equipo que dirige y los que lo miran, con el servidor de la app de Android en el medio. */
 import { execFileSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
+import { createServer } from "node:http";
 import { networkInterfaces, tmpdir } from "node:os";
 import path from "node:path";
 import type { Browser, BrowserContextOptions, Page } from "@playwright/test";
 import { type Desk, startDesk } from "../../android/test/desk.ts";
+import { listen } from "./listen";
 
 /**
  * La de esta computadora, y no `localhost`: al navegador de cada músico le llega sin `https`, y le faltan
@@ -112,6 +114,51 @@ export function following(browser: Browser, port: number) {
     },
     async close() {
       for (const context of contexts) await context.close();
+    },
+  };
+}
+
+export interface Second {
+  /** Otro equipo con la app, que también podría dirigir. */
+  open(): Promise<Page>;
+  stop(): void;
+}
+
+/**
+ * La misma app, en la dirección donde la muestra el programa de la compu: es la única, además de la de Android, desde la que
+ * se puede entrar en el equipo que dirige. El puerto es siempre el mismo: no puede haber dos a la vez.
+ */
+export async function secondApp(browser: Browser, address = ""): Promise<Second> {
+  const server = createServer(async ({ url }, response) => {
+    const file = await fetch(new URL(url ?? "/", address));
+    const sent = [...file.headers].filter(
+      ([name]) => !/^(content-(encoding|length)|transfer)/.test(name),
+    );
+    response.writeHead(file.status, Object.fromEntries(sent));
+    response.end(Buffer.from(await file.arrayBuffer()));
+  });
+  await new Promise<void>((done) => server.listen(7077, "127.0.0.1", done));
+  return {
+    async open() {
+      const context = await browser.newContext({
+        baseURL: "http://localhost:7077",
+        serviceWorkers: "block",
+        proxy: { ...NOWHERE_ELSE, bypass: `${NOWHERE_ELSE.bypass},localhost` },
+      });
+      const page = await context.newPage();
+      page.on("pageerror", (error) => {
+        throw error;
+      });
+      await listen(page);
+      await page.addInitScript(() => {
+        const server = { open: () => 0, addresses: () => "", clock: () => performance.now() };
+        Object.assign(globalThis, { bandServer: { ...server, close() {}, send() {}, drop() {} } });
+      });
+      return page;
+    },
+    stop() {
+      server.closeAllConnections();
+      server.close();
     },
   };
 }
