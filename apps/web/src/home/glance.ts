@@ -1,22 +1,23 @@
 /** Lo que se ve de cada canción en la lista. */
 import { arranged, type Item } from "../song/arrangement";
 import { type Arrangements, arrangementIn, USUAL, type Variant } from "../song/arrangements";
-import { lasting, type SectionKind, type Song } from "../song/demo";
+import { lasting, type Song } from "../song/demo";
 import { mainTempo, pulse } from "../song/grid";
 import { AS_RECORDED, type Facts, factsIn, type Manner } from "../song/manner";
 import { NO_TEMPO, type Recording, spanOf, startOf, WAVE } from "../song/recording";
 import { partOf } from "../song/scene";
 import { isUnnamed } from "../song/suggest";
+import { type Tone, toneOf } from "../song/tone";
 
 /** Una parte, tal como va a sonar. */
 export interface Played {
-  kind: SectionKind;
+  tone: Tone;
   bars: number;
   wave: readonly number[];
 }
 
 /** Una que no termina ocupa siempre lo mismo, y no tiene nada grabado para dibujar. */
-const ENDLESS = { kind: "endless", bars: 2, wave: [], seconds: 0 } as const;
+const ENDLESS = { tone: "endless", bars: 2, wave: [], seconds: 0 } as const;
 
 /** Uno de los órdenes de una canción. */
 export interface Form extends Pick<Variant, "name" | "setlist"> {
@@ -41,10 +42,10 @@ export interface Glance extends Facts {
 
 export function glance(recording: Recording): Glance {
   const { key, tempo, tempoSource, parts, order, wave, manner = AS_RECORDED } = recording;
-  const all = parts.map(({ kind }, part) => {
+  const all = parts.map((one, part) => {
     const [from, to] = spanOf(recording, part);
     return {
-      kind,
+      tone: toneOf(one),
       bars: to - from,
       wave: wave.slice(from * WAVE, to * WAVE),
       seconds: startOf(recording, to) - startOf(recording, from),
@@ -86,9 +87,10 @@ export function glance(recording: Recording): Glance {
 export function formsOf(song: Song, all: Arrangements): Glance["forms"] {
   const form = ({ id, name, setlist }: Omit<Form, "parts" | "seconds">): Form => {
     const one = arranged(song, arrangementIn(all, id));
-    const parts = one.sections.map(({ kind, bars, wave, endless }) => ({
-      ...{ kind, wave },
-      bars: endless ? ENDLESS.bars : bars,
+    const parts = one.sections.map((section) => ({
+      tone: toneOf(section),
+      wave: section.wave,
+      bars: section.endless ? ENDLESS.bars : section.bars,
     }));
     return { id, name, setlist, parts, seconds: lasting(one) };
   };

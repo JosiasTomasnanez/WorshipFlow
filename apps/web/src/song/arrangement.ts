@@ -2,6 +2,7 @@ import type { Beat, Cut, Entry } from "../audio/protocol";
 import type { Line, Section, SectionKind, Song } from "./demo";
 import { type Endless, endlessPart } from "./endless";
 import { gainsOf, type Item, partOf, sceneOf } from "./scene";
+import type { Color } from "./tone";
 
 export type { Item } from "./scene";
 
@@ -13,6 +14,8 @@ export interface Part {
   kind: SectionKind;
   /** Cuántos golpes antes del compás ya se la oye, si la voz se adelanta. */
   early: number;
+  /** De qué color se la ve, si lo eligieron. Para lo demás sigue siendo lo que es. */
+  color?: Color | undefined;
 }
 
 /** Cómo va una canción: por dónde se cortó la grabación y en qué orden se tocan las partes. */
@@ -40,8 +43,8 @@ export const OF_SONG = " · ";
 export const withoutSong = (name: string) => name.split(OF_SONG)[0] as string;
 
 /**
- * El color sale del nombre: de la primera palabra que se conozca, así «Último coro» también es un coro.
- * Si no se conoce ninguna, va como una parte instrumental.
+ * Qué es sale del nombre: de la primera palabra que se conozca, así «Último coro» también es un coro. Y de ahí el
+ * color, si no eligieron otro. Si no se conoce ninguna, va como una parte instrumental.
  */
 export function kindOf(full: string): SectionKind {
   const name = withoutSong(full);
@@ -78,8 +81,8 @@ export function measures(song: Song): Measure[] {
 /** Las partes y el orden con los que vino la canción. */
 export function recorded(song: Song): Arrangement {
   let bar = 0;
-  const parts = song.sections.map(({ name, kind, early, bars }) => {
-    const part = { bar, name, kind, early };
+  const parts = song.sections.map(({ name, kind, early, bars, color }) => {
+    const part = { bar, name, kind, early, color };
     bar += bars;
     return part;
   });
@@ -98,11 +101,12 @@ export const sameArrangement = (one: Arrangement, other: Arrangement) =>
 export function recut(song: Song, parts: readonly Part[]): Song {
   if (same(parts, recorded(song).parts)) return song;
   const all = measures(song);
-  const sections = parts.map(({ bar, name, kind, early }, index): Section => {
+  const sections = parts.map(({ bar, name, kind, early, color }, index): Section => {
     const own = all.slice(bar, parts[index + 1]?.bar);
     return {
       name,
       kind,
+      color,
       early,
       start: own[0]?.start ?? 0,
       end: own.at(-1)?.end ?? 0,

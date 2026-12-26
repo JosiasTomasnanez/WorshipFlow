@@ -131,6 +131,13 @@ describe("un medley", () => {
     ]);
   });
 
+  it("cada parte sigue del color que le eligieron en su canción", () => {
+    const [verse, ...rest] = one().parts as [Recording["parts"][0]];
+    const pink = one({ parts: [{ ...verse, color: "pink" }, ...rest] });
+    const result = plan([as(pink), as(other())], [0, 0], [1, 0]);
+    expect(result.parts.map(({ color }) => color)).toEqual(["pink", undefined]);
+  });
+
   it("cada parte va con el compás y el tempo de su canción", () => {
     const result = plan([as(one()), as(other())], [0, 1], [1, 0], [0, 2]);
     expect(

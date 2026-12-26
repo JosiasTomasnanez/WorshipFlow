@@ -9,6 +9,7 @@ import type { Line, SectionKind } from "./demo";
 import { inThrees } from "./grid";
 import { distance, isMinor, keysOf, raisedChords, raisedLine, tonic, usualName } from "./key";
 import { chordFrom, isSung, onlyChords } from "./lyrics";
+import type { Color } from "./tone";
 
 export type Style = BandScore["style"];
 export type Strength = 1 | 2 | 3 | 4;
@@ -27,6 +28,8 @@ export interface Piece {
   rows: readonly Row[];
   /** Cuántos compases dura cada renglón, si lo eligieron. */
   each?: number | undefined;
+  /** De qué color va, si lo eligieron. */
+  color?: Color | undefined;
 }
 
 /** Una de las veces que se toca una parte. */

@@ -3,6 +3,7 @@ import { Card, Hint } from "../adjust/card";
 import { Strip } from "../home/strip";
 import { type Piece, partIn } from "../song/medley";
 import { type Recording, spanOf, startOf, WAVE } from "../song/recording";
+import { toneOf } from "../song/tone";
 import { bars, minutes } from "../ui/time";
 import type { Change } from "../ui/use-draft";
 import { useReorder } from "../ui/use-reorder";
@@ -21,9 +22,9 @@ function told({ songs }: Draft, piece: Piece, known: Known) {
   if (!song || !recording) return null;
   const part = partIn(recording, piece);
   const [from, to] = spanOf(recording, part);
-  const { name, kind } = recording.parts[part] as Recording["parts"][number];
+  const own = recording.parts[part] as Recording["parts"][number];
   return {
-    ...{ name, kind, title: recording.title, bars: to - from },
+    ...{ name: own.name, tone: toneOf(own), title: recording.title, bars: to - from },
     wave: recording.wave.slice(from * WAVE, to * WAVE),
     seconds: (startOf(recording, to) - startOf(recording, from)) / song.manner.speed,
   };
@@ -79,7 +80,7 @@ export function OrderCard({ draft, change, known }: OrderCardProps) {
                 className="group relative pb-2 data-held:z-10"
               >
                 <div
-                  data-tone={one?.kind}
+                  data-tone={one?.tone}
                   className="clip flex min-h-14 items-center rounded-xl group-data-held:shadow-2xl group-data-held:shadow-black"
                 >
                   <button

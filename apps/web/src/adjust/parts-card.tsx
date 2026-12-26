@@ -4,7 +4,6 @@ import { glance } from "../home/glance";
 import { PartName } from "../live/part-name";
 import { arrangeAt } from "../live/parts-screen";
 import { OrderSheet } from "../setlist/order-sheet";
-import { kindOf } from "../song/arrangement";
 import { added, offered, retitled, without } from "../song/arrangements";
 import type { ChangeOrders } from "../song/orders";
 import {
@@ -15,11 +14,13 @@ import {
   type Recording,
   rearranged,
   renamed,
+  repainted,
   spanOf,
   startOf,
 } from "../song/recording";
 import { newId } from "../song/setlist";
 import { calledBy, isUnnamed } from "../song/suggest";
+import { colorsIn, toneOf } from "../song/tone";
 import { Button } from "../ui/button";
 import { bars as countBars, minutes } from "../ui/time";
 import { Card, Hint, SMALL } from "./card";
@@ -47,7 +48,7 @@ interface PartsCardProps {
   listen: Listen;
 }
 
-/** Las partes de la canción: cómo se llaman, y de ahí el color. Y desde dónde y hasta dónde va. */
+/** Las partes de la canción: cómo se llaman y de qué color van. Y desde dónde y hasta dónde va. */
 export function PartsCard({ recording, outlines, edit, listen }: PartsCardProps) {
   const { id, parts, partsSource, spoken } = recording;
   const [naming, setNaming] = useState<number | null>(null);
@@ -63,6 +64,7 @@ export function PartsCard({ recording, outlines, edit, listen }: PartsCardProps)
   const lasts = startOf(recording, recording.bars) - startOf(recording, 0);
   const byVoice = partsSource === "voice";
   const names = byVoice ? calledBy(spoken) : parts.map(({ name }) => name);
+  const colors = colorsIn(byVoice ? spoken : parts);
   const detail = (index: number) => {
     if (!byVoice) {
       const [from, to] = spanOf(recording, index);
@@ -112,7 +114,7 @@ export function PartsCard({ recording, outlines, edit, listen }: PartsCardProps)
               />
               <button
                 type="button"
-                data-tone={name && kindOf(name)}
+                data-tone={name && toneOf({ name, color: colors.get(name) })}
                 aria-haspopup="dialog"
                 onClick={() => setNaming(index)}
                 className="clip flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl px-3.5 text-left"
@@ -180,10 +182,14 @@ export function PartsCard({ recording, outlines, edit, listen }: PartsCardProps)
       {naming !== null && (
         <PartName
           name={isUnnamed(names[naming] ?? "") ? "" : (names[naming] ?? "")}
-          onName={(name) =>
-            edit((now) =>
-              byVoice ? named(now, naming, name) : renamed(now, new Map([[naming, name]])),
-            )
+          colors={colors}
+          onName={(name, color) =>
+            edit((now) => {
+              const next = byVoice
+                ? named(now, naming, name)
+                : renamed(now, new Map([[naming, name]]));
+              return repainted(next, name, color);
+            })
           }
           {...(byVoice && { onNone: () => edit((now) => named(now, naming, "")) })}
           onClose={() => setNaming(null)}

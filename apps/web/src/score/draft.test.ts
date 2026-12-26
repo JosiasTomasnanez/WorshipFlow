@@ -216,6 +216,10 @@ describe("cada parte", () => {
     const one = draft();
     const chorus = place(one, "Coro");
     expect(order(named(one, chorus, "Estribillo"))[2]).toBe("Estribillo");
+    const pink = named(one, chorus, "Coro", "pink");
+    expect(pink.score.pieces[chorus]?.color).toBe("pink");
+    expect(named(pink, chorus, "Coro").score.pieces[chorus]?.color).toBeUndefined();
+    expect(invented(one, "Ministración", "lime")[0].score.pieces.at(-1)?.color).toBe("lime");
     const other = reworded(one, chorus, "C        F\nY cantamos todos");
     expect(other.score.pieces[chorus]?.rows).toHaveLength(1);
     expect(barsOf(other, "Coro")?.[0]).toContain("F");

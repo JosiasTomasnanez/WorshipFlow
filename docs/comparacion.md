@@ -17,7 +17,7 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | Fade: se va la banda y queda el click | Ya está: **Bajar la banda**. Con **Espontáneo**, de un toque también se repite la parte y entra el pad, y la banda vuelve sola con la que sigue |
 | Pads en 12 tonos, con volumen propio | Ya está, en la vista **Pads** |
 | Pausar, volver al principio, tiempo transcurrido | Ya está |
-| La onda de sonido con las partes marcadas | Ya está, con un color por parte |
+| La onda de sonido con las partes marcadas | Ya está, con un color por parte, que se puede elegir |
 | Entrar con cuenta previa | Ya está. En cada canción se elige: un compás, dos o ninguno |
 | Pre-roll: entrar un poco antes para no comerse el comienzo | Ya está: **Entra antes** |
 | Los mismos atajos de teclado | Ya están los de tocar, ver y pasar de canción |

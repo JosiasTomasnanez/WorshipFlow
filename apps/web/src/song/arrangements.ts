@@ -249,6 +249,7 @@ function valid<T extends Partial<Arrangement>>(song: Song, saved: T): saved is T
         part.name.length > 0 &&
         part.name.length <= LONGEST_NAME &&
         typeof part.kind === "string" &&
+        (part.color === undefined || typeof part.color === "string") &&
         whole(part.early, song.beatsPerBar + 1),
     ) &&
     order.every(

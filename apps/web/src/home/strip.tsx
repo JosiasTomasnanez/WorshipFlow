@@ -8,13 +8,13 @@ export function Strip({ parts, className }: { parts: readonly Played[]; classNam
   const total = parts.reduce((sum, { bars }) => sum + bars, 0);
   return (
     <span aria-hidden className={`flex gap-0.5 ${className}`}>
-      {parts.map(({ kind, bars, wave }, index) => {
+      {parts.map(({ tone, bars, wave }, index) => {
         const lines = Math.max(1, Math.round((LINES * bars) / total));
         return (
           <span
             // biome-ignore lint/suspicious/noArrayIndexKey: la misma parte puede ir varias veces.
             key={index}
-            data-tone={kind}
+            data-tone={tone}
             className="clip min-w-0 basis-0 rounded-[0.3rem] py-1"
             style={{ flexGrow: bars }}
           >

@@ -1,6 +1,7 @@
 import { ArrowRight, Infinity as Endless, Repeat, Repeat1 } from "lucide-react";
 import { type CSSProperties, useLayoutEffect } from "react";
 import type { Section, Song } from "../song/demo";
+import { toneOf } from "../song/tone";
 import { Name } from "../ui/name";
 import { TouchButton } from "../ui/touch-button";
 import { useProgress } from "../ui/use-progress";
@@ -106,7 +107,7 @@ interface ClipProps extends Omit<SongMapProps, "label" | "song"> {
 
 function Clip({ section, index, wide, low, narrow, ...map }: ClipProps) {
   const { view, position, chosen, onPick, slides } = map;
-  const { name, kind, wave, start, end, bars, endless, scene } = section;
+  const { name, wave, start, end, bars, endless, scene } = section;
   const picked = index === chosen;
   const active = view ? index === view.section : picked;
   const queued = index === view?.queued?.section;
@@ -126,7 +127,7 @@ function Clip({ section, index, wide, low, narrow, ...map }: ClipProps) {
     <TouchButton
       ref={button}
       means={name}
-      data-tone={kind}
+      data-tone={toneOf(section)}
       data-wide={wide || undefined}
       data-past={(view && index < view.section) || undefined}
       disabled={!onPick}

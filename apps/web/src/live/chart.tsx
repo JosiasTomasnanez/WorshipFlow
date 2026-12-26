@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { type Notation, plain, type Syllable, spell, words } from "../song/chords";
 import type { Section, Song } from "../song/demo";
+import { toneOf } from "../song/tone";
 import { glide } from "../ui/motion";
 import { bars } from "../ui/time";
 import { type FitOptions, useFit } from "../ui/use-fit";
@@ -83,15 +84,16 @@ function ahead({ song, view, coming, notation }: PeekProps) {
   const { next, queued, section, repeating } = view;
   const part = next === null ? undefined : song.sections[next];
   if (part) {
-    const { kind, name, lines, endless } = part;
+    const { name, lines, endless } = part;
     const when = queued?.section === section ? "Otra vez" : repeating ? "Después" : "Sigue";
     const [line] = lines;
     const first = line ? plain(line.text) : endless ? "sin final" : bars(part.bars);
-    return { tone: kind, when, name, first };
+    return { tone: toneOf(part), when, name, first };
   }
   if (!coming) return { tone: "ending", when: "Después", name: "termina", first: "" };
+  const [first] = coming.song.sections;
   return {
-    tone: coming.failed ? "careful" : coming.song.sections[0]?.kind,
+    tone: coming.failed || !first ? "careful" : toneOf(first),
     when: arrival(coming),
     name: coming.title,
     first: facts(coming, notation),

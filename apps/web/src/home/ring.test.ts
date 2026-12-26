@@ -3,8 +3,8 @@ import type { Played } from "./glance";
 import { type Arc, ring } from "./ring";
 
 const LOOK = { lines: 100, inner: 50 };
-const part = (kind: Played["kind"], bars: number, wave: number[] = [50]): Played => ({
-  kind,
+const part = (tone: Played["tone"], bars: number, wave: number[] = [50]): Played => ({
+  tone,
   bars,
   wave,
 });
@@ -22,7 +22,7 @@ const strokes = ({ path }: Arc) =>
 describe("la canción en redondo", () => {
   it("arranca arriba, va como el reloj y cada parte ocupa lo que dura", () => {
     const arcs = ring([[part("verse", 8), part("chorus", 24)]], LOOK);
-    expect(arcs.map(({ kind }) => kind)).toEqual(["verse", "chorus"]);
+    expect(arcs.map(({ tone }) => tone)).toEqual(["verse", "chorus"]);
     const [verse = [], chorus = []] = arcs.map(strokes);
     expect([verse.length, chorus.length]).toEqual([25, 75]);
     const angles = [...verse, ...chorus].map(({ angle }) => angle);

@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { Song } from "../song/demo";
+import { toneOf } from "../song/tone";
 import { onLateFonts } from "../ui/fonts";
 import { recall, remember } from "../ui/memory";
 import { useFrame } from "../ui/use-frame";
@@ -134,11 +135,12 @@ function Slides({ follower, song, choir, dark }: SlidesProps) {
   const { at, part, next } = scene;
   const visible = dark ? BLANK : at;
   const here = song.sections[part];
+  const after = next ? song.sections[next.section] : undefined;
   return (
     <div className={`flex h-full flex-col ${choir ? "gap-[2vh] px-[4%] py-[3vh]" : "p-[6%]"}`}>
       {choir && (
         <p
-          data-tone={here?.kind}
+          data-tone={here && toneOf(here)}
           className={`shrink-0 text-center text-[max(1.375rem,5vh)] leading-tight font-bold tracking-tight text-bright ${dark || at === "title" ? "invisible" : ""}`}
         >
           {here?.name}
@@ -171,14 +173,14 @@ function Slides({ follower, song, choir, dark }: SlidesProps) {
       </div>
       {choir && (
         <p
-          data-tone={next ? song.sections[next.section]?.kind : undefined}
+          data-tone={after && toneOf(after)}
           className={`h-[2.5em] shrink-0 content-center text-center text-[max(1.125rem,4vh)] leading-tight text-balance text-white/70 ${dark ? "invisible" : ""}`}
         >
           {next ? (
             <>
               {"Sigue "}
               {(next.section !== part || !next.line) && (
-                <b className="font-bold text-bright">{`${song.sections[next.section]?.name} `}</b>
+                <b className="font-bold text-bright">{`${after?.name} `}</b>
               )}
               {next.line}
             </>

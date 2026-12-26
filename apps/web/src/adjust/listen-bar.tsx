@@ -2,6 +2,7 @@ import { Pause, Play } from "lucide-react";
 import { useMemo } from "react";
 import { progress } from "../live/look";
 import { type Recording, toSong } from "../song/recording";
+import { type Tone, toneOf } from "../song/tone";
 import { minutes } from "../ui/time";
 import { useProgress } from "../ui/use-progress";
 import { Wave } from "../ui/wave";
@@ -40,7 +41,7 @@ export function ListenBar({ recording, listen }: { recording: Recording; listen:
           className="relative flex h-13 min-w-0 flex-1 gap-0.5 overflow-hidden flat:h-11"
         >
           {sections.map((section) => (
-            <Strip key={section.start} {...section} frame={frame} />
+            <Strip key={section.start} {...section} tone={toneOf(section)} frame={frame} />
           ))}
           <span aria-hidden className="pointer-events-none absolute inset-0">
             <span className="playhead block size-full border-l-2 border-white" />
@@ -70,7 +71,7 @@ export function ListenBar({ recording, listen }: { recording: Recording; listen:
 }
 
 interface StripProps {
-  kind: string;
+  tone: Tone;
   bars: number;
   wave: readonly number[];
   start: number;
@@ -78,14 +79,14 @@ interface StripProps {
   frame: () => number;
 }
 
-function Strip({ kind, bars, wave, start, end, frame }: StripProps) {
+function Strip({ tone, bars, wave, start, end, frame }: StripProps) {
   const box = useProgress<HTMLSpanElement>(() =>
     frame() >= end ? 1 : progress(start, end, frame()),
   );
   return (
     <span
       ref={box}
-      data-tone={kind}
+      data-tone={tone}
       className="clip flex min-w-0 basis-0 rounded-md px-0.5 py-1.5"
       style={{ flexGrow: bars }}
     >

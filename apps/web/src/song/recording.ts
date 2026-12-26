@@ -17,6 +17,7 @@ import type { Medley } from "./medley";
 import { partOf } from "./scene";
 import type { Score } from "./score";
 import { calledBy, partsByEar, partsByVoice, type Spoken } from "./suggest";
+import { type Color, colorsIn, painted } from "./tone";
 
 /** Una pista guardada en el equipo. */
 export interface Track {
@@ -395,7 +396,10 @@ export function retracked(recording: Recording, tracks: readonly Track[], outlin
 
 /** Cómo se llama algo que dice la voz guía, todas las veces que lo dice. Vacío: no anuncia una parte. */
 export function named(recording: Recording, which: number, name: string): Recording {
-  const spoken = recording.spoken.map((one, index) => (index === which ? { ...one, name } : one));
+  const color = colorsIn(recording.spoken).get(name);
+  const spoken = recording.spoken.map((one, index) =>
+    index === which ? { ...one, name, color } : one,
+  );
   const parts = partsByVoice(spoken, recording.tempo, recording);
   const pieces = piecesOf(momentsOf(recording, recording.parts), momentsOf(recording, parts));
   return {
@@ -437,12 +441,23 @@ export function renamed(recording: Recording, names: ReadonlyMap<number, string>
       return [...wanted].reduce((now, [which, name]) => named(now, which, name), recording);
     }
   }
+  const colors = colorsIn(recording.parts);
   const parts = recording.parts.map((part, index) => {
     const name = names.get(index)?.slice(0, LONGEST_NAME);
-    return name && name !== part.name ? { ...part, name, kind: kindOf(name) } : part;
+    return name && name !== part.name
+      ? { ...part, name, kind: kindOf(name), color: colors.get(name) }
+      : part;
   });
   const changed = parts.some((part, index) => part !== recording.parts[index]);
   return changed ? { ...recording, parts, partsSource: "hand" } : recording;
+}
+
+/** Las que se llaman así van de ese color, o del suyo si no se dice cuál. */
+export function repainted(recording: Recording, name: string, color?: Color): Recording {
+  const parts = painted(recording.parts, name, color);
+  const spoken = painted(recording.spoken, name, color);
+  const same = parts === recording.parts && spoken === recording.spoken;
+  return same ? recording : { ...recording, parts, spoken };
 }
 
 /** De qué compás a qué compás va una parte, contando desde el primero que se toca. */
@@ -467,10 +482,19 @@ export function rearranged(
   recording: Recording,
   { parts, order, others }: Arrangements,
 ): Recording {
-  const cut = JSON.stringify(parts) !== JSON.stringify(withPickup(recording));
+  // Con otro color siguen siendo las que anuncia la voz.
+  const plain = (all: readonly Part[]) =>
+    JSON.stringify(all.map((part) => ({ ...part, color: undefined })));
+  const cut = plain(parts) !== plain(withPickup(recording));
+  const colors = colorsIn(parts);
+  const called = calledBy(recording.spoken);
   return {
     ...recording,
     parts,
+    spoken: recording.spoken.map((one, which) => ({
+      ...one,
+      color: colors.get(called[which] ?? ""),
+    })),
     partsSource: cut ? "hand" : recording.partsSource,
     order: asRecorded(order, parts.length) ? null : order,
     others: others.length > 0 ? others : undefined,

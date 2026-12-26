@@ -223,6 +223,32 @@ describe("nombre y entrada", () => {
     expect(names(named).filter((name) => name !== "Puente nuevo")).toHaveLength(7);
   });
 
+  it("se le elige otro color, y todas las que se llaman igual van de ese", () => {
+    const pink = rename({ ...start, bar: 12 }, "Coro", "pink");
+    const chorus = pink.parts.filter(({ name }) => name === "Coro");
+    expect(chorus.length).toBeGreaterThan(1);
+    // Se ve de otro color, y para lo demás sigue siendo un coro.
+    for (const { kind, color } of chorus) expect([kind, color]).toEqual(["chorus", "pink"]);
+    expect(pink.parts.filter(({ color }) => color)).toEqual(chorus);
+    expect(rename(pink, "Coro", "pink")).toBe(pink);
+    // La mitad que se corta sigue del mismo.
+    expect(cut({ ...pink, bar: 16 }).parts[CHORUS + 1]).toMatchObject({
+      name: "Coro B",
+      color: "pink",
+    });
+    // Y se vuelve al de siempre.
+    expect(rename(pink, "Coro").parts).toEqual(start.parts);
+  });
+
+  it("con otro color se toca igual", () => {
+    const { parts, order } = rename({ ...start, bar: 12 }, "Coro", "pink");
+    const [before, after] = [arrange(song, start), arrange(song, { parts, order })];
+    expect(after.timeline).toEqual(before.timeline);
+    expect(after.sections[CHORUS]).toEqual({ ...before.sections[CHORUS], color: "pink" });
+    // Lo que se arma de ahí en más ya sabe de qué color es.
+    expect(recorded(after).parts).toEqual(parts);
+  });
+
   it("sin nombre queda el que tenía", () => {
     const draft = { ...start, bar: 6 };
     for (const name of ["", "   ", "Verso 1"]) expect(rename(draft, name)).toBe(draft);

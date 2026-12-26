@@ -397,6 +397,46 @@ test("las partes sin final esperan, y el pad que va solo se prende y se apaga", 
   await expect.poll(sides).toEqual({ click: false, music: false });
 });
 
+test("cada parte puede ir del color que elijan", async ({ page }) => {
+  await page.goto("/#pianista");
+  await load(page);
+  await button(page, "Orden").click();
+  await button(page, "Partes").click();
+  await button(page, "Compás 13").click();
+  await button(page, "Nombre").click();
+  const sheet = page.getByRole("dialog", { name: "Nombre de la parte" });
+  // Empieza en el suyo de siempre.
+  await expect(sheet.getByRole("button", { name: "Naranja" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await sheet.getByRole("button", { name: "Rosa" }).click();
+  await expect(sheet.getByRole("button", { name: "Naranja" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await sheet.getByRole("button", { name: "Listo" }).click();
+
+  // Los tres coros van del mismo, y nada más.
+  const parts = page.getByRole("group", { name: "Partes grabadas" });
+  await expect(parts.locator('[data-tone="pink"]')).toHaveText(["Coro", "Coro", "Coro"]);
+  await page.waitForTimeout(DOUBLE_TAP);
+  await button(page, "Listo").click();
+  const map = page.getByRole("group", { name: "Partes de la canción" });
+  await expect(map.locator('[data-tone="pink"]')).toHaveCount(3);
+  await page.reload();
+  await expect(map.locator('[data-tone="pink"]')).toHaveCount(3);
+
+  // Tocando, la pantalla entera toma ese color.
+  await load(page);
+  await button(page, "Empezar").click();
+  await expect(page.getByText("Compás 1 de 4")).toBeVisible({ timeout: 10_000 });
+  await button(page, "Coro").first().click();
+  await button(page, /^Saltar ya Coro/).click();
+  await expect(playing(page)).toContainText("Coro", { timeout: 6000 });
+  await expect(page.getByRole("main")).toHaveAttribute("data-tone", "pink");
+});
+
 test("se corta una parte a mano y al tocar se puede ir ahí", async ({ page }) => {
   await listen(page);
   await page.goto("/#pianista");

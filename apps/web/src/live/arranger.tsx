@@ -49,6 +49,7 @@ import {
 } from "../song/draft";
 import { passing } from "../song/endless";
 import { partOf, sceneOf } from "../song/scene";
+import { colorsIn, toneOf } from "../song/tone";
 import { Tabs } from "../ui/tabs";
 import { beats, minutes } from "../ui/time";
 import { TouchButton } from "../ui/touch-button";
@@ -161,7 +162,8 @@ export function Arranger(props: ArrangerProps) {
   const bar =
     sounding && tab === "parts" ? (original.parts[view.section]?.bar ?? 0) + view.bar : draft.bar;
   const part = partAt(parts, bar);
-  const { name, kind, early } = parts[part] as Part;
+  const here = parts[part] as Part;
+  const { name, early } = here;
   const item = order[chosen];
   const scene = sceneOf(item) ?? {};
 
@@ -273,7 +275,8 @@ export function Arranger(props: ArrangerProps) {
   const count = tab === "parts" ? parts.length : order.length;
   const size = count === 1 ? "1 parte" : `${count} partes`;
   const facts = [props.name, size, ...(tab === "parts" ? [] : [minutes(lasting(built))])];
-  const tone = tab === "parts" ? kind : built.sections[chosen]?.kind;
+  const shown = tab === "parts" ? here : built.sections[chosen];
+  const tone = shown && toneOf(shown);
   const onReset = sameArrangement(draft, original)
     ? undefined
     : () => edit({ ...original, chosen: 0, bar: 0 });
@@ -549,7 +552,8 @@ export function Arranger(props: ArrangerProps) {
       {naming && (
         <PartName
           name={name}
-          onName={(next) => edit(rename({ ...draft, bar }, next))}
+          colors={colorsIn(parts)}
+          onName={(next, color) => edit(rename({ ...draft, bar }, next, color))}
           onClose={() => setNaming(false)}
         />
       )}

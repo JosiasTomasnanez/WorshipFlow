@@ -5,6 +5,7 @@ import { type Notation, spell } from "../song/chords";
 import { described, isRecorded } from "../song/manner";
 import { factsOf } from "../song/medley";
 import { spanOf } from "../song/recording";
+import { toneOf } from "../song/tone";
 import { Button } from "../ui/button";
 import { MannerSheet } from "../ui/manner-sheet";
 import { bars } from "../ui/time";
@@ -80,14 +81,15 @@ export function SongCard({ draft, which, change, known, notation }: SongCardProp
         aria-label={`Partes de ${recording.title}`}
         className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3"
       >
-        {recording.parts.map(({ name, kind, bar }, part) => {
+        {recording.parts.map((one, part) => {
+          const { name, bar } = one;
           const [from, to] = spanOf(recording, part);
           const own = places[part] ?? [];
           return (
             <button
               key={bar}
               type="button"
-              data-tone={kind}
+              data-tone={toneOf(one)}
               disabled={isFull(draft)}
               onClick={() => change((now) => withPart(now, which, part, known))}
               className="clip flex min-h-15 flex-col justify-center rounded-xl px-3 py-2 text-left transition active:scale-[0.98]"

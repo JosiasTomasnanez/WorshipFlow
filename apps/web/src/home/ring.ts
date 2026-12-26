@@ -1,10 +1,10 @@
 /** Una canción, o todas las de una reunión, dibujadas en redondo con su propio sonido. */
-import type { SectionKind } from "../song/demo";
+import type { Tone } from "../song/tone";
 import type { Played } from "./glance";
 
 /** Una parte: todas sus rayitas en un solo trazo, que es lo que menos cuesta dibujar. */
 export interface Arc {
-  kind: SectionKind;
+  tone: Tone;
   path: string;
 }
 
@@ -41,7 +41,7 @@ export function ring(songs: readonly (readonly Played[])[], { lines, inner }: Ri
   const free = 360 - gap * all.length - apart * some.length;
   let angle = (gap + apart) / 2;
   return some.flatMap((parts) => {
-    const arcs = parts.map(({ kind, bars: long, wave }) => {
+    const arcs = parts.map(({ tone, bars: long, wave }) => {
       const span = (free * long) / bars;
       const count = Math.max(1, Math.round((lines * long) / bars));
       const path = Array.from({ length: count }, (_, line) => {
@@ -52,7 +52,7 @@ export function ring(songs: readonly (readonly Played[])[], { lines, inner }: Ri
         return `M${point(inner, at)}L${point(inner + ((OUTER - inner) * loud) / 100, at)}`;
       }).join("");
       angle += span + gap;
-      return { kind, path };
+      return { tone, path };
     });
     angle += apart;
     return arcs;

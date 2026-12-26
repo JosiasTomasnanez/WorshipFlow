@@ -7,6 +7,7 @@ import {
   type Part,
 } from "./arrangement";
 import { partOf, type Scene, sceneOf, withPart, withScene } from "./scene";
+import { type Color, painted } from "./tone";
 
 /**
  * Lo que se está armando. Cada cambio devuelve uno nuevo, o el mismo si no se puede hacer: con eso
@@ -97,10 +98,10 @@ export function stageAlike(draft: Draft): Draft {
 export function cut(draft: Draft): Draft {
   const { parts, order, chosen, bar } = draft;
   const whole = partAt(parts, bar);
-  const { kind, bar: start } = parts[whole] as Part;
+  const { kind, color, bar: start } = parts[whole] as Part;
   const repeats = order.filter((item) => partOf(item) === whole).length;
   if (start === bar || parts.length >= LONGEST || order.length + repeats > LONGEST) return draft;
-  const half = { bar, name: halfName(parts, whole), kind, early: 0 };
+  const half = { bar, name: halfName(parts, whole), kind, early: 0, color };
   return {
     ...draft,
     parts: [...parts.slice(0, whole + 1), half, ...parts.slice(whole + 1)],
@@ -136,11 +137,13 @@ export function join(draft: Draft): Draft {
   };
 }
 
-export function rename(draft: Draft, name: string): Draft {
+/** Sin decir de qué color, va del suyo. */
+export function rename(draft: Draft, name: string, color?: Color): Draft {
   const short = name.trim().replace(/\s+/g, " ").slice(0, LONGEST_NAME).trim();
   const part = draft.parts[partAt(draft.parts, draft.bar)];
-  if (!short || short === part?.name) return draft;
-  return change(draft, { name: short, kind: kindOf(short) });
+  if (!short || (short === part?.name && color === part.color)) return draft;
+  const { parts, ...rest } = change(draft, { name: short, kind: kindOf(short) });
+  return { ...rest, parts: painted(parts, short, color) };
 }
 
 /** Un golpe más de adelanto, hasta un compás entero, y vuelta a ninguno. */

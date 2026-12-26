@@ -17,6 +17,7 @@ import {
   withBar,
 } from "../song/score";
 import { composed, mentioned, reread } from "../song/sheet";
+import { type Color, painted } from "../song/tone";
 import { recall, remember } from "../ui/memory";
 import { EVERYONE } from "./compose";
 
@@ -155,11 +156,14 @@ export function appended(draft: Draft, piece: number): [Draft, number] {
 }
 
 /** Una nueva, sin nada escrito. Si ya hay una que se llama así, es esa. */
-export function invented(draft: Draft, name: string): [Draft, number] {
+export function invented(draft: Draft, name: string, color?: Color): [Draft, number] {
   const { pieces } = draft.score;
   const known = pieces.findIndex((piece) => piece.name === name);
-  if (known >= 0) return appended(draft, known);
-  return appended(scored(draft, { pieces: [...pieces, { name, rows: [] }] }), pieces.length);
+  const all = known >= 0 ? pieces : [...pieces, { name, rows: [] }];
+  return appended(
+    scored(draft, { pieces: painted(all, name, color) }),
+    known >= 0 ? known : pieces.length,
+  );
 }
 
 /** Cuántas veces se toca una parte. */
@@ -187,8 +191,10 @@ const changed = (draft: Draft, piece: number, change: (own: Piece) => Piece): Dr
     pieces: draft.score.pieces.map((own, index) => (index === piece ? change(own) : own)),
   });
 
-export const named = (draft: Draft, piece: number, name: string) =>
-  changed(draft, piece, (own) => ({ ...own, name }));
+export function named(draft: Draft, piece: number, name: string, color?: Color): Draft {
+  const { pieces } = changed(draft, piece, (own) => ({ ...own, name })).score;
+  return scored(draft, { pieces: painted(pieces, name, color) });
+}
 
 export const reworded = (draft: Draft, piece: number, text: string) =>
   changed(draft, piece, (own) => ({ ...own, rows: reread(own.rows, text) }));

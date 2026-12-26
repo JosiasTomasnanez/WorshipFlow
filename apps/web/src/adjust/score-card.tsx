@@ -1,6 +1,6 @@
 import { Guitar } from "lucide-react";
-import { kindOf } from "../song/arrangement";
 import { type Recording, spanOf, startOf } from "../song/recording";
+import { toneOf } from "../song/tone";
 import { bars, minutes } from "../ui/time";
 import { Card, Hint } from "./card";
 import { Hear } from "./hear";
@@ -23,7 +23,8 @@ export function ScoreCard({ recording, listen, from }: ScoreCardProps) {
         La toca la banda de la app. Escuchala, y si algo no va, cambialo y volvé a armarla.
       </Hint>
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-        {parts.map(({ name, bar }, index) => {
+        {parts.map((part, index) => {
+          const { name, bar } = part;
           const [from, to] = spanOf(recording, index);
           const button = `parte ${index}`;
           return (
@@ -35,7 +36,7 @@ export function ScoreCard({ recording, listen, from }: ScoreCardProps) {
                 onPlay={() => listen.from(startOf(recording, bar), button)}
               />
               <span
-                data-tone={kindOf(name)}
+                data-tone={toneOf(part)}
                 className="clip flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl px-3.5"
               >
                 <span className="py-1 leading-tight font-semibold wrap-anywhere">{name}</span>

@@ -71,7 +71,9 @@ scripts/build-desk.sh       # el programa para esta compu. Los tres los arma Git
 ## Pantallas
 
 - **El color dice en qué parte de la canción estamos.** `data-tone` elige el tono y de ahí salen
-  `bright` y `pale`; lo demás es gris. No se usan colores sueltos.
+  `bright` y `pale`; lo demás es gris. No se usan colores sueltos. Sale siempre de `toneOf` (`song/tone.ts`): es el que
+  le toca por lo que es, o el que eligieron para las que se llaman así. Cambia solo cómo se ve: un coro pintado de rosa
+  sigue siendo un coro para las luces, los acordes y «todos los coros».
 - El modo en vivo entra entero sin deslizar, desde 360×560 (celu chico con la barra del navegador)
   hasta 1366×768. La lista está en `e2e/app.spec.ts`, que lo controla, pero mirarlo igual. También con
   una canción de veinte partes y nombres largos.

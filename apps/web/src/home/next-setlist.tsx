@@ -14,7 +14,7 @@ interface NextSetlistProps {
 }
 
 /** Un momento sin canción también ocupa su lugar en la vuelta. */
-const MOMENT: readonly Played[] = [{ kind: "endless", bars: 6, wave: [] }];
+const MOMENT: readonly Played[] = [{ tone: "endless", bars: 6, wave: [] }];
 const NOTHING: readonly Played[] = [];
 
 const playedIn = (entry: Entry, songs: ReadonlyMap<string, About>) =>

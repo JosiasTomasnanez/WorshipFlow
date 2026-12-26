@@ -36,33 +36,61 @@
 }
 
 [data-tone="intro"],
-[data-tone="ending"] {
+[data-tone="ending"],
+[data-tone="gray"] {
   --tone: oklch(0.78 0.03 250);
 }
 
-[data-tone="verse"] {
+[data-tone="verse"],
+[data-tone="blue"] {
   --tone: oklch(0.74 0.15 246);
 }
 
-[data-tone="prechorus"] {
+[data-tone="prechorus"],
+[data-tone="teal"] {
   --tone: oklch(0.8 0.13 185);
 }
 
-[data-tone="chorus"] {
+[data-tone="chorus"],
+[data-tone="orange"] {
   --tone: oklch(0.74 0.185 42);
 }
 
-[data-tone="bridge"] {
+[data-tone="bridge"],
+[data-tone="yellow"] {
   --tone: oklch(0.83 0.16 92);
 }
 
-[data-tone="interlude"] {
+[data-tone="interlude"],
+[data-tone="violet"] {
   --tone: oklch(0.76 0.145 304);
 }
 
 /* Lo que no termina: ni la letra ni la banda, solo el click o el pad. */
-[data-tone="endless"] {
+[data-tone="endless"],
+[data-tone="green"] {
   --tone: oklch(0.81 0.16 150);
+}
+
+/* Estos no los toma ninguna parte sola: son para elegir (`song/tone.ts`). */
+[data-tone="lime"] {
+  --tone: oklch(0.86 0.18 122);
+}
+
+[data-tone="red"] {
+  --tone: oklch(0.67 0.21 21);
+}
+
+[data-tone="pink"] {
+  --tone: oklch(0.8 0.13 356);
+}
+
+[data-tone="magenta"] {
+  --tone: oklch(0.72 0.22 332);
+}
+
+[data-tone="indigo"] {
+  --tone: oklch(0.67 0.17 276);
 }
 
 [data-tone="ready"] {

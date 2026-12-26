@@ -47,11 +47,11 @@ export function Disc({
         {grooves(inner, arcs.length === 0).map((radius) => (
           <circle key={radius} r={radius} strokeWidth={0.5} className="stroke-white/5" />
         ))}
-        {arcs.map(({ kind, path }, index) => (
+        {arcs.map(({ tone, path }, index) => (
           <path
             // biome-ignore lint/suspicious/noArrayIndexKey: la misma parte puede ir varias veces.
             key={index}
-            data-tone={kind}
+            data-tone={tone}
             d={path}
             className="stroke-bright"
           />

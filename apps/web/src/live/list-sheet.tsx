@@ -1,6 +1,7 @@
 import { ListPlus, Pencil, SkipForward, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef } from "react";
 import type { Notation } from "../song/chords";
+import { toneOf } from "../song/tone";
 import { Button } from "../ui/button";
 import { Sheet } from "../ui/sheet";
 import { TouchButton } from "../ui/touch-button";
@@ -41,13 +42,14 @@ export function ListSheet(props: ListSheetProps) {
           <ol ref={list} aria-label="Repertorio" className="grid gap-2">
             {lineup.rows.map((row, index) => {
               const { id, title, note, song, moment, pass } = row;
+              const first = song?.sections[0];
               const here = index === at;
               const after = index === next && !here;
               const hooked = pass !== "wait" && index < lineup.rows.length - 1;
               return (
                 <li
                   key={id}
-                  data-tone={moment ? "endless" : (song?.sections[0]?.kind ?? "careful")}
+                  data-tone={moment ? "endless" : first ? toneOf(first) : "careful"}
                   className={`overflow-hidden rounded-2xl inset-ring ${here ? "bg-white/14 inset-ring-soft" : "bg-deep inset-ring-line"}`}
                 >
                   <button
@@ -131,11 +133,12 @@ export function ListSheet(props: ListSheetProps) {
 /** Sin esperar a que termine la que suena. */
 function PassNow({ coming, program }: { coming: Coming; program: ListHands }) {
   const { hurrying, song, title } = coming;
+  const [first] = song.sections;
   const Icon = hurrying ? X : SkipForward;
   return (
     <TouchButton
       means={hurrying ? "cancelar" : `pasar a ${title}`}
-      data-tone={song.sections[0]?.kind}
+      data-tone={first && toneOf(first)}
       onTap={() => (hurrying ? program.cancel() : program.passNow())}
       className={`flex min-h-16 w-full items-center justify-center gap-3.5 rounded-2xl px-5 text-left leading-tight ${hurrying ? "key" : "key-lit"}`}
     >

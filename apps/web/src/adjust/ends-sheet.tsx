@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { bars } from "../song/grid";
 import { drawing, type Outlines, type Recording, startOf, toSong, WAVE } from "../song/recording";
+import { toneOf } from "../song/tone";
 import { type Bounds, boundsOf, foundBounds, leftOut, reach, trimmed } from "../song/trim";
 import { Button } from "../ui/button";
 import { Segments } from "../ui/segments";
@@ -175,12 +176,12 @@ function wholeOf(recording: Recording, outlines: Outlines) {
   const whole = reach(recording);
   const count = whole.to - whole.from;
   const wave = drawing(tracks, outlines, tempo, { first: whole.from, bars: count, pickup: 0 });
-  const pieces = parts.map(({ kind }, index): Piece => {
+  const pieces = parts.map((part, index): Piece => {
     // Lo que se sume en una punta va a ser de la parte que está al lado.
     const from = index === 0 ? 0 : first + (parts[index]?.bar ?? 0) - whole.from;
     const next = parts[index + 1];
     const to = next ? first + next.bar - whole.from : count;
-    return { kind, bars: to - from, wave: wave.slice(from * WAVE, to * WAVE) };
+    return { tone: toneOf(part), bars: to - from, wave: wave.slice(from * WAVE, to * WAVE) };
   });
   return { whole, starts: bars(tempo, whole.from, count + 1).map(([one = 0]) => one), pieces };
 }

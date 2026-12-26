@@ -11,6 +11,7 @@ import type { Arrangements } from "../song/arrangements";
 import type { Section, Song } from "../song/demo";
 import type { Manner } from "../song/manner";
 import { momentText } from "../song/moment";
+import { toneOf } from "../song/tone";
 import { Button } from "../ui/button";
 import { Guard } from "../ui/guard";
 import { MannerSheet } from "../ui/manner-sheet";
@@ -205,7 +206,7 @@ export function LiveSong(props: LiveSongProps) {
     </>
   );
   return (
-    <main data-tone={section.kind} className="h-full bg-ground text-ink select-none">
+    <main data-tone={toneOf(section)} className="h-full bg-ground text-ink select-none">
       <Guard
         fallback={(again) => (
           <Unseen

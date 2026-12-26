@@ -3,7 +3,6 @@ import { useState } from "react";
 import { Card, Hint, SMALL } from "../adjust/card";
 import { Paper, SHEET_EXAMPLE } from "../adjust/paper";
 import { PartName } from "../live/part-name";
-import { kindOf } from "../song/arrangement";
 import { type Notation, plain } from "../song/chords";
 import { inBars, isSung } from "../song/lyrics";
 import {
@@ -14,6 +13,7 @@ import {
   type Strength,
   strengthsOf,
 } from "../song/score";
+import { colorsIn, type Tone, toneOf } from "../song/tone";
 import { Button } from "../ui/button";
 import { Sheet } from "../ui/sheet";
 import { bars as countBars } from "../ui/time";
@@ -87,6 +87,7 @@ export function PiecesCard({ draft, change, notation }: PiecesCardProps) {
                 // biome-ignore lint/suspicious/noArrayIndexKey: la misma parte puede ir varias veces.
                 key={index}
                 name={own.name}
+                tone={toneOf({ name: own.name, color: pieces[piece]?.color })}
                 opening={opening(own, notation) || "Sin letra"}
                 bars={own.bars}
                 force={force}
@@ -128,12 +129,12 @@ export function PiecesCard({ draft, change, notation }: PiecesCardProps) {
           {(close) => (
             <div className="space-y-4">
               <fieldset aria-label="Las que ya están" className="grid grid-cols-2 gap-2">
-                {pieces.map(({ name }, piece) => (
+                {pieces.map(({ name, color }, piece) => (
                   <button
                     // biome-ignore lint/suspicious/noArrayIndexKey: dos partes pueden llamarse igual.
                     key={piece}
                     type="button"
-                    data-tone={kindOf(name)}
+                    data-tone={toneOf({ name, color })}
                     onClick={() => {
                       change((now) => appended(now, piece)[0]);
                       close();
@@ -154,9 +155,10 @@ export function PiecesCard({ draft, change, notation }: PiecesCardProps) {
       {open?.panel === "name" && (
         <PartName
           name=""
-          onName={(name) => {
-            const [, at] = invented(draft, name);
-            change((now) => invented(now, name)[0]);
+          colors={colorsIn(pieces)}
+          onName={(name, color) => {
+            const [, at] = invented(draft, name, color);
+            change((now) => invented(now, name, color)[0]);
             setOpen({ panel: "piece", at });
           }}
           onClose={() => setOpen((now) => (now?.panel === "name" ? null : now))}
@@ -171,6 +173,7 @@ export function PiecesCard({ draft, change, notation }: PiecesCardProps) {
 
 interface PieceRowProps {
   name: string;
+  tone: Tone;
   opening: string;
   bars: number;
   force: Strength;
@@ -182,11 +185,11 @@ interface PieceRowProps {
 }
 
 function PieceRow(props: PieceRowProps) {
-  const { name, opening, bars, force, lack, place, handle, onOpen } = props;
+  const { name, tone, opening, bars, force, lack, place, handle, onOpen } = props;
   return (
     <li {...place} className="group relative pb-2 data-held:z-10">
       <div
-        data-tone={kindOf(name)}
+        data-tone={tone}
         className="clip flex rounded-xl group-data-held:shadow-2xl group-data-held:shadow-black"
       >
         <button

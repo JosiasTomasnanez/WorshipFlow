@@ -14,11 +14,11 @@ import { PASS_ICONS } from "./pass-sheet";
 function Ribbon({ parts }: Pick<AboutEntry, "parts">) {
   return (
     <span aria-hidden className="flex h-1 gap-0.5 overflow-hidden rounded-full">
-      {parts.map(({ kind, bars }, index) => (
+      {parts.map(({ tone, bars }, index) => (
         <span
           // biome-ignore lint/suspicious/noArrayIndexKey: la misma parte puede ir varias veces.
           key={index}
-          data-tone={kind}
+          data-tone={tone}
           className="min-w-0 basis-0 bg-bright/60"
           style={{ flexGrow: bars }}
         />

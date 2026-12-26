@@ -14,6 +14,7 @@ import {
   type Recording,
   rearranged,
   renamed,
+  repainted,
   retimed,
   retracked,
   soundOf,
@@ -345,6 +346,35 @@ describe("ponerle nombre a las partes", () => {
     expect(own.partsSource).toBe("hand");
     // Lo que se escuchó no se pierde.
     expect(own.spoken).toEqual(guided().spoken);
+  });
+
+  it("el color que eligen es de todas las que se llaman igual, y sigue a la voz", () => {
+    const own = repainted(guided(), "Verso", "pink");
+    const colors = (one: Recording) => one.parts.map(({ color }) => color);
+    expect(colors(own)).toEqual(["pink", undefined, "pink"]);
+    expect(repainted(own, "Verso", "pink")).toBe(own);
+    // Las partes se vuelven a buscar cada vez que cambia algo de lo que dice.
+    expect(colors(named(own, 1, "Coro"))).toEqual(["pink", undefined, "pink"]);
+    expect(colors(named(own, 1, "Verso"))).toEqual(["pink", "pink", "pink"]);
+    expect(colors(named(own, 0, "Puente"))).toEqual([undefined, undefined, undefined]);
+    expect(colors(repainted(own, "Verso"))).toEqual([undefined, undefined, undefined]);
+    // Con la hoja para ordenar también, y no por eso dejan de ser las que anuncia la voz.
+    const all = arrangementsOf(guided());
+    const parts = all.parts.map((part) =>
+      part.name === "Parte B" ? { ...part, color: "lime" as const } : part,
+    );
+    const lime = rearranged(guided(), { ...all, parts });
+    expect(lime.partsSource).toBe("voice");
+    expect(colors(named(lime, 0, "Coro"))).toEqual([undefined, "lime", undefined]);
+  });
+
+  it("al cortarlas a mano, cada una con el color de su nombre", () => {
+    const own = repainted(recording(), "Coro", "red");
+    expect(renamed(own, new Map([[0, "Coro"]])).parts.map(({ color }) => color)).toEqual([
+      "red",
+      "red",
+    ]);
+    expect(renamed(own, new Map([[1, "Final"]])).parts[1]?.color).toBeUndefined();
   });
 
   it("si no anunciaba una parte, se une con la de antes, y en el orden también", () => {

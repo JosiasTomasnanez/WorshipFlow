@@ -1,11 +1,14 @@
 import { kindOf, LONGEST, LONGEST_NAME, type Part } from "./arrangement";
 import { barAt, bars, type Span, type Tempo } from "./grid";
 import type { HeardGuide } from "./heard";
+import { type Color, colorsIn } from "./tone";
 
 /** Algo que dice la voz guía, con todas las veces que lo dice. */
 export interface Spoken {
   /** Cómo lo llamaron al escucharlo, o `null` si todavía nadie lo escuchó. Vacío: no es una parte. */
   name: string | null;
+  /** De qué color va lo que anuncia, si lo eligieron. */
+  color?: Color | undefined;
   /** Cada vez, desde y hasta qué segundo se lo oye, con la cuenta que venga atrás. */
   said: readonly { start: number; end: number }[];
 }
@@ -74,17 +77,19 @@ export function partsByVoice(
     if (bar < total) found.set(bar, called);
   }
   if (!found.has(0)) found.set(0, "Intro");
+  const colors = colorsIn(spoken.map(({ color }, which) => ({ name: names[which] ?? "", color })));
   return [...found]
     .sort(([one], [other]) => one - other)
     .slice(0, LONGEST)
-    .map(([bar, name]) => partOf(bar, name));
+    .map(([bar, name]) => partOf(bar, name, colors.get(name)));
 }
 
-const partOf = (bar: number, name: string): Part => ({
+const partOf = (bar: number, name: string, color?: Color): Part => ({
   bar,
   name: name.slice(0, LONGEST_NAME),
   kind: kindOf(name),
   early: 0,
+  color,
 });
 
 /** Cuántos compases se comparan a cada lado. */

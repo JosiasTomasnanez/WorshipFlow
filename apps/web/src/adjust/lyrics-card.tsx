@@ -13,6 +13,7 @@ import {
   written,
 } from "../song/lyrics";
 import { type Recording, spanOf, startOf } from "../song/recording";
+import { toneOf } from "../song/tone";
 import { Button } from "../ui/button";
 import { Sheet } from "../ui/sheet";
 import { bars } from "../ui/time";
@@ -74,7 +75,7 @@ export function LyricsCard({ recording, notation, edit, listen }: LyricsCardProp
             <li key={index} className="border-line not-last:border-b">
               <button
                 type="button"
-                data-tone={parts[index]?.kind}
+                data-tone={toneOf(parts[index] ?? { name: "" })}
                 aria-haspopup="dialog"
                 onClick={() => setWriting(index)}
                 className="flex min-h-12 w-full items-center gap-3 text-left"
@@ -197,11 +198,12 @@ function PasteSheet({ recording, text, onText, onUse, listen, onClose }: PasteSh
       {(close) => (
         <>
           <ul className="space-y-4">
-            {recording.parts.map(({ name, kind, bar }, index) => {
+            {recording.parts.map((part, index) => {
+              const { name, bar } = part;
               const button = `pegar ${index}`;
               const block = chosen[index] ?? null;
               return (
-                <li key={bar} data-tone={kind} className="flex items-end gap-2">
+                <li key={bar} data-tone={toneOf(part)} className="flex items-end gap-2">
                   <Hear
                     name={button}
                     label={`Escuchar ${name}`}

@@ -317,7 +317,7 @@ export function planned(songs: readonly Ingredient[], pieces: readonly Piece[]):
       // Los golpes que se adelanta la primera ya vienen contados; si acá no se la oye antes, ninguno.
       const early = turn === 0 && run.lead === 0 ? 0 : section.early;
       order.push(clashes ? { part: parts.length, scene: { pad: false } } : parts.length);
-      parts.push({ bar, name, kind: section.kind, early });
+      parts.push({ bar, name, kind: section.kind, early, color: section.color });
       lines.push(...section.lines.map((line) => ({ ...line, bar: bar + line.bar })));
       chords.push(...section.chords);
       const [from] = spanOf(recording, run.order[turn] as number);

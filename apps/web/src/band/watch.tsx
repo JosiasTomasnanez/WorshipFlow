@@ -16,6 +16,7 @@ import { turn as turnOf } from "../song/arrangement";
 import { type Notation, savedNotation, saveNotation } from "../song/chords";
 import type { Section, Song } from "../song/demo";
 import { raised } from "../song/key";
+import { toneOf } from "../song/tone";
 import { Page, Title } from "../ui/page";
 import { Segments } from "../ui/segments";
 import { Tabs } from "../ui/tabs";
@@ -169,7 +170,7 @@ function Followed(props: FollowedProps) {
     />
   );
   return (
-    <main data-tone={section.kind} className="h-full bg-ground text-ink select-none">
+    <main data-tone={toneOf(section)} className="h-full bg-ground text-ink select-none">
       <div
         data-panel={panel}
         data-bare={!may || undefined}

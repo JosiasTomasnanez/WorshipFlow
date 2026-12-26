@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Part } from "../song/arrangement";
 import type { Recording } from "../song/recording";
-import { WAVE } from "../song/recording";
-import { glance } from "./glance";
+import { arrangementsOf, toSong, WAVE } from "../song/recording";
+import { formsOf, glance } from "./glance";
 import { sketch } from "./strip";
 
 const part = (bar: number, name: string, kind: Part["kind"]): Part => ({
@@ -42,13 +42,23 @@ describe("lo que se ve de cada canción", () => {
   it("como se grabó, de punta a punta", () => {
     const { key, tempo, seconds, parts, unready } = glance(song);
     expect([key, tempo, seconds, unready]).toEqual(["Bb", 120, 24, null]);
-    expect(parts.map(({ kind, bars }) => [kind, bars])).toEqual([
+    expect(parts.map(({ tone, bars }) => [tone, bars])).toEqual([
       ["intro", 2],
       ["verse", 6],
       ["chorus", 4],
     ]);
     expect(parts[2]?.wave[0]).toBe(8);
     expect(parts[2]?.wave).toHaveLength(4 * WAVE);
+  });
+
+  it("con el color que eligieron para una parte", () => {
+    const chosen = song.parts.map((part, at) =>
+      at === 1 ? { ...part, color: "pink" as const } : part,
+    );
+    const painted = { ...song, parts: chosen };
+    expect(glance(painted).parts.map(({ tone }) => tone)).toEqual(["intro", "pink", "chorus"]);
+    const [usual] = formsOf(toSong(painted), arrangementsOf(painted));
+    expect(usual.parts.map(({ tone }) => tone)).toEqual(["intro", "pink", "chorus"]);
   });
 
   it("en otro tono y a otro tempo, como la tocan, sin olvidar cómo era", () => {
@@ -61,7 +71,7 @@ describe("lo que se ve de cada canción", () => {
   it("con otro orden, dura lo que va a durar", () => {
     const { seconds, parts } = glance({ ...song, order: [2, 1, 2, 2] });
     expect(seconds).toBe(8 + 12 + 8 + 8);
-    expect(parts.map(({ kind }) => kind)).toEqual(["chorus", "verse", "chorus", "chorus"]);
+    expect(parts.map(({ tone }) => tone)).toEqual(["chorus", "verse", "chorus", "chorus"]);
   });
 
   it("de cada orden que tiene se sabe cómo es y cuánto dura, y el de siempre va primero", () => {
@@ -81,13 +91,13 @@ describe("lo que se ve de cada canción", () => {
       ["a", "Corto", undefined, 8],
       ["b", "Domingo 27 de diciembre", "x", 24],
     ]);
-    expect(forms[1]?.parts.map(({ kind }) => kind)).toEqual(["chorus"]);
+    expect(forms[1]?.parts.map(({ tone }) => tone)).toEqual(["chorus"]);
   });
 
   it("las partes sin final se ven, y no suman tiempo", () => {
     const { seconds, parts } = glance({ ...song, order: ["pad", 1, "click", 2] });
     expect(seconds).toBe(12 + 8);
-    expect(parts.map(({ kind, wave }) => [kind, wave.length])).toEqual([
+    expect(parts.map(({ tone, wave }) => [tone, wave.length])).toEqual([
       ["endless", 0],
       ["verse", 6 * WAVE],
       ["endless", 0],

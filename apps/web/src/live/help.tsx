@@ -45,7 +45,7 @@ export const LIVE_HELP: readonly Help[] = [
   },
   {
     name: "Partes",
-    does: "Está al lado de Orden. Si un corte no quedó bien, elegís vos dónde empieza cada parte y cómo se llama.",
+    does: "Está al lado de Orden. Si un corte no quedó bien, elegís vos dónde empieza cada parte, cómo se llama y de qué color va.",
     known: "Secciones",
   },
   {

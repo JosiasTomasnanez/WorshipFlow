@@ -2,9 +2,11 @@ import { FolderPlus, Gauge, Info, Play, Users } from "lucide-react";
 import { useMemo } from "react";
 import { leader } from "../band/leader";
 import { demoSong } from "../song/demo";
+import { toneOf } from "../song/tone";
 import { Brand } from "./brand";
 import { Disc } from "./disc";
 import { useFresh } from "./fresh";
+import type { Played } from "./glance";
 import { Install } from "./status";
 import { Tile } from "./tile";
 
@@ -14,12 +16,14 @@ const OTHERS = [
   { href: "#acerca", icon: Info, tone: "base", title: "Acerca de" },
 ];
 
-const hymn = demoSong("full");
+const hymn: readonly Played[] = demoSong("full").sections.map((section) => ({
+  ...{ tone: toneOf(section), bars: section.bars, wave: section.wave },
+}));
 
 /** El inicio mientras no hay canciones propias: qué es la app y por dónde se empieza. */
 export function Welcome() {
   const fresh = useFresh();
-  const songs = useMemo(() => [hymn.sections], []);
+  const songs = useMemo(() => [hymn], []);
   return (
     <main data-fresh={fresh || undefined} className="glow relative grid min-h-dvh overflow-clip">
       <div className="welcome screen-pad relative mx-auto grid w-full max-w-7xl">

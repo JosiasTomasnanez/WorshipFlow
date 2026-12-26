@@ -34,6 +34,7 @@ import {
 } from "../song/setlist";
 import type { Spoken } from "../song/suggest";
 import { LONGEST_THEME, MOST_THEMES } from "../song/themes";
+import { COLORS } from "../song/tone";
 import { RATE } from "../voice/own";
 import { type Check, either, flag, list, maybe, number, oneOf, shape, text, whole } from "./checks";
 
@@ -123,6 +124,7 @@ const kind = oneOf(
     ...(["bridge", "interlude", "ending", "endless"] as const),
   ] satisfies SectionKind[]),
 );
+const color = maybe(oneOf(...Object.keys(COLORS)));
 const key: Check = (value) => value === "" || (text(4)(value) && tonic(value as string) !== null);
 const beatsPerBar = whole(1, 32);
 const beatUnit = oneOf(1, 2, 4, 8, 16);
@@ -150,6 +152,7 @@ const part = shape<Part>({
   name,
   kind,
   early: whole(0, 32),
+  color,
 });
 const staged: Check = (value) => isStaged(value, LONGEST);
 const order = list(either(isEndless, whole(0, LONGEST), staged), LONGEST, 1);
@@ -163,6 +166,7 @@ const variant = shape<Variant>({
 const line = shape<Line>({ text: text(2000), bar: whole(0, MOST_BARS) });
 const spoken = shape<Spoken>({
   name: either(oneOf(null), name),
+  color,
   said: list(shape<{ start: number; end: number }>({ start: seconds, end: seconds }), 1000),
 });
 const manner = shape<Manner>({ shift: whole(-6, 6), speed: number(SLOWEST, FASTEST) });
@@ -172,6 +176,7 @@ const piece = shape<Piece>({
   name: text(100),
   rows: list(row, 500),
   each: maybe(whole(1, 64)),
+  color,
 });
 const player = oneOf(
   ...([

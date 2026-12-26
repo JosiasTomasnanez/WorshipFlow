@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import type { Measure, Part } from "../song/arrangement";
 import { type Notation, plain, spell } from "../song/chords";
+import { toneOf } from "../song/tone";
 import { glide } from "../ui/motion";
 import { bars, beats } from "../ui/time";
 import { TouchButton } from "../ui/touch-button";
@@ -41,12 +42,13 @@ export function Recording({ measures, parts, notation, bar, position, onPick }: 
 
   return (
     <div ref={box} className="@container space-y-4 desk:space-y-5">
-      {parts.map(({ bar: first, name, kind, early }, index) => {
+      {parts.map((part, index) => {
+        const { bar: first, name, early } = part;
         const own = measures.slice(first, parts[index + 1]?.bar);
         const sung = own.some((measure) => measure.lines.length > 0);
         const size = bars(own.length);
         return (
-          <section key={first} data-tone={kind} aria-label={name}>
+          <section key={first} data-tone={toneOf(part)} aria-label={name}>
             <h3 className="flex flex-wrap items-baseline justify-between gap-x-3 px-0.5 pb-1.5 text-sm desk:text-base">
               <span className="font-semibold text-bright">{name}</span>
               <span className="text-soft">

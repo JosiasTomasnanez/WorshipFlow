@@ -1,6 +1,7 @@
 import { type Notation, spell } from "../song/chords";
 import type { Section, Song } from "../song/demo";
 import { SOUNDING } from "../song/endless";
+import { toneOf } from "../song/tone";
 import { beats } from "../ui/time";
 import { Lyrics } from "./chart";
 import { arrival, type Coming, facts } from "./lineup";
@@ -37,7 +38,7 @@ export function NextUp({ song, view, coming, notation }: NextUpProps) {
       ) : coming ? (
         <ComingPreview coming={coming} notation={notation} />
       ) : (
-        <Heading name="termina" kind="ending">
+        <Heading name="termina" tone="ending">
           Después de esto
         </Heading>
       )}
@@ -61,10 +62,10 @@ interface PreviewProps {
 export function Preview({ section, heading, notation, fill }: PreviewProps) {
   return (
     <div
-      data-tone={section.kind}
+      data-tone={toneOf(section)}
       className={`flex min-h-0 flex-col not-first:border-t not-first:border-line ${fill ? "flex-1" : ""}`}
     >
-      <Heading name={section.name} kind={section.kind}>
+      <Heading name={section.name} tone={toneOf(section)}>
         {heading}
       </Heading>
       <Content section={section} notation={notation} />
@@ -112,10 +113,10 @@ export function ComingPreview({ coming, notation, brief = false }: ComingPreview
   const first = song.sections[0] as Section;
   return (
     <div
-      data-tone={first.kind}
+      data-tone={toneOf(first)}
       className={`flex min-h-0 flex-col not-first:border-t not-first:border-line ${brief ? "shrink-0" : "flex-1"}`}
     >
-      <Heading name={title} kind={failed ? "careful" : first.kind}>
+      <Heading name={title} tone={failed ? "careful" : toneOf(first)}>
         {arrival(coming)}
       </Heading>
       <div className="space-y-1.5 px-4 pt-2.5 pb-1.5 leading-snug tall:px-6 desk:px-6 desk:pt-4 desk:text-lg">
@@ -137,9 +138,9 @@ export function ComingPreview({ coming, notation, brief = false }: ComingPreview
   );
 }
 
-const Heading = ({ name, kind, children }: { name: string; kind: string; children: string }) => (
+const Heading = ({ name, tone, children }: { name: string; tone: string; children: string }) => (
   <h3
-    data-tone={kind}
+    data-tone={tone}
     className="flex flex-wrap items-baseline gap-x-2.5 border-b border-line px-4 py-1.5 leading-tight font-medium text-soft tall:px-6 tall:py-2.5 desk:px-6 desk:py-4 desk:text-lg"
   >
     {children}

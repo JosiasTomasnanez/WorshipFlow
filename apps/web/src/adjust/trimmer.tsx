@@ -1,4 +1,5 @@
 import { type PointerEvent, useRef } from "react";
+import type { Tone } from "../song/tone";
 import type { Bounds } from "../song/trim";
 import { useProgress } from "../ui/use-progress";
 import { Wave } from "../ui/wave";
@@ -8,7 +9,7 @@ const GRASP = 32;
 
 /** Una parte de la canción, con su dibujo. */
 export interface Piece {
-  kind: string;
+  tone: Tone;
   bars: number;
   wave: readonly number[];
 }
@@ -115,11 +116,11 @@ interface PiecesProps {
 /** Sin aire entre una y otra, para que cada compás caiga donde dicen las puntas. */
 const Pieces = ({ pieces, className = "" }: PiecesProps) => (
   <span className={`absolute inset-x-0 inset-y-3.5 flex ${className}`}>
-    {pieces.map(({ kind, bars, wave }, index) => (
+    {pieces.map(({ tone, bars, wave }, index) => (
       <span
         // biome-ignore lint/suspicious/noArrayIndexKey: dos partes pueden ser iguales.
         key={index}
-        data-tone={kind}
+        data-tone={tone}
         className="flex min-w-0 basis-0 px-px"
         style={{ flexGrow: bars }}
       >

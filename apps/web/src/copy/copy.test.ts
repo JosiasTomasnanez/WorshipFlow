@@ -54,7 +54,7 @@ const recording: Recording = {
   pickup: 0,
   parts: [
     { bar: 0, name: "Verso", kind: "verse", early: 0 },
-    { bar: 4, name: "Coro", kind: "chorus", early: 1 },
+    { bar: 4, name: "Coro", kind: "chorus", early: 1, color: "pink" },
   ],
   partsSource: "hand",
   order: [0, 1, "pad", 1],
@@ -65,7 +65,7 @@ const recording: Recording = {
   lines: [{ text: "[D]Canta", bar: 0 }],
   chords: ["D", "", "", "", "G"],
   wave: Array.from({ length: 128 }, (_, n) => n % 100),
-  spoken: [{ name: "Coro", said: [{ start: 8, end: 9 }] }],
+  spoken: [{ name: "Coro", said: [{ start: 8, end: 9 }], color: "pink" }],
   manner: { shift: -2, speed: 1.05 },
   themes: ["Santa Cena"],
   hour: 5,
@@ -191,6 +191,8 @@ describe("el archivo para llevar una canción a otro equipo", () => {
     expect(withSong({ parts: recording.parts.toReversed(), order: null, others: [] })).toThrow(
       damaged,
     );
+    const odd = recording.parts.map((part) => ({ ...part, color: "url(x)" as "pink" }));
+    expect(withSong({ parts: odd })).toThrow(damaged);
     // Una pista de más, sin su archivo.
     expect(read({ songs: [{ ...song, files: song.files.slice(1) }] })).toThrow(damaged);
     expect(read({ setlists: [{ ...setlist, date: "mañana" }] })).toThrow(damaged);

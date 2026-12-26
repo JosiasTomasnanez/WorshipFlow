@@ -24,6 +24,7 @@ import { isSpread } from "../audio/outputs";
 import { PASS_ICONS } from "../setlist/pass-sheet";
 import type { Song } from "../song/demo";
 import { isMoment } from "../song/moment";
+import { toneOf } from "../song/tone";
 import { Segments } from "../ui/segments";
 import type { SongHands } from "./hands";
 import { type Around, type Coming, HOOKED } from "./lineup";
@@ -80,6 +81,7 @@ export function Actions({ onArrange, ...now }: RestingProps) {
 function Playing({ song, view, stage, around }: ActionsProps) {
   const { mode, section, following, queued, repeating, lowered } = view;
   const coming = around?.coming ?? null;
+  const [first] = coming?.song.sections ?? [];
   // Ya van a otra canción: lo que se había pedido de esta no cuenta más.
   const passing = coming?.hurrying === true;
   const once = queued?.section === section;
@@ -125,7 +127,7 @@ function Playing({ song, view, stage, around }: ActionsProps) {
           icon={passing ? SkipForward : hooked ? PASS_ICONS[(coming as Coming).pass] : Link2}
           name={passing ? "Ya viene" : HOOKED[(coming as Coming).pass]}
           detail={coming?.title}
-          tone={coming?.song.sections[0]?.kind}
+          tone={first && toneOf(first)}
           lit={passing || hooked}
           aria-pressed={passing ? undefined : hooked}
           disabled={mode === "countIn" && !passing}
@@ -159,7 +161,7 @@ function Playing({ song, view, stage, around }: ActionsProps) {
               </>
             )
           }
-          tone={target?.kind ?? (last ? coming?.song.sections[0]?.kind : undefined)}
+          tone={target ? toneOf(target) : last && first ? toneOf(first) : undefined}
           lit={jumping !== null || endless}
           disabled={(!target && !last) || mode === "countIn"}
           className="col-span-2 tall:col-span-3"
@@ -212,7 +214,7 @@ export function Free({ song, view, stage, wide = false, className }: FreeProps) 
       name={name}
       // En un botón angosto el nombre ya ocupa dos renglones.
       detail={wide ? detail : undefined}
-      tone={free ? back?.kind : undefined}
+      tone={free && back ? toneOf(back) : undefined}
       lit={free !== null}
       disabled={!stage || !running}
       onPress={() => stage?.toggleFree()}

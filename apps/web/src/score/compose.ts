@@ -72,7 +72,8 @@ export function compose(ingredients: Ingredients): { recording: Recording; outli
     if (!own || !bars[turn]) continue;
     const from = chords.length;
     const name = own.name.slice(0, LONGEST_NAME);
-    parts.push({ bar: from, name, kind: kindOf(name), early: 0 });
+    const { color } = score.pieces[piece] ?? {};
+    parts.push({ bar: from, name, kind: kindOf(name), early: 0, color });
     const words = wordsIn(own);
     lines.push(...words.lines.map((line) => ({ ...line, bar: from + line.bar })));
     for (let bar = 0; bar < own.bars; bar++) chords.push(words.chords[bar] ?? "");

@@ -16,6 +16,7 @@ import {
   strengthsOf,
 } from "../song/score";
 import { pieceText } from "../song/sheet";
+import { colorsIn } from "../song/tone";
 import { Button } from "../ui/button";
 import { Labelled } from "../ui/labelled";
 import { Segments } from "../ui/segments";
@@ -163,7 +164,8 @@ export function PieceSheet({ draft, at, change, notation, full, onClose }: Piece
       {renaming && (
         <PartName
           name={name}
-          onName={(name) => change((now) => named(now, piece, name))}
+          colors={colorsIn(score.pieces)}
+          onName={(name, color) => change((now) => named(now, piece, name, color))}
           onClose={() => setRenaming(false)}
         />
       )}
