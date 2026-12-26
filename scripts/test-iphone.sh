@@ -118,6 +118,14 @@ xcode build-for-testing -quiet -destination "generic/platform=iOS Simulator"
 note "Compilado"
 turn_on || { note "No prende: se prueba otra vez" && limit 120 xcrun simctl shutdown "$id"; turn_on; }
 note "Prendido"
+# Recién prendido, un iPhone nuevo se pone a ordenar lo suyo, y la Mac queda decenas de veces más cargada de lo que
+# puede. Así Safari tarda un minuto en mostrar cualquier página. Se espera a que baje, hasta ocho minutos.
+calm=$(($(sysctl -n hw.ncpu) * 6))
+for _ in $(seq 48); do
+  [ "$(sysctl -n vm.loadavg | awk '{ print int($2) }')" -lt "$calm" ] && break
+  sleep 10
+done
+note "Tranquilo"
 # La misma canción, donde quedaría si la hubieran bajado.
 folder=$(xcrun simctl get_app_container "$id" com.apple.DocumentsApp groups |
   awk '$1 == "group.com.apple.FileProvider.LocalStorage" { print $2 }')

@@ -62,7 +62,8 @@ class PhoneTest: XCTestCase {
         // Si justo estaba trayendo la pestaña de la prueba anterior, el pedido se pierde y queda esa. La copia que
         // elige sola la canción no muestra lo mismo.
         guard port == 4173, let sign = signs[screen] else { return }
-        for _ in 1...3 where !text(sign).waitForExistence(timeout: 10) {
+        // Pedirla de nuevo antes de tiempo es peor: en una Mac muy ocupada tarda, y empezaría otra vez de cero.
+        for _ in 1...3 where !text(sign).waitForExistence(timeout: 40) {
             photo("Safari se quedó en otra pantalla")
             safari.open(address)
         }

@@ -424,10 +424,13 @@ export function renamed(recording: Recording, names: ReadonlyMap<number, string>
     const called = calledBy(recording.spoken);
     const wanted = new Map<number, string>();
     const agree = [...names].every(([part, name]) => {
-      const which = called.indexOf(recording.parts[part]?.name ?? "");
+      const now = recording.parts[part]?.name ?? "";
+      const which = called.indexOf(now);
+      // Dos cosas que dice distinto pueden llamarse igual, y por el nombre no se sabe de cuál es esta parte.
+      const sure = name === now || called.lastIndexOf(now) === which;
       const known = wanted.get(which) ?? name;
       wanted.set(which, name);
-      return which >= 0 && known === name;
+      return which >= 0 && sure && known === name;
     });
     // Si a lo que la voz dice igual le va el mismo nombre todas las veces, se la sigue a ella.
     if (agree) {

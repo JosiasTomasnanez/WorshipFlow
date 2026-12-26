@@ -323,6 +323,16 @@ describe("ponerle nombre a las partes", () => {
     expect(parts(chorus)[1]).toEqual([2, "Coro"]);
   });
 
+  it("si dos cosas distintas se llaman igual, cambia solo la parte que se tocó", () => {
+    // Una vez dijo «Coro» y la otra «Coro, todos»: suenan distinto, y a las dos les quedó «Coro».
+    const own = named(named(guided(), 0, "Coro"), 1, "Coro");
+    expect(parts(own).map(([, name]) => name)).toEqual(["Coro", "Coro", "Coro"]);
+    const other = renamed(own, new Map([[1, "Puente"]]));
+    expect(parts(other).map(([, name]) => name)).toEqual(["Coro", "Puente", "Coro"]);
+    const same = [0, 1, 2].map((part) => [part, "Coro"] as const);
+    expect(renamed(own, new Map(same))).toEqual(own);
+  });
+
   it("dos veces lo mismo puede llevar dos nombres, y ahí mandan ustedes", () => {
     const own = renamed(
       guided(),
