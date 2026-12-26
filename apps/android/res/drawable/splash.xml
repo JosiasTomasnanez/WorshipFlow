@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lo mismo que `mark.xml`, en el cuadro de 288 que pide Android 12: del borde se ve solo lo del medio. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="288dp"
+  android:height="288dp"
+  android:viewportWidth="1008"
+  android:viewportHeight="1008">
+  <group android:translateX="318" android:translateY="336">
+    <path
+      android:fillColor="#53aef8"
+      android:pathData="M0,128a26,26 0,0 1,52 0v80a26,26 0,0 1,-52 0z" />
+    <path
+      android:fillColor="#53aef8"
+      android:pathData="M80,48a26,26 0,0 1,52 0v240a26,26 0,0 1,-52 0z" />
+    <path
+      android:fillColor="#ff7c40"
+      android:pathData="M160,92a26,26 0,0 1,52 0v152a26,26 0,0 1,-52 0z" />
+    <path
+      android:fillColor="#ff7c40"
+      android:pathData="M240,26a26,26 0,0 1,52 0v284a26,26 0,0 1,-52 0z" />
+    <path
+      android:fillColor="#ebc22b"
+      android:pathData="M320,128a26,26 0,0 1,52 0v80a26,26 0,0 1,-52 0z" />
+  </group>
+</vector>

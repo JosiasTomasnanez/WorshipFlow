@@ -1,0 +1,849 @@
+/* Las pantallas se buscan acá, sin importar desde qué carpeta se arme la página. */
+@import "tailwindcss" source(".");
+@import "@fontsource-variable/geist/wght.css";
+@import "@fontsource-variable/geist-mono/wght.css";
+
+/*
+ * Un estudio de noche: todo oscuro, y lo único con color es lo que está encendido.
+ *
+ * El color dice en qué parte de la canción estamos, así quien toca lo percibe sin leer. `data-tone`
+ * lo elige, y de ese único valor salen `bright` y sus variantes.
+ */
+@theme inline {
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+
+  --color-ground: #101215;
+  /* Donde se lee: casi negro, para que la letra resalte. */
+  --color-deep: #090b0d;
+  --color-raised: #1a1d22;
+  --color-line: rgb(255 255 255 / 0.09);
+  --color-ink: #eef0f3;
+  --color-soft: #9ba4af;
+  /* Letra sobre un color lleno. */
+  --color-dark: #0b0d10;
+  --color-bright: var(--tone);
+  --color-pale: color-mix(in oklab, var(--tone) 62%, white);
+}
+
+:root {
+  color-scheme: dark;
+}
+
+:root,
+[data-tone="base"] {
+  --tone: oklch(0.92 0.012 250);
+}
+
+[data-tone="intro"],
+[data-tone="ending"] {
+  --tone: oklch(0.78 0.03 250);
+}
+
+[data-tone="verse"] {
+  --tone: oklch(0.74 0.15 246);
+}
+
+[data-tone="prechorus"] {
+  --tone: oklch(0.8 0.13 185);
+}
+
+[data-tone="chorus"] {
+  --tone: oklch(0.74 0.185 42);
+}
+
+[data-tone="bridge"] {
+  --tone: oklch(0.83 0.16 92);
+}
+
+[data-tone="interlude"] {
+  --tone: oklch(0.76 0.145 304);
+}
+
+/* Lo que no termina: ni la letra ni la banda, solo el click o el pad. */
+[data-tone="endless"] {
+  --tone: oklch(0.81 0.16 150);
+}
+
+[data-tone="ready"] {
+  --tone: oklch(0.8 0.17 155);
+}
+
+[data-tone="careful"] {
+  --tone: oklch(0.83 0.16 82);
+}
+
+[data-tone="no"] {
+  --tone: oklch(0.7 0.19 25);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  /* Lo que el navegador trae a la vista no queda abajo de lo que está fijo arriba, ni de lo de abajo. */
+  html {
+    scroll-padding-block: 5.5rem 7.5rem;
+  }
+
+  body {
+    background: var(--color-ground);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    /* En un escenario se toca apurado: un doble toque no tiene que agrandar la pantalla. */
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--tone);
+    outline-offset: 3px;
+  }
+
+  /* La flecha del navegador queda pegada al borde, y en cada equipo es distinta. */
+  select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239ba4af' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.625rem center;
+    background-repeat: no-repeat;
+    background-size: 1rem;
+    text-overflow: ellipsis;
+  }
+
+  /* Hasta hace poco los navegadores no estiraban lo que un botón tiene adentro: las ondas quedaban sin ancho. */
+  button {
+    align-items: normal;
+  }
+
+  button:enabled,
+  a {
+    cursor: pointer;
+  }
+
+  /* Una sola columna se estira hasta lo más ancho que tenga adentro, y un nombre largo la sacaría de la pantalla. */
+  :where(.grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/*
+ * Falta alto y sobra ancho: un celu acostado, una tablet chica o la ventana baja de una notebook. Va todo
+ * en dos columnas. Con la pantalla partida puede faltar también el ancho, y ahí va como un celu parado.
+ */
+@custom-variant flat (
+  @media ((orientation: landscape) and (width >= 560px) and (height < 600px)) or (
+      (orientation: landscape) and (560px <= width < 1000px) and (height <= 700px)
+    )
+);
+/* Celu chico parado. */
+@custom-variant tight (@media ((orientation: portrait) or (width < 560px)) and (height <= 700px));
+/* El mismo, con las barras del navegador puestas. */
+@custom-variant tiny (@media ((orientation: portrait) or (width < 560px)) and (height <= 600px));
+/* Un celu parado con la pantalla partida: la otra mitad la ocupa otra app. */
+@custom-variant half (@media (width < 560px) and (height < 480px));
+/* Cualquiera de los anteriores. */
+@custom-variant low (
+  @media ((orientation: landscape) and (width >= 560px) and (height < 600px)) or (
+      (width < 1000px) and (height <= 700px)
+    )
+);
+/* Tablet parada: lo que sigue entra abajo. */
+@custom-variant tall (@media (640px <= width < 1000px) and (height >= 900px));
+/* Tablet acostada o computadora: lo que sigue entra al costado. */
+@custom-variant desk (@media (width >= 1000px) and (height >= 600px));
+/* Al lado del nombre de la parte sobra lugar: el volumen del click está siempre a mano. */
+@custom-variant roomy (
+  @media ((640px <= width < 1000px) and (height >= 900px)) or (
+      (width >= 1200px) and (height >= 600px)
+    )
+);
+
+/* Una tira de la mezcla con poco alto: los botones van al costado. El número está en `live/layout.ts`. */
+@custom-variant beside (@container (height < 304px));
+/* Más baja todavía, y si da el ancho: de a dos, porque los cuatro en fila serían muy finitos para el dedo. */
+@custom-variant squat (@container (height < 160px) and (width >= 100px));
+@custom-variant sliver (@container (height < 12px));
+
+@utility strip-box {
+  display: flex;
+  container-type: size;
+}
+
+@utility screen-pad {
+  --edge: 1rem;
+  padding-top: max(var(--edge), env(safe-area-inset-top));
+  padding-right: max(var(--edge), env(safe-area-inset-right));
+  padding-bottom: max(var(--edge), env(safe-area-inset-bottom));
+  padding-left: max(var(--edge), env(safe-area-inset-left));
+
+  @variant flat {
+    --edge: 0.75rem;
+  }
+
+  @variant tiny {
+    --edge: 0.75rem;
+  }
+
+  @variant tall {
+    --edge: 1.5rem;
+  }
+
+  @variant desk {
+    --edge: 1.5rem;
+  }
+}
+
+/*
+ * El modo en vivo entra entero en la pantalla, sin deslizar. Los altos son fijos para cada equipo: si
+ * cambiaran tocando, la letra se acomodaría de nuevo en plena canción.
+ */
+@utility live {
+  --head: 3.5rem;
+  --controls: 9.75rem;
+  /* Las filas del mapa: la más alta que puede ser, cuánto se reparten entre todas y la más baja. */
+  --row-most: 3.625rem;
+  --rows-room: 9.5rem;
+  --row-least: 2rem;
+  --gap: 0.375rem;
+
+  /* Con dos dedos apoyados a la vez la pantalla se agrandaría, y quedarían botones afuera. */
+  touch-action: pan-x pan-y;
+  display: grid;
+  gap: 0.75rem;
+  grid-template-areas: "top" "map" "panel" "controls";
+  grid-template-rows: auto auto minmax(0, 1fr) var(--controls);
+  grid-template-columns: minmax(0, 1fr);
+
+  @variant sm {
+    --row-most: 4.5rem;
+    --rows-room: 7rem;
+    --row-least: 2.5rem;
+    --gap: 0.25rem;
+  }
+
+  @variant tight {
+    --head: 3.125rem;
+    --controls: 7.625rem;
+    --row-most: 2.875rem;
+    --rows-room: 8rem;
+    --row-least: 1.875rem;
+    gap: 0.5rem;
+  }
+
+  @variant tiny {
+    --head: 2.75rem;
+    --controls: 6.625rem;
+    --row-most: 2.5rem;
+    --rows-room: 7rem;
+    --row-least: 1.75rem;
+  }
+
+  @variant half {
+    --head: 2.25rem;
+    --controls: 5.75rem;
+    --row-most: 1.75rem;
+    gap: 0.375rem;
+  }
+
+  @variant flat {
+    --head: 2.75rem;
+    --row-most: 5.25rem;
+    --rows-room: 5.25rem;
+    --row-least: 1.75rem;
+    gap: 0.5rem;
+    grid-template-areas: "map top" "panel controls";
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) clamp(14.5rem, 25%, 20rem);
+  }
+
+  @variant tall {
+    --controls: 11.25rem;
+    --row-most: 5.25rem;
+    --rows-room: 7.5rem;
+    --row-least: 2.75rem;
+    grid-template-areas: "top" "map" "panel" "next" "controls";
+    grid-template-rows: auto auto minmax(0, 1fr) 16.5rem var(--controls);
+  }
+
+  /* Una notebook es ancha pero baja: todo se achica un poco para dejarle lugar a la letra. */
+  @variant desk {
+    --head: clamp(3.25rem, 10dvh, 5.25rem);
+    --controls: clamp(4rem, 11dvh, 5.75rem);
+    --row-most: clamp(3.75rem, 13dvh, 6.75rem);
+    --rows-room: clamp(5.5rem, 17dvh, 8.5rem);
+    --row-least: 2.5rem;
+    gap: clamp(0.625rem, 2dvh, 1rem);
+    grid-template-areas: "top top" "map map" "panel next" "controls controls";
+    grid-template-rows: auto auto minmax(0, 1fr) var(--controls);
+    grid-template-columns: minmax(0, 1fr) clamp(17rem, 28%, 24rem);
+  }
+
+  /* Con la canción sin cargar hay un solo botón. */
+  &[data-closed] {
+    --controls: max-content;
+  }
+
+  /* Quien solo mira no tiene botones: ese lugar es para la letra. */
+  &[data-bare] {
+    grid-template-areas: "top" "map" "panel";
+    grid-template-rows: auto auto minmax(0, 1fr);
+
+    @variant flat {
+      grid-template-areas: "map top" "panel panel";
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    @variant tall {
+      grid-template-areas: "top" "map" "panel" "next";
+      grid-template-rows: auto auto minmax(0, 1fr) 16.5rem;
+    }
+
+    @variant desk {
+      grid-template-areas: "top top" "map map" "panel next";
+      grid-template-rows: auto auto minmax(0, 1fr);
+    }
+  }
+
+  /* La mezcla y los pads usan también el lugar de lo que sigue. */
+  &:not([data-panel="chart"]) {
+    @variant tall {
+      grid-template-areas: "top" "map" "panel" "panel" "controls";
+    }
+
+    @variant desk {
+      grid-template-areas: "top top" "map map" "panel panel" "controls controls";
+    }
+  }
+}
+
+/* Cuantas más filas tiene el mapa, más bajas son. `--rows` lo pone `live/song-map.tsx`. */
+@utility map-rows {
+  --row: clamp(var(--row-least), var(--rows-room) / var(--rows), var(--row-most));
+  height: calc(var(--rows) * var(--row) + (var(--rows) - 1) * var(--gap));
+}
+
+/* Las partes para elegir: con más lugar que el mapa, son más altas y se aciertan mejor. */
+@utility palette {
+  --row-most: 5.5rem;
+  --rows-room: 17rem;
+  --row-least: 3rem;
+  --gap: 0.5rem;
+
+  @variant low {
+    --row-most: 4rem;
+    --rows-room: 9rem;
+    --row-least: 2.75rem;
+  }
+
+  @variant tall {
+    --row-most: 9rem;
+  }
+
+  @variant desk {
+    --row-most: clamp(6rem, 18dvh, 10rem);
+    --rows-room: clamp(10rem, 27dvh, 18rem);
+    --gap: 0.625rem;
+  }
+}
+
+/* Columnas de acordes, que no bajan del ancho de lo que tienen escrito. */
+@utility chart-* {
+  grid-template-columns: repeat(--value(integer), minmax(min-content, 1fr));
+}
+
+/* El inicio la primera vez: el disco del himno se va de la pantalla, y lo que se lee va encima. */
+@utility welcome {
+  grid-template-areas: "brand" "disc" "words";
+  grid-template-rows: auto minmax(8.5rem, 1fr) auto;
+  /* El disco se sale por el costado: sin esto, estiraría la columna y con ella todo lo demás. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+
+  /* El disco se queda con el lugar que dejan los demás, y un poco más: pasa por atrás de lo que se lee. */
+  & > .stage {
+    --size: min(100cqh + 6rem, 118vw);
+
+    container-type: size;
+    grid-area: disc;
+    position: relative;
+
+    & > a {
+      position: absolute;
+      top: calc(50% + 1.5rem - var(--size) / 2);
+      right: -30%;
+      width: var(--size);
+    }
+  }
+
+  /* Lo que se lee pisa el borde del disco: atrás se oscurece de a poco. */
+  & > .words::before {
+    content: "";
+    position: absolute;
+    inset: -5rem -1rem 40%;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(transparent, rgb(16 18 21 / 0.82) 45%, transparent);
+  }
+
+  @variant tight {
+    & > .words::before {
+      top: -2.5rem;
+    }
+  }
+
+  @variant flat {
+    grid-template-areas: "brand disc" "words disc";
+    grid-template-rows: auto minmax(0, 1fr);
+    row-gap: 0.25rem;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+
+    & > .stage {
+      --size: 94dvh;
+
+      & > a {
+        top: calc(50% - var(--size) / 2);
+        right: -16dvh;
+      }
+    }
+
+    & > .words::before {
+      content: none;
+    }
+  }
+
+  @variant desk {
+    grid-template-areas: "brand brand" "words disc";
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1.5rem;
+
+    & > .stage {
+      --size: min(100cqw, 82dvh);
+
+      & > a {
+        top: calc(50% - var(--size) / 2);
+        right: -2rem;
+      }
+    }
+
+    & > .words::before {
+      content: none;
+    }
+  }
+}
+
+/* Dos luces de escenario atrás de todo. */
+@utility glow {
+  background:
+    radial-gradient(
+      34rem 34rem at 62% 20rem,
+      color-mix(in oklab, oklch(0.74 0.185 42) 15%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      30rem 30rem at 4% 27rem,
+      color-mix(in oklab, oklch(0.74 0.15 246) 14%, transparent),
+      transparent 70%
+    ),
+    var(--color-ground);
+}
+
+/* El fondo de una tapa. */
+@utility cover {
+  background: radial-gradient(circle at 50% 45%, #1c2026, #0b0d0f 78%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
+}
+
+/* Las medidas de lo que va en el medio salen de su ancho. */
+@utility disc {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background: var(--color-deep);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  container-type: inline-size;
+}
+
+/* Una tecla apagada, con la luz de arriba. */
+@utility key {
+  background: linear-gradient(#22262c, #1a1d22);
+  color: var(--color-ink);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.09),
+    0 1px 0 black;
+}
+
+/* La misma, encendida. */
+@utility key-lit {
+  background: var(--tone);
+  color: var(--color-dark);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.4),
+    0 0 1.75rem color-mix(in oklab, var(--tone) 42%, transparent);
+}
+
+/* Una parte de la canción, como un clip de un programa de grabación. */
+@utility clip {
+  background: color-mix(in oklab, var(--tone) 15%, var(--color-ground));
+  color: color-mix(in oklab, var(--tone) 62%, white);
+
+  &[data-wide][data-past] {
+    background: color-mix(in oklab, var(--tone) 9%, var(--color-ground));
+    color: color-mix(in oklab, var(--tone) 45%, var(--color-soft));
+  }
+
+  /* Sin negrita: es más ancha, y el nombre se cortaría o correría a los demás justo al encenderse. */
+  &[aria-current] {
+    background: var(--tone);
+    color: var(--color-dark);
+    box-shadow: 0 0 1.625rem color-mix(in oklab, var(--tone) 42%, transparent);
+
+    /* Con lugar para la canción entera, por dónde va lo dice la aguja. */
+    &[data-wide] {
+      background: color-mix(in oklab, var(--tone) 30%, var(--color-ground));
+      color: white;
+      box-shadow: none;
+    }
+  }
+}
+
+/*
+ * Lo que ya sonó. `--done` va de 0 a 1 y lo mueve `ui/use-progress.ts` en cada cuadro. Se recorta un
+ * poco más afuera, porque la punta de cada rayita sobresale.
+ */
+@utility played {
+  clip-path: inset(-4px calc(100% - var(--done, 0) * 100%) -4px -4px);
+}
+
+/* La aguja: se corre todo su ancho. */
+@utility playhead {
+  transform: translateX(calc(var(--done, 0) * 100%));
+}
+
+@utility filled {
+  transform: scaleX(var(--done, 0));
+  transform-origin: left;
+}
+
+/* Se desliza sin mostrar la barra: en la consola taparía los nombres. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/*
+ * El movimiento: suave, corto y una sola vez. Todo son giros, corrimientos y transparencias, que hace la placa de
+ * video: no traban un celu lento. A quien pidió menos movimiento en su equipo no se le mueve nada.
+ */
+/*
+ * La entrada al abrir la app (`ui/splash.ts`): las barras del logo suenan una vez, y el logo va hasta su lugar en el
+ * inicio. Empieza quieta y del mismo tamaño que la que muestra Android antes: así son una sola.
+ */
+#splash {
+  display: none;
+}
+
+:is([data-opening="yes"], [data-opening="leaving"]) {
+  & #splash {
+    position: fixed;
+    inset: 0;
+    /* Abajo del aviso de `compat.js`. */
+    z-index: 8;
+    display: grid;
+    place-items: center;
+  }
+
+  /* El que está en su lugar espera a que llegue este. */
+  & :is([data-logo], [data-word]) {
+    visibility: hidden;
+  }
+}
+
+/* Lo que se mueve al llegar al inicio, recién cuando se lo ve. */
+[data-opening="yes"] [data-fresh] :is(.arrive, .arrive-late, .rise) {
+  animation-play-state: paused;
+}
+
+[data-opening] [data-fresh] .logo-bar {
+  animation: none;
+}
+
+#splash::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--color-ground);
+}
+
+.splash-mark {
+  position: relative;
+  width: 6.643rem;
+  height: 6rem;
+  transform-origin: 0 0;
+}
+
+.splash-mark i {
+  position: absolute;
+  left: calc(var(--x) / 372 * 100%);
+  top: calc((168 - var(--tall) / 2) / 336 * 100%);
+  width: calc(52 / 372 * 100%);
+  height: calc(var(--tall) / 336 * 100%);
+  border-radius: 999px;
+  background: var(--tone);
+
+  &:nth-child(1) {
+    --x: 0;
+    --tall: 132;
+  }
+
+  &:nth-child(2) {
+    --x: 80;
+    --tall: 292;
+  }
+
+  &:nth-child(3) {
+    --x: 160;
+    --tall: 204;
+  }
+
+  &:nth-child(4) {
+    --x: 240;
+    --tall: 336;
+  }
+
+  &:nth-child(5) {
+    --x: 320;
+    --tall: 132;
+  }
+}
+
+#splash p {
+  position: absolute;
+  top: calc(50% + 4.25rem);
+  transform-origin: 0 0;
+  line-height: 1;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+}
+
+[data-opening="leaving"] #splash {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .splash-mark i {
+    animation: beat 0.56s cubic-bezier(0.4, 0, 0.3, 1) backwards;
+
+    &:nth-child(2) {
+      animation-delay: 0.055s;
+    }
+
+    &:nth-child(3) {
+      animation-delay: 0.11s;
+    }
+
+    &:nth-child(4) {
+      animation-delay: 0.165s;
+    }
+
+    &:nth-child(5) {
+      animation-delay: 0.22s;
+    }
+  }
+
+  #splash p {
+    animation: rise 0.45s 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+
+  [data-opening="leaving"] {
+    & #splash::before {
+      animation: vanish 0.34s ease-out forwards;
+    }
+
+    & .splash-mark,
+    & #splash p {
+      animation: settle 0.46s cubic-bezier(0.35, 0.7, 0.2, 1) forwards;
+    }
+
+    /* La pantalla que se abrió no tiene el logo. */
+    & #splash > :not([data-goes]) {
+      animation: vanish 0.24s ease-out forwards;
+    }
+  }
+
+  /* Al abrir la app el disco llega girando, y lo demás entra atrás. */
+  [data-fresh] {
+    & .arrive {
+      animation: arrive 1.1s cubic-bezier(0.16, 0.9, 0.25, 1) backwards;
+    }
+
+    & .arrive-late {
+      animation: pop 0.6s 0.35s cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
+    }
+
+    & .rise {
+      animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    }
+
+    & .logo-bar {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: sound 0.8s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+    }
+  }
+
+  /* Una vuelta en cuatro minutos: se nota al rato, y no distrae. */
+  .disc-lines[data-turning] {
+    animation: turn 240s linear infinite;
+    will-change: rotate;
+  }
+
+  .disc-lines:not([data-turning]) {
+    transition: rotate 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  /* Al tocar una tapa, o pasarle por arriba, el disco se mueve como si lo empujaran. */
+  .group:is(:hover, :active) .disc-lines:not([data-turning]) {
+    rotate: 24deg;
+  }
+
+  /* Un panel que se abre. `data-swap` es que reemplaza a otro: ya estaba ahí. */
+  dialog[open]:not([data-swap]) {
+    animation: sheet 0.26s cubic-bezier(0.2, 0.85, 0.25, 1);
+
+    &::backdrop {
+      animation: fade 0.26s;
+    }
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: rotate(-80deg) scale(0.84);
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.875rem);
+  }
+}
+
+@keyframes sound {
+  0% {
+    transform: scaleY(0.2);
+  }
+
+  45% {
+    transform: scaleY(1.12);
+  }
+}
+
+@keyframes beat {
+  38% {
+    transform: scaleY(0.36);
+  }
+
+  72% {
+    transform: scaleY(1.12);
+  }
+}
+
+@keyframes settle {
+  to {
+    transform: translate(var(--right), var(--down)) scale(var(--size));
+  }
+}
+
+@keyframes vanish {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet {
+  from {
+    opacity: 0;
+    translate: var(--from, 0 2.5rem);
+  }
+}
+
+/* De una pantalla a otra (`ui/passage.ts`): la que se abre viene de abajo, y la que se deja vuelve a bajar. */
+::view-transition {
+  background: var(--color-ground);
+  /* Se puede seguir tocando mientras termina. */
+  pointer-events: none;
+}
+
+::view-transition-old(root) {
+  animation: leave 0.16s ease-in both;
+}
+
+::view-transition-new(root) {
+  animation: enter 0.3s 0.06s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+[data-passage="back"]::view-transition-old(root) {
+  --away: 1.25rem;
+}
+
+[data-passage="back"]::view-transition-new(root) {
+  --near: 0rem;
+}
+
+@keyframes leave {
+  to {
+    opacity: 0;
+    transform: translateY(var(--away, 0rem));
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--near, 1.25rem));
+  }
+}
+
+/* El disco va hasta su lugar en la otra pantalla. Cada uno guarda su forma mientras uno se vuelve el otro. */
+::view-transition-group(record) {
+  animation-duration: 0.36s;
+  animation-timing-function: cubic-bezier(0.3, 0.75, 0.2, 1);
+}
+
+::view-transition-old(record),
+::view-transition-new(record) {
+  height: 100%;
+  object-fit: contain;
+  overflow: clip;
+}

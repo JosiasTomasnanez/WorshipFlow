@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="utf-8" />
+    <title>WorshipFlow</title>
+    <meta name="description" content="Pistas, click y letra para tocar en vivo. En cualquier equipo y sin internet." />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#101215" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <script src="/compat.js"></script>
+  </head>
+  <body>
+    <!-- La entrada: se ve apenas llega esta página, mucho antes de que la app pueda dibujar algo. -->
+    <div id="splash" aria-hidden="true">
+      <div class="splash-mark">
+        <i data-tone="verse"></i>
+        <i data-tone="verse"></i>
+        <i data-tone="chorus"></i>
+        <i data-tone="chorus"></i>
+        <i data-tone="bridge"></i>
+      </div>
+      <p>WorshipFlow</p>
+    </div>
+    <div id="root"></div>
+    <noscript>Para usar WorshipFlow hay que activar JavaScript en el navegador.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

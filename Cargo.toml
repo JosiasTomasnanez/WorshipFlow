@@ -1,0 +1,62 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/wf-band",
+    "crates/wf-decode",
+    "crates/wf-demo",
+    "crates/wf-desk",
+    "crates/wf-encode",
+    "crates/wf-engine",
+    "crates/wf-feeder",
+    "crates/wf-intake",
+    "crates/wf-medley",
+    "crates/wf-listen",
+    "crates/wf-split",
+    "crates/wf-stretch",
+    "crates/wf-words",
+    "crates/wf-wasm/engine",
+    "crates/wf-wasm/media",
+]
+
+[workspace.package]
+edition = "2021"
+license = "AGPL-3.0-or-later"
+version = "0.1.0"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused = "deny"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+
+# Procesar audio sin optimizar tarda unas 30 veces más: las pruebas serían inusables.
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 3
+debug = false
+
+[profile.dev.package.wf-listen]
+opt-level = 3
+
+[profile.dev.package.wf-split]
+opt-level = 3
+
+# Lo que se descarga el celular: igual de rápido, sin los nombres internos.
+[profile.wasm]
+inherits = "release"
+strip = true

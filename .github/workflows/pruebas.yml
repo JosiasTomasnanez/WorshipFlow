@@ -1,0 +1,369 @@
+# Prueba cada cambio. Lo que llega a `main` y pasa todo se publica solo, si ya está la cuenta de
+# Cloudflare (los pasos están en docs/publicar.md).
+name: Pruebas
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Una publicación en marcha se deja terminar.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  motor:
+    name: Motor de audio
+    # Un pull request de este mismo repositorio ya se prueba con el push.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: motor-${{ hashFiles('Cargo.lock') }}-${{ github.sha }}
+          restore-keys: motor-${{ hashFiles('Cargo.lock') }}-
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # Los instrumentos de «Con los acordes». Sin esto habría que bajar la biblioteca entera cada vez.
+      - uses: actions/cache@v6
+        with:
+          path: apps/web/src/audio/wasm/instruments.*
+          key: instrumentos-${{ hashFiles('scripts/build-instruments.mjs') }}
+      - run: node scripts/build-instruments.mjs
+      # Con lo que separa una canción que vino entera.
+      - uses: actions/cache@v6
+        with:
+          path: apps/web/src/audio/wasm/split*
+          key: separar-${{ hashFiles('scripts/build-split.mjs') }}
+      - run: node scripts/build-split.mjs
+      # Las pruebas de lectura generan sus archivos con ffmpeg.
+      - run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets
+      - run: cargo test --workspace
+
+  interfaz:
+    name: Interfaz
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: interfaz-${{ hashFiles('Cargo.lock', 'crates/**') }}
+          restore-keys: interfaz-
+      # Los instrumentos de «Con los acordes». Sin esto habría que bajar la biblioteca entera cada vez.
+      - uses: actions/cache@v6
+        with:
+          path: apps/web/src/audio/wasm/instruments.*
+          key: instrumentos-${{ hashFiles('scripts/build-instruments.mjs') }}
+      # La voz guía: armarla lleva un par de minutos.
+      - uses: actions/cache@v6
+        with:
+          path: apps/web/src/audio/wasm/voice.*
+          key: voz-${{ hashFiles('scripts/build-voice.mjs', 'scripts/voice-words.mjs', 'apps/web/src/voice/settle.ts') }}
+      # Con lo que entiende a la voz guía de cada canción.
+      - uses: actions/cache@v6
+        with:
+          path: apps/web/src/audio/wasm/words.*
+          key: palabras-${{ hashFiles('scripts/build-words.mjs', 'scripts/part-words.mjs', 'scripts/onnx.mjs') }}
+      # Con lo que separa una canción que vino entera.
+      - uses: actions/cache@v6
+        with:
+          path: apps/web/src/audio/wasm/split*
+          key: separar-${{ hashFiles('scripts/build-split.mjs') }}
+      - run: npm ci
+      - run: npm run check:repo
+      - run: npm run lint
+      - run: npm run wasm
+      - run: npm test
+      - run: npm run build
+        env:
+          VITE_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/tree/${{ github.sha }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app
+          path: apps/web/dist
+          retention-days: 7
+      # Lo que salió de Rust, para que las que siguen no lo compilen de nuevo.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: compilado
+          path: apps/web/src/audio/wasm
+          retention-days: 1
+
+  # Miden sonido en tiempo real y no pueden ir de a dos en la misma máquina: van en varias.
+  navegador:
+    name: Navegador (${{ matrix.part }} de 4)
+    needs: interfaz
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/download-artifact@v8
+        with:
+          name: app
+          path: apps/web/dist
+      # La banda conectada se prueba con la página que va adentro de la app de Android, y esa se arma acá.
+      - uses: actions/download-artifact@v8
+        with:
+          name: compilado
+          path: apps/web/src/audio/wasm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -- --trace off --shard=${{ matrix.part }}/4
+
+  iphone:
+    name: iPhone simulado (${{ matrix.mac }})
+    needs: interfaz
+    # Con el repositorio privado, una Mac gasta diez veces más minutos: corre solo si se pide. Con
+    # el repositorio público es gratis y prueba todo lo que llega a main.
+    if: >-
+      contains(github.event.head_commit.message, '[iphone]') ||
+      (github.ref == 'refs/heads/main' && !github.event.repository.private)
+    strategy:
+      fail-fast: false
+      matrix:
+        # Con iOS 27, el que tiene casi todo el mundo. El anterior, solo donde es gratis.
+        mac: ${{ fromJSON(github.event.repository.private && '["xcode-27"]' || '["xcode-27","macos-26"]') }}
+    runs-on: ${{ matrix.mac }}
+    # Suele llevar menos de treinta, pero hay días en que las Macs de GitHub van cinco veces más lento.
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/download-artifact@v8
+        with:
+          name: app
+          path: apps/web/dist
+      - run: npm ci
+      - run: brew install --quiet xcodegen
+      # El Xcode que viene puesto no maneja el último iOS. Va el más nuevo de los terminados: trae también los de prueba.
+      - if: matrix.mac == 'xcode-27'
+        run: |
+          newest=$(find /Applications -maxdepth 1 -type d -name 'Xcode_*.app' | grep -viE 'beta|candidate' | sort -V | tail -1)
+          sudo xcode-select --switch "$newest" && xcodebuild -version
+      - run: scripts/test-iphone.sh
+        # Si se acaba el tiempo del trabajo entero, GitHub no guarda ni el registro ni las capturas.
+        timeout-minutes: 70
+      # Desde una sesión en la nube no siempre se pueden bajar archivos, pero sí leer el registro.
+      - name: Capturas en el registro
+        if: always()
+        run: |
+          # Si se cortó por tiempo, el iPhone sigue prendido y la Mac tarda media hora en cerrar lo que falta.
+          pkill -9 -f 'xcodebuild|simctl|launchd_sim|CoreSimulator' || true
+          for photo in test-results/iphone/*-servidor/*.png; do
+            [ -f "$photo" ] || continue
+            sips -Z 900 -s format jpeg -s formatOptions 50 "$photo" --out captura.jpg >/dev/null
+            echo "::group::$(basename "$photo")"
+            base64 -b 200 -i captura.jpg
+            echo "::endgroup::"
+          done
+          # Si algo se cerró de golpe, qué fue y dónde.
+          for crash in test-results/iphone/*-servidor/*.ips; do
+            [ -e "$crash" ] || continue
+            tail -n +2 "$crash" | jq -c '{procName, captureTime, exception, termination,
+              frames: [.threads[] | select(.triggered) | .frames[:20][].symbol]}' || true
+          done
+          echo "::group::registro-iphone.gz"
+          [ ! -f test-results/iphone/registro-iphone.gz ] || base64 -b 200 -i test-results/iphone/registro-iphone.gz
+          echo "::endgroup::"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: iphone-${{ matrix.mac }}
+          path: |
+            test-results/iphone/con-servidor
+            test-results/iphone/sin-servidor
+            test-results/iphone/servidor.txt
+          retention-days: 7
+
+  android:
+    name: App de Android
+    needs: interfaz
+    # Simular un celular lleva varios minutos: corre solo si se pide y con lo que llega a main.
+    if: contains(github.event.head_commit.message, '[android]') || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/download-artifact@v8
+        with:
+          name: compilado
+          path: apps/web/src/audio/wasm
+      - run: npm ci
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;36.0.0" >/dev/null || true
+      - run: scripts/build-apk.sh
+        env:
+          VITE_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/tree/${{ github.sha }}
+      # La clave la ve solamente este paso.
+      - run: scripts/sign-apk.sh
+        env:
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: apps/android/build/worshipflow.apk
+          retention-days: 7
+      # Desde una sesión en la nube no siempre se pueden bajar archivos, pero sí leer el registro.
+      - name: Instalador en el registro
+        run: |
+          sha256sum apps/android/build/worshipflow.apk
+          echo "::group::instalador"
+          base64 -w 200 apps/android/build/worshipflow.apk
+          echo "::endgroup::"
+      # El emulador pide más de 7 GB libres, y la máquina viene casi llena de cosas que acá no se usan.
+      - run: |
+          sudo rm -rf /opt/hostedtoolcache/CodeQL /usr/share/dotnet "$ANDROID_HOME/ndk"
+          df -h / | tail -1
+      # El emulador necesita la virtualización de la máquina.
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: scripts/test-android.sh
+      - name: Capturas en el registro
+        if: always()
+        run: |
+          command -v convert >/dev/null || { sudo apt-get update -qq; sudo apt-get install -yqq imagemagick; } >/dev/null
+          for photo in test-results/android/*.png; do
+            [ -f "$photo" ] || continue
+            convert "$photo" -resize 900x900 -quality 55 captura.jpg
+            echo "::group::$(basename "$photo")"
+            base64 -w 200 captura.jpg
+            echo "::endgroup::"
+          done
+
+  compu:
+    name: Programa para ${{ matrix.name }}
+    needs: interfaz
+    # Son tres máquinas más: corre solo si se pide y con lo que llega a main.
+    if: contains(github.event.head_commit.message, '[compu]') || github.ref == 'refs/heads/main'
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            machine: windows-latest
+            program: target/desk/WorshipFlow.exe
+            file: target/desk/WorshipFlow.exe
+          - name: Mac
+            machine: macos-26
+            program: target/desk/WorshipFlow.app/Contents/MacOS/worshipflow
+            file: target/desk/WorshipFlow-mac.zip
+          - name: Linux
+            machine: ubuntu-latest
+            program: target/desk/worshipflow
+            file: target/desk/worshipflow-linux.tar.gz
+    defaults:
+      run:
+        shell: bash
+    env:
+      E2E_DESK: ${{ github.workspace }}/${{ matrix.program }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/download-artifact@v8
+        with:
+          name: compilado
+          path: apps/web/src/audio/wasm
+      - run: npm ci
+      - run: scripts/build-desk.sh
+        env:
+          VITE_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/tree/${{ github.sha }}
+      - run: npx vitest run --project compu
+      - run: npx playwright install --with-deps chromium
+      # Lo muestra el programa mismo: no hace falta otro servidor.
+      - run: npm run test:e2e -- --trace off desk
+        env:
+          E2E_URL: http://localhost:7077
+      # Con el navegador que ya trae la máquina, como lo va a abrir una persona.
+      - name: Abrirlo y cerrarlo
+        run: ${{ matrix.name == 'Linux' && 'xvfb-run -a' || '' }} node crates/wf-desk/tests/window.mjs "$E2E_DESK"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: compu-${{ matrix.name }}
+          path: ${{ matrix.file }}
+          retention-days: 7
+      # Desde una sesión en la nube no siempre se pueden bajar archivos, pero sí leer el registro.
+      - name: Programa en el registro
+        run: |
+          gzip -9 -c "${{ matrix.file }}" > programa.gz
+          node -e 'const {createHash}=require("crypto"),f=require("fs").readFileSync(process.argv[1]);console.log(createHash("sha256").update(f).digest("hex"),f.length)' "${{ matrix.file }}"
+          echo "::group::programa"
+          node -e 'process.stdout.write(require("fs").readFileSync("programa.gz").toString("base64").replace(/.{200}/g,"$&\n")+"\n")'
+          echo "::endgroup::"
+
+  publicar:
+    name: Publicar
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [motor, interfaz, navegador]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: ¿Está la cuenta de Cloudflare?
+        id: account
+        env:
+          READY: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          if [ "$READY" = true ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No se publicó: falta conectar la cuenta de Cloudflare. Ver docs/publicar.md"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.account.outputs.ready
+      - uses: actions/download-artifact@v8
+        if: steps.account.outputs.ready
+        with:
+          name: app
+          path: apps/web/dist
+      - run: npm install --global --no-fund --no-audit wrangler@4.176.2
+        if: steps.account.outputs.ready
+      # La clave la ve solamente este paso.
+      - run: wrangler deploy
+        if: steps.account.outputs.ready
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"

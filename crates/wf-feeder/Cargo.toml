@@ -1,0 +1,16 @@
+[package]
+name = "wf-feeder"
+description = "Mantiene llenos los buffers del motor, decodificando por adelantado"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+wf-decode = { path = "../wf-decode" }
+wf-engine = { path = "../wf-engine" }
+
+[dev-dependencies]
+wf-encode = { path = "../wf-encode" }

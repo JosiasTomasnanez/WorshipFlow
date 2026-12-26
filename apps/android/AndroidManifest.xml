@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.worshipflow">
+  <!-- Es para mostrarles la pantalla a los demás equipos del mismo wifi, si se elige compartirla, y para traer
+       canciones de una carpeta de Drive, si conectaron una. La app viene completa: `Main` no la deja ir a otro lado. -->
+  <uses-permission android:name="android.permission.INTERNET" />
+  <!-- Para grabar la voz guía. Se pide recién ahí, y sin eso todo lo demás anda igual. -->
+  <uses-permission android:name="android.permission.RECORD_AUDIO" />
+  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+  <uses-feature android:name="android.hardware.microphone" android:required="false" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+
+  <!-- Las canciones ocupan mucho y se vuelven a cargar: no van a la copia de seguridad. Y en el wifi del lugar no hay
+       `https`: sin `usesCleartextTraffic` no se podría seguir a otro equipo. -->
+  <application
+    android:allowBackup="false"
+    android:icon="@mipmap/icon"
+    android:label="WorshipFlow"
+    android:usesCleartextTraffic="true"
+    android:theme="@style/App">
+    <!-- `configChanges`: girar el celu, conectar un pedal o cambiar la letra del sistema no puede
+         volver a empezar la app en medio de una canción. -->
+    <activity
+      android:name=".Main"
+      android:configChanges="colorMode|density|fontScale|fontWeightAdjustment|grammaticalGender|keyboard|keyboardHidden|layoutDirection|locale|mcc|mnc|navigation|orientation|screenLayout|screenSize|smallestScreenSize|touchscreen|uiMode"
+      android:exported="true"
+      android:launchMode="singleTask"
+      android:theme="@style/Opening"
+      android:windowSoftInputMode="adjustResize">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+      <!-- Una canción que llegó por WhatsApp, o que está en Drive, se abre o se manda desde ahí mismo. -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:scheme="content" />
+        <data android:mimeType="application/zip" />
+        <data android:mimeType="application/x-zip-compressed" />
+      </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.SEND" />
+        <action android:name="android.intent.action.SEND_MULTIPLE" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="application/zip" />
+        <data android:mimeType="application/x-zip-compressed" />
+      </intent-filter>
+    </activity>
+    <service
+      android:name=".Sounding"
+      android:exported="false"
+      android:foregroundServiceType="mediaPlayback" />
+  </application>
+</manifest>

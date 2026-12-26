@@ -1,0 +1,29 @@
+[package]
+name = "wf-wasm-media"
+description = "Lectura y guardado de pistas, para un hilo aparte del navegador"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+# Llama a funciones que solo existen en el navegador: lo prueban `npm test` y `npm run test:e2e`.
+test = false
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+wf-band = { path = "../../wf-band" }
+wf-decode = { path = "../../wf-decode" }
+wf-demo = { path = "../../wf-demo" }
+wf-encode = { path = "../../wf-encode" }
+wf-feeder = { path = "../../wf-feeder" }
+wf-intake = { path = "../../wf-intake" }
+wf-listen = { path = "../../wf-listen" }
+wf-medley = { path = "../../wf-medley" }
+wf-split = { path = "../../wf-split" }
+wf-stretch = { path = "../../wf-stretch" }
+wf-words = { path = "../../wf-words" }

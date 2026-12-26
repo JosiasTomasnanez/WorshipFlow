@@ -1,0 +1,24 @@
+# El proyecto de Xcode de la prueba en un iPhone simulado. Lo arma XcodeGen; no se guarda.
+name: Safari
+options:
+  bundleIdPrefix: app.worshipflow
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  GENERATE_INFOPLIST_FILE: YES
+  CODE_SIGNING_ALLOWED: NO
+  SWIFT_VERSION: "5.0"
+targets:
+  # Xcode exige una app propia, aunque la prueba use Safari.
+  Host:
+    type: application
+    platform: iOS
+    sources: [Host.swift]
+    scheme:
+      testTargets: [SafariTests]
+  SafariTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [SafariTests.swift]
+    dependencies:
+      - target: Host
