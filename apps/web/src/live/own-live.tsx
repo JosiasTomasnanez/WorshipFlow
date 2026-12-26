@@ -5,7 +5,7 @@ import { AS_RECORDED, isRecorded, type Manner } from "../song/manner";
 import type { Recording } from "../song/recording";
 import { rehearsalOf } from "../song/rehearsal";
 import { useSong } from "../song/use-saved";
-import { useHeldWorkshop } from "../song/workshop";
+import { useQuiet } from "../split/use-quiet";
 import { LiveScreen } from "./live-screen";
 import { ownSong } from "./own-song";
 
@@ -17,7 +17,7 @@ export function OwnLive({ id }: { id: string }) {
 }
 
 function Ready({ recording }: { recording: Recording }) {
-  useHeldWorkshop();
+  useQuiet();
   const [manner, setManner] = useState(recording.manner ?? AS_RECORDED);
   const playable = useMemo(() => ownSong(recording, manner), [recording, manner]);
   const choose = (manner: Manner) => {

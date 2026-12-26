@@ -152,9 +152,8 @@ if curl --silent --output /dev/null http://localhost:4173/; then
   exit 1
 fi
 run sin-servidor -only-testing:SafariTests/Offline || failed=1
-# Lo que anotó el iPhone mientras tanto. Muy de vez en cuando la app abre en blanco, con servidor y sin él. La vez que
-# quedó anotado, Safari ni llegó a crear la página: se había trabado su propio proceso, y la app no puede hacer nada. Si
-# vuelve a pasar, acá se ve si es eso: después de cerrarla no aparece ningún `createWebPage`.
+# Lo que anotó el iPhone mientras tanto. Si la app abre en blanco, acá se ve si es de ella o del iPhone simulado: cuando
+# es de él, después de cerrarla no aparece ningún `createWebPage`. Pasaba al apagarle servicios.
 xcrun simctl spawn "$id" log show --last $((($(date +%s) - start) / 60 + 1))m --info --style compact \
   --predicate 'subsystem == "com.apple.WebKit" AND category IN {"ServiceWorker", "Network", "Process", "ProcessSuspension"}' |
   cut -c1-400 | gzip >"$OUT/registro-iphone.gz" || true

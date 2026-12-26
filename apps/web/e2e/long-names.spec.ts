@@ -16,6 +16,11 @@ const song = (id: string, title: string) => ({
     { bar: 4, name: GLUED, kind: "chorus", early: 0 },
   ],
 });
+/** Vino entera, y se está separando: su aviso está en el inicio. */
+const WHOLE = {
+  ...song("entera", LONG),
+  tracks: [{ ...SONG.tracks[0], id: "1", file: "entera-1", name: LONG, kind: "reference" }],
+};
 const setlist = {
   ...{ id: "lista", added: 2, name: LONG, date: "2099-12-27" },
   entries: [
@@ -26,6 +31,7 @@ const setlist = {
 const SCREENS = [
   ...["inicio", "repertorios", "repertorio/lista", "vivo/lista", "antes/lista", "copia"],
   ...["cargar", "cargar/repertorio/lista", "medley/nuevo", "salidas", "avisos"],
+  ...["ajustar/entera", "separar/entera"],
   ...["larga", "pegada"].flatMap((id) =>
     ["ajustar", "partes", "tocar", "ensayar"].map((screen) => `${screen}/${id}`),
   ),
@@ -34,10 +40,16 @@ const SCREENS = [
 test("con nombres larguísimos nada se sale de la pantalla", async ({ page }) => {
   test.setTimeout(90_000);
   await stored(page, {
-    canciones: [song("larga", LONG), song("pegada", GLUED)],
+    canciones: [song("larga", LONG), song("pegada", GLUED), WHOLE],
     repertorios: [setlist],
     voz: [],
   });
+  await page.evaluate(
+    (title) => localStorage.setItem("separando", JSON.stringify([{ id: "entera", title }])),
+    LONG,
+  );
+  await page.goto("/");
+  await expect(page.getByRole("list", { name: "Separando" })).toBeVisible();
   for (const width of [320, 390, 768]) {
     await page.setViewportSize({ width, height: 800 });
     for (const screen of SCREENS) {

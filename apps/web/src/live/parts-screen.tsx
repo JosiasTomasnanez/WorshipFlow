@@ -6,7 +6,7 @@ import type { Recording } from "../song/recording";
 import { lastingName, type Setlist, usedElsewhere } from "../song/setlist";
 import { setlists } from "../song/setlists";
 import { useAllSetlists, useSong } from "../song/use-saved";
-import { useHeldWorkshop } from "../song/workshop";
+import { useQuiet } from "../split/use-quiet";
 import { theHymn } from "./hymn";
 import { LiveScreen } from "./live-screen";
 import { ownSong } from "./own-song";
@@ -65,7 +65,7 @@ interface ReadyProps {
 }
 
 function Ready({ recording, which, cutting, setlist, used, entry }: ReadyProps) {
-  useHeldWorkshop();
+  useQuiet();
   const [playable] = useState(() => {
     const planned = setlist?.entries.find(({ id }) => id === entry);
     const manner = planned && "song" in planned ? planned.manner : undefined;

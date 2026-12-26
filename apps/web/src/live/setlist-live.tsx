@@ -19,7 +19,7 @@ import {
 } from "../song/setlist";
 import { keepPlace, placeIn, setlists } from "../song/setlists";
 import { useAllSetlists, useAllSongs } from "../song/use-saved";
-import { useHeldWorkshop } from "../song/workshop";
+import { useQuiet } from "../split/use-quiet";
 import { Page, Title } from "../ui/page";
 import { type FindPlayables, playablesIn, usualManner } from "./acts";
 import { CutNotice } from "./cut-notice";
@@ -86,7 +86,7 @@ interface PlayingProps extends Pick<ReadyProps, "rest" | "songs"> {
 }
 
 function Playing({ loaded, rest, songs, find }: PlayingProps) {
-  useHeldWorkshop();
+  useQuiet();
   const [setlist, setSetlist] = useState(loaded);
   const { id, entries } = setlist;
   /** Las que se armaron de otra manera acá mismo. */

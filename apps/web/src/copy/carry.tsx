@@ -1,7 +1,7 @@
 import { Check, Download, Share } from "lucide-react";
 import { useEffect, useState } from "react";
 import { explain } from "../audio/explain";
-import { useHeldWorkshop } from "../song/workshop";
+import { useQuiet } from "../split/use-quiet";
 import { Button } from "../ui/button";
 import { isApple } from "../ui/device";
 import { type Saved, saveFile } from "../ui/save-file";
@@ -44,7 +44,7 @@ export function useCarry(make: Make, onSaved?: () => void) {
   const [state, setState] = useState<State>({ step: "making", part: 0 });
   const busy = state.step === "making" || state.step === "saving";
   useWakeLock(busy);
-  useHeldWorkshop(busy);
+  useQuiet(busy);
   // biome-ignore lint/correctness/useExhaustiveDependencies: se arma una sola vez, con lo que había al abrir.
   useEffect(() => {
     const leaving = new AbortController();

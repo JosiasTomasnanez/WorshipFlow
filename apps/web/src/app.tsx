@@ -24,8 +24,10 @@ import { SetlistScreen } from "./setlist/setlist-screen";
 import { SetlistsScreen } from "./setlist/setlists-screen";
 import { workshop } from "./song/workshop";
 import { SplitScreen } from "./split/split-screen";
+import { splitter, useIsSplitting } from "./split/splitter";
 import { passage } from "./ui/passage";
 import { placeOf } from "./ui/place";
+import { useWakeLock } from "./ui/use-wake-lock";
 import { VoiceScreen } from "./voice/voice-screen";
 
 interface ScreenProps {
@@ -94,6 +96,9 @@ export function App() {
   const Screen = SCREENS[screen] ?? Home;
   // Puede haber quedado algo por la mitad la última vez.
   useEffect(workshop.refresh, []);
+  useEffect(() => splitter.resume(), []);
+  // Con la pantalla apagada, un navegador no sigue.
+  useWakeLock(useIsSplitting());
   // La pudieron abrir desde otra app, con una canción para cargar.
   useEffect(welcome, []);
   // Con otra canción u otro repertorio es otra pantalla: de la anterior no puede quedar nada.

@@ -343,13 +343,13 @@ async function handle(request: MediaRequest, id: number): Promise<unknown> {
       const { file, part, notes } = request;
       const known = inMemory(await bringOnce(SPLIT[part]));
       const from = await openShared(file);
-      const to = await openFile(notes, true).catch((error) => {
+      const to = await openFile(notes, "more").catch((error) => {
         from.close();
         throw error;
       });
       return using([from, known, to], (host) => {
         host.onProgress = onProgress;
-        host.intake("hear", {});
+        host.intake("hear", { noted: to.getSize() });
         to.flush();
       });
     }

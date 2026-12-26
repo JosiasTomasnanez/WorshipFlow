@@ -19,11 +19,14 @@ interface WorkingProps {
   part?: number;
   onCancel: () => void;
   back: ReactNode;
+  /** Qué se puede hacer mientras. */
+  note?: string;
 }
 
 /** Una canción mientras se la prepara, pista por pista. */
 export function Working(props: WorkingProps) {
   const { above, title, doing, tracks, thinking = false, part, onCancel, back } = props;
+  const { note = "Dejá la app a la vista hasta que termine." } = props;
   const parts = tracks.reduce((sum, { part }) => sum + part, 0);
   /** Sin nada que contar, la barra entera late. */
   const done = part ?? (tracks.length > 0 ? parts / tracks.length : 1);
@@ -53,7 +56,7 @@ export function Working(props: WorkingProps) {
           ))}
         </ul>
       )}
-      <p className="text-sm text-soft">Dejá la app a la vista hasta que termine.</p>
+      <p className="text-sm text-soft">{note}</p>
     </Page>
   );
 }

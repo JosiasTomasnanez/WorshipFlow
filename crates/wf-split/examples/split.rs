@@ -26,7 +26,7 @@ fn main() {
             let model = fs::read(format!("{MODELS}{name}.bin")).expect("falta `npm run wasm`");
             let net = Net::open(&model).expect("el modelo está sano");
             let mut notes = Vec::new();
-            hear(song.clone(), &net, &mut notes, &mut |_| {}).expect("se puede escuchar");
+            hear(song.clone(), &net, &mut notes, 0, &mut |_| {}).expect("se puede escuchar");
             println!("{name}: {:.1} s", start.elapsed().as_secs_f32());
             Arc::new(notes) as Arc<dyn Source>
         })

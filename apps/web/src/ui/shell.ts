@@ -11,6 +11,8 @@ interface Shell extends Pick<Storage, "getItem" | "setItem" | "removeItem"> {
   share(text: string): void;
   /** Mientras hay sonido abierto, el sistema no la calla aunque se bloquee la pantalla. */
   sounding(on: boolean): void;
+  /** Mientras hay un trabajo largo, el sistema lo deja seguir aunque se abra otra app. */
+  working(on: boolean): void;
   /** Mientras tanto, el botón «atrás» no hace nada. */
   hold(on: boolean): void;
   /** Pregunta dónde guardar un archivo. La respuesta llega como un mensaje: «saving yes» o «saving no». */

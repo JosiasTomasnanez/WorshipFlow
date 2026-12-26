@@ -120,7 +120,7 @@ interface Intake {
   cuts: { ask: { files: number; speed: number }; reply: readonly StretchCut[] };
   change: { ask: { semitones: number; speed: number; has: Recorded }; reply: null };
   band: { ask: { score: BandScore; track: BandTrack }; reply: { frames: number; peak: number } };
-  hear: { ask: object; reply: null };
+  hear: { ask: { noted: number }; reply: null };
   share: { ask: object; reply: Split };
   join: { ask: { files: number } & Joining; reply: { damaged: boolean; peak: number } };
 }

@@ -5,7 +5,7 @@ import { AS_RECORDED, type Manner, savedManner } from "../song/manner";
 import { savedPace, savePace, slower, songIn } from "../song/rehearsal";
 import type { Planned } from "../song/setlist";
 import { useSetlists, useSong } from "../song/use-saved";
-import { useHeldWorkshop } from "../song/workshop";
+import { useQuiet } from "../split/use-quiet";
 import { theHymn } from "./hymn";
 import { LiveScreen } from "./live-screen";
 import { ownSong } from "./own-song";
@@ -49,7 +49,7 @@ interface ReadyProps {
 }
 
 function Ready({ id, usual, which, find, back }: ReadyProps) {
-  useHeldWorkshop();
+  useQuiet();
   const [pace, setPace] = useState(() => savedPace(id));
   const { shift, speed } = slower(usual, pace);
   const manner = useMemo(() => ({ shift, speed }), [shift, speed]);

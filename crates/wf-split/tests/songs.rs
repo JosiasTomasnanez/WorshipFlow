@@ -85,7 +85,7 @@ fn separate(song: Vec<u8>, names: &[&str]) -> (Shared, Vec<(u16, Vec<f32>)>) {
         .map(|name| {
             let mut notes = Vec::new();
             let mut done = 0.0;
-            hear(song.clone(), &net(name), &mut notes, &mut |part| {
+            hear(song.clone(), &net(name), &mut notes, 0, &mut |part| {
                 assert!(part >= done && part <= 1.0);
                 done = part;
             })
@@ -155,6 +155,26 @@ fn the_length_and_the_sides_are_those_of_the_song() {
     }
 }
 
+#[test]
+fn what_was_cut_goes_on_and_ends_up_the_same() {
+    let song: Arc<dyn Source> = Arc::new(flac(&band().1, RATE, 2));
+    let net = net("bass");
+    let mut whole = Vec::new();
+    hear(song.clone(), &net, &mut whole, 0, &mut |_| {}).unwrap();
+    // Una mirada anota 448 instantes de 2048 bytes. Se corta antes de la primera, en el medio, justo al borde y al final.
+    let look = 448 * 2048;
+    assert!(whole.len() > look * 2, "{}", whole.len());
+    for cut in [0, 5000, look, look + 5000, look * 2, whole.len() - 1, whole.len()] {
+        let mut notes = whole[..cut].to_vec();
+        // Lo que ya estaba no se toca: si se lo pisa con otra cosa, se nota.
+        hear(song.clone(), &net, &mut notes, cut as u64, &mut |_| {}).unwrap();
+        assert!(notes == whole, "{cut}");
+    }
+    let short: Arc<dyn Source> = Arc::new(flac(&band().1[..RATE as usize * 2], RATE, 2));
+    let heard = hear(short, &net, &mut whole.clone(), whole.len() as u64, &mut |_| {});
+    assert!(matches!(heard, Err(Refused::Read(_))));
+}
+
 /// Un lugar donde no entra nada más.
 struct Full;
 
@@ -168,10 +188,10 @@ impl Sink for Full {
 fn says_what_went_wrong() {
     let song: Arc<dyn Source> = Arc::new(flac(&band().1[..20_000], RATE, 2));
     let net = net("bass");
-    let heard = hear(song.clone(), &net, &mut Full, &mut |_| {});
+    let heard = hear(song.clone(), &net, &mut Full, 0, &mut |_| {});
     assert!(matches!(heard, Err(Refused::Write(_))));
     let nothing: Arc<dyn Source> = Arc::new(b"esto no es una cancion".to_vec());
-    assert!(matches!(hear(nothing, &net, &mut Vec::new(), &mut |_| {}), Err(Refused::Read(_))));
+    assert!(matches!(hear(nothing, &net, &mut Vec::new(), 0, &mut |_| {}), Err(Refused::Read(_))));
     // Las notas cortadas no se completan con cualquier cosa.
     let notes: Arc<dyn Source> = Arc::new(vec![1_u8; 5000]);
     let shared = share(song, &[notes], vec![Vec::new()], &mut |_| {});

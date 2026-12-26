@@ -6,7 +6,7 @@ import { isAmple, setAmple } from "../audio/reserve";
 import { cutHistory } from "../live/cuts";
 import { demoSong } from "../song/demo";
 import { prepareDemo } from "../song/prepare-demo";
-import { useHeldWorkshop } from "../song/workshop";
+import { useQuiet } from "../split/use-quiet";
 import { offline } from "../ui/offline";
 import { type Environment, inspect } from "./environment";
 import { type Measurements, measure, timeJump, wait, waitUntilReady } from "./measure";
@@ -39,7 +39,7 @@ export function useCheck() {
   const player = useRef<Player | null>(null);
   const abort = useRef(new AbortController());
   // Si no, se mediría el equipo ocupado en otra cosa.
-  useHeldWorkshop();
+  useQuiet();
 
   const close = useCallback(() => {
     abort.current.abort();

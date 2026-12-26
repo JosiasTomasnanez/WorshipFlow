@@ -202,6 +202,9 @@ scripts/build-desk.sh       # el programa para esta compu. Los tres los arma Git
 - **Separar no cambia cómo suena la canción:** las cuatro pistas juntas son la grabación, muestra por muestra. Lo que
   separa pesa 20 MB y casi nadie lo usa, así que no se baja con la app: la primera vez hace falta internet, y queda
   guardado (`SELDOM`, en `vite.config.ts`). Cada parte se escucha aparte, de a dos en un equipo con poca memoria.
+- **Se separa por atrás** (`split/splitter.ts`): sigue al cambiar de pantalla y, si la cierran, retoma desde lo que ya
+  había anotado. Lo que necesite el equipo entero pide silencio con `split/use-quiet.ts`. Mientras tanto la pueden estar
+  corrigiendo: quien cambie una canción por atrás lo hace con `song/editing.ts`, o lo que guarde esa pantalla lo pisa.
 - Un medley se une una vez y queda como una canción más: para tocar, mezclar o copiar no hay ningún caso aparte. Qué va
   en cada cuadro lo decide `song/medley.ts`; las canciones de donde sale no se tocan.
 - Los archivos de prueba se generan en el momento, con código o con ffmpeg.

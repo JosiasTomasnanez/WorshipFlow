@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Recording } from "../song/recording";
 import { include } from "../song/setlists";
-import { useHeldWorkshop } from "../song/workshop";
+import { useQuiet } from "../split/use-quiet";
 import type { TrackProgress } from "./load-song";
 import { unloaded } from "./reasons";
 
@@ -33,7 +33,7 @@ const PACE = 120;
 export function useBuilder<Written>(setlist: string, build: Build<Written>) {
   const [state, setState] = useState<Builder>({ step: "writing" });
   const leaving = useRef<AbortController | null>(null);
-  useHeldWorkshop(state.step === "building");
+  useQuiet(state.step === "building");
 
   const abandon = useCallback(() => {
     leaving.current?.abort();

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { forgetUnfinished } from "../song/arrangements";
+import { editing } from "../song/editing";
 import { outlinesOf, saveSong } from "../song/library";
 import type { Outlines, Recording } from "../song/recording";
 
@@ -16,7 +17,20 @@ export function useRecording(loaded: Recording) {
   const removed = useRef(false);
 
   useEffect(() => {
-    outlinesOf(loaded.id).then(setOutlines, () => setOutlines([]));
+    let news = false;
+    outlinesOf(loaded.id).then(
+      (all) => news || setOutlines(all),
+      () => setOutlines((now) => now ?? []),
+    );
+    return editing(loaded.id, {
+      now: () => latest.current,
+      adopt(recording, outlines) {
+        news = true;
+        latest.current = recording;
+        setRecording(recording);
+        setOutlines(outlines);
+      },
+    });
   }, [loaded.id]);
 
   const edit: Edit = useCallback(

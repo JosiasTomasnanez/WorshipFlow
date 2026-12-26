@@ -10,7 +10,7 @@ import { UNPASSED } from "../load/reasons";
 import { useLoader } from "../load/use-loader";
 import { dayOf, headline, type Setlist } from "../song/setlist";
 import { setlists } from "../song/setlists";
-import { useHeldWorkshop } from "../song/workshop";
+import { useQuiet } from "../split/use-quiet";
 import { BackLink } from "../ui/back-link";
 import { Button } from "../ui/button";
 import { CheckRow } from "../ui/check-row";
@@ -146,7 +146,7 @@ function Lending({ leader, back }: LendingProps) {
     return () => leader.lend(null);
   }, [leader, lender]);
   useWakeLock(true);
-  useHeldWorkshop();
+  useQuiet();
   const takers = useSyncExternalStore(lender.subscribe, lender.takers);
   return (
     <Page back={back}>

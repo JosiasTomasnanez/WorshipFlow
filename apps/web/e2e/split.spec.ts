@@ -128,3 +128,85 @@ test("si se corta o se arrepienten queda como estaba, y después anda sin intern
   await split(page).click();
   await separated(page, 3);
 });
+
+/** Cuánto va, según lo que dice el inicio. */
+const news = (page: Page) => page.getByRole("list", { name: "Separando" });
+const percent = async (page: Page) =>
+  Number(/(\d+) %/.exec((await news(page).textContent()) ?? "")?.[1] ?? 0);
+
+test("mientras separa se usa la app para otra cosa, y si la cierran retoma", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(150_000);
+  await loaded(page);
+  await link(page, "Separar los instrumentos").click();
+  await split(page).click();
+  await expect(page.getByText("Batería")).toBeVisible();
+  await link(page, "Volver").click();
+
+  // Se la puede ir corrigiendo, y sabe que se está separando.
+  await expect(card(page, "Se está separando")).toContainText(/Separando, \d+ %/);
+  await title(page).fill("Firme y mientras tanto");
+  await title(page).blur();
+  await link(page, "Inicio").click();
+  await expect.poll(() => percent(page), { timeout: 60_000 }).toBeGreaterThan(20);
+
+  // Tocando no trabaja: todo el equipo es para eso.
+  await page
+    .getByRole("link", { name: /^Firme y mientras tanto/ })
+    .last()
+    .click();
+  await load(page);
+  const quiet = await saved(page);
+  await page.waitForTimeout(1500);
+  expect(await saved(page)).toEqual(quiet);
+  await page.goto("/");
+  await expect(news(page)).toContainText(/Separando, \d+ %/);
+  const before = await saved(page);
+  const written = Object.entries(before).filter(([name]) => name.startsWith("notas-"));
+  expect(written.length).toBeGreaterThan(0);
+
+  // Cerrar la app y volver a abrirla: lo que ya había escuchado no se pierde.
+  await page.close();
+  const again = await context.newPage();
+  await again.goto("/");
+  await expect(news(again)).toContainText("Firme y mientras tanto");
+  await expect.poll(() => percent(again)).toBeGreaterThan(20);
+  for (const [name, size] of written) {
+    expect((await saved(again))[name] ?? size, name).toBeGreaterThanOrEqual(size);
+  }
+  await expect(news(again)).toContainText("Ya está separada", { timeout: 90_000 });
+  expect(await tracks(again)).toHaveLength(3);
+  await news(again).getByRole("link").click();
+  await expect(title(again)).toHaveValue("Firme y mientras tanto");
+  await expect(card(again, "Pistas")).toContainText("3 pistas");
+  await link(again, "Inicio").click();
+  await expect(news(again)).toHaveCount(0);
+});
+
+test("lo que se corrige justo cuando termina no se pierde, ni la deja como estaba", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await loaded(page);
+  await link(page, "Separar los instrumentos").click();
+  await split(page).click();
+  await link(page, "Volver").click();
+  // Se le cambia algo sin parar, hasta después de que termine.
+  await expect(card(page, "Se está separando")).toBeVisible();
+  let times = 0;
+  while (await card(page, "Se está separando").isVisible()) {
+    await title(page).fill(`Firme ${++times}`);
+    await title(page).blur();
+  }
+  await expect(card(page, "Pistas")).toContainText("3 pistas");
+  await title(page).fill("Firme final");
+  await title(page).blur();
+  await expect.poll(() => tracks(page)).toHaveLength(3);
+  await page.reload();
+  await expect(title(page)).toHaveValue("Firme final");
+  await expect(card(page, "Pistas")).toContainText("3 pistas");
+  await link(page, "Tocar").click();
+  await load(page);
+});

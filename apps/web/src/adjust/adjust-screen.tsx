@@ -15,7 +15,7 @@ import { type Recording, UNTITLED } from "../song/recording";
 import { using } from "../song/setlist";
 import { wholeOf } from "../song/split";
 import { useSetlists, useSong } from "../song/use-saved";
-import { useHeldWorkshop } from "../song/workshop";
+import { useQuiet } from "../split/use-quiet";
 import { Button } from "../ui/button";
 import { Page } from "../ui/page";
 import { Sheet } from "../ui/sheet";
@@ -55,7 +55,7 @@ interface AdjustProps extends Pick<AdjustScreenProps, "from"> {
 function Adjust({ loaded, from }: AdjustProps) {
   const { recording, outlines, unsaved, edit, forget } = useRecording(loaded);
   const listen = useListen(recording);
-  useHeldWorkshop(listen.on);
+  useQuiet(listen.on);
   const [notation] = useState(savedNotation);
   const [open, setOpen] = useState<"copy" | "remove" | null>(null);
   const setlists = useSetlists() ?? [];

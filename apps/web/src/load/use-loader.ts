@@ -12,7 +12,7 @@ import { library } from "../song/library";
 import type { Recording } from "../song/recording";
 import type { Setlist } from "../song/setlist";
 import { include, includeMissing, setlists } from "../song/setlists";
-import { useHeldWorkshop } from "../song/workshop";
+import { useQuiet } from "../split/use-quiet";
 import { ownWords } from "../voice/own";
 import { allOf, type Batch, batches, type Distant, fromAfar, loaded, Unreached } from "./batches";
 import { type Bundle, type Chosen, collect, type Refused } from "./collect";
@@ -75,7 +75,7 @@ const nameOf = ({ title, name }: Distant) => title ?? told(name, []).title;
 export function useLoader(setlist: string) {
   const [state, setState] = useState<Loader>({ step: "choose" });
   const leaving = useRef<AbortController | null>(null);
-  useHeldWorkshop(isBusy(state));
+  useQuiet(isBusy(state));
 
   const abandon = useCallback(() => {
     leaving.current?.abort();

@@ -32,6 +32,8 @@ pub const PARTS: usize = 4;
 const LONG: usize = 512;
 /// Cuántos mira dos veces. Ahí pasa de a poco de una mirada a la otra, para que no se oiga el cambio.
 const SHARED: usize = 64;
+/// Cuántos quedan anotados con cada mirada.
+const FRESH: usize = LONG - SHARED;
 /// Lo que anota de cada instante.
 const NOTE: usize = HEIGHTS * SIDES;
 /// Más arriba de lo que conoce la red se hace como en estas, que son las últimas.
@@ -42,19 +44,28 @@ const BITS: u32 = 16;
 const ROOM: u8 = 2;
 
 /// Escucha la canción entera y anota en `notes` cuánto es de lo que conoce `net`. Ocupa unos 5 MB por minuto.
-/// `progress` se entera de cuánto va, de 0 a 1.
+/// `progress` se entera de cuánto va, de 0 a 1. Lleva minutos: si se cortó, `noted` dice cuántos bytes ya hay en
+/// `notes`, y sigue desde ahí.
 pub fn hear(
     source: Arc<dyn Source>,
     net: &Net,
     notes: &mut dyn Sink,
+    noted: u64,
     progress: &mut dyn FnMut(f32),
 ) -> Result<(), Refused> {
     let mut ear = Ear::open(source)?;
     let mut input = Map::new(LONG, HEIGHTS, SIDES);
     let mut before: Vec<f32> = Vec::new();
     let mut filled = 0;
-    let mut written = 0;
     let mut ended = false;
+    // La última mirada se hace de nuevo, sin anotarla: la que sigue empieza donde ella terminó.
+    let passed = (noted / NOTE as u64) as usize / FRESH;
+    let mut again = passed > 0;
+    let mut written = 0;
+    for _ in 0..passed.saturating_sub(1) * FRESH {
+        ear.next()?.ok_or(DecodeError::Damaged("las notas son de otra canción".into()))?;
+        written += NOTE as u64;
+    }
     while !ended {
         while filled < LONG && !ended {
             let Some(instant) = ear.next()? else {
@@ -75,8 +86,10 @@ pub fn hear(
             bytes.extend(before.iter().map(|part| shorten(*part)));
         } else {
             let seen = net.look(&input);
-            let ready = if ended { filled } else { LONG - SHARED };
-            for row in 0..ready {
+            let ready = if ended { filled } else { FRESH };
+            let from = if again { FRESH } else { 0 };
+            written += (from * NOTE) as u64;
+            for row in from..ready {
                 let fresh = (row + 1) as f32 / (SHARED + 1) as f32;
                 let old = before.get(row * NOTE..(row + 1) * NOTE);
                 bytes.extend(seen.row(row).iter().enumerate().map(|(n, new)| {
@@ -84,15 +97,16 @@ pub fn hear(
                 }));
             }
             before.clear();
-            for row in LONG - SHARED..LONG {
+            for row in FRESH..LONG {
                 before.extend_from_slice(seen.row(row));
             }
         }
+        again = false;
         notes.write_at(written, &bytes).map_err(Refused::Write)?;
         written += bytes.len() as u64;
         for row in 0..SHARED {
-            let again = input.row(LONG - SHARED + row).to_vec();
-            input.row_mut(row).copy_from_slice(&again);
+            let last = input.row(FRESH + row).to_vec();
+            input.row_mut(row).copy_from_slice(&last);
         }
         filled = SHARED;
         progress(ear.done());

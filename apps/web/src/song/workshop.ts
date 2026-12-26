@@ -3,7 +3,7 @@
  * esperar. Trabaja mientras se usa la app, sin que nadie se lo pida, y para cuando el equipo hace falta para
  * otra cosa.
  */
-import { useEffect, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { explain } from "../audio/explain";
 import { removeOthers } from "../audio/storage";
 import { HYMN } from "./demo";
@@ -193,8 +193,3 @@ for (const shelf of [library, setlists]) shelf.watch(workshop.refresh);
 /** Cómo va la canción que se toca así. */
 export const useMaking = (song: string, manner: Manner) =>
   useSyncExternalStore(workshop.subscribe, () => workshop.making(song, manner));
-
-/** Mientras `busy`, el taller para: tocando, midiendo el equipo o cargando, todo es para eso. */
-export function useHeldWorkshop(busy = true) {
-  useEffect(() => (busy ? workshop.hold() : undefined), [busy]);
-}

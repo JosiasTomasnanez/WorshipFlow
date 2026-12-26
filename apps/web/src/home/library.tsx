@@ -25,6 +25,7 @@ import { savedNotation } from "../song/chords";
 import { HYMN } from "../song/demo";
 import type { Recording } from "../song/recording";
 import { inOrder, isPast, type Setlist } from "../song/setlist";
+import { SplitNews } from "../split/split-news";
 import { useSamePlace } from "../ui/use-same-place";
 import { Brand } from "./brand";
 import { Cover } from "./cover";
@@ -112,6 +113,7 @@ export function Library({ songs, setlists }: LibraryProps) {
 
           <div className="flex flex-col gap-9">
             <section aria-label="Canciones" className="flex flex-col gap-4">
+              <SplitNews songs={songs} />
               <div className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2.5">
                 <h2 className="mr-auto shrink-0 text-[1.375rem] font-semibold tracking-tight">
                   {songs.length === 1 ? "1 canción" : `${songs.length} canciones`}

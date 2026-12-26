@@ -19,8 +19,9 @@ const PHOTOS = "test-results/android";
 const DOUBLE_TAP = 700;
 /** Lo único que le pide al celular. Uno más es algo que hay que explicarle a quien la instala. */
 const PERMISSIONS = [
-  ...["FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK", "INTERNET"],
-  ...["MODIFY_AUDIO_SETTINGS", "RECORD_AUDIO"],
+  ...["FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "FOREGROUND_SERVICE_MEDIA_PLAYBACK"],
+  ...["FOREGROUND_SERVICE_MEDIA_PROCESSING", "INTERNET", "MODIFY_AUDIO_SETTINGS", "RECORD_AUDIO"],
+  "WAKE_LOCK",
 ];
 mkdirSync(PHOTOS, { recursive: true });
 
@@ -406,9 +407,33 @@ await step("Separar una que vino entera", async () => {
   const from = Date.now();
   await wait(4000);
   await photo("separando");
+  check("avisa que está trabajando", (await service()) !== null, `tipo ${await service()}`);
+  // Con otra app adelante no se queda esperando. Lo que va anotando es lo que ya escuchó.
+  const noted = () =>
+    page.evaluate(async () => {
+      const root = await navigator.storage.getDirectory();
+      const folder = await root.getDirectoryHandle("pistas");
+      let total = 0;
+      for await (const [name, file] of folder.entries()) {
+        if (name.startsWith("notas-")) total += (await file.getFile()).size;
+      }
+      return total;
+    });
+  const seen = await noted();
+  await shell("input keyevent HOME");
+  await wait(25_000);
+  const away = await inFront();
+  await shell(`am start -W -n ${APP}/.Main`);
+  await wait(1500);
+  const now = await noted();
+  // Si ya terminó, no queda nada anotado.
+  const went = now > seen || (await page.getByText("3 pistas").isVisible());
+  check("sigue con otra app adelante", !away.includes(APP) && went, `${seen} → ${now} bytes`);
   // No tiene quien cante, así que quedan tres.
   await page.getByText("3 pistas").waitFor({ timeout: 480_000 });
   check("queda en sus pistas", true, `${(Date.now() - from) / 1000} s`);
+  await wait(1500);
+  check("al terminar el aviso se va", (await service()) === null);
   await photo("separada");
   await button("Borrar la canción").click();
   await button("Borrar").click();

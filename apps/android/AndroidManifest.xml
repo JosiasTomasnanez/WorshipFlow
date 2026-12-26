@@ -9,6 +9,10 @@
   <uses-feature android:name="android.hardware.microphone" android:required="false" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+  <!-- Para que separar una canción siga con la pantalla apagada. Cada Android le dice de otra manera. -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
 
   <!-- Las canciones ocupan mucho y se vuelven a cargar: no van a la copia de seguridad. Y en el wifi del lugar no hay
        `https`: sin `usesCleartextTraffic` no se podría seguir a otro equipo. -->
@@ -51,5 +55,9 @@
       android:name=".Sounding"
       android:exported="false"
       android:foregroundServiceType="mediaPlayback" />
+    <service
+      android:name=".Working"
+      android:exported="false"
+      android:foregroundServiceType="dataSync|mediaProcessing" />
   </application>
 </manifest>

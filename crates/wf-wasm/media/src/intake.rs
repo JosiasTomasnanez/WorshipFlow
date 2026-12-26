@@ -64,8 +64,8 @@ enum Request {
     /// Toca una pista con los instrumentos del archivo 0 y la guarda en el 1. Deja su dibujo en la lista 0.
     Band { score: Score, track: Track },
     /// Escucha entera la canción del archivo 0 con lo que sabe el 1, que conoce una sola parte: la voz, por ejemplo.
-    /// Deja en el 2 cuánto es suyo en cada instante.
-    Hear,
+    /// Deja en el 2 cuánto es suyo en cada instante. Si ya tenía `noted` bytes, sigue desde ahí.
+    Hear { noted: u64 },
     /// Reparte la canción del archivo 0 según lo que se anotó de cada parte, que está en los que siguen, y guarda una
     /// pista por cada una en los de después. Deja sus dibujos en las listas.
     Share,
@@ -259,9 +259,9 @@ fn answer(request: Request, lists: [Vec<f32>; LISTS]) -> Result<Reply, &'static 
             LISTS_OF_NUMBERS.set([outline, Vec::new(), Vec::new(), Vec::new()]);
             Reply::Band { frames, peak }
         }
-        Request::Hear => {
+        Request::Hear { noted } => {
             let net = whole(&File(1)).and_then(|file| Net::open(&file).map_err(|_| "damaged"))?;
-            wf_split::hear(file(), &net, &mut File(2), &mut told).map_err(refused)?;
+            wf_split::hear(file(), &net, &mut File(2), noted, &mut told).map_err(refused)?;
             Reply::Ready {}
         }
         Request::Share => {

@@ -224,20 +224,21 @@ public final class Main extends Activity {
 
   @Override
   protected void onDestroy() {
-    sounding(false);
+    keep(Sounding.class, false);
+    keep(Working.class, false);
     dropSaving();
     band.close();
     web.destroy();
     super.onDestroy();
   }
 
-  private void sounding(boolean on) {
-    Intent service = new Intent(this, Sounding.class);
+  private void keep(Class<? extends Alive> which, boolean on) {
+    Intent service = new Intent(this, which);
     try {
       if (on) startForegroundService(service);
       else stopService(service);
     } catch (IllegalStateException refused) {
-      // Desde el fondo no se puede empezar. Suena igual mientras la app esté a la vista.
+      // Desde el fondo no se puede empezar. Anda igual mientras la app esté a la vista.
     }
   }
 
@@ -303,11 +304,12 @@ public final class Main extends Activity {
       return true;
     }
 
-    /** Página nueva: de lo que hubiera antes ya no suena nada. */
+    /** Página nueva: de lo que hubiera antes ya no suena ni trabaja nada. */
     @Override
     public void onPageStarted(WebView view, String address, Bitmap icon) {
       held = false;
-      sounding(false);
+      keep(Sounding.class, false);
+      keep(Working.class, false);
     }
 
     @Override
@@ -467,7 +469,12 @@ public final class Main extends Activity {
 
     @JavascriptInterface
     public void sounding(boolean on) {
-      Main.this.sounding(on);
+      keep(Sounding.class, on);
+    }
+
+    @JavascriptInterface
+    public void working(boolean on) {
+      keep(Working.class, on);
     }
 
     @JavascriptInterface

@@ -106,6 +106,10 @@ export const LIVE_HELP: readonly Help[] = [
     known: "MIDI Cues",
   },
   {
+    name: "Separar los instrumentos",
+    does: "Si la canción vino en un solo archivo, desde «Ajustar» la app la separa en voz, batería, bajo y lo demás. Lleva varios minutos, pero sigue sola: en el inicio se ve cómo va. Mientras tocan se frena, y después sigue.",
+  },
+  {
     name: "Ensayar",
     does: "Al abrir una canción, al lado de «Cargar la canción», o desde un repertorio. Elegís qué tocás y la pista suena sin eso, y la podés poner más lenta. Salís cuando quieras, aunque esté sonando, con la flecha de arriba. Nada de lo que muevas ahí cambia la mezcla con la que tocan.",
   },

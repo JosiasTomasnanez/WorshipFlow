@@ -1,6 +1,6 @@
 import { ArrowLeft, Mic, MicOff, SkipForward, Undo2 } from "lucide-react";
 import { useRef } from "react";
-import { useHeldWorkshop } from "../song/workshop";
+import { useQuiet } from "../split/use-quiet";
 import { Button } from "../ui/button";
 import { PANEL, Page } from "../ui/page";
 import { shell } from "../ui/shell";
@@ -39,7 +39,7 @@ export function RecorderScreen({ words, onClose, onRetry }: RecorderScreenProps)
     if (meter.current) meter.current.style.transform = `scaleX(${level.toFixed(3)})`;
   });
   useWakeLock(true);
-  useHeldWorkshop(true);
+  useQuiet(true);
   const word = words[Math.min(at, words.length - 1)] as Wording;
   const back = (
     <button

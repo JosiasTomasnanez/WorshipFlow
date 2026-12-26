@@ -144,7 +144,8 @@ Ya está:
   la primera, y se puede cambiar. Queda como una canción más, y se la puede volver a armar.
 - **Separar una canción entera** en voz, batería, bajo y lo demás, en el mismo equipo y sin subirla a ningún lado.
   Sirve para acompañar, no reemplaza a un multitrack: en cada pista queda algo de las otras. El piano y las guitarras
-  van juntos, porque separados quedaban mal.
+  van juntos, porque separados quedaban mal. Sigue sola mientras se usa la app para otra cosa, para cuando se toca, y
+  si la cierran retoma desde donde quedó.
 
 Falta:
 
