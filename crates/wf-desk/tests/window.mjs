@@ -3,6 +3,7 @@
  * abre ventanas de verdad, y las cierra: `node crates/wf-desk/tests/window.mjs <programa>`.
  */
 import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { createServer } from "node:http";
 import { setTimeout as wait } from "node:timers/promises";
 
@@ -55,6 +56,7 @@ await until("al cerrar la ventana se cierra solo", 40, () => first.code === 0);
 await until("y no queda atendiendo", 5, async () => (await state()) === "");
 
 const other = createServer((_, answer) => answer.end("otra cosa")).listen(7077, "127.0.0.1");
+await once(other, "listening");
 const blocked = open();
 await until("si otro programa ocupa su lugar, lo dice y no se queda", 30, () => blocked.code === 1);
 other.close();

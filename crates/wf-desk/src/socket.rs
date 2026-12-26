@@ -72,6 +72,7 @@ impl Peer {
 
     pub fn hang_up(&self) {
         let _ = self.socket.shutdown(Shutdown::Both);
+        release(&self.socket);
     }
 
     /// Repite la pregunta con la hora al lado, tomada justo antes de mandarla.
@@ -132,6 +133,24 @@ impl Peer {
         }
     }
 }
+
+/// En Windows, cortar no despierta al que ya estaba esperando para leer o para escribir. Esto sí.
+#[cfg(windows)]
+fn release(socket: &TcpStream) {
+    use std::ffi::c_void;
+    use std::os::windows::io::AsRawSocket;
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn CancelIoEx(file: *mut c_void, only: *mut c_void) -> i32;
+    }
+    let file = socket.as_raw_socket() as *mut c_void;
+    // SAFETY: la conexión sigue abierta mientras exista `socket`, y sin decir cuál se frena todo lo que espera en ella.
+    unsafe { CancelIoEx(file, std::ptr::null_mut()) };
+}
+
+#[cfg(not(windows))]
+fn release(_: &TcpStream) {}
 
 fn take<const SIZE: usize>(from: &mut impl Read) -> io::Result<[u8; SIZE]> {
     let mut bytes = [0; SIZE];

@@ -28,8 +28,9 @@ export function suite(start) {
     events = [];
   });
 
+  // Por la hora, y no por las vueltas: en Windows cada espera dura más de lo que se pide.
   async function until(ready, what) {
-    for (let tries = 0; tries < 400; tries++) {
+    for (const end = performance.now() + 4000; performance.now() < end; ) {
       const found = ready();
       if (found) return found;
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -307,10 +308,13 @@ export function suite(start) {
         return Number(line.split(" ")[1]);
       };
       const settled = async (most) => {
-        for (let tries = 0; tries < 100 && (await threads()) > most; tries++) {
+        const end = performance.now() + 3000;
+        let now = await threads();
+        while (now > most && performance.now() < end) {
           await new Promise((resolve) => setTimeout(resolve, 20));
+          now = await threads();
         }
-        return threads();
+        return now;
       };
       const before = await settled(5);
       for (let turn = 0; turn < 5; turn++) {
@@ -319,14 +323,15 @@ export function suite(start) {
         await ask("/");
       }
       expect(await settled(before)).toBeLessThanOrEqual(before);
-    });
+      // En Windows, contarlos tarda.
+    }, 30_000);
 
     it("si entran más de los que puede atender, los que están siguen", async () => {
       const guests = await Promise.all(Array.from({ length: 58 }, () => join()));
       const more = Array.from({ length: 20 }, () => {
         const socket = connect(desk.port, "127.0.0.1");
         socket.on("error", () => {});
-        return socket;
+        return socket.resume();
       });
       await until(
         () => more.filter(({ destroyed }) => destroyed).length >= 18,
