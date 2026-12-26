@@ -123,6 +123,11 @@
   a {
     cursor: pointer;
   }
+
+  /* Una sola columna se estira hasta lo más ancho que tenga adentro, y un nombre largo la sacaría de la pantalla. */
+  :where(.grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /*

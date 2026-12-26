@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { type Band, lead, type Second, secondApp } from "./band";
 import { button, card, DOUBLE_TAP, expect, own, rows, saved, test } from "./help";
+import { spilled } from "./looks";
 
 let band: Band;
 let desk: Second;
@@ -89,6 +90,8 @@ test("las canciones y el repertorio pasan por el wifi, con un código", async ({
   const row = other.getByRole("checkbox", { name: /^Firme, en vivo/ });
   await expect(row).not.toBeChecked();
   await expect(button(other, "Elegí qué traer")).toBeDisabled();
+  await other.setViewportSize({ width: 360, height: 640 });
+  expect(await spilled(other)).toEqual([]);
   await other.waitForTimeout(DOUBLE_TAP);
   await button(other, "Marcar todo, y dejar igual que el otro").click();
   await expect(row).toBeChecked();

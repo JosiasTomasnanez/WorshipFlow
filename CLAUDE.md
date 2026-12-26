@@ -82,7 +82,8 @@ scripts/build-desk.sh       # el programa para esta compu. Los tres los arma Git
   viejo, y el Android simulado ya trae uno. Ahí el «sin internet» simulado no alcanza a lo que pide un hilo: lo que
   dependa de eso falla sin que la app esté mal.
 - Los nombres de partes y de pistas van con `ui/name.tsx`, que los achica o los parte para que se lean
-  enteros. Los escribe cada equipo y pueden ser largos.
+  enteros. Los escribe cada equipo y pueden ser largos. Que nada se salga por el costado lo controla
+  `e2e/long-names.spec.ts`: una pantalla nueva se suma ahí.
 - Un botón que se usa tocando es un `ui/touch-button.tsx`, que responde al apoyar el dedo. Salvo el
   que enciende el audio: ese tiene que esperar al clic.
 - El segundo toque de un doble toque no hace otra cosa. Un botón que cambió por un toque no acepta, por

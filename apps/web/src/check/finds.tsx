@@ -19,7 +19,7 @@ export function Finds({ findings }: { findings: readonly Finding[] }) {
           <li
             key={title}
             data-tone={level === "tip" ? "base" : level}
-            className="grid grid-cols-[1.75rem_1fr] gap-3"
+            className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-3 wrap-anywhere"
           >
             <Icon aria-hidden className="mt-0.5 size-6 text-bright" />
             <div>

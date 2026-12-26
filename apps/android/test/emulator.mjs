@@ -106,6 +106,19 @@ async function connect() {
   page.on("console", (message) => message.type() === "error" && errors.push(message.text()));
 }
 
+/**
+ * Saca el modo avión y espera al wifi. Mientras se conecta, el celular no llega a ningún lado: la app prueba de
+ * nuevo sola, pero queda anotado como un error.
+ */
+async function wifi() {
+  await shell("cmd connectivity airplane-mode disable");
+  for (let times = 0; times < 60; times++) {
+    if (/Wifi is connected to/i.test(await shell("cmd wifi status"))) return;
+    await wait(500);
+  }
+  console.log("    El wifi no se conectó.");
+}
+
 async function open() {
   await shell(`am start -W -n ${APP}/.Main`);
   await connect();
@@ -758,7 +771,7 @@ await step("Queda de respaldo de otro equipo", async () => {
   const heard = [];
   const desk = await startDesk(PHOTOS, (line) => heard.push(line));
   try {
-    await shell("cmd connectivity airplane-mode disable");
+    await wifi();
     await page.goto(`${PAGE}#pianista`);
     await button(/^En la cruz/).click();
     await button("Banda").click();
@@ -797,7 +810,7 @@ await step("Pasar una canción por el wifi, ida y vuelta", async () => {
   });
   const computer = await chromium.launch({ channel: "chrome" });
   try {
-    await shell("cmd connectivity airplane-mode disable");
+    await wifi();
     await page.goto(`${PAGE}#inicio`);
     await page.getByRole("link", { name: "Pasar por el wifi" }).click();
     await button("Dar las de este equipo").click();

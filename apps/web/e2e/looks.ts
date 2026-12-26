@@ -70,3 +70,22 @@ export const lyrics = (page: Page) =>
     const larger = fits(2);
     return { whole: fits(0), larger };
   });
+
+/** Lo que se sale por el costado de la pantalla. Lo que se desliza a propósito, y los discos, que se asoman, no. */
+export const spilled = (page: Page) =>
+  page.locator("main").evaluate((main) => {
+    const slides = (one: Element | null): boolean =>
+      one !== null &&
+      one !== main &&
+      (/auto|scroll/.test(getComputedStyle(one).overflowX) || slides(one.parentElement));
+    const { scrollWidth, clientWidth } = document.documentElement;
+    return [...main.querySelectorAll("*")]
+      .filter((one) => !one.closest("svg, canvas, .disc, [aria-hidden=true]"))
+      .filter((one) => {
+        const { left, right, width, height } = one.getBoundingClientRect();
+        return width > 0 && height > 0 && (right > innerWidth + 1 || left < -1);
+      })
+      .filter((one) => !slides(one.parentElement))
+      .map((one) => `${one.tagName} ${one.textContent?.slice(0, 40)}`)
+      .concat(scrollWidth > clientWidth ? [`La pantalla mide ${scrollWidth}`] : []);
+  });
