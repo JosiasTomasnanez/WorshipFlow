@@ -1,106 +1,98 @@
-import { ArrowRight, FolderPlus, Gauge, Info, Piano, Users } from "lucide-react";
+import { FolderPlus, Gauge, Info, Play, Users } from "lucide-react";
+import { useMemo } from "react";
 import { leader } from "../band/leader";
 import { demoSong } from "../song/demo";
-import { Wave } from "../ui/wave";
-import { Install, SavedOffline } from "./status";
+import { Brand } from "./brand";
+import { Disc } from "./disc";
+import { useFresh } from "./fresh";
+import { Install } from "./status";
+import { Tile } from "./tile";
 
-const ENTRIES = [
-  {
-    href: "#cargar",
-    tone: "bridge",
-    icon: FolderPlus,
-    title: "Cargar una canción",
-    detail: "Con sus pistas, desde Drive o con los acordes",
-  },
-  {
-    href: "#pianista",
-    tone: "chorus",
-    icon: Piano,
-    title: "Modo pianista",
-    detail: "Probalo con un himno de ejemplo",
-  },
-  ...(leader
-    ? [
-        {
-          href: "#banda",
-          tone: "interlude",
-          icon: Users,
-          title: "Banda conectada",
-          detail: "Los demás ven la misma pantalla en su celu",
-        },
-      ]
-    : []),
-  {
-    href: "#prueba",
-    tone: "verse",
-    icon: Gauge,
-    title: "Probar este equipo",
-    detail: "En un minuto te dice si sirve para tocar en vivo",
-  },
-  {
-    href: "#acerca",
-    tone: "ending",
-    icon: Info,
-    title: "Acerca de",
-    detail: "Qué es, licencia y agradecimientos",
-  },
+const OTHERS = [
+  ...(leader ? [{ href: "#banda", icon: Users, tone: "interlude", title: "Banda conectada" }] : []),
+  { href: "#prueba", icon: Gauge, tone: "prechorus", title: "Probar este equipo" },
+  { href: "#acerca", icon: Info, tone: "base", title: "Acerca de" },
 ];
 
-const { sections } = demoSong("full");
+const hymn = demoSong("full");
 
 /** El inicio mientras no hay canciones propias: qué es la app y por dónde se empieza. */
-export const Welcome = () => (
-  <main className="screen-pad mx-auto flex min-h-dvh max-w-6xl flex-col justify-center gap-6 sm:gap-[clamp(1.5rem,4.5dvh,2.5rem)] flat:grid flat:grid-cols-2 flat:content-center flat:items-center flat:gap-5">
-    <div className="contents flat:grid flat:gap-4">
-      <header>
-        <h1 className="text-[2.75rem] leading-none font-bold tracking-[-0.045em] sm:text-7xl flat:text-[2.5rem]">
-          WorshipFlow
-        </h1>
-        <p className="mt-3 max-w-md text-lg text-soft text-balance sm:text-xl flat:mt-2 flat:text-base flat:leading-snug">
-          Pistas, click y letra para tocar en vivo. En cualquier equipo y sin internet.
-        </p>
-        <SavedOffline />
-        <Install />
-      </header>
+export function Welcome() {
+  const fresh = useFresh();
+  const songs = useMemo(() => [hymn.sections], []);
+  return (
+    <main data-fresh={fresh || undefined} className="glow relative grid min-h-dvh overflow-clip">
+      <div className="welcome screen-pad relative mx-auto grid w-full max-w-7xl">
+        <header className="z-1 flex items-start justify-between gap-4 [grid-area:brand]">
+          <Brand />
+          <Install />
+        </header>
 
-      {/* El himno de ejemplo, tal como suena: cada parte con su color. */}
-      <div
-        aria-hidden
-        className="flex h-24 gap-1 rounded-[1.125rem] bg-deep px-4 py-4 inset-ring inset-ring-line sm:h-[clamp(6rem,17dvh,10rem)] sm:px-6 sm:py-5 flat:h-18 flat:px-4 flat:py-3"
-      >
-        {sections.map(({ start, kind, bars, wave }) => (
-          <span
-            key={start}
-            data-tone={kind}
-            className="flex min-w-0 basis-0 text-bright"
-            style={{ flexGrow: bars }}
+        {/* El himno de ejemplo, tal como suena: cada parte con su color. */}
+        <div className="stage">
+          <a
+            href="#pianista"
+            aria-label="Modo pianista, con un himno de ejemplo"
+            className="group rounded-full transition-[scale] duration-300 active:scale-[0.98]"
           >
-            <Wave values={wave} className="flex-1" />
-          </span>
-        ))}
-      </div>
-    </div>
+            <Disc
+              songs={songs}
+              record="pianista"
+              {...{ lines: 176, inner: 54, thick: 1.6 }}
+              turning
+              className="arrive"
+            >
+              <span className="arrive-late relative grid justify-items-center">
+                <span className="grid aspect-square w-[28cqw] place-items-center rounded-full key-lit shadow-[0_0_3.5rem_-0.375rem_rgb(220_230_245/0.55)] transition-[scale] duration-300 group-hover:scale-105">
+                  <Play
+                    aria-hidden
+                    className="size-[42%] translate-x-[6%] fill-current stroke-none"
+                  />
+                </span>
+                <span className="tiny:hidden absolute top-full mt-[2.5cqw] text-[max(0.75rem,3.2cqw)] whitespace-nowrap text-soft">
+                  Probá con un himno
+                </span>
+              </span>
+            </Disc>
+          </a>
+        </div>
 
-    <nav
-      className={`grid gap-2.5 sm:grid-cols-2 sm:gap-4 flat:grid-cols-1 flat:gap-2 ${leader ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}
-    >
-      {ENTRIES.map(({ href, tone, icon: Icon, title, detail }) => (
-        <a
-          key={href}
-          href={href}
-          data-tone={tone}
-          className="key grid grid-cols-[auto_1fr_auto] items-center gap-4 rounded-2xl p-4 transition-[filter,scale] hover:brightness-115 active:scale-[0.98] sm:grid-cols-[1fr_auto] sm:content-start sm:gap-y-7 sm:p-6 flat:grid-cols-[auto_1fr_auto] flat:gap-4 flat:p-3"
-        >
-          <Icon aria-hidden className="size-7 text-bright sm:size-8 flat:size-7" />
-          <span className="sm:order-last sm:col-span-2 flat:order-none flat:col-span-1">
-            <span className="block text-xl leading-tight font-semibold tracking-tight">
-              {title}
-            </span>
-            <span className="mt-1 block text-[0.9375rem] leading-snug text-soft">{detail}</span>
-          </span>
-          <ArrowRight aria-hidden className="size-5 text-soft" />
-        </a>
-      ))}
-    </nav>
-  </main>
-);
+        <div className="words relative z-1 grid gap-5 self-end [grid-area:words] low:gap-3.5 flat:gap-2.5">
+          <div className="rise">
+            <p className="text-[clamp(2.375rem,13vw,3.25rem)] leading-[0.98] font-bold tracking-[-0.055em] max-w-[6.8em] text-balance sm:text-6xl flat:text-[2.25rem] tall:text-7xl desk:text-7xl">
+              Toquen con toda la banda.
+            </p>
+            <p className="mt-3 max-w-md text-[1.0625rem] leading-snug text-soft text-pretty sm:text-xl flat:mt-2 flat:text-base">
+              Pistas, click y letra para tocar en vivo, en cualquier equipo y sin internet.
+            </p>
+          </div>
+          <nav className="grid max-w-xl gap-2.5">
+            <a
+              href="#cargar"
+              className="rise key-lit flex min-h-16 items-center gap-4 rounded-2xl px-5 py-3 transition duration-200 active:scale-[0.98] low:min-h-13 low:py-2"
+              style={{ animationDelay: "120ms" }}
+            >
+              <FolderPlus aria-hidden className="size-7 shrink-0" />
+              <span>
+                <span className="block text-xl leading-tight font-semibold tracking-tight">
+                  Cargar una canción
+                </span>
+                <span className="mt-0.5 block text-sm leading-snug opacity-75 low:hidden">
+                  Con sus pistas, desde Drive o con los acordes
+                </span>
+              </span>
+            </a>
+            <div
+              className="rise grid auto-cols-fr grid-flow-col gap-2.5"
+              style={{ animationDelay: "190ms" }}
+            >
+              {OTHERS.map((other) => (
+                <Tile key={other.href} {...other} />
+              ))}
+            </div>
+          </nav>
+        </div>
+      </div>
+    </main>
+  );
+}

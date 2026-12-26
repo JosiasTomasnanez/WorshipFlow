@@ -29,6 +29,7 @@ Pistas, click, pad y letra en vivo para la iglesia. Se abre en el navegador de c
 - En Android también se puede instalar como APK, y ahí sigue sonando con otra app adelante.
 - Para Windows, Mac y Linux hay un programa que es un solo archivo: se abre y listo, sin instalar nada.
 - Desde esa app o desde ese programa se comparte la pantalla con toda la banda por el wifi, sin internet: cada uno ve en su celu la letra, los acordes y la parte que viene. El director puede manejar la música desde el suyo, y quien está en el sonido, la mezcla.
+- Le avisa por MIDI a otro programa qué letra va y qué parte empieza, así el que proyecta y el de las luces pasan solos.
 - En una tele o en un proyector muestra la letra sola, en grande, para la gente o para los coristas. Pasa sola, con la canción.
 
 ## Qué va a hacer

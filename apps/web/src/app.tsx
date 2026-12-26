@@ -13,6 +13,7 @@ import { PartsScreen } from "./live/parts-screen";
 import { PedalsScreen } from "./live/pedals-screen";
 import { RehearsalScreen } from "./live/rehearsal-screen";
 import { SetlistLive } from "./live/setlist-live";
+import { SignalsScreen } from "./live/signals-screen";
 import { FolderScreen, InvitedScreen } from "./load/folder-screen";
 import { LoadScreen } from "./load/load-screen";
 import { welcome } from "./load/received";
@@ -22,6 +23,8 @@ import { SetlistScreen } from "./setlist/setlist-screen";
 import { SetlistsScreen } from "./setlist/setlists-screen";
 import { workshop } from "./song/workshop";
 import { SplitScreen } from "./split/split-screen";
+import { passage } from "./ui/passage";
+import { placeOf } from "./ui/place";
 import { VoiceScreen } from "./voice/voice-screen";
 
 interface ScreenProps {
@@ -50,6 +53,7 @@ const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   antes: BeforeScreen,
   pedales: PedalsScreen,
   salidas: OutputsScreen,
+  avisos: SignalsScreen,
   voz: VoiceScreen,
   copia: BackupScreen,
   prueba: CheckScreen,
@@ -57,19 +61,39 @@ const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   acerca: About,
 };
 
+/** La que se está viendo. Durante el paso a otra, la dirección ya dice la que sigue. */
+let shown = location.hash;
+/** La última que se pidió. */
+let asked = shown;
+/** Cuántas se pidieron, y la última que se abrió: los adornos de una pueden terminar después que los de la otra. */
+let [turns, opened] = [0, 0];
+
 const subscribe = (listener: () => void) => {
-  addEventListener("hashchange", listener);
-  return () => removeEventListener("hashchange", listener);
+  const change = ({ newURL }: HashChangeEvent) => {
+    // La de este aviso, y no la de ahora: si van y vuelven muy rápido, la del medio también se abre. Así, de lo
+    // que había quedado a medias en la primera no queda nada.
+    const [before, after] = [asked, new URL(newURL).hash];
+    asked = after;
+    const turn = ++turns;
+    passage(placeOf(before), placeOf(after), () => {
+      if (turn < opened) return;
+      opened = turn;
+      shown = after;
+      listener();
+    });
+  };
+  addEventListener("hashchange", change);
+  return () => removeEventListener("hashchange", change);
 };
 
 export function App() {
-  const hash = useSyncExternalStore(subscribe, () => location.hash);
-  const [name = "", id = "", ...from] = hash.slice(1).split("/");
-  const Screen = SCREENS[name] ?? Home;
+  const hash = useSyncExternalStore(subscribe, () => shown);
+  const { screen, id, from } = placeOf(hash);
+  const Screen = SCREENS[screen] ?? Home;
   // Puede haber quedado algo por la mitad la última vez.
   useEffect(workshop.refresh, []);
   // La pudieron abrir desde otra app, con una canción para cargar.
   useEffect(welcome, []);
   // Con otra canción u otro repertorio es otra pantalla: de la anterior no puede quedar nada.
-  return <Screen key={hash} id={id} from={from.join("/")} />;
+  return <Screen key={hash} id={id} from={from} />;
 }

@@ -340,6 +340,120 @@
   grid-template-columns: repeat(--value(integer), minmax(min-content, 1fr));
 }
 
+/* El inicio la primera vez: el disco del himno se va de la pantalla, y lo que se lee va encima. */
+@utility welcome {
+  grid-template-areas: "brand" "disc" "words";
+  grid-template-rows: auto minmax(8.5rem, 1fr) auto;
+  /* El disco se sale por el costado: sin esto, estiraría la columna y con ella todo lo demás. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+
+  /* El disco se queda con el lugar que dejan los demás, y un poco más: pasa por atrás de lo que se lee. */
+  & > .stage {
+    --size: min(100cqh + 6rem, 118vw);
+
+    container-type: size;
+    grid-area: disc;
+    position: relative;
+
+    & > a {
+      position: absolute;
+      top: calc(50% + 1.5rem - var(--size) / 2);
+      right: -30%;
+      width: var(--size);
+    }
+  }
+
+  /* Lo que se lee pisa el borde del disco: atrás se oscurece de a poco. */
+  & > .words::before {
+    content: "";
+    position: absolute;
+    inset: -5rem -1rem 40%;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(transparent, rgb(16 18 21 / 0.82) 45%, transparent);
+  }
+
+  @variant tight {
+    & > .words::before {
+      top: -2.5rem;
+    }
+  }
+
+  @variant flat {
+    grid-template-areas: "brand disc" "words disc";
+    grid-template-rows: auto minmax(0, 1fr);
+    row-gap: 0.25rem;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+
+    & > .stage {
+      --size: 94dvh;
+
+      & > a {
+        top: calc(50% - var(--size) / 2);
+        right: -16dvh;
+      }
+    }
+
+    & > .words::before {
+      content: none;
+    }
+  }
+
+  @variant desk {
+    grid-template-areas: "brand brand" "words disc";
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1.5rem;
+
+    & > .stage {
+      --size: min(100cqw, 82dvh);
+
+      & > a {
+        top: calc(50% - var(--size) / 2);
+        right: -2rem;
+      }
+    }
+
+    & > .words::before {
+      content: none;
+    }
+  }
+}
+
+/* Dos luces de escenario atrás de todo. */
+@utility glow {
+  background:
+    radial-gradient(
+      34rem 34rem at 62% 20rem,
+      color-mix(in oklab, oklch(0.74 0.185 42) 15%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      30rem 30rem at 4% 27rem,
+      color-mix(in oklab, oklch(0.74 0.15 246) 14%, transparent),
+      transparent 70%
+    ),
+    var(--color-ground);
+}
+
+/* El fondo de una tapa. */
+@utility cover {
+  background: radial-gradient(circle at 50% 45%, #1c2026, #0b0d0f 78%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
+}
+
+/* Las medidas de lo que va en el medio salen de su ancho. */
+@utility disc {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background: var(--color-deep);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  container-type: inline-size;
+}
+
 /* Una tecla apagada, con la luz de arriba. */
 @utility key {
   background: linear-gradient(#22262c, #1a1d22);
@@ -408,4 +522,155 @@
   &::-webkit-scrollbar {
     display: none;
   }
+}
+
+/*
+ * El movimiento: suave, corto y una sola vez. Todo son giros, corrimientos y transparencias, que hace la placa de
+ * video: no traban un celu lento. A quien pidió menos movimiento en su equipo no se le mueve nada.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  /* Al abrir la app el disco llega girando, y lo demás entra atrás. */
+  [data-fresh] {
+    & .arrive {
+      animation: arrive 1.1s cubic-bezier(0.16, 0.9, 0.25, 1) backwards;
+    }
+
+    & .arrive-late {
+      animation: pop 0.6s 0.35s cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
+    }
+
+    & .rise {
+      animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    }
+
+    & .logo-bar {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: sound 0.8s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+    }
+  }
+
+  /* Una vuelta en cuatro minutos: se nota al rato, y no distrae. */
+  .disc-lines[data-turning] {
+    animation: turn 240s linear infinite;
+    will-change: rotate;
+  }
+
+  .disc-lines:not([data-turning]) {
+    transition: rotate 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  /* Al tocar una tapa, o pasarle por arriba, el disco se mueve como si lo empujaran. */
+  .group:is(:hover, :active) .disc-lines:not([data-turning]) {
+    rotate: 24deg;
+  }
+
+  /* Un panel que se abre. `data-swap` es que reemplaza a otro: ya estaba ahí. */
+  dialog[open]:not([data-swap]) {
+    animation: sheet 0.26s cubic-bezier(0.2, 0.85, 0.25, 1);
+
+    &::backdrop {
+      animation: fade 0.26s;
+    }
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: rotate(-80deg) scale(0.84);
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.875rem);
+  }
+}
+
+@keyframes sound {
+  0% {
+    transform: scaleY(0.2);
+  }
+
+  45% {
+    transform: scaleY(1.12);
+  }
+}
+
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet {
+  from {
+    opacity: 0;
+    translate: var(--from, 0 2.5rem);
+  }
+}
+
+/* De una pantalla a otra (`ui/passage.ts`): la que se abre viene de abajo, y la que se deja vuelve a bajar. */
+::view-transition {
+  background: var(--color-ground);
+  /* Se puede seguir tocando mientras termina. */
+  pointer-events: none;
+}
+
+::view-transition-old(root) {
+  animation: leave 0.16s ease-in both;
+}
+
+::view-transition-new(root) {
+  animation: enter 0.3s 0.06s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+[data-passage="back"]::view-transition-old(root) {
+  --away: 1.25rem;
+}
+
+[data-passage="back"]::view-transition-new(root) {
+  --near: 0rem;
+}
+
+@keyframes leave {
+  to {
+    opacity: 0;
+    transform: translateY(var(--away, 0rem));
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--near, 1.25rem));
+  }
+}
+
+/* El disco va hasta su lugar en la otra pantalla. Cada uno guarda su forma mientras uno se vuelve el otro. */
+::view-transition-group(record) {
+  animation-duration: 0.36s;
+  animation-timing-function: cubic-bezier(0.3, 0.75, 0.2, 1);
+}
+
+::view-transition-old(record),
+::view-transition-new(record) {
+  height: 100%;
+  object-fit: contain;
+  overflow: clip;
 }

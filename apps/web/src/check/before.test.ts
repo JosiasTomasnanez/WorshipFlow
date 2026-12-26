@@ -9,6 +9,7 @@ const ready: Condition = {
   free: 20e9,
   handheld: true,
   spread: null,
+  told: null,
 };
 const songs: SongState[] = [{ title: "Firme" }, { title: "Alba" }];
 const worries = (songs: readonly SongState[], change: Partial<Condition> = {}) =>
@@ -27,6 +28,13 @@ describe("antes de tocar", () => {
       "Sale por el cable",
       "Volumen del equipo: 95\u00a0%",
       "Los avisos no van a sonar",
+    ]);
+  });
+
+  it("si eligieron avisarle a otro programa, mira que esté conectado", () => {
+    expect(worries(songs, { told: { to: "Proyector", there: true } })).toEqual([]);
+    expect(worries(songs, { told: { to: "Proyector", there: false } })).toEqual([
+      "careful: No se ve Proyector",
     ]);
   });
 

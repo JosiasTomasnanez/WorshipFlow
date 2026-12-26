@@ -20,9 +20,9 @@ export function SavedOffline() {
     <p
       role="status"
       data-tone={tone}
-      className="mt-3 flex max-w-md gap-2 text-[0.9375rem] leading-snug text-soft flat:mt-2"
+      className="mt-2 flex max-w-sm gap-1.5 text-[0.8125rem] leading-snug text-soft"
     >
-      <Icon aria-hidden className="size-5 shrink-0 text-bright" />
+      <Icon aria-hidden className="mt-px size-4 shrink-0 text-bright" />
       {text}
     </p>
   );
@@ -33,12 +33,8 @@ export function Install() {
   const install = useInstall();
   return (
     install && (
-      <Button
-        icon={Download}
-        onClick={install}
-        className="mt-5 flat:mt-3 flat:min-h-11 flat:py-2 flat:text-base"
-      >
-        Instalar en este equipo
+      <Button icon={Download} onClick={install} className="shrink-0">
+        Instalar
       </Button>
     )
   );

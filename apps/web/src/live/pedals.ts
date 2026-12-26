@@ -72,6 +72,9 @@ const NAMES: Record<string, string> = {
 };
 const NOTES = ["Do", "Do#", "Re", "Re#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si"];
 
+/** Sin la octava: cada programa las numera a su manera, y lo que no cambia es el número. */
+export const noteText = (note: number) => `${note} · ${NOTES[note % 12]}`;
+
 /** Cómo se lo nombra en la pantalla. */
 export function pressName(press: string): string {
   const [, kind, number] = /^midi \d+ (\w+) (\d+)$/.exec(press) ?? [];

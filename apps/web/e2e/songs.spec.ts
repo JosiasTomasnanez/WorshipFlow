@@ -68,7 +68,7 @@ test("se carga una canción, se le pone la letra y se toca sin internet", async 
   await page.goto("/");
   await page.reload();
   const row = page.getByRole("link", { name: /^Firme hasta el final/ });
-  await expect(row).toContainText("120 · 0:48");
+  await expect(row).toHaveText(/0:48.*120$/);
   await row.click();
   await load(page);
   await button(page, "Empezar").click();

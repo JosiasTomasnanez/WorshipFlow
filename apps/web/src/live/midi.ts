@@ -1,4 +1,7 @@
-/** Los teclados y las pedaleras MIDI que estén enchufados. Safari no los deja usar: ahí no hay ninguno. */
+/**
+ * Lo MIDI que esté conectado: teclados y pedaleras que mandan, y aparatos o programas a los que se les avisa.
+ * Safari no lo deja usar: ahí no hay ninguno.
+ */
 
 const NOTE = 0x90;
 const CONTROL = 0xb0;
@@ -38,22 +41,49 @@ export type MidiState =
 
 type Listener = (press: string) => void;
 
+const nameOf = ({ name }: MIDIPort) => name || "Sin nombre";
+
 class Midi {
   #state: MidiState =
     typeof navigator !== "undefined" && "requestMIDIAccess" in navigator ? "ask" : "unable";
   #names: readonly string[] = [];
+  #outputs: readonly string[] = [];
   #access: MIDIAccess | null = null;
   readonly #held = new Set<string>();
   readonly #listeners = new Set<Listener>();
   readonly #watchers = new Set<() => void>();
+  #version = 0;
+
+  /** Cambia cuando se conecta o se va alguno. */
+  get version(): number {
+    return this.#version;
+  }
 
   get state(): MidiState {
     return this.#state;
   }
 
-  /** Los que están enchufados. */
+  /** Los que mandan: teclados y pedaleras. */
   get names(): readonly string[] {
     return this.#names;
+  }
+
+  /** A los que se les puede mandar. */
+  get outputs(): readonly string[] {
+    return this.#outputs;
+  }
+
+  /** Le manda algo a ese, a una hora de la página. Si no está conectado, no pasa nada: puede volver. */
+  send(to: string, message: readonly number[], at: number) {
+    for (const output of this.#access?.outputs.values() ?? []) {
+      if (output.state !== "connected" || nameOf(output) !== to) continue;
+      try {
+        output.send(message, at);
+      } catch {
+        // Lo desenchufaron justo. La música sigue igual.
+      }
+      return;
+    }
   }
 
   /** Puede preguntarle a quien lo usa. Si ya dijo que sí, no vuelve a preguntar. */
@@ -95,12 +125,15 @@ class Midi {
         if (press) for (const listener of this.#listeners) listener(press);
       };
     }
-    this.#names = inputs.map(({ name }) => name || "Sin nombre");
+    this.#names = inputs.map(nameOf);
+    const outputs = [...(this.#access?.outputs.values() ?? [])];
+    this.#outputs = outputs.filter(({ state }) => state === "connected").map(nameOf);
     this.#set("on");
   }
 
   #set(state: MidiState) {
     this.#state = state;
+    this.#version++;
     for (const watcher of this.#watchers) watcher();
   }
 }

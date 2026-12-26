@@ -60,6 +60,8 @@ export function SongMap({ label, song, ...map }: SongMapProps) {
   return (
     <fieldset
       ref={box}
+      // Acá llega el disco de la canción cuando se la abre (`ui/passage.ts`).
+      data-record=""
       aria-label={label}
       style={style}
       className="map-rows flex min-w-0 flex-col gap-(--gap) text-sm [grid-area:map] flat:text-[0.8125rem] desk:text-base"

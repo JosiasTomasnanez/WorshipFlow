@@ -77,7 +77,7 @@ test("se guarda todo, la próxima solo lo nuevo, y en otro equipo se recupera co
     await expect(other.getByRole("link", { name }).first()).toBeVisible();
   }
   await expect(other.getByRole("link", { name: "Ajustar Firme", exact: true })).toHaveCount(0);
-  await expect(other.getByRole("link", { name: /Santa Cena/ }).first()).toBeVisible();
+  await expect(other.getByRole("region", { name: "Repertorios" })).toContainText("Santa Cena");
   expect(await sizes(other)).toEqual(await sizes(page));
   await other.context().close();
 });

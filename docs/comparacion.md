@@ -65,7 +65,8 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | Sync: la banda ve la misma parte en sus pantallas | Ya está, si dirige la app de Android o el programa para la compu: **Banda conectada**. Los demás miran desde cualquier navegador, sin internet. Cómo funciona está en [La banda, en la misma parte](./banda-sincronizada.md) |
 | Pedales y controladores MIDI | Ya está: **Pedales y teclas**. Se aprieta uno y se elige qué hace. En un iPhone o un iPad van solo los de pasar páginas, porque Safari no deja usar MIDI |
 | Ensayar en casa con la propia mezcla | Ya está: **Ensayar**. Se elige qué toca cada uno, y se puede ir más lento |
-| MIDI y SMPTE para letras proyectadas y luces | Después de la Etapa 5 |
+| MIDI para letras proyectadas y luces | Ya está: **Letra y luces**. Le avisa a otro programa qué diapositiva va, qué canción es y qué parte empieza. No hay que marcar nada en cada canción: sale de la letra y de las partes, y sigue bien aunque se salte o se repita. Con Chrome o Edge en una compu, o con la app de Android; Safari no deja usar MIDI |
+| SMPTE, para luces programadas al segundo | Después de la Etapa 5 |
 | Dos equipos a la vez, por si uno falla | Después de la Etapa 5 |
 
 ## Lo que acá es distinto

@@ -111,6 +111,9 @@ Ya está. Para conectar a la banda, dirige un Android con la app instalada, o un
   Lo que no se grabó lo dice la voz de la app. Se lleva a otro equipo en un archivo.
 - **Pedales, teclas y teclados MIDI:** se aprieta uno y se elige qué hace. Safari no deja usar MIDI: en un iPhone van
   los pedales de pasar páginas.
+- **Letra y luces:** la app le avisa por MIDI a otro programa qué letra va y qué parte empieza, y ese programa pasa
+  solo las diapositivas o cambia las luces. Se elige a cuál y con qué notas, y se prueba cada una. Guarda además la
+  letra de cada canción partida en las mismas diapositivas, para abrirla allá.
 - **Antes de tocar:** la app dice si las canciones están enteras, si alcanzan la batería y el volumen, y prueba cada
   lado por separado.
 - **Ensayar en casa:** cada uno elige qué toca, la pista suena sin eso y se la puede poner más lenta. La mezcla con
@@ -165,6 +168,6 @@ Falta:
 
 ## Ideas para después, sin compromiso
 
-- Señales para la compu que proyecta la letra y para las luces (MIDI y SMPTE).
+- Código de tiempo (SMPTE), para luces que ya vienen programadas al segundo.
 - Un segundo equipo tocando en paralelo, que sigue si el primero falla.
 - Grabar ensayos.

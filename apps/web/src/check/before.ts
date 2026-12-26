@@ -42,6 +42,8 @@ export interface Condition {
   handheld: boolean;
   /** Por cuántos canales va a salir, si eligieron que cada cosa vaya por el suyo. */
   spread: number | null;
+  /** A qué programa se le avisa mientras se toca, y si está conectado. `null` si a ninguno. */
+  told: { to: string; there: boolean } | null;
 }
 
 const URGENCY: Record<Finding["level"], number> = { no: 0, careful: 1, ready: 2, tip: 3 };
@@ -147,8 +149,22 @@ const LOW_VOLUME = 0.7;
 /** Con menos lugar que esto, el sistema puede empezar a borrar. */
 const TIGHT = 200e6;
 
+const toldTo = ({ to, there }: NonNullable<Condition["told"]>): Finding =>
+  there
+    ? {
+        level: "ready",
+        title: `Conectado: ${to}`,
+        advice: "La app le avisa qué letra va o qué parte empieza.",
+      }
+    : {
+        level: "careful",
+        title: `No se ve ${to}`,
+        advice:
+          "Es a quien la app le avisa qué letra va o qué parte empieza. Fijate que esté abierto y conectado, o cambialo en «Letra y luces».",
+      };
+
 function equipment(condition: Condition): Finding[] {
-  const { offline, loose, battery, sound, free, handheld, spread } = condition;
+  const { offline, loose, battery, sound, free, handheld, spread, told } = condition;
   const findings: Finding[] = [
     offline === "yes"
       ? { level: "ready", title: "Funciona sin internet", advice: "La app está guardada entera." }
@@ -164,6 +180,7 @@ function equipment(condition: Condition): Finding[] {
     });
   }
   if (spread !== null) findings.push(channels(spread));
+  if (told) findings.push(toldTo(told));
   findings.push(power(battery));
   if (sound) findings.push(...output(sound));
   else {

@@ -38,6 +38,7 @@ import { type Panel, PanelTabs, TopBar } from "./top-bar";
 import type { Desk } from "./use-desk";
 import { type Occasion, useOrders } from "./use-orders";
 import { type OnPress, useOwnMidi, usePresses } from "./use-presses";
+import { placeAmong, useSignals } from "./use-signals";
 import { useStage } from "./use-stage";
 
 /** Otra vez la misma tecla vuelve a la letra. */
@@ -126,6 +127,8 @@ export function LiveSong(props: LiveSongProps) {
       }),
     [song, called, lineup, program, mixNow, setMix],
   );
+  const among = lineup ? placeAmong(lineup.rows, program.at) : 1;
+  useSignals(stage, rehearsal ? null : { song, whole, place: among });
   useFrame(() => {
     const next = stage?.view();
     if (next && JSON.stringify(next) !== JSON.stringify(view)) setSeen({ song, view: next });

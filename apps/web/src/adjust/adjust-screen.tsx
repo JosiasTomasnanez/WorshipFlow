@@ -1,7 +1,9 @@
 import { Check, Play, Smartphone, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CopySheet } from "../copy/copy-sheet";
 import { copySong } from "../copy/make-copy";
+import { Disc } from "../home/disc";
+import { glance } from "../home/glance";
 import { forgetClick } from "../live/click";
 import { forgetMix } from "../live/mix";
 import { forgetPadPlan } from "../live/pad-plan";
@@ -57,6 +59,7 @@ function Adjust({ loaded, from }: AdjustProps) {
   const [open, setOpen] = useState<"copy" | "remove" | null>(null);
   const setlists = useSetlists() ?? [];
   const { id, title, credits, score, medley } = recording;
+  const cover = useMemo(() => [glance(recording).parts], [recording]);
   const shared = { recording, edit, listen, notation };
   const tone = (
     <>
@@ -86,25 +89,33 @@ function Adjust({ loaded, from }: AdjustProps) {
         </a>
       }
     >
-      <header>
-        <Field
-          label="Nombre de la canción"
-          value={title === UNTITLED ? "" : title}
-          placeholder="Nombre de la canción"
-          longest={100}
-          grows
-          onDone={(text) => edit((now) => ({ ...now, title: text || UNTITLED }))}
-          className="text-3xl leading-tight font-bold tracking-[-0.03em] sm:text-4xl"
+      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-5">
+        <div className="min-w-0">
+          <Field
+            label="Nombre de la canción"
+            value={title === UNTITLED ? "" : title}
+            placeholder="Nombre de la canción"
+            longest={100}
+            grows
+            onDone={(text) => edit((now) => ({ ...now, title: text || UNTITLED }))}
+            className="text-3xl leading-tight font-bold tracking-[-0.03em] sm:text-4xl"
+          />
+          <Field
+            label="De quién es"
+            value={credits}
+            placeholder="De quién es"
+            longest={120}
+            onDone={(text) => edit((now) => ({ ...now, credits: text }))}
+            className="mt-1 w-full text-lg text-soft"
+          />
+          <ThemesField recording={recording} edit={edit} />
+        </div>
+        <Disc
+          songs={cover}
+          record={id}
+          {...{ lines: 84, inner: 46, thick: 2.4 }}
+          className="w-20 sm:w-32"
         />
-        <Field
-          label="De quién es"
-          value={credits}
-          placeholder="De quién es"
-          longest={120}
-          onDone={(text) => edit((now) => ({ ...now, credits: text }))}
-          className="mt-1 w-full text-lg text-soft"
-        />
-        <ThemesField recording={recording} edit={edit} />
       </header>
       {unsaved && (
         <p role="alert" data-tone="no" className="text-lg leading-snug text-bright">

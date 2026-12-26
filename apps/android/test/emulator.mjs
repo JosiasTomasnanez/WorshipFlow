@@ -668,7 +668,7 @@ await step("La banda la sigue desde otros equipos", async () => {
     check("entra otro equipo", true, address);
 
     await page.goto(`${PAGE}#inicio`);
-    await page.getByRole("link", { name: /2 canciones/ }).click();
+    await page.getByRole("link", { name: /^Tocar / }).click();
     await load();
     // El repertorio se acuerda de por dónde iba: si quedó en la segunda, se vuelve.
     const before = button("La anterior");

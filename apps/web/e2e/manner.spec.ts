@@ -74,7 +74,7 @@ test("la canción queda en el tono y al tempo que elijan, y así suena", async (
   expect(await first(page)).toBe("D");
   await pause(page);
   await button(page, "Volver al inicio").click();
-  await expect(link(page, /^Firme/)).toContainText("D120 · 0:48");
+  await expect(link(page, /^Firme/)).toHaveText(/0:48.*D120$/);
   await expect.poll(() => versions(page), { timeout: 10_000 }).toEqual([]);
 });
 
@@ -113,7 +113,7 @@ test("en un repertorio va en otro tono, y fuera de ahí sigue en el de siempre",
   await pause(page);
 
   await button(page, "Volver al inicio").click();
-  await expect(link(page, /^Firme/)).toContainText("D120 · 0:48");
+  await expect(link(page, /^Firme/)).toHaveText(/0:48.*D120$/);
   // Al otro día, el repertorio sigue como lo dejaron.
   await page.reload();
   await link(page, /^Cambiar /).click();

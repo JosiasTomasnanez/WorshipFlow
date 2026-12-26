@@ -108,7 +108,8 @@ test("en un repertorio, una canción va en un orden que vale solo ese día", asy
   await page.goto("/");
   await page.reload();
   await expect(page.getByRole("link", { name: /^Firme/ })).toContainText("0:48");
-  await page.getByRole("link", { name: /1 canción · 1:04/ }).click();
+  await expect(page.getByRole("region", { name: "Repertorios" })).toContainText("1 canción · 1:04");
+  await page.getByRole("link", { name: /^Tocar / }).click();
   await expect(map(page)).toHaveText(["Parte 1", "Parte 2", "Parte 3", "Parte 3", "Parte 4"]);
 
   // Para tocarla también se elige cuál va. Si arman otro para esta vez, va en lugar del que había.
@@ -155,7 +156,7 @@ test("en un repertorio, una canción va en un orden que vale solo ese día", asy
   // Al borrarlo se va el suyo, y queda el que usa el otro.
   await button(page, "Borrar el repertorio").click();
   await button(page, "Borrar").click();
-  await expect(page.getByRole("link", { name: /1 canción · 0:40/ })).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "Repertorios" })).toContainText("1 canción · 0:40");
   expect(await kept(page)).toEqual(["Domingo 5 de enero"]);
 
   // Con un nombre queda para otras veces. Sin él, se va con el último repertorio que lo usa.

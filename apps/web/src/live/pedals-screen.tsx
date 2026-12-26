@@ -1,10 +1,10 @@
-import { Cable, Check, Footprints, Keyboard } from "lucide-react";
+import { Cable, Check, Footprints, Keyboard, Lightbulb } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
-import { isApple } from "../ui/device";
 import { PANEL, Page, Title } from "../ui/page";
 import { Sheet } from "../ui/sheet";
 import { SHORTCUTS, usualDeed } from "./keys";
 import { midi } from "./midi";
+import { midiTrouble } from "./midi-text";
 import {
   DEEDS,
   type Deed,
@@ -75,6 +75,12 @@ export function PedalsScreen() {
       <p className="text-sm text-soft text-pretty">
         Un pedal de pasar páginas manda Page Down y Page Up, o las flechas.
       </p>
+      <a href="#avisos" className="flex min-h-11 items-center gap-2.5 self-start text-soft">
+        <Lightbulb aria-hidden className="size-5 shrink-0" />
+        <span className="underline decoration-line underline-offset-4">
+          Que la app maneje la letra y las luces de otro programa
+        </span>
+      </a>
       {chosen !== null && (
         <DeedSheet
           press={chosen}
@@ -185,14 +191,8 @@ function Keyboards() {
 }
 
 function midiText(state: typeof midi.state, names: readonly string[]): string {
-  if (state === "unable") {
-    return isApple(navigator.userAgent, navigator.maxTouchPoints)
-      ? "En un iPhone o un iPad, y en Safari, no se puede. Un pedal de pasar páginas anda igual."
-      : "Este navegador no puede. Con Chrome o con Edge, sí.";
-  }
-  if (state === "refused") {
-    return "El equipo no dio permiso. Se lo podés dar en los ajustes del navegador, al lado de la dirección.";
-  }
+  const trouble = midiTrouble(state, "Un pedal de pasar páginas anda igual.");
+  if (trouble) return trouble;
   if (state !== "on") {
     return "Enchufalo por USB y conectalo. Elegís qué teclas hacen algo: las demás se tocan como siempre.";
   }

@@ -62,9 +62,11 @@ test("se arma un repertorio, y al volver otro día está como quedó", async ({ 
   // Aunque se cierre enseguida, no se pierde nada.
   await page.goto("/");
   await page.reload();
-  const row = page.getByRole("link", { name: /^Domingo 5 de enero de 2031/ });
-  await expect(row).toContainText("Santa Cena · 2 canciones");
-  await expect(row).toContainText(/1\s*En la cruz.*2\s*Firme.*3\s*Oración/);
+  const next = page.getByRole("region", { name: "Repertorios" });
+  await expect(next.getByRole("heading", { name: "Domingo 5" })).toBeVisible();
+  await expect(next).toContainText("Enero de 2031 · Santa Cena");
+  await expect(next).toContainText("2 canciones");
+  await expect(next).toContainText(/1\s*En la cruz.*2\s*Firme.*3\s*Oración/);
   await page.getByRole("link", { name: "Cambiar Domingo 5 de enero de 2031" }).click();
   await expect(rows(page).nth(0)).toContainText("Sigue sola");
   await expect(rows(page).nth(1)).toContainText("Empieza la voz sola");
@@ -77,8 +79,9 @@ test("se arma un repertorio, y al volver otro día está como quedó", async ({ 
   await expect(rows(page)).toHaveCount(2);
   await button(page, "Borrar el repertorio").click();
   await button(page, "Borrar").click();
-  await expect(page.getByRole("link", { name: /^Domingo 12/ })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /^Domingo 5/ })).toContainText("2 canciones");
+  await expect(page.getByRole("link", { name: /^Tocar Domingo 5/ })).toBeVisible();
+  await expect(next).not.toContainText("omingo 12");
+  await expect(next).toContainText("2 canciones");
 
   // Antes de borrar una canción avisa que se la va a extrañar.
   await page.getByRole("link", { name: "Ajustar Firme" }).click();
@@ -175,7 +178,7 @@ test("un repertorio se toca de corrido, sin que el sonido se corte entre una y o
     .poll(async () => Math.max(...Object.values(await heard(page))), { timeout: 15_000 })
     .toBeLessThan(0.001);
   await button(page, "Volver al inicio").click();
-  await expect(page.getByRole("heading", { name: "Repertorios" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Repertorios" })).toBeVisible();
 });
 
 test("tocando se elige otra de la lista, se pasa ya o se cancela", async ({ page }) => {
@@ -285,5 +288,5 @@ test("las canciones guardadas con la versión anterior siguen estando", async ({
   await button(page, /^La de antes/).click();
   await button(page, "Agregar 1 canción").click();
   await page.goto("/");
-  await expect(page.getByRole("link", { name: /1 canción · 0:16/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Repertorios" })).toContainText("1 canción · 0:16");
 });

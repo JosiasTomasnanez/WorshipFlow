@@ -6,7 +6,7 @@ import { button, DOUBLE_TAP, expect, playing, test } from "./help";
 const plug = (page: Page) =>
   page.addInitScript(() => {
     const input = { name: "Teclado", state: "connected", onmidimessage: null as unknown };
-    const access = { inputs: new Map([["1", input]]), onstatechange: null };
+    const access = { inputs: new Map([["1", input]]), outputs: new Map(), onstatechange: null };
     Object.assign(navigator, { requestMIDIAccess: async () => access });
     Object.assign(globalThis, {
       sendMidi: (...data: number[]) =>

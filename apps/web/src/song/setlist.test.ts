@@ -13,6 +13,7 @@ import {
   moved,
   newSetlist,
   planned,
+  poster,
   type Setlist,
   usedElsewhere,
   using,
@@ -65,6 +66,19 @@ describe("la fecha", () => {
     });
     expect(headline({ date: "", name: "" }, NOW).title).toBe("Sin fecha");
     expect(headline({ date: "2026-12-27", name: "A la noche" }, NOW).detail).toBe("A la noche");
+  });
+
+  test("en grande van el día y el número, y arriba lo que falta para no confundirse", () => {
+    const shown = (date: string, name = "") => poster({ date, name }, NOW);
+    expect(shown("2026-12-24")).toEqual({ over: "Hoy", title: "Jueves 24" });
+    expect(shown("2026-12-25", "Navidad")).toEqual({
+      over: "Mañana · Navidad",
+      title: "Viernes 25",
+    });
+    expect(shown("2027-01-03")).toEqual({ over: "Enero", title: "Domingo 3" });
+    expect(shown("2025-12-21")).toEqual({ over: "Diciembre de 2025", title: "Domingo 21" });
+    expect(shown("", "Campamento")).toEqual({ over: "", title: "Campamento" });
+    expect(shown("")).toEqual({ over: "", title: "Sin fecha" });
   });
 
   test("primero el que viene y al final los que ya pasaron", () => {

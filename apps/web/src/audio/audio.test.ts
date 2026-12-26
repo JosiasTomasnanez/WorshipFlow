@@ -633,7 +633,8 @@ describe("un momento sin canción", () => {
 /** Entrar por el principio, sin cuenta. */
 const SOON = { target: 0, countIn: 0, keep: false };
 
-describe("la voz que anuncia las partes", () => {
+// Cada una toca casi una canción entera: en una máquina ocupada pasa los cinco segundos de siempre.
+describe("la voz que anuncia las partes", { timeout: 30_000 }, () => {
   const { parts } = recorded(song);
   /** Cuatro números y después el nombre de cada parte, en el orden en que se grabaron. */
   const NUMBERS = 4;

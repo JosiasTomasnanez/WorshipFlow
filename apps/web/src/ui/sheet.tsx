@@ -11,12 +11,18 @@ interface SheetProps {
   children: (close: () => void) => ReactNode;
 }
 
+/** Cuándo se fue el último. */
+let left = Number.NEGATIVE_INFINITY;
+/** Si se fue hace menos que esto, en milisegundos, el que se abre lo reemplaza: ya estaba ahí, y no vuelve a entrar. */
+const SWAP = 80;
+
 /** Un panel que tapa la pantalla: desde abajo en un celu, al costado donde hay lugar. */
 export function Sheet({ title, detail, onClose, letKeys = false, children }: SheetProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
   // Antes de que se pinte nada: puede reemplazar a otra que ya estaba abierta.
   useLayoutEffect(() => {
+    dialog.current?.toggleAttribute("data-swap", performance.now() - left < SWAP);
     dialog.current?.showModal();
     // El foco va al panel entero: si no, Safari recuadra el botón de cerrar.
     dialog.current?.focus();
@@ -26,7 +32,10 @@ export function Sheet({ title, detail, onClose, letKeys = false, children }: She
       if (field instanceof HTMLInputElement) field.scrollIntoView({ block: "center" });
     };
     addEventListener("resize", show);
-    return () => removeEventListener("resize", show);
+    return () => {
+      removeEventListener("resize", show);
+      left = performance.now();
+    };
   }, []);
   return (
     <dialog
@@ -37,7 +46,7 @@ export function Sheet({ title, detail, onClose, letKeys = false, children }: She
       onKeyDown={(event) => !letKeys && event.stopPropagation()}
       aria-label={title}
       // El color de atrás va escrito: hasta Chrome 122 y Safari 17.4 no le llegan los del tema.
-      className="m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl bg-ground text-ink inset-ring inset-ring-line outline-none backdrop:bg-[#000000a6] sm:mt-0 sm:ml-auto sm:h-dvh sm:max-h-none sm:max-w-md sm:rounded-none"
+      className="m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl bg-ground text-ink inset-ring inset-ring-line outline-none backdrop:bg-[#000000a6] sm:mt-0 sm:ml-auto sm:h-dvh sm:max-h-none sm:max-w-md sm:rounded-none sm:[--from:2.5rem_0]"
     >
       <div className="screen-pad space-y-7">
         <header className="flex items-start justify-between gap-3">

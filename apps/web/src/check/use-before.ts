@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { isSpread, outputs } from "../audio/outputs";
 import { isComplete } from "../audio/storage";
+import { midi } from "../live/midi";
+import { savedSignals } from "../live/signals";
 import { aboutEntry, everySong } from "../setlist/about";
 import { HYMN } from "../song/demo";
 import { AS_RECORDED, type Manner } from "../song/manner";
@@ -63,6 +65,18 @@ function useSound(): Sound | null {
   return useMemo(() => readSound(text), [text]);
 }
 
+/** A qué programa se le avisa. `undefined` mientras se busca si está. */
+function useTold(): Condition["told"] | undefined {
+  const [to] = useState(() => savedSignals().to);
+  useSyncExternalStore(midi.watch, () => midi.version);
+  useEffect(() => {
+    if (to !== null) midi.connect();
+  }, [to]);
+  if (to === null) return null;
+  if (midi.state === "ask" || midi.state === "asking") return undefined;
+  return { to, there: midi.outputs.includes(to) };
+}
+
 /** Lo que lleva un instante averiguar. */
 interface Seen extends Pick<Condition, "free" | "spread"> {
   lost: number[];
@@ -113,6 +127,7 @@ export function useBefore(
   const offline = useOffline();
   const battery = useBattery();
   const sound = useSound();
+  const told = useTold();
   const making = useSyncExternalStore(workshop.subscribe, () =>
     JSON.stringify(list.map(({ id, manner }) => workshop.making(id, manner)?.step ?? null)),
   );
@@ -150,6 +165,8 @@ export function useBefore(
   const { userAgent, maxTouchPoints } = navigator;
   return judgeBefore(states, {
     ...{ offline, battery, sound, free: seen.free, spread: seen.spread },
+    // Si el navegador está preguntando si puede, lo demás ya se muestra.
+    told: told ?? null,
     loose: isApple(userAgent, maxTouchPoints) && !isInstalled(),
     handheld: matchMedia("(pointer: coarse)").matches,
   });

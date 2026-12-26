@@ -94,6 +94,13 @@ scripts/build-desk.sh       # el programa para esta compu. Los tres los arma Git
   contenido, se le pasa a `ui/use-size.ts`: el navegador avisa tarde y se vería un parpadeo.
 - Lo que se enciende no cambia de ancho (ni negrita, ni otra letra): cortaría el nombre o correría al
   resto.
+- **La tapa de una canción es su propio sonido, en redondo** (`home/ring.ts`), y la de un repertorio, la reunión entera.
+  Donde se la nombre para reconocerla va su disco (`home/disc.tsx`), y el logo no se cambia por uno.
+- **Lo que se mueve es corto, suave y no estorba.** Las animaciones están juntas en `styles.css`, adentro de
+  `prefers-reduced-motion: no-preference`, y mueven solo `opacity`, `translate`, `scale` y `rotate`: lo demás traba un
+  celu lento. Se puede tocar antes de que terminen. En la pantalla de tocar se mueven solo los paneles, al abrirse.
+- De una pantalla a otra se pasa con `ui/passage.ts`, que lleva el disco que se tocó hasta su lugar en la nueva. Es un
+  agregado: donde no existe, o si el equipo es lento, se cambia de una vez y anda igual.
 - La app nunca se recarga ni se actualiza sola mientras está abierta.
 - Sin internet abre con lo que guarda `sw/sw.ts`. Si Safari se lo saltea, con la copia común del
   navegador, que se pide con el `Cache-Control` de `/` en `public/_headers`. `ui/offline.ts` pregunta cada
@@ -120,6 +127,9 @@ scripts/build-desk.sh       # el programa para esta compu. Los tres los arma Git
 - La página de los demás (`banda.html`) llega sin `https`. Ahí no hay `wakeLock`, `crypto.randomUUID`,
   `navigator.storage` ni `serviceWorker`: lo que comparta con la app no puede contar con eso.
 - Lo que llega de otro equipo puede ser cualquier cosa: pasa por `readUp`, y lo que no se entiende no se hace.
+- Los avisos por MIDI a otros programas (`live/signals.ts`) salen de la letra y de las partes: no se marca nada en la
+  canción. Se mandan con la hora exacta y un poco antes, porque casi siempre el otro programa está adelante y el
+  navegador deja mirar una vez por segundo. Una parte se avisa cuando se oye, no cuando el motor la calcula.
 - `e2e/apart.ts` mide cuánto difieren dos pantallas. Más de 100 milisegundos es una falla.
 
 ## Audio

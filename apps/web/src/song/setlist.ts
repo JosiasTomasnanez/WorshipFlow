@@ -108,24 +108,42 @@ export function copied(setlist: Setlist, now: Date): Setlist {
 const WEEKDAY = new Intl.DateTimeFormat("es", { weekday: "long" });
 const DAY = new Intl.DateTimeFormat("es", { day: "numeric", month: "long" });
 const WITH_YEAR = new Intl.DateTimeFormat("es", { day: "numeric", month: "long", year: "numeric" });
+const MONTH = new Intl.DateTimeFormat("es", { month: "long" });
+const MONTH_AND_YEAR = new Intl.DateTimeFormat("es", { month: "long", year: "numeric" });
 /** Más lejos que esto, en días, sin el año no se sabe cuál es. */
 const FAR = 180;
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
+const isFar = (date: Date, now: Date) =>
+  Math.abs(date.getTime() - now.getTime()) > FAR * 86_400_000;
+
 function longDay(day: string, now: Date) {
   const date = dateOf(day);
-  const far = Math.abs(date.getTime() - now.getTime()) > FAR * 86_400_000;
-  return `${WEEKDAY.format(date)} ${(far ? WITH_YEAR : DAY).format(date)}`;
+  return `${WEEKDAY.format(date)} ${(isFar(date, now) ? WITH_YEAR : DAY).format(date)}`;
 }
+
+const nearly = (day: string, now: Date) =>
+  day === dayOf(now) ? "Hoy" : day === dayOf(later(now, 1)) ? "Mañana" : "";
 
 type Named = Pick<Setlist, "name" | "date">;
 
 /** Cómo se lo muestra: por su día, y con el nombre que le hayan puesto. */
 export function headline({ name, date }: Named, now: Date): { title: string; detail: string } {
   if (!date) return { title: name || "Sin fecha", detail: "" };
-  const near = date === dayOf(now) ? "Hoy, " : date === dayOf(later(now, 1)) ? "Mañana, " : "";
-  return { title: capital(near + longDay(date, now)), detail: name };
+  const near = nearly(date, now);
+  return { title: capital(`${near && `${near}, `}${longDay(date, now)}`), detail: name };
+}
+
+/** Lo mismo, para leerlo de lejos: el día bien grande, y arriba cuándo es y cómo se llama. */
+export function poster({ name, date }: Named, now: Date): { over: string; title: string } {
+  if (!date) return { over: "", title: name || "Sin fecha" };
+  const day = dateOf(date);
+  const when = nearly(date, now) || (isFar(day, now) ? MONTH_AND_YEAR : MONTH).format(day);
+  return {
+    over: [capital(when), name].filter(Boolean).join(" · "),
+    title: `${capital(WEEKDAY.format(day))} ${day.getDate()}`,
+  };
 }
 
 /** Un nombre que vale cualquier día: el año y el «Hoy» sobran para reconocerlo entre los de una canción. */

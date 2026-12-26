@@ -101,6 +101,11 @@ export const LIVE_HELP: readonly Help[] = [
     known: "MIDI Mapping",
   },
   {
+    name: "Letra y luces",
+    does: "Está en el inicio, en una compu. Le avisa a otro programa qué letra va, por ejemplo al que proyecta, y al de las luces qué parte empieza. No hay que marcar nada en la canción: pasan solos, aunque salten o repitan.",
+    known: "MIDI Out",
+  },
+  {
     name: "Ensayar",
     does: "Al abrir una canción, al lado de «Cargar la canción», o desde un repertorio. Elegís qué tocás y la pista suena sin eso, y la podés poner más lenta. Nada de lo que muevas ahí cambia la mezcla con la que tocan.",
   },

@@ -160,7 +160,7 @@ test.describe("lo guardado para usar sin internet", () => {
     await app.stop();
     await next.reload();
     await expect(next).toHaveTitle(NEW);
-    await expect(next.getByText("Modo pianista")).toBeVisible();
+    await expect(next.getByRole("link", { name: /Modo pianista/ })).toBeVisible();
   });
 
   test("si se pierde una parte, se completa solo", async ({ page, context }, info) => {
@@ -747,7 +747,7 @@ test.describe("si falta bajar una parte de la app", () => {
       await expect(notice).toBeVisible();
       await page.unroute(file);
       await button(page, "Probar de nuevo").click();
-      await expect(page.getByText("Modo pianista")).toBeVisible();
+      await expect(page.getByRole("link", { name: /Modo pianista/ })).toBeVisible();
       await expect(notice).toBeHidden();
     }
   });
