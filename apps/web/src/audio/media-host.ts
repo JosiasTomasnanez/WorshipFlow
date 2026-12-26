@@ -120,8 +120,9 @@ interface Intake {
   cuts: { ask: { files: number; speed: number }; reply: readonly StretchCut[] };
   change: { ask: { semitones: number; speed: number; has: Recorded }; reply: null };
   band: { ask: { score: BandScore; track: BandTrack }; reply: { frames: number; peak: number } };
-  hear: { ask: { noted: number }; reply: null };
-  share: { ask: object; reply: Split };
+  looks: { ask: object; reply: readonly number[] };
+  hear: { ask: { which: number }; reply: null };
+  share: { ask: { looks: number }; reply: Split };
   join: { ask: { files: number } & Joining; reply: { damaged: boolean; peak: number } };
 }
 
@@ -167,7 +168,7 @@ export class MediaHost {
   refusal: unknown = null;
   /** Cuánto va del pedido que se está haciendo, de 0 a 1. */
   onProgress: ((part: number) => void) | null = null;
-  readonly #files: readonly OpenFile[];
+  #files: readonly OpenFile[];
   readonly #media: MediaExports;
 
   constructor(
@@ -183,6 +184,12 @@ export class MediaHost {
       intake: { progress: (part: number) => this.onProgress?.(part) },
     };
     this.#media = new WebAssembly.Instance(module, imports).exports as MediaExports;
+  }
+
+  /** Sigue con otros archivos, sin empezar de cero. */
+  turnTo(files: readonly OpenFile[]) {
+    this.#files = files;
+    this.refusal = null;
   }
 
   /**

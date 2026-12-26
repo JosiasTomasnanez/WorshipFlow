@@ -408,29 +408,27 @@ await step("Separar una que vino entera", async () => {
   await wait(4000);
   await photo("separando");
   check("avisa que está trabajando", (await service()) !== null, `tipo ${await service()}`);
-  // Con otra app adelante no se queda esperando. Lo que va anotando es lo que ya escuchó.
-  const noted = () =>
-    page.evaluate(async () => {
-      const root = await navigator.storage.getDirectory();
-      const folder = await root.getDirectoryHandle("pistas");
-      let total = 0;
-      for await (const [name, file] of folder.entries()) {
-        if (name.startsWith("notas-")) total += (await file.getFile()).size;
-      }
-      return total;
+  // Con otra app adelante no se queda esperando. Lo que dice la barra es cuánto escuchó, de 0 a 1.
+  const heard = () =>
+    page.evaluate(() => {
+      const bar = document.querySelector('main [style*="scaleX"]');
+      return Number(/scaleX\((.+?)\)/.exec(bar?.getAttribute("style") ?? "")?.[1] ?? 1);
     });
-  const seen = await noted();
+  const seen = await heard();
   await shell("input keyevent HOME");
   await wait(25_000);
   const away = await inFront();
   await shell(`am start -W -n ${APP}/.Main`);
   await wait(1500);
-  const now = await noted();
-  // Si ya terminó, no queda nada anotado.
-  const went = now > seen || (await page.getByText("3 pistas").isVisible());
-  check("sigue con otra app adelante", !away.includes(APP) && went, `${seen} → ${now} bytes`);
+  const now = await heard();
+  // En el segundo y medio que estuvo a la vista no llega a avanzar tanto.
+  check(
+    "sigue con otra app adelante",
+    !away.includes(APP) && now > seen + 0.04,
+    `${seen.toFixed(2)} → ${now.toFixed(2)}`,
+  );
   // No tiene quien cante, así que quedan tres.
-  await page.getByText("3 pistas").waitFor({ timeout: 480_000 });
+  await page.getByText("3 pistas").waitFor({ timeout: 900_000 });
   check("queda en sus pistas", true, `${(Date.now() - from) / 1000} s`);
   await wait(1500);
   check("al terminar el aviso se va", (await service()) === null);

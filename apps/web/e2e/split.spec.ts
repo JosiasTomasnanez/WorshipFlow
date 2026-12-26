@@ -15,9 +15,11 @@ async function loaded(page: Page, ...song: Parameters<typeof whole>) {
   await expect(title(page)).toHaveValue(song[0] ?? "Firme", { timeout: 60_000 });
 }
 const split = (page: Page) => button(page, "Separarla");
+/** Escuchar un minuto de canción lleva casi otro, y en GitHub bastante más. */
+const LONG = 240_000;
 /** Terminó, y volvió sola a la revisión. */
 const separated = (page: Page, count: number) =>
-  expect(card(page, "Pistas")).toContainText(`${count} pistas`, { timeout: 60_000 });
+  expect(card(page, "Pistas")).toContainText(`${count} pistas`, { timeout: LONG });
 
 /**
  * Se acuerda de lo que hay grabado, y lo compara con lo de antes. Las separadas se guardan a la mitad, para que ninguna
@@ -66,7 +68,7 @@ test("una canción entera queda en cuatro pistas, y juntas suenan igual", async 
   await split(page).click();
   await expect(page.getByText("Batería")).toBeVisible();
   await separated(page, 4);
-  expect(new Set(asked).size).toBe(4);
+  expect(new Set(asked).size).toBe(1);
   // Lo que ya le habían puesto sigue, y no se ofrece otra vez.
   await expect(title(page)).toHaveValue("Firme y entera");
   await expect(link(page, "Separar los instrumentos")).toHaveCount(0);
@@ -91,7 +93,7 @@ test("si se corta o se arrepienten queda como estaba, y después anda sin intern
   page,
   context,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(3 * LONG);
   // El navegador anota que no hay internet, y está bien.
   page.removeAllListeners("console");
   const forget = async () => (await context.newCDPSession(page)).send("Network.clearBrowserCache");
@@ -129,16 +131,21 @@ test("si se corta o se arrepienten queda como estaba, y después anda sin intern
   await separated(page, 3);
 });
 
-/** Cuánto va, según lo que dice el inicio. */
+/** Cómo va, según lo que dice el inicio. */
 const news = (page: Page) => page.getByRole("list", { name: "Separando" });
-const percent = async (page: Page) =>
-  Number(/(\d+) %/.exec((await news(page).textContent()) ?? "")?.[1] ?? 0);
+/** Los pedazos que ya escuchó enteros. */
+const noted = async (page: Page) =>
+  Object.entries(await saved(page)).filter(([name, size]) => name.startsWith("notas-") && size > 0);
 
 test("mientras separa se usa la app para otra cosa, y si la cierran retoma", async ({
   page,
   context,
 }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(2 * LONG);
+  // Con poca memoria escucha de a dos pedazos: cuando están los primeros, faltan otros.
+  await context.addInitScript(() =>
+    Object.defineProperty(navigator, "deviceMemory", { value: 4, configurable: true }),
+  );
   await loaded(page);
   await link(page, "Separar los instrumentos").click();
   await split(page).click();
@@ -150,7 +157,7 @@ test("mientras separa se usa la app para otra cosa, y si la cierran retoma", asy
   await title(page).fill("Firme y mientras tanto");
   await title(page).blur();
   await link(page, "Inicio").click();
-  await expect.poll(() => percent(page), { timeout: 60_000 }).toBeGreaterThan(20);
+  await expect.poll(() => noted(page), { timeout: LONG }).not.toEqual([]);
 
   // Tocando no trabaja: todo el equipo es para eso.
   await page
@@ -165,20 +172,17 @@ test("mientras separa se usa la app para otra cosa, y si la cierran retoma", asy
   expect(await saved(page)).toEqual(quiet);
   await page.goto("/");
   await expect(news(page)).toContainText(/Separando, \d+ %/);
-  const before = await saved(page);
-  const written = Object.entries(before).filter(([name]) => name.startsWith("notas-"));
-  expect(written.length).toBeGreaterThan(0);
+  const written = await noted(page);
+  expect(written).not.toEqual([]);
 
   // Cerrar la app y volver a abrirla: lo que ya había escuchado no se pierde.
   await page.close();
   const again = await context.newPage();
   await again.goto("/");
   await expect(news(again)).toContainText("Firme y mientras tanto");
-  await expect.poll(() => percent(again)).toBeGreaterThan(20);
-  for (const [name, size] of written) {
-    expect((await saved(again))[name] ?? size, name).toBeGreaterThanOrEqual(size);
-  }
-  await expect(news(again)).toContainText("Ya está separada", { timeout: 90_000 });
+  await expect(news(again)).toContainText(/Separando, [1-9]\d* %/);
+  expect(await noted(again)).toEqual(expect.arrayContaining(written));
+  await expect(news(again)).toContainText("Ya está separada", { timeout: LONG });
   expect(await tracks(again)).toHaveLength(3);
   await news(again).getByRole("link").click();
   await expect(title(again)).toHaveValue("Firme y mientras tanto");
@@ -190,7 +194,7 @@ test("mientras separa se usa la app para otra cosa, y si la cierran retoma", asy
 test("lo que se corrige justo cuando termina no se pierde, ni la deja como estaba", async ({
   page,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(2 * LONG);
   await loaded(page);
   await link(page, "Separar los instrumentos").click();
   await split(page).click();
@@ -202,7 +206,7 @@ test("lo que se corrige justo cuando termina no se pierde, ni la deja como estab
     await title(page).fill(`Firme ${++times}`);
     await title(page).blur();
   }
-  await expect(card(page, "Pistas")).toContainText("3 pistas");
+  await separated(page, 3);
   await title(page).fill("Firme final");
   await title(page).blur();
   await expect.poll(() => tracks(page)).toHaveLength(3);

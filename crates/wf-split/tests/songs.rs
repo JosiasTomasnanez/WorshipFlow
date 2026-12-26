@@ -3,24 +3,21 @@
 use std::fs;
 use std::io;
 use std::sync::{Arc, OnceLock};
+use std::thread;
 
 use wf_band::score::{Given, Part, Score, Style};
 use wf_band::sounds::{Broken, Sounds};
 use wf_band::{play, Track};
 use wf_decode::{Source, StemReader};
 use wf_encode::{FlacWriter, Sink};
-use wf_split::{hear, share, Net, Refused, Shared, PARTS};
+use wf_split::{hear, looks, share, Net, Refused, Shared, PARTS};
 
 const BUILT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../apps/web/src/audio/wasm/");
-const NAMES: [&str; PARTS] = ["voice", "drums", "bass", "rest"];
+const NAMES: [&str; PARTS] = ["voz", "batería", "bajo", "lo demás"];
 const RATE: u32 = 44_100;
 
 fn built(name: &str) -> Vec<u8> {
     fs::read(format!("{BUILT}{name}")).expect("falta `npm run wasm`")
-}
-
-fn net(name: &str) -> Net {
-    Net::open(&built(&format!("split-{name}.bin"))).unwrap()
 }
 
 /// Las pistas que toca la banda, y todas juntas.
@@ -77,25 +74,17 @@ fn read(file: Vec<u8>) -> (u16, Vec<f32>) {
     (reader.info().channels, all)
 }
 
-/// Separa solo con esas redes, y devuelve también cada pista leída de su archivo.
-fn separate(song: Vec<u8>, names: &[&str]) -> (Shared, Vec<(u16, Vec<f32>)>) {
-    let song: Arc<dyn Source> = Arc::new(song);
-    let notes: Vec<Arc<dyn Source>> = names
-        .iter()
-        .map(|name| {
-            let mut notes = Vec::new();
-            let mut done = 0.0;
-            hear(song.clone(), &net(name), &mut notes, 0, &mut |part| {
-                assert!(part >= done && part <= 1.0);
-                done = part;
-            })
-            .unwrap();
-            assert_eq!(done, 1.0);
-            Arc::new(notes) as Arc<dyn Source>
-        })
-        .collect();
-    let mut files = vec![Vec::new(); names.len()];
-    let shared = share(song, &notes, files.iter_mut().collect(), &mut |_| {}).unwrap();
+/// Arma las pistas, y devuelve también cada una leída de su archivo.
+fn put_together(song: Arc<dyn Source>, notes: Vec<Vec<u8>>) -> (Shared, Vec<(u16, Vec<f32>)>) {
+    let notes: Vec<_> = notes.into_iter().map(|one| Arc::new(one) as Arc<dyn Source>).collect();
+    let mut files: [Vec<u8>; PARTS] = Default::default();
+    let mut done = 0.0;
+    let shared = share(song, &notes, files.each_mut(), &mut |part| {
+        assert!(part >= done && part <= 1.0);
+        done = part;
+    })
+    .unwrap();
+    assert_eq!(done, 1.0);
     (shared, files.into_iter().map(read).collect())
 }
 
@@ -109,70 +98,113 @@ fn alike(wanted: &[f32], got: &[f32]) -> f32 {
 #[test]
 fn a_whole_song_comes_apart_into_its_tracks() {
     let (stems, mix) = band();
-    let (shared, tracks) = separate(flac(mix, RATE, 2), &NAMES);
+    let net = Net::open(&built("split-net.bin")).unwrap();
+    let song: Arc<dyn Source> = Arc::new(flac(mix, RATE, 2));
+    let sizes = looks(song.clone()).unwrap();
+    let mut notes = vec![Vec::new(); sizes.len()];
+    thread::scope(|scope| {
+        for (which, notes) in notes.iter_mut().enumerate() {
+            let (song, net) = (song.clone(), &net);
+            scope.spawn(move || hear(song, net, which, notes, &mut |_| {}).unwrap());
+        }
+    });
+    assert_eq!(notes.iter().map(|one| one.len() as u64).collect::<Vec<_>>(), sizes);
+    let (shared, tracks) = put_together(song, notes);
     assert_eq!(shared.frames as usize * 2, mix.len());
     assert!(!shared.damaged);
 
-    // Todas juntas son la canción: no se perdió nada ni se corrió nada.
-    let mut all = vec![0.0; mix.len()];
-    for (_, track) in &tracks {
-        assert_eq!(track.len(), mix.len());
-        all.iter_mut().zip(track).for_each(|(sum, one)| *sum += one);
-    }
-    assert!(alike(mix, &all) > 60.0, "{}", alike(mix, &all));
-
     // Con menos de 0 sería mejor no haber hecho nada, y con la canción sin separar da eso.
-    for (n, least) in [(1, 5.0), (2, 3.0), (3, 5.0)] {
+    for (n, least) in [(1, 8.0), (2, 8.0), (3, 8.0)] {
         let (before, after) = (alike(&stems[n], mix), alike(&stems[n], &tracks[n].1));
-        assert!(after > least && after > before + 4.0, "{}: {before} y {after}", NAMES[n]);
+        assert!(after > least && after > before + 6.0, "{}: {before} y {after}", NAMES[n]);
     }
-    // No canta nadie.
-    let loud = |track: &[f32]| track.iter().map(|one| one * one).sum::<f32>();
-    let voice = loud(&tracks[0].1) / loud(mix);
-    assert!(voice < 0.06, "{voice}");
-    assert!(shared.parts[0].peak < shared.parts[1].peak);
+    // No canta nadie: los restos no son una voz.
+    assert_eq!(shared.parts[0].peak, 0.0);
+    assert!(tracks[0].1.iter().all(|one| *one == 0.0));
     assert_eq!(shared.parts[1].outline.len(), (mix.len() / 2).div_ceil(RATE as usize / 20));
 }
 
+/// La fuerza de cada parte y la de la canción, como van al final de las notas.
+fn loud(parts: [f32; 4]) -> Vec<u8> {
+    parts.map(f32::to_le_bytes).concat()
+}
+
+/// Notas inventadas, para no esperar a la red: dicen que la voz es la mitad de la canción, y la batería un cuarto.
+fn made_up(song: &[f32], rate: u32, sizes: &[u64]) -> Vec<Vec<u8>> {
+    let step = 355 * 1024;
+    let whole = f64::from(rate) / f64::from(RATE);
+    sizes
+        .iter()
+        .enumerate()
+        .map(|(which, size)| {
+            (0..(*size as usize - 16) / 12)
+                .flat_map(|n| {
+                    let at = ((which * step + n) as f64 * whole) as usize;
+                    // La mirada que sigue contesta con los lados al revés: donde se pasa de una a otra, se nota.
+                    let side =
+                        move |side: usize| song.get(at * 2 + (side + which) % 2).unwrap_or(&0.0);
+                    [0.5, 0.25, 0.0]
+                        .into_iter()
+                        .flat_map(move |some| [some * side(0), some * side(1)])
+                })
+                .flat_map(|cell: f32| ((cell * 16_384.0).round() as i16).to_le_bytes())
+                .chain(loud([0.25, 0.06, 0.0, 1.0]))
+                .collect()
+        })
+        .collect()
+}
+
 #[test]
-fn the_length_and_the_sides_are_those_of_the_song() {
+fn all_together_they_are_the_recording() {
     let (_, mix) = band();
-    // Una sola pista, a otra frecuencia, y que termina justo donde se deja de mirar dos veces.
-    for (rate, frames) in [(48_000, 9_000), (RATE, 445 * 1024), (RATE, 509 * 1024), (RATE, 1)] {
-        let left: Vec<f32> = mix.iter().step_by(2).take(frames).copied().collect();
-        let (shared, tracks) = separate(flac(&left, rate, 1), &["drums", "bass"]);
+    // Una sola pista, a otra frecuencia, de un cuadro, y las que terminan justo donde se deja de mirar dos veces.
+    let look = 473 * 1024;
+    for (rate, frames, channels) in [
+        (48_000, 600_000, 2),
+        (48_000, 9_000, 1),
+        (32_000, 400_000, 1),
+        (RATE, look, 2),
+        (RATE, look + 1, 2),
+        (RATE, 1, 1),
+    ] {
+        let some = &mix[..frames * 2];
+        let given: Vec<f32> = some.iter().step_by(3 - channels).copied().collect();
+        let song: Arc<dyn Source> = Arc::new(flac(&given, rate, channels));
+        let notes = made_up(some, rate, &looks(song.clone()).unwrap());
+        let (_, whole) = read(flac(&given, rate, channels));
+        let (shared, tracks) = put_together(song, notes);
         assert_eq!(shared.frames as usize, frames);
-        let mut all = vec![0.0; frames];
-        for (channels, track) in &tracks {
-            assert_eq!((*channels, track.len()), (1, frames * 2), "{rate} {frames}");
-            all.iter_mut().zip(track.iter().step_by(2)).for_each(|(sum, one)| *sum += one);
+        let mut all = vec![0.0; frames * 2];
+        for (own, track) in &tracks {
+            assert_eq!((usize::from(*own), track.len()), (channels, frames * 2), "{rate} {frames}");
+            all.iter_mut().zip(track).for_each(|(sum, one)| *sum += one);
         }
-        assert!(
-            alike(&left, &all) > 37.0 || frames == 1,
-            "{rate} {frames}: {}",
-            alike(&left, &all)
-        );
+        // Muestra por muestra. Se guardan con la mitad del detalle, para que entren los picos: puede faltar un escalón.
+        let off =
+            all.iter().zip(&whole).map(|(all, whole)| (all - whole).abs()).fold(0.0, f32::max);
+        assert!(off < 1.01 / 32_768.0, "{rate} {frames}: {}", off * 32_768.0);
     }
 }
 
 #[test]
-fn what_was_cut_goes_on_and_ends_up_the_same() {
-    let song: Arc<dyn Source> = Arc::new(flac(&band().1, RATE, 2));
-    let net = net("bass");
-    let mut whole = Vec::new();
-    hear(song.clone(), &net, &mut whole, 0, &mut |_| {}).unwrap();
-    // Una mirada anota 448 instantes de 2048 bytes. Se corta antes de la primera, en el medio, justo al borde y al final.
-    let look = 448 * 2048;
-    assert!(whole.len() > look * 2, "{}", whole.len());
-    for cut in [0, 5000, look, look + 5000, look * 2, whole.len() - 1, whole.len()] {
-        let mut notes = whole[..cut].to_vec();
-        // Lo que ya estaba no se toca: si se lo pisa con otra cosa, se nota.
-        hear(song.clone(), &net, &mut notes, cut as u64, &mut |_| {}).unwrap();
-        assert!(notes == whole, "{cut}");
-    }
-    let short: Arc<dyn Source> = Arc::new(flac(&band().1[..RATE as usize * 2], RATE, 2));
-    let heard = hear(short, &net, &mut whole.clone(), whole.len() as u64, &mut |_| {});
-    assert!(matches!(heard, Err(Refused::Read(_))));
+fn passes_little_by_little_from_one_look_to_the_next() {
+    // Donde miran las dos, la primera dice que es todo voz, y la segunda que no hay.
+    let frames = (355 + 473) * 1024;
+    let song: Arc<dyn Source> = Arc::new(flac(&vec![0.5; frames * 2], RATE, 2));
+    let sizes = looks(song.clone()).unwrap();
+    assert_eq!(sizes.len(), 2);
+    let one = |cell: i16, size: u64| -> Vec<u8> {
+        let cells = [cell, cell, 0, 0, 0, 0].map(i16::to_le_bytes).concat();
+        [cells.repeat((size as usize - 16) / 12), loud([1.0, 0.0, 0.0, 1.0])].concat()
+    };
+    let (_, tracks) = put_together(song, vec![one(8192, sizes[0]), one(0, sizes[1])]);
+    let voice: Vec<f32> = tracks[0].1.iter().step_by(2).copied().collect();
+    let (from, to) = (355 * 1024, 473 * 1024);
+    assert!(
+        voice[..from].iter().all(|one| *one == 0.5) && voice[to..].iter().all(|one| *one == 0.0)
+    );
+    assert!((voice[(from + to) / 2] - 0.25).abs() < 1e-3);
+    assert!(voice[from..to].windows(2).all(|two| two[1] <= two[0] && two[0] - two[1] < 1e-3));
 }
 
 /// Un lugar donde no entra nada más.
@@ -187,13 +219,15 @@ impl Sink for Full {
 #[test]
 fn says_what_went_wrong() {
     let song: Arc<dyn Source> = Arc::new(flac(&band().1[..20_000], RATE, 2));
-    let net = net("bass");
-    let heard = hear(song.clone(), &net, &mut Full, 0, &mut |_| {});
-    assert!(matches!(heard, Err(Refused::Write(_))));
     let nothing: Arc<dyn Source> = Arc::new(b"esto no es una cancion".to_vec());
-    assert!(matches!(hear(nothing, &net, &mut Vec::new(), 0, &mut |_| {}), Err(Refused::Read(_))));
-    // Las notas cortadas no se completan con cualquier cosa.
-    let notes: Arc<dyn Source> = Arc::new(vec![1_u8; 5000]);
-    let shared = share(song, &[notes], vec![Vec::new()], &mut |_| {});
-    assert!(matches!(shared, Err(Refused::Read(_))));
+    assert!(matches!(looks(nothing), Err(Refused::Read(_))));
+    let sinks = || std::array::from_fn(|_| Vec::new());
+    // Las notas cortadas, o de otra canción, no se completan con cualquier cosa.
+    let short: Arc<dyn Source> = Arc::new(vec![1_u8; 5000]);
+    for notes in [vec![], vec![short.clone()], vec![short.clone(), short]] {
+        assert!(matches!(share(song.clone(), &notes, sinks(), &mut |_| {}), Err(Refused::Read(_))));
+    }
+    let whole: Arc<dyn Source> = Arc::new(vec![0_u8; 10_000 * 12 + 16]);
+    let shared = share(song, &[whole], [Full, Full, Full, Full], &mut |_| {});
+    assert!(matches!(shared, Err(Refused::Write(_))));
 }

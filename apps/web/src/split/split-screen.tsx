@@ -108,7 +108,7 @@ function Split({ song, from }: { song: Recording; from: string }) {
         <Fact icon={WifiOff}>
           {PACKED
             ? "Se hace en este equipo, sin internet. La canción no se sube a ningún lado."
-            : "Se hace en este equipo: la canción no se sube a ningún lado. La primera vez se bajan 20 MB, y después anda sin internet."}
+            : "Se hace en este equipo: la canción no se sube a ningún lado. La primera vez se bajan 10 MB, y después anda sin internet."}
         </Fact>
       </ul>
       <p className="max-w-prose text-sm text-soft">

@@ -199,9 +199,11 @@ scripts/build-desk.sh       # el programa para esta compu. Los tres los arma Git
   elige entre las frases de `scripts/part-words.mjs`, y si no está segura no pone nada. Un nombre equivocado puede pasar
   de largo; uno que falta, se ve. Después de tocar cualquiera de las dos cosas, medir con muchas voces: el ejemplo
   `hear` de `wf-words` dice qué entiende de una carpeta de frases.
-- **Separar no cambia cómo suena la canción:** las cuatro pistas juntas son la grabación, muestra por muestra. Lo que
-  separa pesa 20 MB y casi nadie lo usa, así que no se baja con la app: la primera vez hace falta internet, y queda
-  guardado (`SELDOM`, en `vite.config.ts`). Cada parte se escucha aparte, de a dos en un equipo con poca memoria.
+- **Separar no cambia cómo suena la canción:** «Lo demás» es lo que queda al sacar la voz, la batería y el bajo, así que
+  las cuatro pistas juntas son la grabación, muestra por muestra. Si una de esas tres no está, sus restos quedan ahí. Lo que
+  separa pesa 10 MB y casi nadie lo usa, así que no se baja con la app: la primera vez hace falta internet, y queda
+  guardado (`SELDOM`, en `vite.config.ts`). La canción se escucha de a once segundos, y cada hilo mira un pedazo distinto:
+  necesita unos 200 MB, así que en un equipo con poca memoria van menos.
 - **Se separa por atrás** (`split/splitter.ts`): sigue al cambiar de pantalla y, si la cierran, retoma desde lo que ya
   había anotado. Lo que necesite el equipo entero pide silencio con `split/use-quiet.ts`. Mientras tanto la pueden estar
   corrigiendo: quien cambie una canción por atrás lo hace con `song/editing.ts`, o lo que guarde esa pantalla lo pisa.

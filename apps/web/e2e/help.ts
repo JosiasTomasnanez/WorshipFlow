@@ -145,7 +145,11 @@ export const saved = (page: Page) =>
     const folder = await root.getDirectoryHandle("pistas");
     const sizes: Record<string, number> = {};
     for await (const name of folder.keys()) {
-      sizes[name] = (await (await folder.getFileHandle(name)).getFile()).size;
+      try {
+        sizes[name] = (await (await folder.getFileHandle(name)).getFile()).size;
+      } catch {
+        // La app la borró en este instante.
+      }
     }
     return sizes;
   });

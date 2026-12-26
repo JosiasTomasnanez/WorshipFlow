@@ -30,7 +30,7 @@ const FOLDER = "pistas";
 /** Cuánto se espera a que otro suelte un archivo, en milisegundos. */
 const PATIENCE = 2000;
 /** Si lo tenía un hilo al que se frenó se espera más: Chrome le da dos segundos para que termine. */
-const RELEASE = 4000;
+export const RELEASE = 4000;
 
 const PROBLEMS: Record<string, StorageProblem> = {
   NotFoundError: "missing",
@@ -80,15 +80,17 @@ async function lock(handle: Lockable, patience: number) {
 
 /**
  * Solo desde un hilo aparte: en la pantalla el navegador no lo permite. Con `create` se empieza de cero,
- * sin nada de lo que haya quedado de un intento anterior. Con «more», se sigue con lo que haya.
+ * sin nada de lo que haya quedado de un intento anterior.
  */
-export async function openFile(name: string, create: boolean | "more"): Promise<OpenFile> {
+export async function openFile(
+  name: string,
+  create: boolean,
+  patience = PATIENCE,
+): Promise<OpenFile> {
   try {
-    const handle = await (await folder()).getFileHandle(name, { create: create !== false });
-    // Con lo que se sigue, el que lo tiene es uno al que recién se frenó.
-    const patience = create === "more" ? RELEASE : PATIENCE;
+    const handle = await (await folder()).getFileHandle(name, { create });
     const file = await lock(handle as unknown as Lockable, patience);
-    if (create === true) file.truncate(0);
+    if (create) file.truncate(0);
     return file;
   } catch (error) {
     throw storageError(error);

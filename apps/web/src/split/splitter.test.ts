@@ -152,6 +152,18 @@ describe("separar mientras se usa la app para otra cosa", () => {
     expect(next.steps()).toEqual([]);
   });
 
+  it("si se corta sin avanzar sigue con un hilo solo, y si avanza no cuenta como cortada", () => {
+    setup().splitter.add(FIRST);
+    const careful: (boolean | undefined)[] = [];
+    for (let time = 1; time <= 6; time++) {
+      const { splitter, asked } = setup();
+      splitter.resume();
+      careful.push(asked[0]?.options.careful);
+      if (time === 2) asked[0]?.options.onNoted?.();
+    }
+    expect(careful).toEqual([false, true, false, true, true, undefined]);
+  });
+
   it("lo que haya guardado otra versión no la rompe", () => {
     for (const saved of [5, "a", [null, 3, { id: 4 }, { title: "Sola" }], { id: "a" }]) {
       remember("separando", saved);

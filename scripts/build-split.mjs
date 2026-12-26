@@ -1,35 +1,28 @@
 // Arma lo que la app usa para separar una canción entera en voz, batería, bajo y lo demás. Lo usa `npm run wasm`.
 //
-// Es lo que aprendió Spleeter, de Deezer, que lo publicó con licencia libre. En el repositorio no está: se baja al
-// compilar, se comprueba que sea exactamente ese y se guarda achicado, un archivo por cada parte. Lo que sale lo lee
-// `crates/wf-split`.
-import { spawnSync } from "node:child_process";
+// Es lo que aprendió SCNet, de Weinan Tong y otros, que lo publicaron con licencia libre. En el repositorio no está: se
+// baja al compilar, se comprueba que sea exactamente ese y se guarda achicado. Lo que sale lo lee `crates/wf-split`.
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const FOLDER = "apps/web/src/audio/wasm";
 const LICENSE = `${FOLDER}/split.txt`;
-/** En el orden en que están adentro del modelo. */
-const PARTS = ["voice", "drums", "bass", "rest"];
-const out = (part) => `${FOLDER}/split-${part}.bin`;
+const OUT = `${FOLDER}/split-net.bin`;
 
-const SOURCE = "https://github.com/deezer/spleeter/releases/download/v1.4.0/4stems.tar.gz";
-const HASH = "3adb4a50ad4eb18c7c4d65fcf4cf2367a07d48408a5eb7d03cd20067429dfaa8";
-const TERMS = "https://raw.githubusercontent.com/deezer/spleeter/v2.3.0/LICENSE";
-const TERMS_HASH = "b15e40c921ec6fe997e0d88ddab9c26fb915bebbbb9496530d3f98f317d4325a";
+// Los autores lo dejaron en una carpeta de Drive. Este figura como el de ellos, publicado por otro proyecto.
+const SOURCE =
+  "https://github.com/ZFTurbo/Music-Source-Separation-Training/releases/download/v.1.0.6/scnet_checkpoint_musdb18.ckpt";
+const HASH = "1bc0d1abb20bfdf966dcd07637bafd03e4bc13653d09ef18bc9b3e342eafe2aa";
+const TERMS =
+  "https://raw.githubusercontent.com/starrytong/SCNet/5d95bf96b19c3eede63248d171efeca8e3abb948/LICENSE";
+const TERMS_HASH = "0bdf1b69335198118ab16cfc50d337b496b8c6d90e83beeaba4643781ab62513";
 
 /** De a cuántos números comparten el tamaño. */
 const BLOCK = 16;
-/** Con cuántos bits va cada tabla, según cuántos números tiene. Las chicas se notan mucho, y casi no ocupan. */
-const BITS = [
-  [250_000, 8],
-  [500_000, 5],
-  [2_000_000, 4],
-  [Number.POSITIVE_INFINITY, 3],
-];
+/** Con cuántos bits va cada uno. */
+const BITS = 8;
 
 const hash = (...parts) =>
   parts.reduce((sum, part) => sum.update(part), createHash("sha256")).digest();
@@ -42,89 +35,45 @@ async function get(address, wanted) {
   return got;
 }
 
-async function download(folder) {
-  const file = path.join(folder, "modelo.tar.gz");
-  writeFileSync(file, await get(SOURCE, HASH));
-  const names = ["model.index", "model.data-00000-of-00001"];
-  const { status, stderr } = spawnSync("tar", ["-xzf", file, "-C", folder, ...names]);
-  if (status !== 0) throw new Error(`tar: ${stderr}`);
-  return names.map((name) => readFileSync(path.join(folder, name)));
-}
-
-/** Un número de largo variable, de a siete bits. */
-function number(bytes, at) {
-  let [value, size] = [0, 1];
-  for (let next = at; ; next++) {
-    value += (bytes[next] & 127) * size;
-    if (bytes[next] < 128) return [value, next + 1];
-    size *= 128;
-  }
-}
-
-/** Los campos de un mensaje, por número. De los repetidos queda el último. */
-function fields(bytes) {
-  const all = new Map();
-  for (let at = 0; at < bytes.length; ) {
-    let tag;
-    [tag, at] = number(bytes, at);
-    const [field, kind] = [Math.floor(tag / 8), tag % 8];
-    let value;
-    if (kind === 0) [value, at] = number(bytes, at);
-    else {
-      let size = kind === 5 ? 4 : 8;
-      if (kind === 2) [size, at] = number(bytes, at);
-      value = bytes.subarray(at, at + size);
-      at += size;
-    }
-    all.set(field, value);
-  }
-  return all;
-}
-
-/** Los nombres de un tramo del índice. Cada uno dice cuánto se parece al de antes. */
-function* entries(index, from, size) {
-  const block = index.subarray(from, from + size);
-  if (index[from + size] !== 0) throw new Error("el índice vino comprimido");
-  const end = size - 4 - 4 * block.readUInt32LE(size - 4);
-  let name = Buffer.alloc(0);
-  for (let at = 0; at < end; ) {
-    let [same, more, long] = [0, 0, 0];
-    [same, at] = number(block, at);
-    [more, at] = number(block, at);
-    [long, at] = number(block, at);
-    name = Buffer.concat([name.subarray(0, same), block.subarray(at, at + more)]);
-    yield [name.toString("latin1"), block.subarray(at + more, at + more + long)];
-    at += more + long;
-  }
-}
-
-/** Dónde está cada tabla. Es el formato en que las guarda TensorFlow. */
-function tables(index, data) {
-  const foot = index.subarray(-48);
-  let at = 0;
-  const next = () => {
-    let value;
-    [value, at] = number(foot, at);
-    return value;
-  };
-  next();
-  next();
+/** Lo que hay adentro del archivo, por nombre. Es un ZIP sin comprimir. */
+function inside(zip) {
+  const end = zip.lastIndexOf("PK\x05\x06", undefined, "latin1");
   const found = new Map();
-  for (const [, where] of entries(index, next(), next())) {
-    const [from, after] = number(where, 0);
-    for (const [name, value] of entries(index, from, number(where, after)[0])) {
-      const about = fields(value);
-      const [start, size] = [about.get(4) ?? 0, about.get(5) ?? 0];
-      found.set(name, () => {
-        const bytes = data.subarray(start, start + size);
-        return new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + size));
-      });
-    }
+  let at = zip.readUInt32LE(end + 16);
+  for (let left = zip.readUInt16LE(end + 10); left > 0; left--) {
+    const [size, name, extra, note] = [
+      zip.readUInt32LE(at + 24),
+      zip.readUInt16LE(at + 28),
+      zip.readUInt16LE(at + 30),
+      zip.readUInt16LE(at + 32),
+    ];
+    const local = zip.readUInt32LE(at + 42);
+    const from = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
+    // Adentro está todo en una sola carpeta.
+    const key = zip.toString("latin1", at + 46, at + 46 + name).replace(/^[^/]*\//, "");
+    found.set(key, zip.subarray(from, from + size));
+    at += 46 + name + extra + note;
+  }
+  return found;
+}
+
+/** Dónde está cada tabla. Es el formato en que las guarda PyTorch: se leen los nombres, no se ejecuta nada. */
+function tables(zip) {
+  const files = inside(zip);
+  const list = files.get("data.pkl");
+  const names = [];
+  // Cada texto lleva adelante una X y su largo. Los datos de cada tabla están numerados en el orden de los nombres.
+  for (let at = 0; at < list.length - 5; at++) {
+    if (list[at] !== 0x58) continue;
+    const size = list.readUInt32LE(at + 1);
+    if (size > 200) continue;
+    const text = list.toString("latin1", at + 5, at + 5 + size);
+    if (/^\w+(\.\w+)+$/.test(text)) names.push(text);
   }
   return (name) => {
-    const table = found.get(name);
-    if (!table) throw new Error(`falta ${name}`);
-    return table();
+    const data = files.get(`data/${names.indexOf(name)}`);
+    if (!data) throw new Error(`falta ${name}`);
+    return new Float32Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.length));
   };
 }
 
@@ -132,10 +81,9 @@ const plain = (data) => Buffer.from(data.buffer, data.byteOffset, data.byteLengt
 
 /** Cada tantos números, uno dice el tamaño de un paso, y los demás cuántos pasos son. */
 function small(data) {
-  const bits = BITS.find(([most]) => data.length < most)[1];
-  const [most, blocks] = [2 ** (bits - 1), Math.ceil(data.length / BLOCK)];
-  const packed = Buffer.alloc(1 + blocks * (1 + (BLOCK * bits) / 8));
-  packed[0] = bits;
+  const [most, blocks] = [2 ** (BITS - 1), Math.ceil(data.length / BLOCK)];
+  const packed = Buffer.alloc(1 + blocks * (1 + (BLOCK * BITS) / 8));
+  packed[0] = BITS;
   let at = 1;
   const steps = new Int8Array(BLOCK);
   const some = new Float64Array(BLOCK);
@@ -164,48 +112,95 @@ function small(data) {
       steps[n] = Math.max(-most, Math.min(most - 1, Math.round(some[n] / size)));
     }
     packed[at++] = kept;
-    let [held, count] = [0, 0];
-    for (const step of steps) {
-      held |= (step + most) << count;
-      count += bits;
-      while (count >= 8) {
-        packed[at++] = held & 255;
-        held >>= 8;
-        count -= 8;
-      }
-    }
+    for (const step of steps) packed[at++] = step + most;
   }
   return packed;
 }
 
-/** Lo que aprendió la red de una parte, en el orden en que lo usa. */
-function learned(table, part) {
-  // Las capas están numeradas de corrido: primero las siete de la voz, después las de la batería.
-  const name = (kind, n) => (n === 0 ? kind : `${kind}_${n}`);
-  const norm = (n) =>
-    ["gamma", "beta", "moving_mean", "moving_variance"].map((what) =>
-      plain(table(`${name("batch_normalization", 12 * part + n)}/${what}`)),
-    );
-  const layer = (which, n) => [
-    small(table(`${which}/kernel`)),
-    plain(table(`${which}/bias`)),
-    ...norm(n),
-  ];
-  const six = [0, 1, 2, 3, 4, 5];
-  const last = name("conv2d", 7 * part + 6);
-  return [
-    ...six.flatMap((n) => layer(name("conv2d", 7 * part + n), n)),
-    ...six.flatMap((n) => layer(name("conv2d_transpose", 6 * part + n), 6 + n)),
-    plain(table(`${last}/kernel`)),
-    plain(table(`${last}/bias`)),
-  ];
+/** Lo que aprendió, en el orden en que lo lee `net.rs`. */
+function* learned(table) {
+  const both = function* (name) {
+    yield small(table(`${name}.weight`));
+    yield plain(table(`${name}.bias`));
+  };
+  const loose = function* (name) {
+    yield plain(table(`${name}.weight`));
+    yield plain(table(`${name}.bias`));
+  };
+  for (const down of [0, 1, 2]) {
+    for (const group of [0, 1, 2]) {
+      yield* both(`encoder.${down}.SDlayer.convs.${group}`);
+      for (let touch = 0; touch < 3 - group; touch++) {
+        const name = `encoder.${down}.conv_modules.${group}.layers.${touch}`;
+        yield* loose(`${name}.0`);
+        yield* both(`${name}.1`);
+        yield* loose(`${name}.3`);
+        yield* loose(`${name}.4`);
+        yield* both(`${name}.6`);
+      }
+    }
+    yield* both(`encoder.${down}.globalconv`);
+  }
+  for (const path of [0, 1, 2, 3, 4, 5]) {
+    for (const walk of [0, 1]) {
+      const name = (kind) => `separation_net.dp_modules.${path}.${kind}_layers.${walk}`;
+      yield* loose(name("norm"));
+      const said = table(`${name("linear")}.weight`);
+      const plus = table(`${name("linear")}.bias`);
+      for (const [n, way] of ["", "_reverse"].entries()) {
+        const of = (what) => table(`${name("lstm")}.${what}_l0${way}`);
+        yield small(of("weight_ih"));
+        yield small(of("weight_hh"));
+        const more = of("bias_hh");
+        yield plain(of("bias_ih").map((one, at) => one + more[at]));
+        // Lo que dice de ida y lo que dice de vuelta vienen juntos, uno al lado del otro.
+        const held = said.length / plus.length / 2;
+        yield small(said.filter((_, at) => Math.floor(at / held) % 2 === n));
+      }
+      yield plain(plus);
+    }
+  }
+  for (const up of [0, 1, 2]) {
+    // Recibe dos veces lo mismo: es igual que recibirlo una y sumar lo que hace con cada una.
+    const near = table(`decoder.${up}.0.conv.weight`);
+    const plus = table(`decoder.${up}.0.conv.bias`);
+    const twice = (plus.length / 2) * 9;
+    const once = near.filter((_, at) => Math.floor(at / twice) % 2 === 0);
+    near.forEach((one, at) => {
+      const row = Math.floor(at / twice);
+      if (row % 2 === 1) once[((row - 1) / 2) * twice + (at % twice)] += one;
+    });
+    yield small(once);
+    yield plain(plus);
+    for (const [group, wide] of [3, 4, 16].entries()) {
+      const name = `decoder.${up}.1.convtrs.${group}`;
+      const [cells, plus] = [table(`${name}.weight`), table(`${name}.bias`)];
+      if (up < 2) {
+        yield small(cells);
+        yield plain(plus);
+        continue;
+      }
+      // Vienen batería, bajo, lo demás y voz, con cuatro números cada una. Lo demás es lo que queda: no hace falta.
+      const order = [3, 0, 1].flatMap((part) => [0, 1, 2, 3].map((n) => part * 4 + n));
+      const rows = cells.length / plus.length / wide;
+      const kept = new Float32Array(rows * order.length * wide);
+      for (let row = 0; row < rows; row++) {
+        for (const [to, from] of order.entries()) {
+          const at = (row * plus.length + from) * wide;
+          kept.set(cells.subarray(at, at + wide), (row * order.length + to) * wide);
+        }
+      }
+      yield small(kept);
+      yield plain(Float32Array.from(order, (from) => plus[from]));
+    }
+  }
 }
 
 /** La última vez se armó con este mismo programa: no hay nada que hacer. */
 function ready() {
   try {
     readFileSync(LICENSE);
-    return PARTS.every((part) => readFileSync(out(part)).subarray(4, 36).equals(made));
+    return readFileSync(OUT).subarray(4, 36).equals(made);
   } catch {
     return false;
   }
@@ -215,17 +210,9 @@ const here = fileURLToPath(import.meta.url);
 process.chdir(path.join(path.dirname(here), ".."));
 const made = hash(readFileSync(here));
 if (!ready()) {
-  const folder = mkdtempSync(path.join(tmpdir(), "separar-"));
-  try {
-    const table = tables(...(await download(folder)));
-    mkdirSync(FOLDER, { recursive: true });
-    for (const [n, part] of PARTS.entries()) {
-      writeFileSync(out(part), Buffer.concat([Buffer.from("WFS1"), made, ...learned(table, n)]));
-    }
-    writeFileSync(LICENSE, await get(TERMS, TERMS_HASH));
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
+  const table = tables(await get(SOURCE, HASH));
+  mkdirSync(FOLDER, { recursive: true });
+  writeFileSync(OUT, Buffer.concat([Buffer.from("WFS1"), made, ...learned(table)]));
+  writeFileSync(LICENSE, await get(TERMS, TERMS_HASH));
 }
-const total = PARTS.reduce((sum, part) => sum + readFileSync(out(part)).length, 0);
-console.log(`Para separar canciones: ${(total / 1024 / 1024).toFixed(1)} MB`);
+console.log(`Para separar canciones: ${(readFileSync(OUT).length / 1024 / 1024).toFixed(1)} MB`);

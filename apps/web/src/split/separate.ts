@@ -15,25 +15,25 @@ import {
   trackFile,
 } from "../song/library";
 import { POINTS, pack } from "../song/recording";
-import { SPLIT, type SplitPart, splitUp, wholeOf } from "../song/split";
+import { SPLIT, splitUp, wholeOf } from "../song/split";
 
 /** Entre lo que ocupan las cuatro sin comprimir y lo que ocupan guardadas: por lo bajo, y casi siempre. */
 const SMALLEST = 0.2;
 const USUAL = 0.45;
-/** Lo que ocupan las notas de cada parte mientras se trabaja, por segundo de canción: 2 KB cada 1024 muestras. */
-const NOTES = (44_100 / 1024) * 2048;
-/** Lo anotado puede estar completo, pero hasta que no se lo revisa no se sabe. */
-const NEARLY = 0.99;
+/** Lo que ocupan las notas mientras se trabaja, por segundo de canción: tres pistas sin comprimir, y un tercio dos veces. */
+const NOTES = 44_100 * 12 * 1.34;
 /** De lo que se espera, cuánto es escuchar. Lo otro es guardar las pistas. */
-const HEARING = 0.92;
-/** Cada hilo necesita unos 150 MB: con poca memoria, el celu cerraría la app. */
+const HEARING = 0.97;
+/** Cada hilo necesita unos 200 MB: con poca memoria, el celu cerraría la app. */
 const MANY = 4;
 const FEW = 2;
+/** Cuántos GB hacen falta para usar muchos, y con cuántos menos conviene uno solo. */
 const PLENTY = 8;
+const SCARCE = 4;
 
-/** Lo que se anotó de una canción. Lleva el nombre de su archivo: si la cambian por otra, no sirve. */
+/** Lo que se anotó de una canción en cada mirada. Lleva el nombre de su archivo: si la cambian por otra, no sirve. */
 const NOTED = "notas-";
-const notesOf = (file: string, part: SplitPart) => `${NOTED}${file}-${part}`;
+const notesOf = (file: string, which: number) => `${NOTED}${file}-${which}`;
 
 /** Se separa de a una, aunque la app esté abierta en dos ventanas. */
 const SPLITTING = "separar";
@@ -51,13 +51,17 @@ export async function dropNotes() {
 
 interface SeparateOptions {
   onProgress?(tracks: readonly TrackProgress[], stage: Stage): void;
+  /** Terminó una mirada: desde acá, aunque se corte, esa no se hace de nuevo. */
+  onNoted?(): void;
+  /** Con un hilo solo, que es lo que menos memoria pide. */
+  careful?: boolean;
   signal?: AbortSignal;
 }
 
 /** Con cuántos hilos conviene. Safari y Firefox no dicen cuánta memoria hay: se va a lo seguro. */
 const hands = () => {
-  const { deviceMemory = 0 } = navigator as { deviceMemory?: number };
-  return deviceMemory >= PLENTY ? MANY : FEW;
+  const { deviceMemory = SCARCE } = navigator as { deviceMemory?: number };
+  return deviceMemory >= PLENTY ? MANY : deviceMemory < SCARCE ? 1 : FEW;
 };
 
 /** Como está ahora. Nada, si la borraron o si ya está separada. */
@@ -81,51 +85,55 @@ export async function separate(id: string, options: SeparateOptions = {}): Promi
   return navigator.locks.request(SPLITTING, signal ? { signal } : {}, () => work(id, options));
 }
 
-async function work(id: string, { onProgress, signal }: SeparateOptions): Promise<boolean> {
+async function work(id: string, options: SeparateOptions): Promise<boolean> {
+  const { onProgress, onNoted, careful, signal } = options;
   const before = await current(id);
   if (!before) return false;
   const { song, whole, outlines } = before;
   const seconds = (outlines[song.tracks.indexOf(whole)]?.length ?? 0) / POINTS;
   const bytes = seconds * song.sampleRate * 4 * SPLIT.length;
-  const notes = seconds * NOTES * SPLIT.length;
+  const notes = seconds * NOTES;
   await checkRoom(bytes * SMALLEST + notes, bytes * USUAL + notes);
 
-  const progress = SPLIT.map(({ name }): TrackProgress => ({ name, part: 0 }));
   let shared = 0;
+  let heard = 0;
+  /** Cuánto va de cada mirada. */
+  let looks: number[] = [];
   const report = () => {
-    const heard = progress.reduce((sum, { part }) => sum + part, 0) / progress.length;
-    onProgress?.([...progress], {
+    // Si una se corta hay que hacerla de nuevo, pero no se cuenta para atrás: parecería que se perdió algo.
+    heard = Math.max(heard, looks.reduce((sum, part) => sum + part, 0) / Math.max(1, looks.length));
+    // Escucha las cuatro a la vez.
+    const tracks = SPLIT.map(({ name }): TrackProgress => ({ name, part: heard }));
+    onProgress?.(tracks, {
       doing: heard < 1 ? "Escuchando qué toca cada uno" : "Guardando cada pista",
       part: HEARING * heard + (1 - HEARING) * shared,
     });
   };
-  const files = SPLIT.map(({ part }) => notesOf(whole.file, part));
-  await removeOthers(NOTED, (name) => files.includes(name));
-  // Si se había cortado, se cuenta desde donde quedó. Nunca vuelve atrás: parecería que se perdió algo.
-  const advance = (index: number, part: number) => {
-    const { name, part: before } = progress[index] as TrackProgress;
-    progress[index] = { name, part: Math.max(before, part) };
-  };
-  const noted = await Promise.all(files.map(sizeOf));
-  for (const [index, size] of noted.entries()) {
-    advance(index, Math.min(size / (seconds * NOTES), NEARLY));
-  }
   report();
-  const team = new Team(signal, hands());
+  const team = new Team(signal, careful ? 1 : hands());
   try {
-    await team.each([...SPLIT.keys()], async (media, index) => {
-      const { part } = SPLIT[index] as (typeof SPLIT)[number];
-      const notes = files[index] as string;
-      await media.ask({ type: "hear", file: whole.file, part, notes }, [], (part) => {
-        advance(index, part);
+    const sizes = await team.run((media) =>
+      media.ask<readonly number[]>({ type: "looks", file: whole.file }),
+    );
+    const files = sizes.map((_, which) => notesOf(whole.file, which));
+    await removeOthers(NOTED, (name) => files.includes(name));
+    // Si se había cortado, las que están enteras no se hacen otra vez.
+    const noted = await Promise.all(files.map(sizeOf));
+    looks = sizes.map((size, which) => (noted[which] === size ? 1 : 0));
+    report();
+    const missing = [...sizes.keys()].filter((which) => looks[which] === 0);
+    await team.each(missing, async (media, which) => {
+      const notes = files[which] as string;
+      await media.ask({ type: "hear", file: whole.file, which, notes }, [], (part) => {
+        looks[which] = part;
         report();
       });
-      advance(index, 1);
+      looks[which] = 1;
       report();
+      onNoted?.();
     });
-    const options = signal ? { signal } : {};
     // Escuchar no molesta a nadie. Recién acá hace falta el turno: aparecen pistas nuevas.
-    return await navigator.locks.request(LOADING, options, async () => {
+    return await navigator.locks.request(LOADING, signal ? { signal } : {}, async () => {
       try {
         const next = nextTrack((await current(id))?.song.tracks ?? []);
         const to = SPLIT.map((_, index) => trackFile(id, next + index));

@@ -14,13 +14,15 @@ import { dropNotes, separate } from "./separate";
 const KEY = "separando";
 /** Si se corta siempre, seguir probando cerraría la app cada vez que la abren. */
 const ENOUGH = 3;
+/** Desde cuántas veces se sospecha que fue por falta de memoria. */
+const SUSPICIOUS = 2;
 /** Cada cuánto se cuenta cómo va, en milisegundos. El equipo está ocupado en algo más importante. */
 const PACE = 120;
 
 interface Waiting {
   id: string;
   title: string;
-  /** Cuántas veces se abrió la app con esta a medio hacer. */
+  /** Cuántas veces se abrió la app con esta a medio hacer, sin que haya avanzado nada desde la anterior. */
   opened: number;
 }
 
@@ -149,6 +151,12 @@ export class Splitter {
     try {
       const done = await this.#separate(id, {
         signal: stop.signal,
+        careful: next.opened >= SUSPICIOUS,
+        onNoted: () => {
+          if (next.opened === 0 || stop.signal.aborted) return;
+          next.opened = 0;
+          this.#save();
+        },
         onProgress: (tracks, stage) => {
           if (stop.signal.aborted || !this.#going) return;
           this.#going = { ...this.#going, tracks, stage };

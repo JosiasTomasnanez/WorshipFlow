@@ -16,7 +16,7 @@ use wf_encode::FlacWriter;
 use wf_intake::{keep, names, piece, small, Outline, FOR_GUIDES, FOR_MUSIC};
 use wf_listen::{Guide, Key, Pulse};
 use wf_medley::Piece;
-use wf_split::{Net, PARTS};
+use wf_split::Net;
 use wf_stretch::{change, Cut, Has, Manner};
 use wf_words::Words;
 
@@ -32,6 +32,8 @@ const LISTS: usize = 4;
 
 thread_local! {
     static MAIL: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    /// La red que separa canciones, ya leída.
+    static NET: RefCell<Option<Net>> = const { RefCell::new(None) };
     /// Audio y dibujos que van y vienen. Cada pedido dice qué hay en cada una.
     static LISTS_OF_NUMBERS: RefCell<[Vec<f32>; LISTS]> = const { RefCell::new([const { Vec::new() }; LISTS]) };
 }
@@ -63,12 +65,13 @@ enum Request {
     Change { semitones: f32, speed: f64, has: Recorded },
     /// Toca una pista con los instrumentos del archivo 0 y la guarda en el 1. Deja su dibujo en la lista 0.
     Band { score: Score, track: Track },
-    /// Escucha entera la canción del archivo 0 con lo que sabe el 1, que conoce una sola parte: la voz, por ejemplo.
-    /// Deja en el 2 cuánto es suyo en cada instante. Si ya tenía `noted` bytes, sigue desde ahí.
-    Hear { noted: u64 },
-    /// Reparte la canción del archivo 0 según lo que se anotó de cada parte, que está en los que siguen, y guarda una
-    /// pista por cada una en los de después. Deja sus dibujos en las listas.
-    Share,
+    /// En cuántas miradas se escucha la canción del archivo 0 para separarla, y cuánto ocupa lo que se anota de cada una.
+    Looks,
+    /// Hace una de esas miradas, con lo que sabe el archivo 1, y la anota en el 2. El 1 hace falta solo la primera vez.
+    Hear { which: usize },
+    /// Arma las cuatro pistas de la canción del archivo 0 con lo que se anotó en sus `looks` miradas, que están en los
+    /// que siguen. Las guarda en los cuatro últimos, y deja sus dibujos en las listas.
+    Share { looks: u32 },
     /// Une pedazos de los primeros `files` archivos en una pista, y la guarda en el que sigue. Deja su dibujo en la
     /// lista 0.
     Join { files: u32, rate: u32, frames: u64, pieces: Vec<Joint> },
@@ -110,6 +113,7 @@ enum Reply {
     Ready {},
     Listen(Box<Heard>),
     Names(Vec<Option<String>>),
+    Looks(Vec<u64>),
     Cuts(Vec<(u64, u64, u32)>),
     Band {
         frames: u64,
@@ -259,15 +263,23 @@ fn answer(request: Request, lists: [Vec<f32>; LISTS]) -> Result<Reply, &'static 
             LISTS_OF_NUMBERS.set([outline, Vec::new(), Vec::new(), Vec::new()]);
             Reply::Band { frames, peak }
         }
-        Request::Hear { noted } => {
-            let net = whole(&File(1)).and_then(|file| Net::open(&file).map_err(|_| "damaged"))?;
-            wf_split::hear(file(), &net, &mut File(2), noted, &mut told).map_err(refused)?;
+        Request::Looks => Reply::Looks(wf_split::looks(file()).map_err(refused)?),
+        Request::Hear { which } => {
+            NET.with_borrow_mut(|net| {
+                let net = match net {
+                    Some(net) => net,
+                    None => {
+                        let file = whole(&File(1))?;
+                        net.insert(Net::open(&file).map_err(|_| "damaged")?)
+                    }
+                };
+                wf_split::hear(file(), net, which, &mut File(2), &mut told).map_err(refused)
+            })?;
             Reply::Ready {}
         }
-        Request::Share => {
-            let parts = PARTS as u32;
-            let notes: Vec<_> = (1..=parts).map(|n| Arc::new(File(n)) as Arc<dyn Source>).collect();
-            let sinks = (parts + 1..=parts * 2).map(File).collect();
+        Request::Share { looks } => {
+            let notes: Vec<_> = (1..=looks).map(|n| Arc::new(File(n)) as Arc<dyn Source>).collect();
+            let sinks = std::array::from_fn(|n| File(looks + 1 + n as u32));
             let shared = wf_split::share(file(), &notes, sinks, &mut told).map_err(refused)?;
             let peaks = shared.parts.iter().map(|part| part.peak).collect();
             let mut outlines = shared.parts.into_iter().map(|part| part.outline);

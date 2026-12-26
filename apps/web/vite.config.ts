@@ -115,10 +115,10 @@ export const withLicenses = (desk = false): Plugin => ({
       text: local("src/audio/wasm/words.txt"),
     });
     all.push({
-      name: "Spleeter",
-      version: "4stems",
+      name: "SCNet",
+      version: "musdb18",
       license: "MIT",
-      source: "https://github.com/deezer/spleeter",
+      source: "https://github.com/starrytong/SCNet",
       text: local("src/audio/wasm/split.txt"),
     });
     for (const folder of folders) {

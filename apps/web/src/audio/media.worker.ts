@@ -1,4 +1,3 @@
-import type { SplitPart } from "../song/split";
 import { crc32 } from "./crc";
 import { DownloadError, downloadWhole } from "./download";
 import {
@@ -24,21 +23,10 @@ import {
 } from "./media-host";
 import { type SharedBuffers, WAKE, words } from "./protocol";
 import { Sender } from "./relay";
-import { openFile, StorageError, type StorageProblem, storageError } from "./storage";
+import { openFile, RELEASE, StorageError, type StorageProblem, storageError } from "./storage";
 import instrumentsUrl from "./wasm/instruments.bin?url";
-import bassUrl from "./wasm/split-bass.bin?url";
-import drumsUrl from "./wasm/split-drums.bin?url";
-import restUrl from "./wasm/split-rest.bin?url";
-import voiceUrl from "./wasm/split-voice.bin?url";
+import splitUrl from "./wasm/split-net.bin?url";
 import wordsUrl from "./wasm/words.bin?url";
-
-/** Con qué se reconoce cada parte de una canción que vino entera. */
-const SPLIT: Record<SplitPart, string> = {
-  voice: voiceUrl,
-  drums: drumsUrl,
-  bass: bassUrl,
-  rest: restUrl,
-};
 
 /** `offline` es que falta una parte de la app, y no se pudo bajar. */
 export type Problem = MediaProblem | StorageProblem | "offline" | "unknown";
@@ -81,7 +69,8 @@ export type MediaRequest =
   // Para unir partes de varias.
   | ({ type: "join"; files: readonly string[]; file: string } & Joining)
   // Para separar una que vino entera.
-  | { type: "hear"; file: string; part: SplitPart; notes: string }
+  | { type: "looks"; file: string }
+  | { type: "hear"; file: string; which: number; notes: string }
   | { type: "share"; file: string; notes: readonly string[]; to: readonly string[] }
   // Para llevarla a otro equipo.
   | { type: "sum"; file: string }
@@ -191,9 +180,18 @@ function bringOnce(url: string) {
   return known;
 }
 
+/**
+ * El que escucha una canción para separarla, con lo que hace falta ya leído. Es siempre el mismo: necesita unos 200 MB, y
+ * si fuera otro en cada mirada, el navegador tardaría en soltar los de antes y el celu se quedaría sin memoria.
+ */
+let listener: MediaHost | null = null;
+
 /** Trabaja con archivos que se cierran al terminar, salga como salga. */
-async function using<T>(files: readonly OpenFile[], work: (host: MediaHost) => T): Promise<T> {
-  const host = new MediaHost(wasm, files);
+async function using<T>(
+  files: readonly OpenFile[],
+  work: (host: MediaHost) => T,
+  host = new MediaHost(wasm, files),
+): Promise<T> {
   try {
     return work(host);
   } catch (error) {
@@ -339,19 +337,33 @@ async function handle(request: MediaRequest, id: number): Promise<unknown> {
         return { ...joined, outline: host.list(0) };
       });
     }
+    case "looks":
+      return using([await openShared(request.file)], (host) => host.intake("looks", {}));
     case "hear": {
-      const { file, part, notes } = request;
-      const known = inMemory(await bringOnce(SPLIT[part]));
+      const { file, which, notes } = request;
+      const known = inMemory(listener ? new Uint8Array() : await bringOnce(splitUrl));
       const from = await openShared(file);
-      const to = await openFile(notes, "more").catch((error) => {
+      // Lo puede estar soltando un hilo al que recién se frenó.
+      const to = await openFile(notes, true, RELEASE).catch((error) => {
         from.close();
         throw error;
       });
-      return using([from, known, to], (host) => {
-        host.onProgress = onProgress;
-        host.intake("hear", { noted: to.getSize() });
-        to.flush();
-      });
+      const host = listener ?? new MediaHost(wasm, []);
+      listener = null;
+      host.turnTo([from, known, to]);
+      await using(
+        [from, known, to],
+        () => {
+          host.onProgress = onProgress;
+          host.intake("hear", { which });
+          to.flush();
+        },
+        host,
+      );
+      // Si algo falló, la próxima vez se empieza con otro.
+      listener = host;
+      brought.delete(splitUrl);
+      return;
     }
     case "share": {
       const { file, notes, to } = request;
@@ -362,7 +374,7 @@ async function handle(request: MediaRequest, id: number): Promise<unknown> {
       });
       return using([...from, ...targets], (host) => {
         host.onProgress = onProgress;
-        const shared = host.intake("share", {});
+        const shared = host.intake("share", { looks: notes.length });
         for (const target of targets) target.flush();
         return { ...shared, outlines: targets.map((_, part) => host.list(part)) };
       });

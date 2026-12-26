@@ -336,7 +336,7 @@ final class Online: PhoneTest {
         let start = Date()
         photo("separando")
         // No tiene quien cante, así que quedan tres.
-        seeEventually("3 pistas", within: 400)
+        seeEventually("3 pistas", within: 900)
         tell("La separó en \(Int(Date().timeIntervalSince(start))) s")
         photo("separada")
         playLoaded()

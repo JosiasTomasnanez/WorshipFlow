@@ -144,13 +144,13 @@ Ya está:
   la primera, y se puede cambiar. Queda como una canción más, y se la puede volver a armar.
 - **Separar una canción entera** en voz, batería, bajo y lo demás, en el mismo equipo y sin subirla a ningún lado.
   Sirve para acompañar, no reemplaza a un multitrack: en cada pista queda algo de las otras. El piano y las guitarras
-  van juntos, porque separados quedaban mal. Sigue sola mientras se usa la app para otra cosa, para cuando se toca, y
-  si la cierran retoma desde donde quedó.
+  van juntos, en «Lo demás». Sigue sola mientras se usa la app para otra cosa, para cuando se toca, y si la cierran
+  retoma desde donde quedó.
 
 Falta:
 
-- Probar la separación con canciones de verdad y en celulares comunes. Hay modelos que separan mejor, como Demucs, pero
-  piden casi 3 GB de memoria y su dueño los permite solo para uso personal y para investigar.
+- Probar la separación con canciones de verdad y en celulares comunes. En seis canciones armadas para medir, cada pista
+  queda en promedio 10,6 decibeles por encima de lo que sobra de las otras. Con el modelo anterior eran menos de 6.
 
 **Lista cuando:** de un MP3 se llega a una canción tocable con menos de 10 minutos de trabajo.
 
