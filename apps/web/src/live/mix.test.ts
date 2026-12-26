@@ -56,7 +56,7 @@ describe("la mezcla de fábrica", () => {
       "Guitarras",
       "Teclas",
       "Cuerdas",
-      "Coros",
+      "Voces",
     ]);
     expect(fresh.tracks).toHaveLength(count - 1);
   });

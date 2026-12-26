@@ -133,12 +133,14 @@ Ya está:
   cada una lo que dice. Si no está segura, la deja sin nombre.
 - **Medleys:** partes de dos o más canciones, unidas en una sola. Cada una se arrima al tono, al tempo y al volumen de
   la primera, y se puede cambiar. Queda como una canción más, y se la puede volver a armar.
+- **Separar una canción entera** en voz, batería, bajo y lo demás, en el mismo equipo y sin subirla a ningún lado.
+  Sirve para acompañar, no reemplaza a un multitrack: en cada pista queda algo de las otras. El piano y las guitarras
+  van juntos, porque separados quedaban mal.
 
 Falta:
 
-- Separar con IA una canción entera en voz, batería, bajo y resto, en la propia compu. En un celular no: el modelo
-  que mejor separa (Demucs) pide casi 3 GB de memoria. Se puede usar gratis, pero su dueño lo permite solo para uso
-  personal y para investigar. Por eso no va a venir con la app: lo baja quien lo quiera usar.
+- Probar la separación con canciones de verdad y en celulares comunes. Hay modelos que separan mejor, como Demucs, pero
+  piden casi 3 GB de memoria y su dueño los permite solo para uso personal y para investigar.
 
 **Lista cuando:** de un MP3 se llega a una canción tocable con menos de 10 minutos de trabajo.
 

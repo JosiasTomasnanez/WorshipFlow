@@ -1,5 +1,6 @@
+import type { SplitPart } from "../song/split";
 import { crc32 } from "./crc";
-import { download } from "./download";
+import { DownloadError, downloadWhole } from "./download";
 import {
   BLOCK,
   bring,
@@ -25,9 +26,22 @@ import { type SharedBuffers, WAKE, words } from "./protocol";
 import { Sender } from "./relay";
 import { openFile, StorageError, type StorageProblem, storageError } from "./storage";
 import instrumentsUrl from "./wasm/instruments.bin?url";
+import bassUrl from "./wasm/split-bass.bin?url";
+import drumsUrl from "./wasm/split-drums.bin?url";
+import restUrl from "./wasm/split-rest.bin?url";
+import voiceUrl from "./wasm/split-voice.bin?url";
 import wordsUrl from "./wasm/words.bin?url";
 
-export type Problem = MediaProblem | StorageProblem | "unknown";
+/** Con qué se reconoce cada parte de una canción que vino entera. */
+const SPLIT: Record<SplitPart, string> = {
+  voice: voiceUrl,
+  drums: drumsUrl,
+  bass: bassUrl,
+  rest: restUrl,
+};
+
+/** `offline` es que falta una parte de la app, y no se pudo bajar. */
+export type Problem = MediaProblem | StorageProblem | "offline" | "unknown";
 
 /** Lo que se le puede pedir a este hilo. */
 export type MediaRequest =
@@ -66,6 +80,9 @@ export type MediaRequest =
   | { type: "band"; score: BandScore; track: BandTrack; file: string }
   // Para unir partes de varias.
   | ({ type: "join"; files: readonly string[]; file: string } & Joining)
+  // Para separar una que vino entera.
+  | { type: "hear"; file: string; part: SplitPart; notes: string }
+  | { type: "share"; file: string; notes: readonly string[]; to: readonly string[] }
   // Para llevarla a otro equipo.
   | { type: "sum"; file: string }
   | { type: "bring"; source: Incoming; file: string };
@@ -164,12 +181,10 @@ function close() {
   playing = null;
 }
 
-/** Los instrumentos de la banda, y con lo que se entienden las palabras. Se bajan una vez y sirven para todo. */
+/** Los instrumentos de la banda, y con lo que se entienden las palabras o se separa una canción. Se bajan una vez y sirven para todo. */
 const brought = new Map<string, Promise<Uint8Array>>();
 function bringOnce(url: string) {
-  const known =
-    brought.get(url) ??
-    download(url, async (response) => new Uint8Array(await response.arrayBuffer()));
+  const known = brought.get(url) ?? downloadWhole(url);
   brought.set(url, known);
   // Si no se pudo, la próxima vez se prueba de nuevo.
   known.catch(() => brought.delete(url));
@@ -324,6 +339,34 @@ async function handle(request: MediaRequest, id: number): Promise<unknown> {
         return { ...joined, outline: host.list(0) };
       });
     }
+    case "hear": {
+      const { file, part, notes } = request;
+      const known = inMemory(await bringOnce(SPLIT[part]));
+      const from = await openShared(file);
+      const to = await openFile(notes, true).catch((error) => {
+        from.close();
+        throw error;
+      });
+      return using([from, known, to], (host) => {
+        host.onProgress = onProgress;
+        host.intake("hear", {});
+        to.flush();
+      });
+    }
+    case "share": {
+      const { file, notes, to } = request;
+      const from = await Promise.all([file, ...notes].map((name) => openShared(name)));
+      const targets = await openAll(to, true).catch((error) => {
+        for (const one of from) one.close();
+        throw error;
+      });
+      return using([...from, ...targets], (host) => {
+        host.onProgress = onProgress;
+        const shared = host.intake("share", {});
+        for (const target of targets) target.flush();
+        return { ...shared, outlines: targets.map((_, part) => host.list(part)) };
+      });
+    }
     case "sum": {
       const file = await openShared(request.file);
       const size = file.getSize();
@@ -357,7 +400,8 @@ function failure(id: number, error: unknown): MediaReply {
   if (error instanceof IntakeError && error.problem !== "unwritable") {
     return { id, problem: error.problem, stem: null, detail };
   }
-  return { id, problem: "unknown", stem: null, detail };
+  const problem = error instanceof DownloadError ? "offline" : "unknown";
+  return { id, problem, stem: null, detail };
 }
 
 self.onmessage = async ({ data }: MessageEvent<MediaRequest & { id: number }>) => {

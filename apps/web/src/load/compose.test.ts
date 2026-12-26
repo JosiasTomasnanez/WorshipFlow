@@ -36,6 +36,11 @@ describe("lo que dicen los nombres", () => {
     );
     expect(told("", ["Bajo.wav", "Batería.wav"]).title).toBe(UNTITLED);
   });
+
+  it("si es un solo archivo, se llama como él", () => {
+    expect(told("", ["Digno - Autor.mp3"])).toMatchObject({ title: "Digno", credits: "Autor" });
+    expect(told("audio.zip", ["cuan_grande_es.mp3"]).title).toBe("Cuan grande es");
+  });
 });
 
 const RATE = 48_000;

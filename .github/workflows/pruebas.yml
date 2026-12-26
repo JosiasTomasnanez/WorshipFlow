@@ -41,6 +41,12 @@ jobs:
           path: apps/web/src/audio/wasm/instruments.*
           key: instrumentos-${{ hashFiles('scripts/build-instruments.mjs') }}
       - run: node scripts/build-instruments.mjs
+      # Con lo que separa una canción que vino entera.
+      - uses: actions/cache@v6
+        with:
+          path: apps/web/src/audio/wasm/split*
+          key: separar-${{ hashFiles('scripts/build-split.mjs') }}
+      - run: node scripts/build-split.mjs
       # Las pruebas de lectura generan sus archivos con ffmpeg.
       - run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg
       - run: cargo fmt --all --check
@@ -81,6 +87,11 @@ jobs:
         with:
           path: apps/web/src/audio/wasm/words.*
           key: palabras-${{ hashFiles('scripts/build-words.mjs', 'scripts/part-words.mjs', 'scripts/onnx.mjs') }}
+      # Con lo que separa una canción que vino entera.
+      - uses: actions/cache@v6
+        with:
+          path: apps/web/src/audio/wasm/split*
+          key: separar-${{ hashFiles('scripts/build-split.mjs') }}
       - run: npm ci
       - run: npm run check:repo
       - run: npm run lint

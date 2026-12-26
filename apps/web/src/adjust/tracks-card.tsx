@@ -102,7 +102,13 @@ export function TracksCard({ recording, outlines, edit, listen }: TracksCardProp
           ))}
         </ul>
       )}
-      {open && silent && <Hint>{`Venían vacías y no se guardaron: ${silent}.`}</Hint>}
+      {open && silent && (
+        <Hint>
+          {recording.split
+            ? `La canción no tiene: ${silent}.`
+            : `Venían vacías y no se guardaron: ${silent}.`}
+        </Hint>
+      )}
       {track && (
         <TrackSheet
           track={track}

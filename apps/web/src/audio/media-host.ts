@@ -93,6 +93,12 @@ export interface Joining {
   pieces: readonly Joint[];
 }
 
+/** Cómo quedaron las pistas en que se separó una canción que vino entera. */
+export interface Split {
+  damaged: boolean;
+  peaks: readonly number[];
+}
+
 /** Desde y hasta qué segundo. */
 export type Moment = readonly [start: number, end: number];
 
@@ -114,6 +120,8 @@ interface Intake {
   cuts: { ask: { files: number; speed: number }; reply: readonly StretchCut[] };
   change: { ask: { semitones: number; speed: number; has: Recorded }; reply: null };
   band: { ask: { score: BandScore; track: BandTrack }; reply: { frames: number; peak: number } };
+  hear: { ask: object; reply: null };
+  share: { ask: object; reply: Split };
   join: { ask: { files: number } & Joining; reply: { damaged: boolean; peak: number } };
 }
 

@@ -240,6 +240,7 @@ const recording = shape<Recording>({
   source: maybe(source),
   score: maybe(score),
   medley: maybe(medley),
+  split: maybe(oneOf(true)),
 });
 
 /** Que además de tener la forma de una canción, se pueda tocar. */

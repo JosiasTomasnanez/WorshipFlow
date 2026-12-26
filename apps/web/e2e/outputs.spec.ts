@@ -17,7 +17,7 @@ test("con la consola por USB cada instrumento sale por su canal, y el click no s
   const from = (name: string) => page.getByLabel(`Por dónde sale ${name}`, { exact: true });
   for (const [name, by] of [
     ["Click", [1]],
-    ["Coros", [7, 8]],
+    ["Voces", [7, 8]],
   ] as const) {
     await button(page, `Probar ${name}`).click();
     await expect.poll(() => sounding(page)).toEqual(by);

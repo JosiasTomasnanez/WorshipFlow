@@ -119,6 +119,19 @@ export async function multitrack({ original = false, guided = false, words }: Ex
   };
 }
 
+/** La misma canción como se la baja de internet: todo junto en un solo archivo, y sin el click. Puede tener voz. */
+export function whole(name = "Firme", words?: Words) {
+  const { "Click.wav": _, ...band } = FILES;
+  const voices = [...Object.values(band), ...(words ? [speaking(words)] : [])];
+  return {
+    name: `${name}.wav`,
+    mimeType: "audio/wav",
+    buffer: Buffer.from(
+      wav((since, bar, beat) => voices.reduce((sum, voice) => sum + voice(since, bar, beat), 0)),
+    ),
+  };
+}
+
 /** Como se copia de un cancionero: con los acordes arriba en una parte, y entre corchetes en la otra. */
 export const LYRICS = `Verso 1
 D            A

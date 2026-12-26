@@ -8,6 +8,7 @@ Pistas, click, pad y letra en vivo para la iglesia. Se abre en el navegador de c
 
 - Carga una canción desde un ZIP, una carpeta o sus archivos sueltos, o muchas de una sola vez, también desde una carpeta de Google Drive que comparten todos los equipos, y reconoce sola los instrumentos, el tempo, el compás, el tono y las partes. Si trae voz guía, la escucha y les pone el nombre. Todo se puede corregir.
 - Si no están las pistas, alcanza con la letra y los acordes: los pegás como vengan y la toca una banda de instrumentos grabados, con batería, bajo, guitarras, piano, órgano y cuerdas. Cada parte puede ir más suave o con todo.
+- Si la canción vino en un solo archivo, la separa en voz, batería, bajo y lo demás, sin subirla a ningún lado. No suena como las pistas de estudio, pero sirve para acompañar.
 - Arma medleys: partes de dos o más canciones unidas en una sola, en el mismo tono y al mismo tempo, que después se toca como cualquier otra.
 - Reproduce los multitracks de una canción, todos exactamente juntos.
 - Salta a cualquier parte, repite un coro o baja la banda en vivo, justo en el compás.
@@ -34,7 +35,6 @@ Pistas, click, pad y letra en vivo para la iglesia. Se abre en el navegador de c
 
 - Biblioteca en la nube: lo que se arma en un equipo aparece en los demás, y se baja para tocar sin internet.
 - La banda conectada también cuando dirige un iPhone.
-- Separar los instrumentos de una grabación, para armar las pistas de una canción que no las tiene.
 
 Las etapas están en la [hoja de ruta](./docs/hoja-de-ruta.md), y qué tiene y qué falta al lado de la app de Secuencias, en la [comparación](./docs/comparacion.md).
 

@@ -35,8 +35,8 @@ class PhoneTest: XCTestCase {
         "cargar": "Elegir archivos", "armar/nueva": "Armar una canción",
     ]
 
-    func openInSafari(_ screen: String, port: Int = 4173) {
-        let address = URL(string: "http://localhost:\(port)/#\(screen)")!
+    func openInSafari(_ screen: String, port: Int = 4173, asking: String = "") {
+        let address = URL(string: "http://localhost:\(port)/\(asking)#\(screen)")!
         launchSafari()
         safari.open(address)
         // La primera vez, Safari muestra carteles encima y al cerrarlos se puede perder la página. El botón que
@@ -316,6 +316,22 @@ final class Online: PhoneTest {
         photo("tocando en otro tono")
     }
 
+    /// Una que vino en un solo archivo. Separarla es lo que más memoria pide de toda la app, y un iPhone que se queda
+    /// sin ella cierra la página.
+    func testSplit() {
+        openInSafari("cargar", port: 4174, asking: "?entera")
+        waitUntilLoaded()
+        tap("Separar los instrumentos", as: .link)
+        tap("Separarla")
+        let start = Date()
+        photo("separando")
+        // No tiene quien cante, así que quedan tres.
+        seeEventually("3 pistas", within: 400)
+        tell("La separó en \(Int(Date().timeIntervalSince(start))) s")
+        photo("separada")
+        playLoaded()
+    }
+
     /// Para llevarla a otro equipo, el iPhone ofrece guardarla en Archivos o mandarla.
     func testCopy() {
         openInSafari("cargar", port: 4174)
@@ -423,6 +439,10 @@ final class Online: PhoneTest {
 
     private func playOwnSong() {
         waitUntilLoaded()
+        playLoaded()
+    }
+
+    private func playLoaded() {
         tapFirst("Tocar", as: .link)
         load()
         tap("Empezar", within: 60)
@@ -436,7 +456,7 @@ final class Online: PhoneTest {
         let title = page.descendants(matching: .any)
             .matching(NSPredicate(format: "placeholderValue == 'Nombre de la canción'")).firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 180), "no terminó de cargarla")
-        tell("Cargó una canción de 4 pistas en \(Int(Date().timeIntervalSince(start))) s")
+        tell("Cargó la canción en \(Int(Date().timeIntervalSince(start))) s")
         XCTAssertEqual(title.value as? String, "Firme")
         photo("cargada")
     }

@@ -1,6 +1,7 @@
 /** Lo que usan todas las pruebas de la app. */
+import { readFile } from "node:fs/promises";
 import { type Browser, test as base, expect, type Locator, type Page } from "@playwright/test";
-import { multitrack } from "./multitrack";
+import { multitrack, NAMES, RATE, type Words } from "./multitrack";
 
 export { expect };
 
@@ -50,6 +51,30 @@ export async function choose(page: Page, name: string, extra?: Parameters<typeof
   await expect(page.getByRole("textbox", { name: "Nombre de la canción" })).toHaveValue(name, {
     timeout: 60_000,
   });
+}
+
+/** Las palabras las dice la voz de la app. No es la que se escucha en las canciones, pero habla. */
+export async function speech(page: Page): Promise<Words> {
+  const file = await readFile(new URL("../src/audio/wasm/voice.pack", import.meta.url));
+  // Adelante va la lista de palabras, y atrás el sonido de todas.
+  const start = 8 + file.readUInt32LE(4);
+  const voice = JSON.parse(file.toString("utf8", 8, start));
+  const wanted = [...NAMES.map((name) => name.toLowerCase()), "3", "4"];
+  const places = wanted.map((word) => [word, voice.words[word]] as [string, [number, number]]);
+  const said = await page.evaluate(
+    async ({ packed, places, rate, from }) => {
+      const bytes = Uint8Array.from(atob(packed), (letter) => letter.charCodeAt(0));
+      const all = await new OfflineAudioContext(1, 1, rate).decodeAudioData(bytes.buffer);
+      const samples = all.getChannelData(0);
+      const scale = rate / from;
+      return places.map(([word, [at, length]]) => [
+        word,
+        Array.from(samples.slice(Math.round(at * scale), Math.round((at + length) * scale))),
+      ]) as [string, number[]][];
+    },
+    { packed: file.toString("base64", start), places, rate: RATE, from: voice.rate },
+  );
+  return Object.fromEntries(said.map(([word, samples]) => [word, Float32Array.from(samples)]));
 }
 
 /** Carga una canción propia con ese nombre y vuelve al inicio. */

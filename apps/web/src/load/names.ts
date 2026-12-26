@@ -189,10 +189,11 @@ function withoutCommon(names: readonly string[], side: 1 | -1): string[] {
   return rest.every((name) => /\p{L}/u.test(name)) ? rest : [...names];
 }
 
-/** El título, cuando las pistas se eligieron sueltas: lo que se repite al principio de todas. */
+/** El título, cuando se eligieron sueltas: lo que se repite al principio de todas. Una sola es la canción entera. */
 export function sharedTitle(paths: readonly string[]): string {
   const names = paths.map(clean);
   const [first = ""] = names;
+  if (names.length === 1) return first;
   if (names.length < 3) return "";
   const short = withoutCommon(names, 1)[0] ?? first;
   const title = first.slice(0, first.length - short.length).replace(/[\s._–—-]+$/, "");

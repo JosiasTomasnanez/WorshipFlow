@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Compila los dos módulos que usa la app y los deja donde Vite los encuentra, junto con los instrumentos, la voz y
-# lo que entiende las palabras.
+# Compila los dos módulos que usa la app y los deja donde Vite los encuentra, junto con los instrumentos, la voz,
+# lo que entiende las palabras y lo que separa una canción entera.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 node scripts/build-instruments.mjs
 node scripts/build-voice.mjs
 node scripts/build-words.mjs
+node scripts/build-split.mjs
 
 # Sin las dos últimas, quedan escritas adentro las carpetas de quien lo compiló.
 export RUSTFLAGS="-C target-feature=+simd128,+bulk-memory --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}/registry/src=crates --remap-path-prefix=$PWD=."

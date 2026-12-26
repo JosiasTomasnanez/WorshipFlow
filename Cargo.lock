@@ -715,6 +715,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "wf-split"
+version = "0.1.0"
+dependencies = [
+ "rustfft",
+ "thiserror",
+ "wf-band",
+ "wf-decode",
+ "wf-encode",
+ "wf-intake",
+ "wf-stretch",
+ "wide",
+]
+
+[[package]]
 name = "wf-stretch"
 version = "0.1.0"
 dependencies = [
@@ -747,6 +761,7 @@ dependencies = [
  "wf-intake",
  "wf-listen",
  "wf-medley",
+ "wf-split",
  "wf-stretch",
  "wf-words",
 ]
@@ -759,6 +774,15 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "wide"
+version = "1.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bbd369bff78f02972ae98b7c4f78e737b626266f55d779fb1e40e91babb72a09"
+dependencies = [
+ "bytemuck",
 ]
 
 [[package]]

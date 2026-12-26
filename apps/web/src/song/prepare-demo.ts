@@ -40,7 +40,7 @@ async function prepare(song: Song, options: PrepareOptions): Promise<string[]> {
   let done = files.length - missing.length;
   onProgress?.(done, files.length);
 
-  const team = new Team(signal, aside);
+  const team = new Team(signal, aside ? 1 : undefined);
   try {
     await team.each(missing, async (media, stem) => {
       const file = files[stem] as string;

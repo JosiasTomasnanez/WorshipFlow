@@ -1,32 +1,7 @@
 /** Que la app entienda qué parte nombra la voz guía de una canción. */
-import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
-import { button, choose, expect, test } from "./help";
-import { NAMES, RATE, type Words } from "./multitrack";
-
-/** Las palabras las dice la voz de la app. No es la que se escucha en las canciones, pero habla. */
-async function speech(page: Page): Promise<Words> {
-  const file = await readFile(new URL("../src/audio/wasm/voice.pack", import.meta.url));
-  // Adelante va la lista de palabras, y atrás el sonido de todas.
-  const start = 8 + file.readUInt32LE(4);
-  const voice = JSON.parse(file.toString("utf8", 8, start));
-  const wanted = [...NAMES.map((name) => name.toLowerCase()), "3", "4"];
-  const places = wanted.map((word) => [word, voice.words[word]] as [string, [number, number]]);
-  const said = await page.evaluate(
-    async ({ packed, places, rate, from }) => {
-      const bytes = Uint8Array.from(atob(packed), (letter) => letter.charCodeAt(0));
-      const all = await new OfflineAudioContext(1, 1, rate).decodeAudioData(bytes.buffer);
-      const samples = all.getChannelData(0);
-      const scale = rate / from;
-      return places.map(([word, [at, length]]) => [
-        word,
-        Array.from(samples.slice(Math.round(at * scale), Math.round((at + length) * scale))),
-      ]) as [string, number[]][];
-    },
-    { packed: file.toString("base64", start), places, rate: RATE, from: voice.rate },
-  );
-  return Object.fromEntries(said.map(([word, samples]) => [word, Float32Array.from(samples)]));
-}
+import { button, choose, expect, speech, test } from "./help";
+import { NAMES } from "./multitrack";
 
 const card = (page: Page) =>
   page.locator("section").filter({ has: page.getByRole("heading", { name: "Partes" }) });

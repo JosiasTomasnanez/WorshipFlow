@@ -22,6 +22,7 @@ y no tiene que faltar, en `docs/comparacion.md`.
 | `crates/wf-intake`   | Recibe una canción nueva: la convierte si hace falta y reconoce qué es cada pista |
 | `crates/wf-listen`   | La escucha: tempo, compás y uno, tono, y cuándo habla la voz guía |
 | `crates/wf-words`    | Entiende qué parte nombra la voz guía de una canción, sin internet |
+| `crates/wf-split`    | Separa una canción que vino entera en voz, batería, bajo y lo demás, sin internet |
 | `crates/wf-stretch`  | Hace otra versión de una pista, en otro tono o a otro tempo |
 | `crates/wf-engine`   | Reloj, saltos, mezcla y click. Corre en el hilo de audio   |
 | `crates/wf-feeder`   | Llena los buffers del motor desde otro hilo, en el orden armado |
@@ -30,7 +31,7 @@ y no tiene que faltar, en `docs/comparacion.md`.
 | `crates/wf-medley`   | Une partes de varias canciones en una sola pista, en el cuadro exacto |
 | `crates/wf-wasm`     | El motor y el lector, compilados para el navegador         |
 | `crates/wf-desk`     | El programa para compu: muestra la app en una ventana del navegador y atiende a la banda por el wifi |
-| `apps/web/src`       | `audio/` puente con el motor, `song/` la canción, su orden y dónde se guarda, `home/` inicio y lista, `load/` cargar, `score/` armar una con los acordes, `medley/` armar una con partes de otras, `adjust/` revisar, `setlist/` armar repertorios, `copy/` llevar una canción a otro equipo y la copia de todo, `live/` modo pianista, `band/` la banda conectada, `voice/` la voz que anuncia las partes, y cómo se graba una propia, `check/` prueba del equipo y «Antes de tocar» |
+| `apps/web/src`       | `audio/` puente con el motor, `song/` la canción, su orden y dónde se guarda, `home/` inicio y lista, `load/` cargar, `score/` armar una con los acordes, `medley/` armar una con partes de otras, `split/` separar una que vino entera, `adjust/` revisar, `setlist/` armar repertorios, `copy/` llevar una canción a otro equipo y la copia de todo, `live/` modo pianista, `band/` la banda conectada, `voice/` la voz que anuncia las partes, y cómo se graba una propia, `check/` prueba del equipo y «Antes de tocar» |
 | `apps/web/sw`        | Guarda la app para abrirla sin internet. Corre aparte de la página |
 | `apps/web/maqueta`   | El modo pianista como página suelta, para mostrar          |
 | `apps/android`       | La app web como APK. Suma lo que un navegador no da: seguir sonando con otra app adelante, abrir una canción desde WhatsApp y atender a la banda por el wifi |
@@ -42,6 +43,7 @@ cargo test --workspace      # motor y lo que escucha; necesita ffmpeg y los inst
 node scripts/build-instruments.mjs   # baja los instrumentos de la banda. `npm run wasm` ya lo hace
 node scripts/build-voice.mjs         # arma la voz guía, unos 2 minutos. `npm run wasm` ya lo hace
 node scripts/build-words.mjs         # baja y achica lo que entiende a la voz guía. `npm run wasm` ya lo hace
+node scripts/build-split.mjs         # baja y achica lo que separa una canción. `npm run wasm` ya lo hace
 cargo clippy --workspace --all-targets && cargo fmt --all
 npm run wasm                # compila los módulos; hace falta antes de `npm test` y `npm run dev`
 npm test                    # interfaz y el servidor de la banda, que necesita Java
@@ -164,6 +166,9 @@ scripts/build-desk.sh       # el programa para esta compu. Los tres los arma Git
   elige entre las frases de `scripts/part-words.mjs`, y si no está segura no pone nada. Un nombre equivocado puede pasar
   de largo; uno que falta, se ve. Después de tocar cualquiera de las dos cosas, medir con muchas voces: el ejemplo
   `hear` de `wf-words` dice qué entiende de una carpeta de frases.
+- **Separar no cambia cómo suena la canción:** las cuatro pistas juntas son la grabación, muestra por muestra. Lo que
+  separa pesa 20 MB y casi nadie lo usa, así que no se baja con la app: la primera vez hace falta internet, y queda
+  guardado (`SELDOM`, en `vite.config.ts`). Cada parte se escucha aparte, de a dos en un equipo con poca memoria.
 - Un medley se une una vez y queda como una canción más: para tocar, mezclar o copiar no hay ningún caso aparte. Qué va
   en cada cuadro lo decide `song/medley.ts`; las canciones de donde sale no se tocan.
 - Los archivos de prueba se generan en el momento, con código o con ffmpeg.

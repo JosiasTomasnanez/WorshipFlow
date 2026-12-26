@@ -5,6 +5,7 @@ import type { Problem } from "./media.worker";
 /** Un problema que ya viene contado para quien usa la app. */
 export class Explained extends Error {}
 
+const ABSENT = "Falta bajar una parte de la app. Conectate a internet y probá de nuevo.";
 const UNREADABLE = "No se pudo leer una pista guardada. Probá de nuevo: se vuelve a preparar.";
 
 const MESSAGES: Partial<Record<Problem, string>> = {
@@ -16,13 +17,12 @@ const MESSAGES: Partial<Record<Problem, string>> = {
   unreadable: UNREADABLE,
   unsupported: UNREADABLE,
   missing: UNREADABLE,
+  offline: ABSENT,
 };
 
 /** Qué pasó y qué se puede hacer, para mostrarle a quien está usando la app. */
 export function explain(error: unknown): string {
-  if (error instanceof DownloadError) {
-    return "Falta bajar una parte de la app. Conectate a internet y probá de nuevo.";
-  }
+  if (error instanceof DownloadError) return ABSENT;
   if (error instanceof Explained) return error.message;
   const known = error instanceof MediaError && MESSAGES[error.problem];
   if (known) return known;

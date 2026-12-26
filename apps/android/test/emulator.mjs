@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { _android, chromium } from "@playwright/test";
 import { apart } from "../../web/e2e/apart.ts";
-import { multitrack } from "../../web/e2e/multitrack.ts";
+import { multitrack, whole } from "../../web/e2e/multitrack.ts";
 import { SHEET } from "../../web/e2e/sheet.ts";
 
 const APP = "app.worshipflow";
@@ -295,6 +295,23 @@ await step("Cargar varias juntas, sin repetir la que ya está", async () => {
   await photo("varias-listas");
   // Queda solo la primera, que es la que usan los pasos que siguen.
   await page.getByRole("link", { name: /^Santo/ }).click();
+  await button("Borrar la canción").click();
+  await button("Borrar").click();
+  await listed();
+});
+
+await step("Separar una que vino entera", async () => {
+  await page.goto(`${PAGE}#cargar`);
+  await page.getByLabel("Elegir archivos").setInputFiles(whole("Entera"));
+  await page.getByRole("link", { name: "Separar los instrumentos" }).click({ timeout: 240_000 });
+  await button("Separarla").click();
+  const from = Date.now();
+  await wait(4000);
+  await photo("separando");
+  // No tiene quien cante, así que quedan tres.
+  await page.getByText("3 pistas").waitFor({ timeout: 480_000 });
+  check("queda en sus pistas", true, `${(Date.now() - from) / 1000} s`);
+  await photo("separada");
   await button("Borrar la canción").click();
   await button("Borrar").click();
   await listed();

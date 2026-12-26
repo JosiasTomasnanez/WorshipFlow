@@ -1,4 +1,5 @@
-//! Cargar una canción nueva, rehacerla en otro tono o a otro tempo, y tocarla a partir de sus acordes.
+//! Cargar una canción nueva, separarla si vino entera, rehacerla en otro tono o a otro tempo, y tocarla a partir de
+//! sus acordes.
 //!
 //! Los pedidos y las respuestas van como JSON, porque son pocos y con muchos datos distintos. El audio
 //! va aparte, en listas de números.
@@ -15,6 +16,7 @@ use wf_encode::FlacWriter;
 use wf_intake::{keep, names, piece, small, Outline, FOR_GUIDES, FOR_MUSIC};
 use wf_listen::{Guide, Key, Pulse};
 use wf_medley::Piece;
+use wf_split::{Net, PARTS};
 use wf_stretch::{change, Cut, Has, Manner};
 use wf_words::Words;
 
@@ -61,6 +63,12 @@ enum Request {
     Change { semitones: f32, speed: f64, has: Recorded },
     /// Toca una pista con los instrumentos del archivo 0 y la guarda en el 1. Deja su dibujo en la lista 0.
     Band { score: Score, track: Track },
+    /// Escucha entera la canción del archivo 0 con lo que sabe el 1, que conoce una sola parte: la voz, por ejemplo.
+    /// Deja en el 2 cuánto es suyo en cada instante.
+    Hear,
+    /// Reparte la canción del archivo 0 según lo que se anotó de cada parte, que está en los que siguen, y guarda una
+    /// pista por cada una en los de después. Deja sus dibujos en las listas.
+    Share,
     /// Une pedazos de los primeros `files` archivos en una pista, y la guarda en el que sigue. Deja su dibujo en la
     /// lista 0.
     Join { files: u32, rate: u32, frames: u64, pieces: Vec<Joint> },
@@ -106,6 +114,10 @@ enum Reply {
     Band {
         frames: u64,
         peak: f32,
+    },
+    Share {
+        damaged: bool,
+        peaks: Vec<f32>,
     },
     Join {
         damaged: bool,
@@ -182,10 +194,7 @@ fn answer(request: Request, lists: [Vec<f32>; LISTS]) -> Result<Reply, &'static 
         }
         Request::Keep { rate, guides } => {
             let kept = keep(file(), &mut File(1), rate, smaller(guides), &mut told);
-            let kept = kept.map_err(|refused| match refused {
-                wf_intake::Refused::Read(error) => reading(error),
-                wf_intake::Refused::Write(_) => "unwritable",
-            })?;
+            let kept = kept.map_err(refused)?;
             LISTS_OF_NUMBERS.set([kept.outline, kept.small, Vec::new(), Vec::new()]);
             Reply::Keep { frames: kept.frames, damaged: kept.damaged, peak: kept.peak }
         }
@@ -249,6 +258,22 @@ fn answer(request: Request, lists: [Vec<f32>; LISTS]) -> Result<Reply, &'static 
                 record(&score, track, &mut told).map_err(|Why(why)| why)?;
             LISTS_OF_NUMBERS.set([outline, Vec::new(), Vec::new(), Vec::new()]);
             Reply::Band { frames, peak }
+        }
+        Request::Hear => {
+            let net = whole(&File(1)).and_then(|file| Net::open(&file).map_err(|_| "damaged"))?;
+            wf_split::hear(file(), &net, &mut File(2), &mut told).map_err(refused)?;
+            Reply::Ready {}
+        }
+        Request::Share => {
+            let parts = PARTS as u32;
+            let notes: Vec<_> =
+                (1..=parts).map(|n| Arc::new(File(n)) as Arc<dyn Source>).collect();
+            let sinks = (parts + 1..=parts * 2).map(File).collect();
+            let shared = wf_split::share(file(), &notes, sinks, &mut told).map_err(refused)?;
+            let peaks = shared.parts.iter().map(|part| part.peak).collect();
+            let mut outlines = shared.parts.into_iter().map(|part| part.outline);
+            LISTS_OF_NUMBERS.set(std::array::from_fn(|_| outlines.next().unwrap_or_default()));
+            Reply::Share { damaged: shared.damaged, peaks }
         }
         Request::Join { files, rate, frames, pieces } => {
             let sources = (0..files).map(|n| Arc::new(File(n)) as Arc<dyn Source>).collect();
@@ -329,6 +354,13 @@ fn whole(file: &File) -> Result<Vec<u8>, &'static str> {
         }
     }
     Ok(all)
+}
+
+fn refused(refused: wf_intake::Refused) -> &'static str {
+    match refused {
+        wf_intake::Refused::Read(error) => reading(error),
+        wf_intake::Refused::Write(_) => "unwritable",
+    }
 }
 
 /// Con los mismos nombres que usa la app.

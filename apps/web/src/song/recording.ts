@@ -111,6 +111,8 @@ export interface Recording extends Span {
   score?: Score | undefined;
   /** Si tiene partes de otras canciones, cuáles son y de dónde salieron. */
   medley?: Medley | undefined;
+  /** Vino entera, y la app la separó en estas pistas. */
+  split?: true | undefined;
 }
 
 /** Pedacitos por compás del dibujo. */
@@ -383,8 +385,8 @@ export function retimed(
 
 /** Con otras pistas prendidas, o de otra familia, puede cambiar dónde empieza la banda y cómo se la dibuja. */
 export function retracked(recording: Recording, tracks: readonly Track[], outlines: Outlines) {
-  // La que armó la app empieza y termina donde ella la armó, toque quien toque.
-  const made = recording.score || recording.medley;
+  // La que armó la app empieza y termina donde ella la armó, toque quien toque. La que separó, donde suena entera.
+  const made = recording.score || recording.medley || recording.split;
   const sound = made ? recording.sound : soundOf(tracks, outlines);
   return retimed({ ...recording, tracks, sound }, recording.tempo, outlines);
 }

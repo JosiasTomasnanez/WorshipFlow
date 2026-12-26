@@ -11,6 +11,7 @@ members = [
     "crates/wf-intake",
     "crates/wf-medley",
     "crates/wf-listen",
+    "crates/wf-split",
     "crates/wf-stretch",
     "crates/wf-words",
     "crates/wf-wasm/engine",
@@ -50,6 +51,9 @@ opt-level = 3
 debug = false
 
 [profile.dev.package.wf-listen]
+opt-level = 3
+
+[profile.dev.package.wf-split]
 opt-level = 3
 
 # Lo que se descarga el celular: igual de rápido, sin los nombres internos.

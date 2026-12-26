@@ -11,6 +11,7 @@ import { savedNotation } from "../song/chords";
 import { removeSong } from "../song/library";
 import { type Recording, UNTITLED } from "../song/recording";
 import { using } from "../song/setlist";
+import { wholeOf } from "../song/split";
 import { useSetlists, useSong } from "../song/use-saved";
 import { useHeldWorkshop } from "../song/workshop";
 import { Button } from "../ui/button";
@@ -25,6 +26,7 @@ import { MannerCard } from "./manner-card";
 import { MedleyCard } from "./medley-card";
 import { PartsCard } from "./parts-card";
 import { ScoreCard } from "./score-card";
+import { SplitCard } from "./split-card";
 import { ThemesField } from "./themes-field";
 import { TracksCard } from "./tracks-card";
 import { useListen } from "./use-listen";
@@ -117,6 +119,7 @@ function Adjust({ loaded, from }: AdjustProps) {
             <ScoreCard {...shared} from={from} />
           ) : (
             <>
+              {wholeOf(recording) && <SplitCard recording={recording} from={from} />}
               {medley ? (
                 <MedleyCard recording={recording} medley={medley} from={from} />
               ) : (

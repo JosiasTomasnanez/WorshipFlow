@@ -65,6 +65,9 @@ pub struct FlacWriter<S: Sink> {
 impl<S: Sink> FlacWriter<S> {
     /// `expected_frames` reserva lugar para el índice. Conviene pasarse: si al final hay más audio
     /// del previsto el archivo es válido, pero saltar en él es más lento.
+    ///
+    /// La app usa siempre 16 bits. Con 24, un pasaje fuerte puede ocupar decenas de veces más de lo que
+    /// debería, y no hay quien lo lea.
     pub fn new(
         sink: S,
         sample_rate: u32,

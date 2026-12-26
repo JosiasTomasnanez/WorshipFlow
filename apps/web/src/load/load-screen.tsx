@@ -13,6 +13,7 @@ import {
   type LucideIcon,
   Mic,
   Plus,
+  Scissors,
   Smartphone,
   WifiOff,
 } from "lucide-react";
@@ -337,6 +338,10 @@ function Choose({ onChoose, score, medley, drive, back }: ChooseProps) {
           Podés elegir muchos ZIP juntos. Los carga de a uno, y saltea los que ya tenés.
         </Fact>
         <Fact icon={FileMusic}>Las pistas pueden ser WAV, AIFF, FLAC, MP3 o M4A.</Fact>
+        <Fact icon={Scissors}>
+          Si tenés la canción entera, en un solo archivo, también sirve: después la app la separa en
+          voz, batería, bajo y lo demás.
+        </Fact>
         <Fact icon={Smartphone}>
           Para traer una de otro equipo, allá entrá a ajustarla y tocá «Llevarla a otro equipo».
         </Fact>
@@ -644,8 +649,8 @@ const Sources = ({ onClose }: { onClose: () => void }) => (
           desde el mismo comienzo. Si se puede, que uno sea el click.
         </Source>
         <Source title="Con la canción entera">
-          También se puede cargar una sola pista. Suena completa, con el click, las partes y la
-          letra, pero sin poder sacar instrumentos.
+          Cargala igual que las demás, y al revisarla tocá «Separar los instrumentos». Queda en voz,
+          batería, bajo y lo demás. No suena como las pistas de estudio, pero sirve para acompañar.
         </Source>
         <p className="text-sm text-soft">
           Las canciones son de quien las hizo. Tener las pistas no siempre da permiso para tocarlas

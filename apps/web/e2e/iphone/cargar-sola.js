@@ -4,9 +4,13 @@
  */
 async function choose() {
   if (location.hash !== "#cargar") return;
-  const song = await (await fetch("/cancion.zip")).blob();
+  const [address, name] =
+    location.search === "?entera"
+      ? ["/entera.wav", "Firme.wav"]
+      : ["/cancion.zip", "Firme - Grupo de Prueba - D - 120bpm.zip"];
+  const song = await (await fetch(address)).blob();
   const files = new DataTransfer();
-  files.items.add(new File([song], "Firme - Grupo de Prueba - D - 120bpm.zip"));
+  files.items.add(new File([song], name));
   const look = setInterval(() => {
     const field = document.querySelector('input[type="file"]');
     if (!field) return;

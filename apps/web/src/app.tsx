@@ -21,6 +21,7 @@ import { ScoreScreen } from "./score/score-screen";
 import { SetlistScreen } from "./setlist/setlist-screen";
 import { SetlistsScreen } from "./setlist/setlists-screen";
 import { workshop } from "./song/workshop";
+import { SplitScreen } from "./split/split-screen";
 import { VoiceScreen } from "./voice/voice-screen";
 
 interface ScreenProps {
@@ -37,6 +38,7 @@ const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   conectar: InvitedScreen,
   armar: ScoreScreen,
   medley: MedleyScreen,
+  separar: SplitScreen,
   tocar: OwnLive,
   ensayar: RehearsalScreen,
   ajustar: AdjustScreen,

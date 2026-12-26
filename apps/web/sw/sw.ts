@@ -10,6 +10,8 @@
 declare const FILES: readonly string[];
 /** Lo que solo hace falta para armar una canción. Se guarda después, sin demorar ni frenar lo demás. */
 declare const LATER: readonly string[];
+/** Lo que casi nadie usa y pesa mucho. Se guarda la primera vez que hace falta. */
+declare const SELDOM: readonly string[];
 /** Cambia si cambia cualquiera de los archivos, o las cabeceras con las que llegan. */
 declare const VERSION: string;
 
@@ -32,6 +34,7 @@ worker.addEventListener("fetch", (event) => {
   if (method !== "GET" || origin !== location.origin) return;
   if (FILES.includes(pathname) || LATER.includes(pathname))
     event.respondWith(read(pathname, event.request));
+  else if (SELDOM.includes(pathname)) event.respondWith(keep(event, pathname));
   // Cualquier otra dirección también abre la app.
   else if (mode === "navigate") event.respondWith(read("/", event.request));
 });
@@ -72,11 +75,22 @@ async function save(files = FILES) {
 /** Lo pesado que no cambió se pasa de la versión anterior en vez de bajarlo otra vez. */
 async function inherit() {
   const cache = await caches.open(CACHE);
-  for (const address of LATER) {
+  for (const address of [...LATER, ...SELDOM]) {
     const same = await caches.match(address);
     // Sin lugar, la app se guarda igual.
     if (same) await cache.put(address, same).catch(() => {});
   }
+}
+
+/** Lo trae y se lo queda para la próxima. Sigue aunque la página se canse de esperar. */
+async function keep(event: FetchEvent, address: string) {
+  const cache = await caches.open(CACHE);
+  const saved = await cache.match(address, { ignoreVary: true });
+  if (saved) return saved;
+  const file = await fetch(address);
+  // Sin lugar se usa igual, y la próxima vez se baja de nuevo.
+  if (file.ok) event.waitUntil(cache.put(address, file.clone()).catch(() => {}));
+  return file;
 }
 
 async function forgetOthers() {

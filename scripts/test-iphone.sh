@@ -27,13 +27,14 @@ read -r id ios < <(xcrun simctl list devices available -j |
 note() { echo "$(date +%T) $* ($(sysctl -n vm.swapusage))"; }
 note "Usando $DEVICE con iOS $ios ($id)"
 
-# Una canción para cargar, y una copia de la app que la elige sola.
+# Una canción para cargar, la misma en un solo archivo, y una copia de la app que las elige sola.
 node --input-type=module -e '
   import { writeFileSync } from "node:fs";
-  import { multitrack } from "./apps/web/e2e/multitrack.ts";
-  writeFileSync(process.argv[1], (await multitrack()).buffer);' "$OUT/cancion.zip"
+  import { multitrack, whole } from "./apps/web/e2e/multitrack.ts";
+  writeFileSync(process.argv[1], (await multitrack()).buffer);
+  writeFileSync(process.argv[2], whole().buffer);' "$OUT/cancion.zip" "$OUT/entera.wav"
 cp -R apps/web/dist "$OUT/copia"
-cp "$OUT/cancion.zip" "$OUT/cargar-sola.js" "$OUT/copia"
+cp "$OUT/cancion.zip" "$OUT/entera.wav" "$OUT/cargar-sola.js" "$OUT/copia"
 sed 's#</body>#<script src="/cargar-sola.js"></script></body>#' apps/web/dist/index.html >"$OUT/copia/index.html"
 
 # Sin `npx` de por medio: así, al frenarlo, se apaga de verdad.

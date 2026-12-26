@@ -11,12 +11,12 @@ export class Team {
   readonly #leave = () => this.stop();
   #stopped = false;
 
-  /** Con `aside` trabaja uno solo, sin apuro: hay una canción sonando. */
-  constructor(signal?: AbortSignal, aside = false) {
+  /** `most` es para trabajar con menos: hay una canción sonando, o cada uno necesita mucha memoria. */
+  constructor(signal?: AbortSignal, most = MOST) {
     this.#signal = signal;
     // Queda libre uno para la pantalla.
     const cores = navigator.hardwareConcurrency || 2;
-    this.#size = aside ? 1 : Math.min(MOST, Math.max(1, cores - 1));
+    this.#size = Math.min(most, Math.max(1, cores - 1));
     signal?.addEventListener("abort", this.#leave, { once: true });
   }
 

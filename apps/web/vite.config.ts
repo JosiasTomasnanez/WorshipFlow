@@ -117,6 +117,13 @@ export const withLicenses = (desk = false): Plugin => ({
       source: "https://github.com/openai/whisper",
       text: local("src/audio/wasm/words.txt"),
     });
+    all.push({
+      name: "Spleeter",
+      version: "4stems",
+      license: "MIT",
+      source: "https://github.com/deezer/spleeter",
+      text: local("src/audio/wasm/split.txt"),
+    });
     for (const folder of folders) {
       const { name, version, license } = JSON.parse(readFileSync(`${folder}/package.json`, "utf8"));
       const source = `https://www.npmjs.com/package/${name}/v/${version}`;
@@ -140,6 +147,8 @@ export const withLicenses = (desk = false): Plugin => ({
 
 /** Los instrumentos y lo que entiende a la voz guía pesan más que toda la app, y para tocar no hacen falta. */
 const isExtra = (file: string) => file.endsWith(".bin");
+/** Lo que separa una canción entera pesa más que todo eso junto, y muchos no lo van a usar nunca. */
+const isSeldom = (file: string) => /\/split-[^/]*\.bin$/.test(file);
 
 /** Arma `sw.js`, el que guarda la app para abrirla sin internet, con la lista de todo lo publicado. */
 const withOfflineCopy: Plugin = {
@@ -162,7 +171,8 @@ const withOfflineCopy: Plugin = {
     const { code } = await transformWithOxc(source, "sw.ts");
     const known = {
       FILES: files.filter((file) => !isExtra(file)),
-      LATER: files.filter(isExtra),
+      LATER: files.filter((file) => isExtra(file) && !isSeldom(file)),
+      SELDOM: files.filter(isSeldom),
       VERSION: version.digest("hex").slice(0, 16),
     };
     const constants = Object.entries(known).map(
@@ -190,7 +200,7 @@ export default defineConfig(({ mode }) => ({
   build: {
     target: ["chrome111", "safari16.4", "firefox128"],
     // En KB. Se guarda entera para abrir sin internet: partirla no ahorra nada.
-    chunkSizeWarningLimit: 700,
+    chunkSizeWarningLimit: 800,
     rolldownOptions: {
       input: ["index.html", ...(PACKED.includes(mode) ? [BAND] : [])].map((page) =>
         fileURLToPath(new URL(page, import.meta.url)),

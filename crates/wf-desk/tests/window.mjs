@@ -38,7 +38,9 @@ function open() {
 function closeWindow() {
   const own = "WorshipFlow.navegador";
   if (!windows) return execFileSync("pkill", ["-i", "-f", `user-data-dir=.*${own}`]);
-  const find = `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'user-data-dir=.*${own}' }`;
+  // El que busca también lo tiene escrito: sin la segunda condición se cerraría a sí mismo.
+  const which = `$_.CommandLine -match 'user-data-dir=.*${own}' -and $_.ProcessId -ne $PID`;
+  const find = `Get-CimInstance Win32_Process | Where-Object { ${which} }`;
   const stop = `${find} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`;
   return execFileSync("powershell", ["-NoProfile", "-Command", stop]);
 }

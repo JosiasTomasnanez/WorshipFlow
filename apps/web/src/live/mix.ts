@@ -55,7 +55,7 @@ export const GROUPS: Record<string, string> = {
   synth: "Sintes",
   strings: "Cuerdas",
   winds: "Vientos",
-  voices: "Coros",
+  voices: "Voces",
   other: "Otros",
   /** La canción entera en un solo archivo. */
   reference: "Original",

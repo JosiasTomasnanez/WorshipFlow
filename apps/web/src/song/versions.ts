@@ -151,7 +151,7 @@ async function make(
   const order = missing
     .map((_, index) => index)
     .sort((a, b) => costOf(missing[b] as Version) - costOf(missing[a] as Version));
-  const team = new Team(signal, aside);
+  const team = new Team(signal, aside ? 1 : undefined);
   try {
     await team.each(order, async (media, index) => {
       const { file, from, has } = missing[index] as Version;
