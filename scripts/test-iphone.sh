@@ -3,11 +3,29 @@
 # Necesita una Mac con Xcode. En GitHub corre con `[iphone]` en el mensaje del commit.
 #
 #   scripts/test-iphone.sh ["iPhone 17"]
+#
+# Con `PART=1`, `2` o `3` prueba solo una parte. En GitHub, la Mac que trae iOS 27 va tan lenta que con todo no llega.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 DEVICE=${1:-iPhone 17}
 OUT=test-results/iphone
+PART=${PART:-}
+
+online=() offline=()
+only() { for name in "$@"; do echo "-only-testing:SafariTests/$name"; done; }
+case $PART in
+  "") online=(Online) offline=(Offline) ;;
+  1) online=(Online/testDeviceCheck Online/testPianistMode Online/testArrangement Online/testScore) ;;
+  2) online=(Online/testOwnSong Online/testChooseFile Online/testCopy Online/testSplit) ;;
+  # Instalarla tiene que ir con lo de sin internet: es la misma, que después se abre con el servidor apagado.
+  3) online=(Online/testInstalled) offline=(Offline) ;;
+  *) echo "No hay parte $PART" >&2 && exit 1 ;;
+esac
+# Una prueba nueva que no esté en ninguna parte no correría nunca con iOS 27, y nadie se enteraría.
+for name in $(sed -n '/class Online/,/^}/s/.*func \(test[A-Za-z]*\).*/\1/p' apps/web/e2e/iphone/SafariTests.swift); do
+  grep -q "^  [123]) .*Online/$name[ )]" "$0" || { echo "$name no está en ninguna parte" >&2 && exit 1; }
+done
 rm -rf "$OUT" && mkdir -p "$OUT"
 
 cp apps/web/e2e/iphone/* "$OUT"
@@ -93,16 +111,22 @@ cp "$OUT/cancion.zip" "$folder/File Provider Storage/Firme - Grupo de Prueba - D
 # Aunque falle una parte se prueba el resto: cada corrida cuesta.
 failed=0
 start=$(date +%s)
-run con-servidor -only-testing:SafariTests/Online || failed=1
+# shellcheck disable=SC2046 # Son varios, uno por prueba.
+run con-servidor $(only "${online[@]}") || failed=1
 note "Terminó con servidor"
 
+if [ ${#offline[@]} = 0 ]; then
+  [ "$failed" = 0 ] && echo "Pasó todo lo de la parte $PART."
+  exit "$failed"
+fi
 kill "$server"
 wait "$server" 2>/dev/null || true
 if curl --silent --output /dev/null http://localhost:4173/; then
   echo "El servidor sigue prendido: la prueba sin internet no serviría." >&2
   exit 1
 fi
-run sin-servidor -only-testing:SafariTests/Offline || failed=1
+# shellcheck disable=SC2046
+run sin-servidor $(only "${offline[@]}") || failed=1
 # Lo que anotó el iPhone mientras tanto. Safari, muy de vez en cuando, abre la app en blanco: ya pasó con
 # servidor y sin él, y esto es la única pista de la causa.
 xcrun simctl spawn "$id" log show --last $((($(date +%s) - start) / 60 + 1))m --info --style compact \

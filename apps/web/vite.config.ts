@@ -46,17 +46,14 @@ const BAND = "banda.html";
  * de `frame-ancestors` ahí no se puede, y tampoco hace falta. En una compu la da el programa, que tiene una para
  * cada página.
  */
-const withPolicy = (desk: boolean): Plugin => ({
+const withPolicy = (): Plugin => ({
   name: "politica-en-la-pagina",
   transformIndexHtml: (_, { path: page }) => {
     const base = policy.replace(/;\s*frame-ancestors[^;]*/, "");
     // Esa habla con el equipo que se la dio, y deja la pantalla encendida con un video que lleva adentro.
     const own = page.endsWith(BAND)
       ? `${base.replace(/connect-src [^;]*/, "connect-src 'self' ws:")}; media-src data:`
-      : // La app habla con el programa que se la muestra.
-        desk
-        ? base.replace("connect-src", "connect-src ws://localhost:*")
-        : base;
+      : base;
     return [
       {
         tag: "meta",
@@ -191,7 +188,7 @@ export default defineConfig(({ mode }) => ({
     tailwindcss(),
     withLicenses(mode === "desk"),
     asPublished,
-    PACKED.includes(mode) && withPolicy(mode === "desk"),
+    PACKED.includes(mode) && withPolicy(),
     !PACKED.includes(mode) && withOfflineCopy,
   ],
 

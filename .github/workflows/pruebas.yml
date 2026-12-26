@@ -142,7 +142,7 @@ jobs:
       - run: npm run test:e2e -- --trace off --shard=${{ matrix.part }}/4
 
   iphone:
-    name: iPhone simulado (${{ matrix.mac }})
+    name: iPhone simulado (${{ matrix.mac }}${{ matrix.part && format(', {0} de 3', matrix.part) }})
     needs: interfaz
     # Con el repositorio privado, una Mac gasta diez veces más minutos: corre solo si se pide. Con
     # el repositorio público es gratis y prueba todo lo que llega a main.
@@ -152,8 +152,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Con iOS 27, el que tiene casi todo el mundo. El anterior, solo donde es gratis.
-        mac: ${{ fromJSON(github.event.repository.private && '["xcode-27"]' || '["xcode-27", "macos-26"]') }}
+        # Con iOS 27, el que tiene casi todo el mundo, en tres partes: su Mac va tan lenta que con todo no llega.
+        # El anterior, solo donde es gratis.
+        mac: [xcode-27]
+        part: [1, 2, 3]
+        include: ${{ fromJSON(github.event.repository.private && '[]' || '[{"mac":"macos-26"}]') }}
     runs-on: ${{ matrix.mac }}
     # Suele llevar menos de quince, pero hay días en que las Macs de GitHub van cinco veces más lento.
     timeout-minutes: 100
@@ -170,6 +173,8 @@ jobs:
       - run: npm ci
       - run: brew install --quiet xcodegen
       - run: scripts/test-iphone.sh
+        env:
+          PART: ${{ matrix.part }}
         # Si se acaba el tiempo del trabajo entero, GitHub no guarda ni el registro ni las capturas.
         timeout-minutes: 70
       # Desde una sesión en la nube no siempre se pueden bajar archivos, pero sí leer el registro.
@@ -190,12 +195,12 @@ jobs:
               frames: [.threads[] | select(.triggered) | .frames[:20][].symbol]}' || true
           done
           echo "::group::registro-iphone.gz"
-          base64 -b 200 -i test-results/iphone/registro-iphone.gz
+          [ ! -f test-results/iphone/registro-iphone.gz ] || base64 -b 200 -i test-results/iphone/registro-iphone.gz
           echo "::endgroup::"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: iphone-${{ matrix.mac }}
+          name: iphone-${{ matrix.mac }}${{ matrix.part && format('-{0}', matrix.part) }}
           path: |
             test-results/iphone/con-servidor
             test-results/iphone/sin-servidor

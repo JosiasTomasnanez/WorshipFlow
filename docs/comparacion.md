@@ -67,7 +67,7 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | Ensayar en casa con la propia mezcla | Ya está: **Ensayar**. Se elige qué toca cada uno, y se puede ir más lento |
 | MIDI para letras proyectadas y luces | Ya está: **Letra y luces**. Le avisa a otro programa qué diapositiva va, qué canción es y qué parte empieza. No hay que marcar nada en cada canción: sale de la letra y de las partes, y sigue bien aunque se salte o se repita. Con Chrome o Edge en una compu, o con la app de Android; Safari no deja usar MIDI |
 | SMPTE, para luces programadas al segundo | Después de la Etapa 5 |
-| Dos equipos a la vez, por si uno falla | Después de la Etapa 5 |
+| Dos equipos a la vez, por si uno falla | Ya está: **Equipo de respaldo**. Sigue en silencio al que dirige y, con un toque, entra en el compás que viene. No hace falta ningún aparato en el medio; a cambio no cambia solo, hay que tocarlo |
 
 ## Lo que acá es distinto
 

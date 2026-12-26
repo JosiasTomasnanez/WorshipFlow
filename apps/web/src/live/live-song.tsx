@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { leader } from "../band/leader";
+import type { Own, Relief, Row } from "../band/relief";
+import { ReliefControls } from "../band/relief-controls";
+import { ReliefPanel } from "../band/relief-panel";
 import { ShareSheet } from "../band/share-panel";
 import { formsOf } from "../home/glance";
 import { OrderSheet } from "../setlist/order-sheet";
@@ -107,10 +110,14 @@ export function LiveSong(props: LiveSongProps) {
     [seen, song],
   );
   const { panel, setPanel, tab, setTab, hold, leave, notation, setNotation } = desk;
-  const stopped = view.mode === "waiting" || view.mode === "paused";
-  const quiet = !loading && (stopped || view.mode === "padOnly") && !view.ending;
+  /** Sigue en silencio a otro equipo: lo que se ve es por dónde va ese, y acá no se maneja nada. */
+  const { relief } = desk.backing;
+  const theirs = relief?.view(song) ?? null;
+  const stopped = relief !== null || view.mode === "waiting" || view.mode === "paused";
+  const quiet = !relief && !loading && (stopped || view.mode === "padOnly") && !view.ending;
   const sounding = !view.asleep && (view.ending || !(stopped || view.mode === "padOnly"));
-  const place = stage && view.mode !== "waiting" && view.mode !== "padOnly";
+  const place = (stage || theirs) && view.mode !== "waiting" && view.mode !== "padOnly";
+  const position = () => (theirs ? relief : stage)?.position() ?? 0;
 
   const row = lineup?.rows[program.at];
   const moment = row?.moment;
@@ -128,17 +135,21 @@ export function LiveSong(props: LiveSongProps) {
     [song, called, lineup, program, mixNow, setMix],
   );
   const among = lineup ? placeAmong(lineup.rows, program.at) : 1;
-  useSignals(stage, rehearsal ? null : { song, whole, place: among });
+  useSignals(stage, rehearsal || relief ? null : { song, whole, place: among });
+  useRelieving(relief, { song, stage }, lineup?.rows, program);
   useFrame(() => {
-    const next = stage?.view();
+    const next = relief?.view(song) ?? stage?.view();
     if (next && JSON.stringify(next) !== JSON.stringify(view)) setSeen({ song, view: next });
   });
   // En un repertorio, también entre una canción y otra: salir cortaría el pad.
   const busy =
-    arranging !== null || view.mode !== "waiting" || (around !== null && program.running);
+    arranging !== null ||
+    relief !== null ||
+    view.mode !== "waiting" ||
+    (around !== null && program.running);
   useEffect(() => hold(busy), [hold, busy]);
   const onPress: OnPress = (press, event) => {
-    if (arranging) return;
+    if (arranging || relief) return;
     const shift = event?.shiftKey ?? false;
     const call = callFor(press);
     // Lo que eligieron ustedes va primero. Con mayúscula, una flecha sigue siendo la de las canciones.
@@ -203,7 +214,7 @@ export function LiveSong(props: LiveSongProps) {
       >
         <div
           data-panel={arranging ? "arranger" : panel}
-          data-closed={!(stage || arranging || (around && program.running)) || undefined}
+          data-closed={!(stage || relief || arranging || (around && program.running)) || undefined}
           className="live screen-pad mx-auto h-full max-w-6xl desk:max-w-[100rem]"
         >
           {arranging ? (
@@ -261,10 +272,8 @@ export function LiveSong(props: LiveSongProps) {
                 label="Partes de la canción"
                 song={song}
                 view={view}
-                {...(stage && {
-                  position: () => stage.position(),
-                  onPick: (index: number) => stage.goTo(index),
-                })}
+                {...((stage || theirs) && { position })}
+                {...(stage && !relief && { onPick: (index: number) => stage.goTo(index) })}
               />
 
               <section className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[1.125rem] bg-deep inset-ring inset-ring-line [grid-area:panel]">
@@ -293,7 +302,7 @@ export function LiveSong(props: LiveSongProps) {
                       notation={notation}
                       line={place ? view.line : undefined}
                       bar={place ? view.bar : undefined}
-                      position={() => stage?.position() ?? 0}
+                      position={position}
                     />
                     <Peek song={song} view={view} coming={coming} notation={notation} />
                   </>
@@ -338,22 +347,25 @@ export function LiveSong(props: LiveSongProps) {
               {panel === "chart" && (
                 <NextUp song={song} view={view} coming={coming} notation={notation} />
               )}
-              <Controls
-                song={song}
-                view={view}
-                stage={stage}
-                loading={loading}
-                problem={problem}
-                open={open}
-                mix={mix}
-                onMix={setMix}
-                onArrange={() =>
-                  orders.others.length > 0 ? orders.list(true) : orders.arrange(which)
-                }
-                around={around}
-                onRehearse={rehearse ? () => leave(rehearse) : undefined}
-                rehearsing={rehearsal !== undefined}
-              />
+              {relief && <ReliefControls {...{ relief, theirs, stage, loading, problem, open }} />}
+              {!relief && (
+                <Controls
+                  song={song}
+                  view={view}
+                  stage={stage}
+                  loading={loading}
+                  problem={problem}
+                  open={open}
+                  mix={mix}
+                  onMix={setMix}
+                  onArrange={() =>
+                    orders.others.length > 0 ? orders.list(true) : orders.arrange(which)
+                  }
+                  around={around}
+                  onRehearse={rehearse ? () => leave(rehearse) : undefined}
+                  rehearsing={rehearsal !== undefined}
+                />
+              )}
             </>
           )}
         </div>
@@ -395,7 +407,15 @@ export function LiveSong(props: LiveSongProps) {
           />
         )}
         {tab === "band" && leader && (
-          <ShareSheet leader={leader} tabs={tabs} onClose={() => setTab(null)} />
+          <ShareSheet leader={leader} tabs={tabs} onClose={() => setTab(null)}>
+            {!rehearsal && (
+              <ReliefPanel
+                {...desk.backing}
+                busy={!relief && !(quiet || (stopped && !stage))}
+                onDone={() => setTab(null)}
+              />
+            )}
+          </ShareSheet>
         )}
         {orders.listed && (
           <OrderSheet
@@ -427,6 +447,24 @@ export function LiveSong(props: LiveSongProps) {
       </Guard>
     </main>
   );
+}
+
+/** Lo que hace un equipo de respaldo mientras espera, también con otra app adelante. */
+function useRelieving(
+  relief: Relief | null,
+  own: Own,
+  rows: readonly Row[] | undefined,
+  program: Program,
+) {
+  const tick = () => relief?.tick(own, rows ?? [{ id: own.song.id, song: own.song }], program);
+  useFrame(tick);
+  const latest = useRef(tick);
+  latest.current = tick;
+  useEffect(() => {
+    if (!relief) return;
+    const timer = setInterval(() => latest.current(), 250);
+    return () => clearInterval(timer);
+  }, [relief]);
 }
 
 /** No se pudo dibujar algo. La música no depende de la pantalla, así que sigue. */

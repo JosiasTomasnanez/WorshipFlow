@@ -132,6 +132,10 @@ export const LIVE_HELP: readonly Help[] = [
           name: "La letra en una tele",
           does: "Con «Banda» prendida, abrí el mismo link en la compu de la tele o del proyector y elegí «Letra para la gente» o «Letra para los coristas». Pasa sola, con la canción.",
         },
+        {
+          name: "Equipo de respaldo",
+          does: "En «Banda». Un segundo equipo, con las mismas canciones y su propio cable a la consola, sigue en silencio al que dirige. Si el primero falla, en el segundo tocás «Tomar la posta» y entra en el compás que viene, sin que la banda pare.",
+        },
       ]
     : []),
 ];

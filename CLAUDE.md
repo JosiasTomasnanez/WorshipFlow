@@ -122,6 +122,8 @@ scripts/build-desk.sh       # el programa para esta compu. Los tres los arma Git
   mueven viaja el cambio, no la mezcla entera (`band/shift.ts`): si no, dos personas a la vez se pisarían.
 - La atienden `Band.java` en Android y `crates/wf-desk` en una compu. Lo que cambie en uno cambia en el otro: los dos
   pasan las pruebas de `apps/android/test/suite.mjs`.
+- Un equipo de respaldo (`band/relief.ts`) es uno más de los que miran, con las canciones propias. **Nunca entra solo:** si
+  se cortó nada más que el wifi, el otro sigue sonando. Entra en un compás, a la hora en que el otro iba a llegar ahí.
 - El programa de la compu usa siempre el mismo puerto (7077): el navegador guarda las canciones por dirección, y con otro
   no estarían.
 - La página de los demás (`banda.html`) llega sin `https`. Ahí no hay `wakeLock`, `crypto.randomUUID`,

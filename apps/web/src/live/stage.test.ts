@@ -52,6 +52,9 @@ const deck = {
   stop: vi.fn(),
   keepGoing: vi.fn(),
   jump: vi.fn(),
+  forget: vi.fn(),
+  schedule: vi.fn(),
+  runUp: 0.01,
   repeat: vi.fn(),
   cancelJump: vi.fn(),
   lowerBand: vi.fn(),
@@ -1338,5 +1341,44 @@ describe("al pasar de otra canción", () => {
     expect(next.poised()).toBe(true);
     now({ position: start(INTRO) });
     expect(next.poised()).toBe(false);
+  });
+});
+
+describe("tomar la posta de otro equipo", () => {
+  const FRAME = start(CHORUS) + BAR;
+
+  it("queda parada en ese compás, y dice cuándo puede entrar", () => {
+    expect(stage.cue(FRAME)).toBe(false);
+    expect(deck.jump).toHaveBeenCalledWith(FRAME, "now");
+    stopped(CHORUS, { position: FRAME, ready: false });
+    expect(stage.cue(FRAME)).toBe(false);
+    stopped(CHORUS, { position: FRAME });
+    expect(stage.cue(FRAME)).toBe(true);
+    expect(deck.jump).toHaveBeenCalledTimes(1);
+    // Con algo sonando acá, no se toca nada.
+    playing(CHORUS);
+    expect(stage.cue(FRAME)).toBe(false);
+    expect(deck.jump).toHaveBeenCalledTimes(1);
+  });
+
+  it("entra a la hora en que el otro llega ahí, y sigue en lo mismo", () => {
+    stopped(CHORUS, { position: FRAME, time: 20 });
+    const pending = { target: start(VERSE), lead: BAR * 7 - 1, looped: false };
+    stage.join(FRAME, 1.5, { ...current, pending, looping: null, lowered: true });
+    const asked = deck.schedule.mock.calls;
+    expect(asked.map(([, command]) => command)).toEqual([
+      { type: "enter", target: FRAME, countIn: 0, keep: false },
+      { type: "band", lowered: true, fade: 0 },
+      { type: "jump", target: start(VERSE), when: "sectionEnd" },
+    ]);
+    // El motor arranca un poco antes de lo que se oye.
+    for (const [at] of asked) expect(at).toBeCloseTo(21.49);
+    // La vuelta que da el otro también la da este.
+    vi.clearAllMocks();
+    stage.join(FRAME, 1.5, { ...current, pending: null, looping: CHORUS, lowered: false });
+    expect(deck.schedule.mock.calls.map(([, command]) => command)).toEqual([
+      { type: "enter", target: FRAME, countIn: 0, keep: false },
+      { type: "loop", section: CHORUS },
+    ]);
   });
 });

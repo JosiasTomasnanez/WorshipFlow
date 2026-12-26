@@ -374,6 +374,38 @@ export class Stage {
     return position === entry && ready;
   }
 
+  /** La deja parada en ese compás, sin que suene. Dice si ya puede entrar por ahí en el acto. */
+  cue(frame: number): boolean {
+    const { phase, position, ready } = this.#deck.status();
+    if (phase !== "stopped") return false;
+    if (position !== frame) this.#deck.jump(frame, "now");
+    return position === frame && ready;
+  }
+
+  /**
+   * Entra sin contar por donde se la dejó con `cue`, y ese compás se oye dentro de `wait` segundos. Sigue en lo
+   * que andaba el equipo al que releva: si daba vueltas, si iba a saltar, o si la banda estaba baja.
+   */
+  join(frame: number, wait: number, from: Status) {
+    const deck = this.#deck;
+    const { sampleRate, sections } = this.song.timeline;
+    const early = sections.find(({ start }) => Math.round(start) === frame)?.early ?? 0;
+    // Lo que se deja pedido es para cuando sale del motor, y se oye un poco después.
+    const at = deck.heardTime() + wait - deck.runUp - early / sampleRate;
+    deck.forget();
+    deck.schedule(at, { type: "enter", target: frame, countIn: 0, keep: false });
+    const { looping, pending, lowered } = from;
+    if (lowered) deck.schedule(at, { type: "band", lowered, fade: 0 });
+    if (looping !== null) deck.schedule(at, { type: "loop", section: looping });
+    if (pending && !pending.looped) {
+      const { target, lead } = pending;
+      const { end } = this.#section(sectionAt(this.song, frame));
+      const soon = lead !== null && frame + lead < end - 1;
+      deck.schedule(at, { type: "jump", target, when: soon ? "bar" : "sectionEnd" });
+    }
+    this.#begin(frame, 0, wait);
+  }
+
   /** Con cuántos golpes empieza. Con `lost` nadie viene siguiendo un pulso, y se cuenta sí o sí. */
   opening(lost: boolean): number {
     return this.#countIn(this.#way(0), this.#section(0), lost);

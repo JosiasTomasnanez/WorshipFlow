@@ -114,6 +114,8 @@ Ya está. Para conectar a la banda, dirige un Android con la app instalada, o un
 - **Letra y luces:** la app le avisa por MIDI a otro programa qué letra va y qué parte empieza, y ese programa pasa
   solo las diapositivas o cambia las luces. Se elige a cuál y con qué notas, y se prueba cada una. Guarda además la
   letra de cada canción partida en las mismas diapositivas, para abrirla allá.
+- **Equipo de respaldo:** otro equipo con el mismo repertorio sigue en silencio al que dirige. Si el primero falla, con un
+  toque entra en el compás que viene.
 - **Antes de tocar:** la app dice si las canciones están enteras, si alcanzan la batería y el volumen, y prueba cada
   lado por separado.
 - **Ensayar en casa:** cada uno elige qué toca, la pista suena sin eso y se la puede poner más lenta. La mezcla con

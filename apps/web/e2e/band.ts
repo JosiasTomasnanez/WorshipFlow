@@ -16,7 +16,7 @@ const ADDRESS =
     .find((one) => one && !one.internal && one.family === "IPv4")?.address ?? "127.0.0.1";
 
 /** A cualquier otro lado no hay cómo llegar: en ese wifi puede no haber internet. */
-const NOWHERE_ELSE = { server: "http://localhost:9", bypass: ADDRESS };
+export const NOWHERE_ELSE = { server: "http://localhost:9", bypass: ADDRESS };
 
 const folders = new Map<string, string>();
 

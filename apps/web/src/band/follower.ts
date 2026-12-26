@@ -54,6 +54,8 @@ export class Follower {
   #link: Link = "joining";
   #turn: Turn | null = null;
   #now: Now | null = null;
+  /** Lo último que llegó mientras sonaba. */
+  #going: Now | null = null;
   #you = { may: false, wishes: false };
   #lineup: Lineup | null = null;
   /** La mezcla del equipo que dirige, si la tiene a la vista. */
@@ -122,6 +124,16 @@ export class Follower {
     return this.#here().heard;
   }
 
+  /**
+   * Por dónde va, con todo lo que hace falta para seguir desde ahí. Si a ese equipo se le frenó el sonido, por
+   * ejemplo porque lo llamaron, es por dónde iría la banda, que no paró.
+   */
+  moment(): Moment {
+    const now = this.#current;
+    const going = now?.intent.asleep ? this.#going : null;
+    return going && going.song === now?.song ? this.#from(going) : this.#here();
+  }
+
   /** Lo que se sabe de la que está en escena. */
   get #current(): Now | null {
     return this.#now?.song === this.#turn?.song ? this.#now : null;
@@ -131,7 +143,11 @@ export class Follower {
     const now = this.#current;
     const { timeline } = this.song ?? {};
     if (!now || !timeline) return nowhere;
-    if (now.still) return now;
+    return now.still ? now : this.#from(now);
+  }
+
+  #from(now: Now): Moment {
+    const { timeline } = this.song as Song;
     return forward(timeline, now, ((this.#time() - now.at) * timeline.sampleRate) / 1000);
   }
 
@@ -291,6 +307,7 @@ export class Follower {
     // Es lo único que llega todo el tiempo, y la pantalla ya lo mira en cada cuadro.
     if (news.type === "now") {
       this.#now = news;
+      if (!news.still) this.#going = news;
       return;
     }
     if (news.type === "mix" || news.type === "levels") return this.mix.learn(news);

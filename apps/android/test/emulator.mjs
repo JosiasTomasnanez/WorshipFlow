@@ -9,6 +9,7 @@ import { _android, chromium } from "@playwright/test";
 import { apart } from "../../web/e2e/apart.ts";
 import { multitrack, whole } from "../../web/e2e/multitrack.ts";
 import { SHEET } from "../../web/e2e/sheet.ts";
+import { startDesk } from "./desk.ts";
 
 const APP = "app.worshipflow";
 const PAGE = "https://appassets.androidplatform.net/";
@@ -252,7 +253,8 @@ await step("Cargar una canción del celular", async () => {
 });
 
 await step("Tocarla en otro tono", async () => {
-  await button("Firme").click();
+  // Si hubo cortes, el nombre lleva un aviso al lado.
+  await button(/^Firme/).click();
   await button("Cambiar el tono o el tempo").click();
   await button("C").click();
   // Lo que se ve recién abierto puede ser un dibujo a medio hacer del celular simulado.
@@ -728,6 +730,33 @@ await step("La banda la sigue desde otros equipos", async () => {
     await page.getByRole("switch", { name: "Compartir por el wifi" }).click();
   } finally {
     await computer.close();
+    await shell("cmd connectivity airplane-mode enable");
+  }
+});
+
+await step("Queda de respaldo de otro equipo", async () => {
+  // Esta computadora hace del que dirige: alcanza con ver que la app llega hasta ahí por el wifi, sin `https`.
+  const heard = [];
+  const desk = await startDesk(PHOTOS, (line) => heard.push(line));
+  try {
+    await shell("cmd connectivity airplane-mode disable");
+    await page.goto(`${PAGE}#pianista`);
+    await button(/^En la cruz/).click();
+    await button("Banda").click();
+    await page.getByRole("textbox", { name: /^La dirección/ }).fill(`10.0.2.2:${desk.port}`);
+    await page.getByRole("textbox", { name: "Su código" }).fill("4821");
+    await button("Seguir a ese equipo").click();
+    for (let times = 0; times < 60 && !heard.length; times++) await wait(500);
+    check("llega al otro", /^joined \d+ 4821/.test(heard[0] ?? ""), heard[0]);
+    await photo("respaldo");
+    await button(/^En la cruz/).click();
+    await button("Banda").click();
+    await button("Dejar de seguir").click();
+    await button("Cerrar").click();
+    await button("Volver al inicio").click();
+    await listed();
+  } finally {
+    desk.stop();
     await shell("cmd connectivity airplane-mode enable");
   }
 });

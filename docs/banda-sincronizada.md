@@ -36,6 +36,28 @@ que sí: si no, a los demás no les abre.
 - **Si a un celu se le corta el wifi**, su pantalla lo dice, sigue sola y se acomoda al volver. El sonido no
   depende de la red en ningún caso.
 
+## Un equipo de respaldo
+
+Un segundo equipo con la app puede seguir al que dirige sin sonar, y entrar si el primero falla.
+
+1. Pasarle el mismo repertorio, con **Llevarlo a otro equipo**. Tiene que ser la misma copia: así las canciones, los
+   órdenes y los tonos son los mismos.
+2. Conectarlo a la consola **por su propio cable**, en otros dos canales.
+3. En el que dirige, prender **Compartir por el wifi**. En el de respaldo, abrir el repertorio, entrar a **Banda** y poner
+   la dirección y el código que muestra el otro.
+4. Desde ahí pasa solo a la canción que abran en el otro, y dice **Listo para entrar**.
+
+Si el primero se apaga, se toca **Tomar la posta**: entra en el compás que viene, donde iría la canción, y la banda no
+para. No entra nunca solo. Si lo único que falló es el wifi, el primero sigue sonando y no hay que hacer nada.
+
+También sirve para cambiar de equipo con los dos sonando. Si en el primero le dieron permiso para manejar, se calla solo
+en el momento justo; si no, hay que bajarlo en la consola.
+
+Los celus que miraban al primero no pasan solos al segundo: entran de nuevo, con la dirección de ese.
+
+Funciona entre celus y tablets con Android y el programa para la compu. Un iPhone puede mirar, pero no quedar de respaldo.
+En una compu, Chrome puede preguntar si WorshipFlow puede usar la red local: hay que decir que sí.
+
 ## Por qué no se nota la demora
 
 Por la red no viaja sonido ni «ahora cambiá de parte». Viaja un dato chico: *a tal hora íbamos por tal
@@ -73,6 +95,9 @@ fracción de segundo más tarde.
   nuevo. Con **Cambiar el código** salen todos.
 - Un toque de quien maneja lleva qué estaba viendo y a qué hora. Si tardó, o si mientras tanto el botón pasó
   a ser otro, no se hace.
+- **El de respaldo** entra como uno más, y con lo que le llega sabe en qué compás va el otro y a qué hora empieza el que
+  sigue. Busca el primero al que llega a tiempo (`band/entrance.ts`), prepara la canción desde ahí y la suelta a esa hora
+  exacta (`Stage.join`). En las pruebas queda a menos de 100 milisegundos del otro.
 - La pantalla de los demás es la misma que la del que dirige: se dibuja a partir de los mismos datos
   (`live/look.ts`), y le da igual si vienen de su propio motor o de otro equipo.
 

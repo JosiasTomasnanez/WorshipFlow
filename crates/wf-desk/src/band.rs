@@ -101,7 +101,7 @@ fn attend(
     }
     if request.wants_socket() {
         // Otra página, abierta en ese mismo equipo, no puede entrar por él.
-        return if request.is_own() {
+        return if request.is_own() || request.is_app() {
             join(&request, socket, from, ear, peers)
         } else {
             out.write_all(&refuse(403))

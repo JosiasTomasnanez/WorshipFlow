@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { leader } from "../band/leader";
+import { useRelief } from "../band/use-relief";
 import { type Notation, savedNotation, saveNotation } from "../song/chords";
 import { useSteadyButtons } from "../ui/touch-button";
 import { useFreeKeys } from "../ui/use-free-keys";
@@ -22,6 +23,8 @@ export function useDesk(program: Program, home: boolean, first: Panel = "chart")
   /** Volver atrás sin querer cortaría algo. Lo sabe la canción que está en la pantalla. */
   const [held, hold] = useState(false);
   const { leave, back } = useStayPut(home && held);
+  /** Este equipo, como respaldo de otro. */
+  const backing = useRelief(program);
   useWakeLock(program.on);
   useFreeKeys();
   useSteadyButtons();
@@ -33,7 +36,7 @@ export function useDesk(program: Program, home: boolean, first: Panel = "chart")
     [program],
   );
   return {
-    ...{ panel, setPanel, tab, setTab, hold, leave, back, notation },
+    ...{ panel, setPanel, tab, setTab, hold, leave, back, notation, backing },
     setNotation(next: Notation) {
       setNotation(next);
       saveNotation(next);

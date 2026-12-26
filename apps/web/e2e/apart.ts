@@ -9,7 +9,7 @@ interface Change {
 }
 
 /** A qué hora cambia de compás lo que se ve en esa página, mirándola un rato. En milisegundos. */
-const changes = (page: Page, time: number) =>
+export const changes = (page: Page, time: number) =>
   page.evaluate(async (time) => {
     const found: Change[] = [];
     const until = performance.now() + time;

@@ -260,6 +260,14 @@ export function suite(start) {
       expect(events).toEqual([]);
     });
 
+    it("la misma app, desde otro equipo, sí: es para quedar de respaldo", async () => {
+      for (const origin of ["https://appassets.androidplatform.net", "http://localhost:7077"]) {
+        const guest = await join({ origin });
+        await until(() => guest.answer, "que conteste");
+        expect(guest.answer).toMatch(/^HTTP\/1\.1 101/);
+      }
+    });
+
     it("uno que no lee no demora a los demás, y al final se lo saca", async () => {
       const [deaf, other] = [await join({ deaf: true }), await join()];
       const long = "x".repeat(400_000);

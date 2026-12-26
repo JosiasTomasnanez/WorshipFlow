@@ -4,6 +4,8 @@ use std::collections::HashMap;
 use std::io::{self, BufRead, Read};
 
 const LONGEST_HEAD: u64 = 16_384;
+/// Desde dónde se abre la app en Android y en una compu. Ninguna otra página puede decir que es estas.
+const APPS: [&str; 2] = ["https://appassets.androidplatform.net", "http://localhost:7077"];
 
 /// Lo que pide un navegador, sin lo que venga después.
 pub struct Request {
@@ -53,6 +55,11 @@ impl Request {
         self.header("origin")
             .strip_prefix("http://")
             .is_some_and(|origin| origin == self.header("host"))
+    }
+
+    /// Lo pide otro equipo con la app, que quiere quedar de respaldo: desde Android, o desde una compu.
+    pub fn is_app(&self) -> bool {
+        APPS.contains(&self.header("origin"))
     }
 
     /// El archivo que pide, si es uno de los que se pueden pedir.

@@ -10,11 +10,13 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
-  <!-- Las canciones ocupan mucho y se vuelven a cargar: no van a la copia de seguridad. -->
+  <!-- Las canciones ocupan mucho y se vuelven a cargar: no van a la copia de seguridad. Y en el wifi del lugar no hay
+       `https`: sin `usesCleartextTraffic` no se podría seguir a otro equipo. -->
   <application
     android:allowBackup="false"
     android:icon="@mipmap/icon"
     android:label="WorshipFlow"
+    android:usesCleartextTraffic="true"
     android:theme="@style/App">
     <!-- `configChanges`: girar el celu, conectar un pedal o cambiar la letra del sistema no puede
          volver a empezar la app en medio de una canción. -->

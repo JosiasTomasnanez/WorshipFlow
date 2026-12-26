@@ -110,6 +110,7 @@ function Playing({ loaded, rest, songs, find }: PlayingProps) {
   });
   useEffect(() => program.setList(acts), [program, acts]);
   const desk = useDesk(program, true);
+  const backing = desk.backing.relief !== null;
   const { at, turns, done } = program;
   useEffect(() => keepPlace(setlist, done ? 0 : at, Date.now()), [setlist, at, done]);
 
@@ -199,8 +200,10 @@ function Playing({ loaded, rest, songs, find }: PlayingProps) {
               <CutNotice program={program} onDone={() => desk.setTab(null)} />
             </>
           }
-          onAdd={entries.length < MOST ? () => setAdding(true) : undefined}
-          onEdit={() => desk.leave(`#repertorio/${id}`)}
+          // De respaldo no se elige nada: va por donde va el otro equipo.
+          watching={backing}
+          onAdd={entries.length < MOST && !backing ? () => setAdding(true) : undefined}
+          onEdit={backing ? undefined : () => desk.leave(`#repertorio/${id}`)}
           onClose={() => desk.setTab(null)}
         />
       )}

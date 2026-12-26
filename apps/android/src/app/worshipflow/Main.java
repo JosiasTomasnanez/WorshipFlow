@@ -101,6 +101,9 @@ public final class Main extends Activity {
     // A internet sale solo a pedirle a Google la carpeta de canciones, si conectaron una. Lo demás lo frena
     // `shouldInterceptRequest`.
     settings.setBlockNetworkLoads(false);
+    // Un equipo de respaldo sigue al que dirige por el wifi, donde no hay `https`. Es lo único que la política de la
+    // página deja abrir así.
+    settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
     // La pantalla ya mide sus letras para que entren: agrandadas desde afuera quedarían cortadas.
     settings.setTextZoom(100);
     setContentView(web);

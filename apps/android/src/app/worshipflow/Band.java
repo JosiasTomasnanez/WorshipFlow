@@ -18,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.HashMap;
@@ -69,6 +70,9 @@ final class Band implements AutoCloseable {
   /** Lo que se puede pedir: nada de otras carpetas. */
   private static final Pattern NAME = Pattern.compile("(assets/)?[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)+");
   private static final String PAGE = "banda.html";
+  /** Desde dónde se abre la app en Android y en una compu. Ninguna otra página puede decir que es estas. */
+  private static final List<String> APPS =
+      Arrays.asList("https://appassets.androidplatform.net", "http://localhost:7077");
 
   private static final int TEXT = 1;
   private static final int CLOSE = 8;
@@ -218,8 +222,10 @@ final class Band implements AutoCloseable {
     if (!request.method.equals("GET") || !HOST.matcher(host).matches()) {
       out.write(page(403, "text/plain", new byte[0], false));
     } else if (request.header("upgrade").equalsIgnoreCase("websocket")) {
-      // Otra página, abierta en ese mismo equipo, no puede entrar por él.
-      if (request.header("origin").equals("http://" + host)) join(request, socket, in);
+      // Otra página, abierta en ese mismo equipo, no puede entrar por él. Las otras dos son esta misma app, en
+      // Android y en una compu: la abre quien quiere quedar de respaldo.
+      String origin = request.header("origin");
+      if (origin.equals("http://" + host) || APPS.contains(origin)) join(request, socket, in);
       else out.write(page(403, "text/plain", new byte[0], false));
     } else {
       String name = request.path.equals("/") ? PAGE : request.path.substring(1);

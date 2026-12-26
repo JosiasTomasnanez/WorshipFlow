@@ -1,10 +1,11 @@
 # Las dos primeras permiten compartir memoria entre hilos: sin ellas también suena, pero le cuesta más
-# al equipo. La política de contenido deja cargar solo lo propio, y pedirle a Google la carpeta de canciones. También las usa `npm run preview`,
+# al equipo. La política de contenido deja cargar solo lo propio, pedirle a Google la carpeta de canciones y, en la app de
+# Android y en una compu, seguir a otro equipo del wifi. También las usa `npm run preview`,
 # para probar igual que publicado.
 /*
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
-  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://www.googleapis.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://www.googleapis.com ws:; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   Permissions-Policy: camera=(), microphone=(self), geolocation=()
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff

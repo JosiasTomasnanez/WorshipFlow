@@ -164,16 +164,18 @@ interface ShareSheetProps {
   leader: Leader;
   /** Para pasar a lo demás que se abre tocando el título. */
   tabs: ReactNode;
+  children?: ReactNode;
   onClose: () => void;
 }
 
 /** Lo mismo, sin salir de la canción. */
-export const ShareSheet = ({ leader, tabs, onClose }: ShareSheetProps) => (
+export const ShareSheet = ({ leader, tabs, children, onClose }: ShareSheetProps) => (
   <Sheet title="Banda conectada" onClose={onClose} letKeys>
     {() => (
       <>
         {tabs}
         <SharePanel leader={leader} />
+        {children}
       </>
     )}
   </Sheet>
