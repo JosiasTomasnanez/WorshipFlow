@@ -29,7 +29,7 @@ const FOLDER = "pistas";
 
 /** Cuánto se espera a que otro suelte un archivo, en milisegundos. */
 const PATIENCE = 2000;
-/** Para borrarlo se espera más: Chrome le da dos segundos a un hilo frenado para que termine. */
+/** Si lo tenía un hilo al que se frenó se espera más: Chrome le da dos segundos para que termine. */
 const RELEASE = 4000;
 
 const PROBLEMS: Record<string, StorageProblem> = {
@@ -65,8 +65,8 @@ interface Lockable {
  * Un archivo lo puede tener abierto uno solo. Al salir de una canción y volver a entrar enseguida,
  * la vez anterior todavía lo está soltando: se espera un poco antes de darlo por ocupado.
  */
-async function lock(handle: Lockable) {
-  const until = performance.now() + PATIENCE;
+async function lock(handle: Lockable, patience: number) {
+  const until = performance.now() + patience;
   for (;;) {
     try {
       return await handle.createSyncAccessHandle();
@@ -85,7 +85,9 @@ async function lock(handle: Lockable) {
 export async function openFile(name: string, create: boolean | "more"): Promise<OpenFile> {
   try {
     const handle = await (await folder()).getFileHandle(name, { create: create !== false });
-    const file = await lock(handle as unknown as Lockable);
+    // Con lo que se sigue, el que lo tiene es uno al que recién se frenó.
+    const patience = create === "more" ? RELEASE : PATIENCE;
+    const file = await lock(handle as unknown as Lockable, patience);
     if (create === true) file.truncate(0);
     return file;
   } catch (error) {

@@ -158,6 +158,8 @@ test("mientras separa se usa la app para otra cosa, y si la cierran retoma", asy
     .last()
     .click();
   await load(page);
+  // El navegador le da dos segundos a un hilo para que termine por las buenas.
+  await page.waitForTimeout(2500);
   const quiet = await saved(page);
   await page.waitForTimeout(1500);
   expect(await saved(page)).toEqual(quiet);

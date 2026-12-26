@@ -161,7 +161,7 @@ test("en la app de Android, lo que mandan desde otra se ofrece para cargar", asy
         setItem: (key: string, value: string) => localStorage.setItem(key, value),
         removeItem: (key: string) => localStorage.removeItem(key),
         device: () => "Uno de prueba",
-        ...{ share() {}, sounding() {}, hold() {} },
+        ...{ share() {}, sounding() {}, working() {}, hold() {} },
         received: () => received.join("\n"),
         hand: () => {
           received.length = 0;
@@ -218,7 +218,7 @@ test("en la app de Android, el archivo lo guarda el celular de a pedazos", async
         setItem: (key: string, value: string) => localStorage.setItem(key, value),
         removeItem: (key: string) => localStorage.removeItem(key),
         device: () => "Uno de prueba",
-        ...{ share() {}, sounding() {}, hold() {}, received: () => "", hand() {} },
+        ...{ share() {}, sounding() {}, working() {}, hold() {}, received: () => "", hand() {} },
         save: (name: string) => {
           document.title = name;
           setTimeout(() => postMessage(answers.shift()), 50);
