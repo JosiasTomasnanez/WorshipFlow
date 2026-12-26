@@ -158,8 +158,8 @@ jobs:
         part: [1, 2, 3]
         include: ${{ fromJSON(github.event.repository.private && '[]' || '[{"mac":"macos-26"}]') }}
     runs-on: ${{ matrix.mac }}
-    # Suele llevar menos de quince, pero hay días en que las Macs de GitHub van cinco veces más lento.
-    timeout-minutes: 100
+    # Suele llevar menos de treinta, pero hay días en que las Macs de GitHub van cinco veces más lento.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -181,6 +181,8 @@ jobs:
       - name: Capturas en el registro
         if: always()
         run: |
+          # Si se cortó por tiempo, el iPhone sigue prendido y la Mac tarda media hora en cerrar lo que falta.
+          pkill -9 -f 'xcodebuild|simctl|launchd_sim|CoreSimulator' || true
           for photo in test-results/iphone/*-servidor/*.png; do
             [ -f "$photo" ] || continue
             sips -Z 900 -s format jpeg -s formatOptions 50 "$photo" --out captura.jpg >/dev/null

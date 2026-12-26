@@ -44,6 +44,22 @@ read -r id ios < <(xcrun simctl list devices available -j |
 # Con la hora y la memoria que falta: si la Mac no llega, se ve en qué se quedó.
 note() { echo "$(date +%T) $* ($(sysctl -n vm.swapusage))"; }
 note "Usando $DEVICE con iOS $ios ($id)"
+# Lo mismo cada cinco minutos, con lo que más memoria ocupa: si se cuelga, dice en qué.
+while sleep 300; do
+  note "Sigue"
+  top -l 1 -o mem -n 6 -stats command,mem,cpu | tail -6
+done &
+watch=$!
+# Con lo que esté esperando: si queda prendido, GitHub no da la prueba por terminada.
+unwatch() { pkill -P "$watch" || true; kill "$watch" 2>/dev/null || true; }
+trap unwatch EXIT
+
+# Corta lo que pasa de esos segundos: una Mac recién instalada no trae `timeout`.
+limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+# Lo que comparten todos los programas del iPhone se prepara una vez. Si se lo prende antes de que esté, cada uno
+# lo carga por su lado: a la Mac no le alcanza la memoria y no llega a prenderse.
+limit 1500 xcrun simctl runtime dyld_shared_cache update --all || note "No quedó preparado"
+note "Preparado"
 
 # Una canción para cargar, la misma en un solo archivo, y una copia de la app que las elige sola.
 node --input-type=module -e '
@@ -63,6 +79,7 @@ serve --port 4174 --bypass-lock --outDir "$PWD/$OUT/copia" >"$OUT/servidor-copia
 copy=$!
 
 finish() {
+  unwatch
   kill "$server" "$copy" 2>/dev/null || true
   for result in "$OUT"/*.xcresult; do
     [ -e "$result" ] || continue
@@ -101,7 +118,7 @@ turn_on() {
 # hora sin empezar a probar: parece que no le alcanza la memoria.
 xcode build-for-testing -quiet -destination "generic/platform=iOS Simulator"
 note "Compilado"
-turn_on || { note "No prende: se prueba otra vez" && xcrun simctl shutdown "$id" && turn_on; }
+turn_on || { note "No prende: se prueba otra vez" && limit 120 xcrun simctl shutdown "$id"; turn_on; }
 note "Prendido"
 # La misma canción, donde quedaría si la hubieran bajado.
 folder=$(xcrun simctl get_app_container "$id" com.apple.DocumentsApp groups |
