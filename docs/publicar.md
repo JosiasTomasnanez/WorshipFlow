@@ -88,6 +88,23 @@ WhatsApp o Drive. Lo que pierde: no se actualiza sola, cada versión nueva se in
 Las versiones nuevas se instalan igual, encima de la que está, y las canciones quedan. Para eso hace
 falta la clave del punto que sigue.
 
+### Windows, Mac y Linux con el programa
+
+También es la misma app, en un solo archivo que no se instala: se abre y listo. Lo que suma:
+[comparte la pantalla con la banda](./banda-sincronizada.md) por el wifi, y anda sin internet desde la primera vez.
+Necesita Chrome o Edge; Windows ya trae Edge. Lo que pierde: no se actualiza sola.
+
+| Equipo | Archivo | La primera vez |
+| ------ | ------- | -------------- |
+| Windows | `WorshipFlow.exe` | Avisa que protegió la PC, porque no conoce el programa: **Más información** y **Ejecutar de todas formas** |
+| Mac | `WorshipFlow-mac.zip` | No deja abrirlo. Dentro de la hora: **Configuración del Sistema**, **Privacidad y seguridad**, abajo de todo, **Abrir igualmente** o **Abrir de todos modos** |
+| Linux | `worshipflow-linux.tar.gz` | Se abre desde la terminal, con `./worshipflow` |
+
+- Conviene dejar el archivo en un lugar fijo, por ejemplo el escritorio. Una versión nueva se pone en su lugar: las
+  canciones están aparte, y quedan.
+- Las canciones que ya estén en el navegador se pasan una vez, con **Guardar una copia de todo**.
+- Los arma GitHub con `[compu]` en el mensaje de un cambio. Están en la página de esa corrida, abajo, en **Artifacts**.
+
 ### La clave del instalador
 
 Android deja poner una versión encima de otra, sin borrar nada, solo si las dos se firmaron con la misma

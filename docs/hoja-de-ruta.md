@@ -94,7 +94,7 @@ Falta:
 
 ## Etapa 3: en vivo, con toda la banda
 
-Ya está. Para conectar a la banda, el equipo que dirige tiene que ser un Android con la app instalada:
+Ya está. Para conectar a la banda, dirige un Android con la app instalada, o una compu con su programa:
 
 - **Toda la banda en la misma parte.** Un equipo dirige, el que está conectado a la consola, y los demás ven lo
   mismo al mismo tiempo por el wifi del lugar, sin internet y sin instalar nada. Cómo funciona está en
@@ -117,7 +117,7 @@ Ya está. Para conectar a la banda, el equipo que dirige tiene que ser un Androi
 
 Falta:
 
-- Dirigir también desde un iPhone o una compu.
+- Dirigir también desde un iPhone o un iPad.
 - **Operador:** el mezclador completo, desde otro equipo.
 
 **Lista cuando:** quien toca el piano hace un ensayo completo sin ayuda.
@@ -152,11 +152,14 @@ Ya está:
   click y la voz guía van por los dos primeros, y la banda se reparte sola en los que queden; se puede cambiar cada
   cosa y probarla. Cada consola recuerda su reparto. Si no está enchufada, la app avisa y sale todo por dos, como con
   el cable.
+- **Un programa para Windows, Mac y Linux:** un solo archivo, con la app adentro. Suma lo que un navegador solo no puede,
+  que es dirigir a la banda por el wifi. El sonido lo sigue haciendo el navegador que ya tiene la compu.
 
 Falta:
 
-- Probarlo con una consola de verdad. Hasta ahora fue con una placa simulada de 8 canales.
-- Un programa para Windows y Mac, si el navegador no alcanza: por ejemplo, si no ve todos los canales de una consola.
+- Probarlo con una consola de verdad. Hasta ahora fue con una placa simulada de 8 canales. Si el navegador no viera
+  todos los de una consola, el sonido pasaría a hacerlo el programa.
+- Que Windows y Mac no avisen que no lo conocen. Se saca firmándolo, y eso se paga todos los años.
 
 **Lista cuando:** llegan a la consola 8 o más canales separados.
 

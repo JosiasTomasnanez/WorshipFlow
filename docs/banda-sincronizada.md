@@ -5,14 +5,17 @@ donde va.
 
 ## Cómo se usa
 
-1. En la app de Android, entrar a **Banda conectada** y prender **Compartir por el wifi**. Queda prendido
-   para las próximas veces.
+1. En la app de Android, o en el [programa para la compu](./publicar.md#windows-mac-y-linux-con-el-programa), entrar
+   a **Banda conectada** y prender **Compartir por el wifi**. Queda prendido para las próximas veces.
 2. Los demás apuntan la cámara al código que aparece, o escriben la dirección y el número en su navegador.
    No instalan nada: sirve cualquier celu, tablet o compu, también un iPhone.
 3. Cuando se abre una canción o un repertorio, les aparece solo.
 
 No hace falta internet, solo que todos estén en el mismo wifi. Si en el lugar no hay, sirve la **Zona wifi**
-del celu que dirige.
+de un celu, aunque dirija una compu.
+
+La primera vez, Windows pregunta si WorshipFlow puede usar la red, y una Mac puede preguntarlo también. Hay que decir
+que sí: si no, a los demás no les abre.
 
 ## Qué ve cada uno
 
@@ -50,9 +53,12 @@ fracción de segundo más tarde.
 
 ## Cómo está hecho
 
-- **El que dirige es también el servidor.** La app de Android atiende a los demás en el puerto 7070
-  (`Band.java`): les da la página (`banda.html`) y después les va contando qué pasa. Un navegador común no
-  puede atender a otros, y por eso todavía no se puede dirigir desde un iPhone o una compu.
+- **El que dirige es también el servidor.** Atiende a los demás en el puerto 7070: les da la página (`banda.html`) y
+  después les va contando qué pasa. Un navegador común no puede atender a otros: por eso lo hace la app de Android
+  (`Band.java`) o, en una compu, un programa aparte (`crates/wf-desk`). Los dos pasan las mismas pruebas.
+- **El programa de la compu** le muestra la app solo a esa compu, en `localhost`, y le habla por una conexión
+  (`band/desk.ts`). Abre una ventana de Chrome o de Edge con sus propios datos, así las canciones no se van al limpiar
+  el navegador de todos los días, y se cierra solo cuando se cierra la ventana.
 - La página de los demás llega **sin `https`**, porque en una red local no hay cómo tenerlo. Ahí el navegador
   no deja guardar la página para abrirla sin red ni pedir que la pantalla quede encendida. Para lo segundo se
   repite un video mudo de un segundo; por si algún equipo no lo respeta, la pantalla también dice qué cambiar
@@ -67,8 +73,8 @@ fracción de segundo más tarde.
 - La pantalla de los demás es la misma que la del que dirige: se dibuja a partir de los mismos datos
   (`live/look.ts`), y le da igual si vienen de su propio motor o de otro equipo.
 
-El código está en `apps/web/src/band`. `npm run test:e2e` levanta el servidor de verdad, que está en Java, y lo
-prueba con varios navegadores.
+El código está en `apps/web/src/band`. `npm run test:e2e` levanta los dos servidores de verdad, el de Java y el
+de la compu, y los prueba con varios navegadores.
 
 ## Lo que hay que probar en el lugar
 
@@ -81,6 +87,6 @@ prueba con varios navegadores.
 
 ## Lo que falta
 
-- Dirigir desde un iPhone, una tablet que no sea Android o una compu. Va a necesitar internet solo para
-  presentar a los equipos entre sí; lo que se dicen después es lo mismo.
+- Dirigir desde un iPhone o un iPad. Va a necesitar internet solo para presentar a los equipos entre sí; lo que se
+  dicen después es lo mismo.
 - Elegir qué ver: por ejemplo la letra bien grande, o la mezcla.

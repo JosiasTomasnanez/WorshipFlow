@@ -6,7 +6,7 @@ import { CheckRow } from "../ui/check-row";
 import { PANEL, Page, Title } from "../ui/page";
 import { shareText } from "../ui/share";
 import { Sheet } from "../ui/sheet";
-import { shell } from "../ui/shell";
+import { ON_DESK, shell } from "../ui/shell";
 import { sizeText } from "../ui/size-text";
 import { told } from "./compose";
 import {
@@ -25,6 +25,9 @@ import { Loading } from "./load-screen";
 import { UNREACHED } from "./reasons";
 import { distant, forgetNews, useInside } from "./use-folder";
 import { useLoader } from "./use-loader";
+
+/** La app de Android y la de la compu no tienen una dirección que sirva en otro equipo: allá se pega. */
+const PASTED = shell !== null || ON_DESK;
 
 /** Las canciones que están en una carpeta de Drive, para todos los equipos. `id` es el repertorio en el que van. */
 export function FolderScreen({ id }: { id: string }) {
@@ -269,8 +272,7 @@ function Contents({ folder, onBring, onLeave, back }: ContentsProps) {
   const [open, setOpen] = useState<"leave" | null>(null);
   const [shared, setShared] = useState<"sent" | "copied" | "manual" | null>(null);
   const code = invitation(folder);
-  // La app de Android no tiene dirección: allá se pega.
-  const invite = shell
+  const invite = PASTED
     ? `Carpeta de canciones para WorshipFlow. Copiá este mensaje y pegalo en Cargar, De una carpeta de Drive.\ncarpeta:${code}`
     : `Carpeta de canciones para WorshipFlow: ${location.origin}/#conectar/${code}`;
   const fresh = inside.step === "seen" ? inside.fresh : [];

@@ -61,8 +61,8 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | Repertorios: orden, notas, duplicar, descargar todo | Ya está, por fecha. No hay nada que descargar: lo que se arma ya está en ese equipo. A otro se lo lleva en un archivo, con todas sus canciones; en la Etapa 2, por la nube |
 | Transiciones: seguir sola, encimar, esperar con el pad | Ya está: **Espera**, **Sigue sola**, **Pegada** o **Fundido**. Se puede cambiar de idea mientras suena la última parte |
 | Click y pad sin canción, para un momento espontáneo | Ya está, como un ítem más del repertorio: para una oración, o para una canción que tocan sin pistas |
-| Manejarlo desde otro equipo | Ya está, si dirige la app de Android: quien tiene permiso ve los mismos botones en su celu |
-| Sync: la banda ve la misma parte en sus pantallas | Ya está, si dirige la app de Android: **Banda conectada**. Los demás miran desde cualquier navegador, sin internet. Cómo funciona está en [La banda, en la misma parte](./banda-sincronizada.md) |
+| Manejarlo desde otro equipo | Ya está, si dirige la app de Android o el programa para la compu: quien tiene permiso ve los mismos botones en su celu |
+| Sync: la banda ve la misma parte en sus pantallas | Ya está, si dirige la app de Android o el programa para la compu: **Banda conectada**. Los demás miran desde cualquier navegador, sin internet. Cómo funciona está en [La banda, en la misma parte](./banda-sincronizada.md) |
 | Pedales y controladores MIDI | Ya está: **Pedales y teclas**. Se aprieta uno y se elige qué hace. En un iPhone o un iPad van solo los de pasar páginas, porque Safari no deja usar MIDI |
 | Ensayar en casa con la propia mezcla | Ya está: **Ensayar**. Se elige qué toca cada uno, y se puede ir más lento |
 | MIDI y SMPTE para letras proyectadas y luces | Después de la Etapa 5 |

@@ -26,13 +26,14 @@ Pistas, click, pad y letra en vivo para la iglesia. Se abre en el navegador de c
 - Guarda una copia de todo, por si se rompe el equipo. La primera vez va entera, y después solo lo nuevo.
 - Momentos sin apuro: repetir la parte con el pad de un toque, o partes de click o de pad que duran hasta que se las suelta.
 - En Android también se puede instalar como APK, y ahí sigue sonando con otra app adelante.
-- Desde esa app se comparte la pantalla con toda la banda por el wifi, sin internet: cada uno ve en su celu la letra, los acordes y la parte que viene, y el director puede manejar la música desde el suyo.
+- Para Windows, Mac y Linux hay un programa que es un solo archivo: se abre y listo, sin instalar nada.
+- Desde esa app o desde ese programa se comparte la pantalla con toda la banda por el wifi, sin internet: cada uno ve en su celu la letra, los acordes y la parte que viene, y el director puede manejar la música desde el suyo.
 - En una tele o en un proyector muestra la letra sola, en grande, para la gente o para los coristas. Pasa sola, con la canción.
 
 ## Qué va a hacer
 
 - Biblioteca en la nube: lo que se arma en un equipo aparece en los demás, y se baja para tocar sin internet.
-- La banda conectada también cuando dirige un iPhone o una compu.
+- La banda conectada también cuando dirige un iPhone.
 - Separar los instrumentos de una grabación, para armar las pistas de una canción que no las tiene.
 
 Las etapas están en la [hoja de ruta](./docs/hoja-de-ruta.md), y qué tiene y qué falta al lado de la app de Secuencias, en la [comparación](./docs/comparacion.md).
@@ -59,6 +60,7 @@ npm install
 | `npm run test:e2e -- --trace off` | Prueba lo compilado en un navegador de verdad: sonido, saltos y modo sin internet |
 | `scripts/test-iphone.sh` | Prueba lo compilado en el Safari de un iPhone simulado. Necesita una Mac con Xcode |
 | `scripts/build-apk.sh` | Arma el APK de Android, y `scripts/sign-apk.sh` lo firma. Necesitan el SDK de Android; `scripts/test-android.sh` lo prueba en un emulador |
+| `scripts/build-desk.sh` | Arma el programa para la compu donde se corre: Windows, Mac o Linux. Queda en `target/desk` |
 | `npm run check:repo` | Revisa que no haya audio ni claves |
 
 Cada cambio se prueba solo en GitHub. Cómo se publica está en [docs/publicar.md](./docs/publicar.md).

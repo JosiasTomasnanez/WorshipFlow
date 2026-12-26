@@ -29,6 +29,7 @@ y no tiene que faltar, en `docs/comparacion.md`.
 | `crates/wf-band`     | La banda de la app: toca una canción a partir de sus acordes, con instrumentos grabados |
 | `crates/wf-medley`   | Une partes de varias canciones en una sola pista, en el cuadro exacto |
 | `crates/wf-wasm`     | El motor y el lector, compilados para el navegador         |
+| `crates/wf-desk`     | El programa para compu: muestra la app en una ventana del navegador y atiende a la banda por el wifi |
 | `apps/web/src`       | `audio/` puente con el motor, `song/` la canción, su orden y dónde se guarda, `home/` inicio y lista, `load/` cargar, `score/` armar una con los acordes, `medley/` armar una con partes de otras, `adjust/` revisar, `setlist/` armar repertorios, `copy/` llevar una canción a otro equipo y la copia de todo, `live/` modo pianista, `band/` la banda conectada, `voice/` la voz que anuncia las partes, y cómo se graba una propia, `check/` prueba del equipo y «Antes de tocar» |
 | `apps/web/sw`        | Guarda la app para abrirla sin internet. Corre aparte de la página |
 | `apps/web/maqueta`   | El modo pianista como página suelta, para mostrar          |
@@ -49,6 +50,7 @@ npm run lint                # `npm run format` corrige lo que se puede
 npm run check:repo
 scripts/build-apk.sh        # necesita el SDK de Android; si no está, que lo haga GitHub con `[android]`
 scripts/sign-apk.sh         # lo firma. Sin la clave en `ANDROID_KEY`, con una de descarte
+scripts/build-desk.sh       # el programa para esta compu. Los tres los arma GitHub con `[compu]`
 ```
 
 ## Convenciones
@@ -59,7 +61,8 @@ scripts/sign-apk.sh         # lo firma. Sin la clave en `ANDROID_KEY`, con una d
 - Los comentarios explican por qué, no qué.
 - Con `[iphone]` en el mensaje, GitHub también prueba el commit en el Safari de un iPhone simulado, con los
   dos últimos iOS. Con `[android]`, además arma el APK y lo prueba en un celu simulado. Tardan una media
-  hora: van cuando el cambio puede afectar a esos equipos.
+  hora: van cuando el cambio puede afectar a esos equipos. Con `[compu]`, arma el programa para Windows, Mac y Linux, y
+  lo prueba en los tres.
 - Lo que se suma a la app con otra licencia aparece solo en «Acerca de», si trae su `LICENSE`. Lo que
   Vite no ve pasar (estilos, tipografías) se anota en `HIDDEN`, en `vite.config.ts`.
 
@@ -105,6 +108,10 @@ scripts/sign-apk.sh         # lo firma. Sin la clave en `ANDROID_KEY`, con una d
 
 - **Por la red nunca viaja «cambiá ahora».** Viaja por dónde iba la canción y a qué hora, y cada pantalla sigue
   sola (`band/forward.ts`). El sonido no depende de la red en ningún caso.
+- La atienden `Band.java` en Android y `crates/wf-desk` en una compu. Lo que cambie en uno cambia en el otro: los dos
+  pasan las pruebas de `apps/android/test/suite.mjs`.
+- El programa de la compu usa siempre el mismo puerto (7077): el navegador guarda las canciones por dirección, y con otro
+  no estarían.
 - La página de los demás (`banda.html`) llega sin `https`. Ahí no hay `wakeLock`, `crypto.randomUUID`,
   `navigator.storage` ni `serviceWorker`: lo que comparta con la app no puede contar con eso.
 - Lo que llega de otro equipo puede ser cualquier cosa: pasa por `readUp`, y lo que no se entiende no se hace.
