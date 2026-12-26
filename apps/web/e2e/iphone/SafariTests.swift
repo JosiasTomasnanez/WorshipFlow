@@ -83,7 +83,13 @@ class PhoneTest: XCTestCase {
         XCUIDevice.shared.press(.home)
         let icon = springboard.icons["WorshipFlow"].firstMatch
         XCTAssertTrue(icon.waitForExistence(timeout: 20), "no está el ícono")
-        for _ in 1...3 where !icon.isHittable { springboard.swipeLeft() }
+        // Puede estar en otra página del inicio. Preguntar si se puede tocar lo que no se ve, con iOS 27 es una falla.
+        let shown = { () -> Bool in
+            let place = icon.frame
+            return !place.isEmpty
+                && self.springboard.frame.contains(CGPoint(x: place.midX, y: place.midY))
+        }
+        for _ in 1...3 where !shown() { springboard.swipeLeft() }
         icon.tap()
         app = webApp
         let opened = text("Modo pianista").waitForExistence(timeout: seconds)
