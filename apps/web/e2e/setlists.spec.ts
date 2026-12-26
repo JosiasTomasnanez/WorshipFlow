@@ -235,6 +235,44 @@ test("tocando se elige otra de la lista, se pasa ya o se cancela", async ({ page
   await expect(title(page)).toContainText("Alabaré");
 });
 
+test("pasar muchas veces de una canción a otra no llena la memoria", async ({ context, page }) => {
+  await own(page, "Firme");
+  await own(page, "Alabaré");
+  await perform(page, ["Firme", "Alabaré"]);
+  await load(page);
+  // Cada canción abierta es un motor. La que sigue se abre antes, y una recién cerrada tarda un poco en irse.
+  const devtools = await context.newCDPSession(page);
+  const engines = async () => {
+    await devtools.send("HeapProfiler.collectGarbage");
+    const kind = { expression: "AudioWorkletNode.prototype" };
+    const { result } = await devtools.send("Runtime.evaluate", kind);
+    const { objects } = await devtools.send("Runtime.queryObjects", {
+      prototypeObjectId: result.objectId as string,
+    });
+    const { result: many } = await devtools.send("Runtime.callFunctionOn", {
+      objectId: objects.objectId as string,
+      functionDeclaration: "function () { return this.length; }",
+      returnByValue: true,
+    });
+    return many.value as number;
+  };
+  for (let turn = 0; turn < 6; turn++) {
+    for (const [name, key] of [
+      ["Alabaré", "Shift+ArrowRight"],
+      ["Firme", "Shift+ArrowLeft"],
+    ] as const) {
+      await page.keyboard.press(key);
+      await expect(title(page)).toContainText(name);
+      await expect(button(page, /^Empezar/)).toBeVisible();
+      await page.waitForTimeout(DOUBLE_TAP);
+      await button(page, /^Empezar/).click();
+      await button(page, "Pausa").click();
+      await page.waitForTimeout(DOUBLE_TAP);
+    }
+  }
+  await expect.poll(engines, { timeout: 10_000 }).toBeLessThan(5);
+});
+
 test("se suma una canción sin salir del repertorio: antes, cargándola, y tocando, si la piden", async ({
   page,
 }) => {

@@ -104,6 +104,8 @@ export class Player extends Deck {
   readonly #replaced: number[] = [];
   #broken: unknown = null;
   #closed = false;
+  /** Por donde se va callado, hasta que avisa que se fue. */
+  readonly #exit: GainNode;
 
   private constructor(
     options: PlayerOptions,
@@ -118,9 +120,11 @@ export class Player extends Deck {
     this.#media = media;
     this.#buffers = buffers;
     this.#control = words(buffers);
+    this.#exit = new GainNode(options.context, { gain: 0 });
     output.onprocessorerror = () => this.#fail(new Error("el motor no arrancó"));
     output.port.onmessage = ({ data }: MessageEvent<News>) => {
       if (data === "dead") this.#fail(new Error("el motor se detuvo"));
+      else if (data === "gone") this.#gone();
       else update(buffers, data);
     };
     media.onNews = (news) => this.#hear(news);
@@ -192,8 +196,17 @@ export class Player extends Deck {
 
   #leave() {
     this.#closed = true;
-    this.#post("close");
     this.output.disconnect();
+    // Desconectado del todo, el navegador ya no lo llama: no se enteraría de que terminó, y quedaría en la memoria con
+    // su lector. Son varios megas por canción.
+    this.output.connect(this.#exit).connect(this.context.destination);
+    this.#post("close");
+  }
+
+  #gone() {
+    this.output.disconnect();
+    this.#exit.disconnect();
+    this.output.port.close();
   }
 
   /**

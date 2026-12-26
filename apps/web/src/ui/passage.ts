@@ -42,6 +42,8 @@ let slow = false;
 export function passage(before: Place, after: Place, change: () => void) {
   const root = document.getElementById("root");
   if (!root || !("startViewTransition" in document) || calm.matches || slow) return change();
+  // Mientras se va el logo, un Chrome de 2023 se congelaba y había que cerrar la app. Ya se está moviendo algo: alcanza.
+  if (document.getElementById("splash")) return change();
   const back = goesBack(before, after);
   // Yendo, el disco es el de lo que se abre. Volviendo, el de lo que se deja.
   const which = back ? before : after;

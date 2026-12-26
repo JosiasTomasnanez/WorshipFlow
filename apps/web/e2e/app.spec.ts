@@ -573,7 +573,8 @@ test("si el sonido tarda en arrancar, lo espera", async ({ page }) => {
     }).observe(document.body, { subtree: true, childList: true, characterData: true });
   });
   await button(page, "Cargar la canción").click();
-  await expect(button(page, /^Empezar/)).toBeEnabled({ timeout: 30_000 });
+  // Incluye armar la canción de ejemplo, que en una compu ocupada lleva más que todo lo demás.
+  await expect(button(page, /^Empezar/)).toBeEnabled({ timeout: 90_000 });
   await expect(page).not.toHaveTitle("de más");
 });
 
@@ -581,7 +582,7 @@ test("y si no arranca, lo dice", async ({ page }) => {
   await slowStart(page, 600_000);
   await page.goto("/#pianista");
   await button(page, "Cargar la canción").click();
-  await expect(button(page, /^Volver a sonar/)).toBeVisible({ timeout: 30_000 });
+  await expect(button(page, /^Volver a sonar/)).toBeVisible({ timeout: 90_000 });
   // Con el motor callado, tampoco parece que se esté repitiendo una parte.
   await expect(page.getByText(/^Otra vez/)).toHaveCount(0);
 });

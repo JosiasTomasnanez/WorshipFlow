@@ -104,7 +104,7 @@ scripts/build-desk.sh       # el programa para esta compu. Los tres los arma Git
   mostrar. Solo al abrir la app: si la dirección ya dice una pantalla, están volviendo. En Android arranca con el mismo dibujo
   quieto (`res/drawable/mark.xml` y `splash.xml`): si cambia el tamaño en uno, cambia en los dos.
 - De una pantalla a otra se pasa con `ui/passage.ts`, que lleva el disco que se tocó hasta su lugar en la nueva. Es un
-  agregado: donde no existe, o si el equipo es lento, se cambia de una vez y anda igual.
+  agregado: donde no existe, si el equipo es lento o si todavía se está yendo el logo, se cambia de una vez y anda igual.
 - La app nunca se recarga ni se actualiza sola mientras está abierta.
 - Sin internet abre con lo que guarda `sw/sw.ts`. Si Safari se lo saltea, con la copia común del
   navegador, que se pide con el `Cache-Control` de `/` en `public/_headers`. `ui/offline.ts` pregunta cada
@@ -149,6 +149,8 @@ scripts/build-desk.sh       # el programa para esta compu. Los tres los arma Git
   milisegundos; si entra en pánico, la banda se queda sin pistas. Lo controla `tests/abuse.rs`.
 - **Nunca se corta la música para saltar.** Si el destino no está listo, se espera al compás
   siguiente.
+- **El motor de una canción se va solo cuando `process` contesta `false`.** Hasta entonces sigue conectado, en silencio:
+  si se lo desconecta antes, el navegador lo guarda para siempre, con varios megas por canción (`audio/player.ts`).
 - **Cuánto sonido se prepara lo decide cada equipo.** Empieza con lo que da el navegador y, si hubo cortes, pasa a
   más (`audio/reserve.ts`): el motor se entera más tarde de cada toque. `stage.ts` da por hecho lo último que se
   pidió hasta que contesta. Con `E2E_AMPLE=1` las pruebas corren así.
