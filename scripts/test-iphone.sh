@@ -30,6 +30,13 @@ note "Usando $DEVICE con iOS $ios ($id)"
 while sleep 300; do
   note "Sigue"
   ps -Aro pcpu,rss,comm | sed -n '2,9p'
+  # La app instalada la corre SafariViewService. Si está dando vueltas sin parar, se anota en qué: solo así se sabe.
+  stuck=$(ps -Aro pcpu,pid,comm | awk '$1 > 80 && /SafariViewService$/ { print $2; exit }')
+  if [ -n "$stuck" ]; then
+    note "Safari no para"
+    sample "$stuck" 3 -mayDie -file "$OUT/safari.txt" >/dev/null 2>&1 || true
+    { sed -n '/^Call graph/,$p' "$OUT/safari.txt" | sed -n '1,110p' | cut -c1-220; } || true
+  fi
 done &
 watch=$!
 # Con lo que esté esperando: si queda prendido, GitHub no da la prueba por terminada.
@@ -41,7 +48,8 @@ limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 
 # Un iPhone recién prendido pone a trabajar a cientos de servicios, y desde diciembre de 2026 la Mac de GitHub que trae
 # iOS 27 no se recupera más: https://github.com/actions/runner-images/issues/15553. Los que no usamos se apagan antes de
-# prenderlo. Solo ahí: en la Mac de alguien, ese iPhone quedaría así para siempre.
+# prenderlo. Solo ahí: en la Mac de alguien, ese iPhone quedaría así para siempre. Y con iOS 26 no hace falta: las dos
+# veces que se los apagó, la app instalada quedó en blanco al cerrarla y volver a abrirla. En las ocho anteriores, no.
 UNUSED=(
   PosterBoard chronod                                                                   # fondos y widgets
   apsd amsengagementd email.maild newsd calaccessd remindd homed                        # avisos, correo, agenda y casa
@@ -49,7 +57,7 @@ UNUSED=(
   healthd healthappd fitcore nanotimekitcompaniond                                      # salud y reloj
   assetsd photoanalysisd mediaanalysisd                                                 # fotos
 )
-if [ -n "${GITHUB_ACTIONS:-}" ]; then
+if [ -n "${GITHUB_ACTIONS:-}" ] && [ "${ios%%.*}" -ge 27 ]; then
   settings="/private/var/tmp/com.apple.CoreSimulator.SimDevice.$id"
   mkdir -p "$settings"
   plutil -create xml1 "$settings/disabled.plist"
