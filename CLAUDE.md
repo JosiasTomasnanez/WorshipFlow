@@ -104,7 +104,8 @@ scripts/build-desk.sh       # el programa para esta compu. Los tres los arma Git
   mostrar. Solo al abrir la app: si la dirección ya dice una pantalla, están volviendo. En Android arranca con el mismo dibujo
   quieto (`res/drawable/mark.xml` y `splash.xml`): si cambia el tamaño en uno, cambia en los dos.
 - De una pantalla a otra se pasa con `ui/passage.ts`, que lleva el disco que se tocó hasta su lugar en la nueva. Es un
-  agregado: donde no existe, si el equipo es lento o si todavía se está yendo el logo, se cambia de una vez y anda igual.
+  agregado: donde no existe, o si el equipo es lento, se cambia de una vez y anda igual. En Chrome 111 a 113 existe, pero
+  congelaba la app: ahí tampoco va.
 - La app nunca se recarga ni se actualiza sola mientras está abierta.
 - Sin internet abre con lo que guarda `sw/sw.ts`. Si Safari se lo saltea, con la copia común del
   navegador, que se pide con el `Cache-Control` de `/` en `public/_headers`. `ui/offline.ts` pregunta cada

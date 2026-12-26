@@ -99,6 +99,8 @@ test("si se corta o se arrepienten queda como estaba, y después anda sin intern
   await expect(page.getByText("Ya funciona sin internet")).toBeVisible({ timeout: 30_000 });
   await forget();
   await context.setOffline(true);
+  // En un Chrome de 2023 el corte simulado no alcanza a lo que pide un hilo.
+  await context.route(/\/split-/, (route) => route.abort());
   await loaded(page);
   const before = await saved(page);
   await link(page, "Separar los instrumentos").click();
@@ -107,6 +109,7 @@ test("si se corta o se arrepienten queda como estaba, y después anda sin intern
   expect(await saved(page)).toEqual(before);
 
   await context.setOffline(false);
+  await context.unroute(/\/split-/);
   await split(page).click();
   await button(page, "Cancelar").click();
   await expect(split(page)).toBeVisible();

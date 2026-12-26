@@ -34,6 +34,11 @@ const filled = (root: HTMLElement) =>
     setTimeout(end, PATIENCE);
   });
 
+/**
+ * Chrome 111 a 113 ya lo traían, pero cada tanto se quedaban en el medio y la app no respondía más. Desde el 114 anda
+ * bien, y se lo reconoce por otra cosa que apareció ahí. Los demás navegadores tuvieron esa antes que el pasaje.
+ */
+const able = "startViewTransition" in document && "popover" in HTMLElement.prototype;
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 /** Si las fotos tardan más que esto, en milisegundos, el equipo no está para adornos: de ahí en más, de una vez. */
 const TOO_LONG = 600;
@@ -41,9 +46,7 @@ let slow = false;
 
 export function passage(before: Place, after: Place, change: () => void) {
   const root = document.getElementById("root");
-  if (!root || !("startViewTransition" in document) || calm.matches || slow) return change();
-  // Mientras se va el logo, un Chrome de 2023 se congelaba y había que cerrar la app. Ya se está moviendo algo: alcanza.
-  if (document.getElementById("splash")) return change();
+  if (!root || !able || calm.matches || slow) return change();
   const back = goesBack(before, after);
   // Yendo, el disco es el de lo que se abre. Volviendo, el de lo que se deja.
   const which = back ? before : after;

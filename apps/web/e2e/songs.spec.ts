@@ -63,8 +63,14 @@ test("se carga una canción, se le pone la letra y se toca sin internet", async 
   await expect(click).toContainText("240");
   await button(page, "A la mitad").click();
   await expect(click).toContainText("120");
-  // Aunque se cierre apenas se terminó de escribir, al volver otro día está todo.
+  // Aunque se cierre apenas se terminó de escribir, al volver otro día está todo. Un celu primero tapa la app y recién
+  // después la cierra: ahí tiene que guardar, sin esperar a que dejen de escribir.
   await title.fill("Firme hasta el final");
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { value: "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.waitForTimeout(250);
   await page.goto("/");
   await page.reload();
   const row = page.getByRole("link", { name: /^Firme hasta el final/ });

@@ -66,12 +66,7 @@ test("se puede tocar apenas empieza a irse", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("data-opening", "leaving");
   await page.getByRole("link", { name: "Probar este equipo" }).click({ force: true });
   await expect(page).toHaveURL(/#prueba$/);
-  // Sin el fundido de una pantalla a otra: con las dos cosas a la vez, un Chrome de 2023 se congelaba.
-  await expect(page.locator("html")).not.toHaveAttribute("data-passage");
   await expect(page.locator("#splash")).toHaveCount(0);
-  await page.getByRole("link", { name: "Inicio" }).click();
-  await expect(page).toHaveURL(/#inicio$/);
-  await expect(page.locator("html")).toHaveAttribute("data-passage", "back");
 });
 
 test("en otra pantalla no aparece, y sin movimiento se va enseguida", async ({ page }) => {
