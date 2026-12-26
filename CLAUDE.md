@@ -99,6 +99,9 @@ scripts/build-desk.sh       # el programa para esta compu. Los tres los arma Git
 - **Lo que se mueve es corto, suave y no estorba.** Las animaciones están juntas en `styles.css`, adentro de
   `prefers-reduced-motion: no-preference`, y mueven solo `opacity`, `translate`, `scale` y `rotate`: lo demás traba un
   celu lento. Se puede tocar antes de que terminen. En la pantalla de tocar se mueven solo los paneles, al abrirse.
+- **La entrada con el logo** va escrita en `index.html`, la enciende `compat.js` y la saca `ui/splash.ts` apenas hay algo para
+  mostrar. Solo al abrir la app: si la dirección ya dice una pantalla, están volviendo. En Android arranca con el mismo dibujo
+  quieto (`res/drawable/mark.xml` y `splash.xml`): si cambia el tamaño en uno, cambia en los dos.
 - De una pantalla a otra se pasa con `ui/passage.ts`, que lleva el disco que se tocó hasta su lugar en la nueva. Es un
   agregado: donde no existe, o si el equipo es lento, se cambia de una vez y anda igual.
 - La app nunca se recarga ni se actualiza sola mientras está abierta.
@@ -147,7 +150,8 @@ scripts/build-desk.sh       # el programa para esta compu. Los tres los arma Git
   más (`audio/reserve.ts`): el motor se entera más tarde de cada toque. `stage.ts` da por hecho lo último que se
   pidió hasta que contesta. Con `E2E_AMPLE=1` las pruebas corren así.
 - **Lo que se mueve al ensayar no se guarda.** «Ensayar» arma su propia mezcla (`live/rehearsal-mix.ts`): la de
-  tocar queda como estaba. Más lento es otra versión de las pistas, y se guardan las de las últimas tres canciones.
+  tocar queda como estaba. Más lento es otra versión de las pistas, y se guardan las de las últimas tres canciones. Del
+  ensayo se sale siempre, también sonando; tocando de verdad, salir sin querer cortaría la música, y no se puede.
 - **Casi siempre hay dos canales de salida.** Más, solo con una consola por USB y si lo eligieron
   (`audio/outputs.ts`). Un `Route` dice por cuáles sale algo; los lados son los dos del par que le tocó. Lo que saca
   sonido por su cuenta, como el pad, tiene que hacerle caso. Cómo se reparten está en `live/spread.ts`.

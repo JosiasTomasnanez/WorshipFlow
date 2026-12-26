@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Las barras solas, del mismo tamaño que en la entrada de la página (`#splash`, en `styles.css`). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="106.29dp"
+  android:height="96dp"
+  android:viewportWidth="372"
+  android:viewportHeight="336">
+  <path
+    android:fillColor="#53aef8"
+    android:pathData="M0,128a26,26 0,0 1,52 0v80a26,26 0,0 1,-52 0z" />
+  <path
+    android:fillColor="#53aef8"
+    android:pathData="M80,48a26,26 0,0 1,52 0v240a26,26 0,0 1,-52 0z" />
+  <path
+    android:fillColor="#ff7c40"
+    android:pathData="M160,92a26,26 0,0 1,52 0v152a26,26 0,0 1,-52 0z" />
+  <path
+    android:fillColor="#ff7c40"
+    android:pathData="M240,26a26,26 0,0 1,52 0v284a26,26 0,0 1,-52 0z" />
+  <path
+    android:fillColor="#ebc22b"
+    android:pathData="M320,128a26,26 0,0 1,52 0v80a26,26 0,0 1,-52 0z" />
+</vector>

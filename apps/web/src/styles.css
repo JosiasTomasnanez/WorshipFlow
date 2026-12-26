@@ -538,7 +538,143 @@
  * El movimiento: suave, corto y una sola vez. Todo son giros, corrimientos y transparencias, que hace la placa de
  * video: no traban un celu lento. A quien pidió menos movimiento en su equipo no se le mueve nada.
  */
+/*
+ * La entrada al abrir la app (`ui/splash.ts`): las barras del logo suenan una vez, y el logo va hasta su lugar en el
+ * inicio. Empieza quieta y del mismo tamaño que la que muestra Android antes: así son una sola.
+ */
+#splash {
+  display: none;
+}
+
+:is([data-opening="yes"], [data-opening="leaving"]) {
+  & #splash {
+    position: fixed;
+    inset: 0;
+    /* Abajo del aviso de `compat.js`. */
+    z-index: 8;
+    display: grid;
+    place-items: center;
+  }
+
+  /* El que está en su lugar espera a que llegue este. */
+  & :is([data-logo], [data-word]) {
+    visibility: hidden;
+  }
+}
+
+/* Lo que se mueve al llegar al inicio, recién cuando se lo ve. */
+[data-opening="yes"] [data-fresh] :is(.arrive, .arrive-late, .rise) {
+  animation-play-state: paused;
+}
+
+[data-opening] [data-fresh] .logo-bar {
+  animation: none;
+}
+
+#splash::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--color-ground);
+}
+
+.splash-mark {
+  position: relative;
+  width: 6.643rem;
+  height: 6rem;
+  transform-origin: 0 0;
+}
+
+.splash-mark i {
+  position: absolute;
+  left: calc(var(--x) / 372 * 100%);
+  top: calc((168 - var(--tall) / 2) / 336 * 100%);
+  width: calc(52 / 372 * 100%);
+  height: calc(var(--tall) / 336 * 100%);
+  border-radius: 999px;
+  background: var(--tone);
+
+  &:nth-child(1) {
+    --x: 0;
+    --tall: 132;
+  }
+
+  &:nth-child(2) {
+    --x: 80;
+    --tall: 292;
+  }
+
+  &:nth-child(3) {
+    --x: 160;
+    --tall: 204;
+  }
+
+  &:nth-child(4) {
+    --x: 240;
+    --tall: 336;
+  }
+
+  &:nth-child(5) {
+    --x: 320;
+    --tall: 132;
+  }
+}
+
+#splash p {
+  position: absolute;
+  top: calc(50% + 4.25rem);
+  transform-origin: 0 0;
+  line-height: 1;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.045em;
+}
+
+[data-opening="leaving"] #splash {
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .splash-mark i {
+    animation: beat 0.56s cubic-bezier(0.4, 0, 0.3, 1) backwards;
+
+    &:nth-child(2) {
+      animation-delay: 0.055s;
+    }
+
+    &:nth-child(3) {
+      animation-delay: 0.11s;
+    }
+
+    &:nth-child(4) {
+      animation-delay: 0.165s;
+    }
+
+    &:nth-child(5) {
+      animation-delay: 0.22s;
+    }
+  }
+
+  #splash p {
+    animation: rise 0.45s 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+
+  [data-opening="leaving"] {
+    & #splash::before {
+      animation: vanish 0.34s ease-out forwards;
+    }
+
+    & .splash-mark,
+    & #splash p {
+      animation: settle 0.46s cubic-bezier(0.35, 0.7, 0.2, 1) forwards;
+    }
+
+    /* La pantalla que se abrió no tiene el logo. */
+    & #splash > :not([data-goes]) {
+      animation: vanish 0.24s ease-out forwards;
+    }
+  }
+
   /* Al abrir la app el disco llega girando, y lo demás entra atrás. */
   [data-fresh] {
     & .arrive {
@@ -613,6 +749,28 @@
 
   45% {
     transform: scaleY(1.12);
+  }
+}
+
+@keyframes beat {
+  38% {
+    transform: scaleY(0.36);
+  }
+
+  72% {
+    transform: scaleY(1.12);
+  }
+}
+
+@keyframes settle {
+  to {
+    transform: translate(var(--right), var(--down)) scale(var(--size));
+  }
+}
+
+@keyframes vanish {
+  to {
+    opacity: 0;
   }
 }
 

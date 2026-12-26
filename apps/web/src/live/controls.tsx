@@ -6,6 +6,7 @@ import {
   Link2,
   ListMusic,
   ListOrdered,
+  LogOut,
   Pause,
   Play,
   Power,
@@ -47,8 +48,8 @@ interface ControlsProps {
   around: Around | null;
   /** Ir a ensayarla en vez de tocarla. */
   onRehearse?: (() => void) | undefined;
-  /** Es un ensayo, con auriculares: el click no lo oye nadie más. */
-  rehearsing: boolean;
+  /** Es un ensayo, con auriculares: el click no lo oye nadie más. Así se sale de él. */
+  onExit?: (() => void) | undefined;
 }
 
 export function Controls({ song, view, stage, onArrange, around, ...opening }: ControlsProps) {
@@ -381,7 +382,7 @@ interface OpeningProps extends Omit<ControlsProps, "song" | "view" | "stage" | "
 }
 
 function Opening(props: OpeningProps) {
-  const { loading, problem, open, mix, onMix, around, bare, onRehearse, rehearsing } = props;
+  const { loading, problem, open, mix, onMix, around, bare, onRehearse, onExit } = props;
   return (
     <div className="flex min-h-0 flex-col justify-end gap-2 [grid-area:controls]">
       {problem && (
@@ -390,19 +391,19 @@ function Opening(props: OpeningProps) {
         </p>
       )}
       {/* Antes de que suene: con el click de los dos lados, lo escucharía toda la iglesia. */}
-      {!rehearsing && isSpreadOut(mix) && (
+      {!onExit && isSpreadOut(mix) && (
         <Outputs
           mix={mix}
           onChange={onMix}
           className="flex min-h-11 items-center justify-center gap-3 rounded-xl px-4 text-sm font-semibold"
         />
       )}
-      {!rehearsing && !isSpreadOut(mix) && isSpread() && (
+      {!onExit && !isSpreadOut(mix) && isSpread() && (
         <p role="alert" data-tone="careful" className="text-sm leading-snug text-bright">
           No se ve la consola: sale todo por dos canales, como con el cable.
         </p>
       )}
-      {!rehearsing && !isSpreadOut(mix) && (
+      {!onExit && !isSpreadOut(mix) && (
         <Segments
           label="Por dónde sale el click"
           options={[
@@ -432,6 +433,7 @@ function Opening(props: OpeningProps) {
           {onRehearse && (
             <LiveButton icon={Headphones} name="Ensayar" onTap={onRehearse} className={BESIDE} />
           )}
+          {onExit && <LiveButton icon={LogOut} name="Salir" onTap={onExit} className={BESIDE} />}
         </div>
       )}
     </div>

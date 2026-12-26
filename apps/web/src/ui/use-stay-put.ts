@@ -4,6 +4,12 @@ import { shell } from "./shell";
 /** Lo que se espera, en milisegundos, a que el navegador vuelva atrás. No avisa si no puede. */
 const NO_ANSWER = 300;
 
+/** Ya se pasó de una pantalla a otra. Si no, lo que hay atrás puede ser otra página, que no es de la app. */
+let moved = false;
+globalThis.addEventListener?.("hashchange", () => {
+  moved = true;
+});
+
 /**
  * Mientras `active`, volver atrás o cerrar sin querer no saca de la pantalla ni corta la música.
  * Devuelve cómo salir a propósito: a otra pantalla, o a la que estaba antes.
@@ -44,7 +50,10 @@ export function useStayPut(active: boolean) {
     },
     /** Si se entró directo no hay una de antes, y se va a `otherwise`. */
     back(otherwise = "#inicio") {
+      // Con dos toques seguidos se volvería dos pantallas.
+      if (leaving.current) return;
       leaving.current = true;
+      if (!moved) return location.replace(otherwise);
       const stuck = setTimeout(() => location.replace(otherwise), NO_ANSWER);
       // Mirar la dirección no alcanza: de la otra pantalla ya pueden haber vuelto a entrar a esta.
       addEventListener("popstate", () => clearTimeout(stuck), { once: true });

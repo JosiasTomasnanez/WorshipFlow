@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./app";
 import { Button } from "./ui/button";
 import { Guard } from "./ui/guard";
+import { endSplash } from "./ui/splash";
 import "./styles.css";
 
 createRoot(document.getElementById("root") as HTMLElement).render(
@@ -12,6 +13,7 @@ createRoot(document.getElementById("root") as HTMLElement).render(
     </Guard>
   </StrictMode>,
 );
+endSplash();
 
 /** Lo último antes de una pantalla en blanco. Volver a abrir la app lo decide quien la usa. */
 const Broken = () => (

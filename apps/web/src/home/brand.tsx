@@ -6,7 +6,7 @@ export const Brand = () => (
   <div className="min-w-0">
     <h1 className="flex items-center gap-2.5 text-2xl leading-none font-bold tracking-[-0.045em] sm:text-[1.75rem]">
       <Logo className="h-6 shrink-0 sm:h-7" />
-      WorshipFlow
+      <span data-word>WorshipFlow</span>
     </h1>
     <SavedOffline />
   </div>

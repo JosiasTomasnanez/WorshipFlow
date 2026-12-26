@@ -37,6 +37,8 @@ interface TopBarProps {
   home: boolean;
   /** Cómo volver. Con la música sonando no se puede: la flecha queda en su lugar, pero apagada. */
   onLeave?: (() => void) | undefined;
+  /** Qué dice la flecha, si no lleva al inicio. */
+  leaving?: string | undefined;
   onDetails: () => void;
   /** Algo de lo que se abre tocando el título, que conviene saber sin entrar. */
   alert?: string | false;
@@ -46,7 +48,7 @@ interface TopBarProps {
 
 export function TopBar(props: TopBarProps) {
   const { song, notation, seconds, order, place, home, onLeave, onDetails, children } = props;
-  const { alert = false } = props;
+  const { alert = false, leaving = "Volver al inicio" } = props;
   const total = lasting(song);
   // En un momento con el pad solo no hay ningún pulso.
   const pulse = total > 0 || song.sections.some(({ endless }) => endless !== "pad");
@@ -57,7 +59,7 @@ export function TopBar(props: TopBarProps) {
           means="volver"
           disabled={!onLeave}
           onTap={onLeave}
-          aria-label="Volver al inicio"
+          aria-label={leaving}
           className="-mr-1.5 -ml-3 grid size-11 shrink-0 place-items-center rounded-xl transition-opacity disabled:opacity-25 flat:h-9"
         >
           <ArrowLeft aria-hidden className="size-5.5" />

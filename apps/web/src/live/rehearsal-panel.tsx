@@ -1,3 +1,4 @@
+import { LogOut } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import type { Song } from "../song/demo";
 import type { Manner } from "../song/manner";
@@ -23,6 +24,8 @@ export interface Rehearsal {
   /** El tempo de la grabación. */
   recorded: number;
   onPace: (pace: Pace) => void;
+  /** A dónde se sale, si no hay una pantalla de antes. */
+  back: string;
 }
 
 const SHARES: readonly { value: Share; name: string }[] = [
@@ -39,10 +42,13 @@ interface RehearsalPanelProps {
   onMix: (mix: Mix) => void;
   /** No suena nada: se la puede abrir de nuevo, más lenta. */
   quiet: boolean;
+  /** Todavía sin cargar no va: ya está al lado del que la carga. */
+  onExit?: (() => void) | undefined;
 }
 
 /** Para ensayar en casa: qué toca uno, cómo lo oye, y más lento. */
-export function RehearsalPanel({ song, rehearsal, mix, onMix, quiet }: RehearsalPanelProps) {
+export function RehearsalPanel(props: RehearsalPanelProps) {
+  const { song, rehearsal, mix, onMix, quiet, onExit } = props;
   const { pace, usual, recorded, onPace } = rehearsal;
   const [mine, setMine] = useState(savedMine);
   const families = playable(mix);
@@ -113,6 +119,16 @@ export function RehearsalPanel({ song, rehearsal, mix, onMix, quiet }: Rehearsal
           className="*:px-1.5"
         />
       </Field>
+      {onExit && (
+        <TouchButton
+          means="salir"
+          onTap={onExit}
+          className={`key flex min-h-11 items-center justify-center gap-2.5 rounded-xl px-4 font-semibold tracking-tight tiny:min-h-9 desk:min-h-13 desk:justify-self-start desk:px-6 desk:text-lg ${WHOLE}`}
+        >
+          <LogOut aria-hidden className="size-5 shrink-0" />
+          Salir del ensayo
+        </TouchButton>
+      )}
       <p className={`text-sm leading-snug text-soft text-pretty desk:text-base ${WHOLE}`}>
         {quiet
           ? "La primera vez que la pongas más lenta tarda un poco en prepararse. Nada de esto cambia cómo suena cuando tocan."

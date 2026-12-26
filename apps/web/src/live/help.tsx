@@ -107,7 +107,7 @@ export const LIVE_HELP: readonly Help[] = [
   },
   {
     name: "Ensayar",
-    does: "Al abrir una canción, al lado de «Cargar la canción», o desde un repertorio. Elegís qué tocás y la pista suena sin eso, y la podés poner más lenta. Nada de lo que muevas ahí cambia la mezcla con la que tocan.",
+    does: "Al abrir una canción, al lado de «Cargar la canción», o desde un repertorio. Elegís qué tocás y la pista suena sin eso, y la podés poner más lenta. Salís cuando quieras, aunque esté sonando, con la flecha de arriba. Nada de lo que muevas ahí cambia la mezcla con la que tocan.",
   },
   {
     name: "Solo pad",

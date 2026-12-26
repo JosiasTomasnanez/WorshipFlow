@@ -17,8 +17,10 @@ import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.provider.OpenableColumns;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
@@ -51,7 +53,13 @@ public final class Main extends Activity {
   private static final int SAVING = 2;
   private static final int LISTENING = 3;
 
+  /** Lo más que se sostiene el logo quieto esperando a la página, en milisegundos. */
+  private static final int PATIENCE = 2500;
+
   private WebView web;
+
+  /** La página ya tiene algo para mostrar. */
+  private boolean ready;
 
   /** Los demás equipos del wifi que están mirando. */
   private BandBridge band;
@@ -79,6 +87,8 @@ public final class Main extends Activity {
 
   @Override
   protected void onCreate(Bundle state) {
+    // El logo de la entrada es el fondo de la ventana: con la app abierta ya no va.
+    setTheme(R.style.App);
     super.onCreate(state);
     // Los botones de volumen mueven el de la música aunque todavía no suene nada.
     setVolumeControlStream(AudioManager.STREAM_MUSIC);
@@ -107,9 +117,28 @@ public final class Main extends Activity {
     // La pantalla ya mide sus letras para que entren: agrandadas desde afuera quedarían cortadas.
     settings.setTextZoom(100);
     setContentView(web);
+    holdOpening();
     // Si Android la rehace, lo que mandaron ya se ofreció.
     if (state == null) receive(getIntent());
     web.loadUrl("https://" + HOST + "/");
+  }
+
+  /**
+   * El logo quieto se queda hasta que la página dibuje el suyo, que es igual y está en el mismo lugar. Si no, entre uno y
+   * otro se vería la pantalla vacía.
+   */
+  private void holdOpening() {
+    long until = SystemClock.uptimeMillis() + PATIENCE;
+    ViewTreeObserver.OnPreDrawListener hold =
+        new ViewTreeObserver.OnPreDrawListener() {
+          @Override
+          public boolean onPreDraw() {
+            if (!ready && SystemClock.uptimeMillis() < until) return false;
+            web.getViewTreeObserver().removeOnPreDrawListener(this);
+            return true;
+          }
+        };
+    web.getViewTreeObserver().addOnPreDrawListener(hold);
   }
 
   /** Ya estaba abierta, y le mandan algo desde otra app. */
@@ -279,6 +308,17 @@ public final class Main extends Activity {
     public void onPageStarted(WebView view, String address, Bitmap icon) {
       held = false;
       sounding(false);
+    }
+
+    @Override
+    public void onPageCommitVisible(WebView view, String address) {
+      ready = true;
+    }
+
+    /** Por si lo de arriba no llega: con la pantalla retenida, puede que no avise. */
+    @Override
+    public void onPageFinished(WebView view, String address) {
+      ready = true;
     }
 
     /** El navegador se cerró, casi siempre por falta de memoria. Mejor empezar de nuevo que cerrarse. */

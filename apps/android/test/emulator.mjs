@@ -196,6 +196,24 @@ await step("Se instala y abre sola, sin internet", async () => {
   await photo("inicio");
 });
 
+await step("La entrada con el logo", async () => {
+  await device.close();
+  await shell(`am force-stop ${APP}`);
+  [device] = await _android.devices();
+  const started = await shell(`am start -W -n ${APP}/.Main`);
+  // Es lo que tarda en dibujar algo la página: hasta ahí Android muestra el logo quieto, y no la pantalla vacía.
+  const took = Number(/TotalTime: (\d+)/.exec(started)?.[1]);
+  await photo("entrada");
+  await connect();
+  await page.locator("html[data-opening=done]").waitFor();
+  const painted = await page.evaluate(() => {
+    const [first] = performance.getEntriesByName("first-contentful-paint");
+    return { first: Math.round(first?.startTime ?? -1), left: document.querySelector("#splash") };
+  });
+  check("se va sola", painted.left === null);
+  check("no espera de más", took > 0 && took < 6000, `${took} ms; la página, ${painted.first}`);
+});
+
 await step("Probar este equipo", async () => {
   await page.goto(`${PAGE}#prueba`);
   await button("Empezar la prueba").click();

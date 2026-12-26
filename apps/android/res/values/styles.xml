@@ -9,4 +9,9 @@
     <!-- Que la app no quede debajo de la hora ni de los botones del sistema. -->
     <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
   </style>
+
+  <!-- Mientras la app se abre: el logo quieto, en el mismo lugar donde después lo mueve la página. -->
+  <style name="Opening" parent="App">
+    <item name="android:windowBackground">@drawable/opening</item>
+  </style>
 </resources>

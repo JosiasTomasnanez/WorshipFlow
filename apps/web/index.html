@@ -12,6 +12,17 @@
     <script src="/compat.js"></script>
   </head>
   <body>
+    <!-- La entrada: se ve apenas llega esta página, mucho antes de que la app pueda dibujar algo. -->
+    <div id="splash" aria-hidden="true">
+      <div class="splash-mark">
+        <i data-tone="verse"></i>
+        <i data-tone="verse"></i>
+        <i data-tone="chorus"></i>
+        <i data-tone="chorus"></i>
+        <i data-tone="bridge"></i>
+      </div>
+      <p>WorshipFlow</p>
+    </div>
     <div id="root"></div>
     <noscript>Para usar WorshipFlow hay que activar JavaScript en el navegador.</noscript>
     <script type="module" src="/src/main.tsx"></script>

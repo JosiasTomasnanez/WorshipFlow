@@ -15,6 +15,9 @@
     WebAssembly.validate(new Uint8Array(engine));
 
   if (modern) {
+    // La entrada con el logo es para cuando se abre la app. Si la dirección ya dice una pantalla, están volviendo a
+    // lo que hacían: que aparezca de una vez.
+    if (!location.hash) document.documentElement.setAttribute("data-opening", "yes");
     // Un archivo que no bajó avisa con un error que solo se escucha de ida.
     window.addEventListener("error", missing, true);
     // Ya abierta, este cartel no puede aparecer nunca: taparía la pantalla en medio de una canción.

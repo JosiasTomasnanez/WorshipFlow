@@ -36,7 +36,7 @@ import { rehearsalMix } from "./rehearsal-mix";
 import { type Rehearsal, RehearsalPanel } from "./rehearsal-panel";
 import { SongMap } from "./song-map";
 import { SongSheet } from "./song-sheet";
-import type { Stage } from "./stage";
+import { PAUSE_FADE, type Stage } from "./stage";
 import { type Panel, PanelTabs, TopBar } from "./top-bar";
 import type { Desk } from "./use-desk";
 import { type Occasion, useOrders } from "./use-orders";
@@ -141,13 +141,19 @@ export function LiveSong(props: LiveSongProps) {
     const next = relief?.view(song) ?? stage?.view();
     if (next && JSON.stringify(next) !== JSON.stringify(view)) setSeen({ song, view: next });
   });
-  // En un repertorio, también entre una canción y otra: salir cortaría el pad.
+  // En un repertorio, también entre una canción y otra: salir cortaría el pad. Ensayando no hay nada que cuidar: se
+  // sale cuando se quiere, también con «atrás».
   const busy =
     arranging !== null ||
     relief !== null ||
-    view.mode !== "waiting" ||
-    (around !== null && program.running);
+    (!rehearsal && (view.mode !== "waiting" || (around !== null && program.running)));
   useEffect(() => hold(busy), [hold, busy]);
+  const exit =
+    rehearsal &&
+    (() => {
+      stage?.quit();
+      setTimeout(() => desk.back(rehearsal.back), stage ? PAUSE_FADE * 1000 : 0);
+    });
   const onPress: OnPress = (press, event) => {
     if (arranging || relief) return;
     const shift = event?.shiftKey ?? false;
@@ -249,7 +255,8 @@ export function LiveSong(props: LiveSongProps) {
                 order={rehearsal ? ["Ensayo", called].filter(Boolean).join(" · ") : called}
                 place={lineup && { at: program.at + 1, of: lineup.rows.length }}
                 home={home}
-                onLeave={stopped ? () => leave() : undefined}
+                onLeave={exit ?? (stopped ? () => leave() : undefined)}
+                leaving={exit && "Salir del ensayo"}
                 onDetails={() => setTab(lineup ? "list" : "song")}
                 alert={
                   (wishes && "piden manejar") ||
@@ -317,7 +324,7 @@ export function LiveSong(props: LiveSongProps) {
                     remedy={remedy}
                   />
                 )}
-                {panel === "rehearsal" && rehearsal && (
+                {panel === "rehearsal" && rehearsal && exit && (
                   <RehearsalPanel
                     song={song}
                     rehearsal={{
@@ -330,6 +337,7 @@ export function LiveSong(props: LiveSongProps) {
                     mix={mix}
                     onMix={setMix}
                     quiet={quiet}
+                    onExit={stage ? exit : undefined}
                   />
                 )}
                 {panel === "pads" && (
@@ -363,7 +371,7 @@ export function LiveSong(props: LiveSongProps) {
                   }
                   around={around}
                   onRehearse={rehearse ? () => leave(rehearse) : undefined}
-                  rehearsing={rehearsal !== undefined}
+                  onExit={exit}
                 />
               )}
             </>

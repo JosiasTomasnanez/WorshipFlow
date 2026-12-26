@@ -85,7 +85,10 @@ class PhoneTest: XCTestCase {
         for _ in 1...3 where !icon.isHittable { springboard.swipeLeft() }
         icon.tap()
         app = webApp
-        return text("Modo pianista").waitForExistence(timeout: seconds)
+        let opened = text("Modo pianista").waitForExistence(timeout: seconds)
+        // El logo de la entrada todavía está adelante, y se queda con los toques.
+        Thread.sleep(forTimeInterval: 2)
+        return opened
     }
 
     /// Además toca el principio de la canción.
@@ -112,10 +115,10 @@ class PhoneTest: XCTestCase {
         as kind: XCUIElement.ElementType = .button
     ) {
         let button = page.descendants(matching: kind)[name].firstMatch
-        if !button.exists {
-            XCTAssertTrue(button.waitForExistence(timeout: seconds), "no está el botón «\(name)»")
-            changed = Date()
-        }
+        let there = button.exists
+        if !there { XCTAssertTrue(button.waitForExistence(timeout: seconds), "no está el botón «\(name)»") }
+        // Si es de los que tardan, aunque ya esté puede haber aparecido recién.
+        if !there || seconds > 20 { changed = Date() }
         // Uno apagado no responde: la página todavía se está fijando si se puede.
         for _ in 1...20 where !button.isEnabled { Thread.sleep(forTimeInterval: 0.5) }
         // Uno que recién cambió no responde por medio segundo: podría ser el final de un doble toque.

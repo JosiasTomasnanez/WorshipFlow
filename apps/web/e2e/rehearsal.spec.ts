@@ -1,7 +1,7 @@
 /** Ensayar en casa: sin lo que toca uno, más lento, y sin mover la mezcla con la que se toca. */
 import type { Page } from "@playwright/test";
 import { button, DOUBLE_TAP, expect, own, playing, test } from "./help";
-import { listen, loudest } from "./listen";
+import { heard, listen, loudest } from "./listen";
 
 /** Lo que toca cada uno en la canción inventada, según el acorde de cada compás. */
 const NOTES = {
@@ -61,4 +61,48 @@ test("se ensaya sin lo que uno toca y más lento, y el domingo suena como siempr
   await button(page, "Mezcla").click();
   await expect(button(page, "Silenciar Bajo")).toHaveAttribute("aria-pressed", "false");
   await expect(button(page, "Bajo solo")).toHaveAttribute("aria-pressed", "false");
+});
+
+test("del ensayo se sale cuando se quiere, también con la música sonando", async ({ page }) => {
+  await listen(page);
+  await own(page, "Firme");
+  await page.getByRole("link", { name: /^Firme/ }).click();
+  const song = page.url();
+  const rehearse = async () => {
+    await page.waitForTimeout(DOUBLE_TAP);
+    await button(page, "Ensayar").click();
+    await button(page, "Cargar la canción").click();
+    await expect(button(page, /^Empezar/)).toBeVisible({ timeout: 60_000 });
+    await page.waitForTimeout(DOUBLE_TAP);
+    await button(page, /^Empezar/).click();
+    await expect
+      .poll(async () => (await heard(page)).left, { timeout: 15_000 })
+      .toBeGreaterThan(0.02);
+  };
+  // Antes de cargarla, al lado del botón que la carga.
+  await button(page, "Ensayar").click();
+  await button(page, "Salir").click();
+  await expect(page).toHaveURL(song);
+
+  // Con la flecha, y aunque el dedo toque dos veces: se vuelve a la canción, no al inicio.
+  await rehearse();
+  await button(page, "Salir del ensayo").first().dblclick();
+  await expect(page).toHaveURL(song);
+  await expect(button(page, "Ensayar")).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(song);
+
+  // Con el botón que está a mano, y con «atrás».
+  await rehearse();
+  await button(page, "Salir del ensayo").last().click();
+  await expect(page).toHaveURL(song);
+  await rehearse();
+  await page.goBack();
+  await expect(page).toHaveURL(song);
+
+  // Si se entró directo, también se llega a la canción.
+  const fresh = await page.context().newPage();
+  await fresh.goto(song.replace("#tocar", "#ensayar"));
+  await button(fresh, "Salir").click();
+  await expect(fresh).toHaveURL(song);
 });

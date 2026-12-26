@@ -8,7 +8,7 @@ const BARS = [
 ];
 
 export const Logo = ({ className }: { className: string }) => (
-  <svg aria-hidden viewBox="0 0 372 336" className={className}>
+  <svg aria-hidden data-logo viewBox="0 0 372 336" className={className}>
     {BARS.map((bar, index) => (
       <rect
         key={bar.x}

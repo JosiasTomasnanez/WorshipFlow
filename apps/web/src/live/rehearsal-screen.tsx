@@ -33,7 +33,10 @@ export function RehearsalScreen({ id: address, from }: RehearsalScreenProps) {
     (entry): entry is Planned => "song" in entry && entry.song === id,
   );
   const usual = entry?.manner ?? (id === HYMN ? savedManner(HYMN) : recording?.manner);
-  return <Ready id={id} usual={usual ?? AS_RECORDED} which={entry?.order} find={find} />;
+  const back = setlist ? `#${from}` : id === HYMN ? "#pianista" : `#tocar/${id}`;
+  return (
+    <Ready id={id} usual={usual ?? AS_RECORDED} which={entry?.order} find={find} back={back} />
+  );
 }
 
 interface ReadyProps {
@@ -42,9 +45,10 @@ interface ReadyProps {
   usual: Manner;
   which: string | undefined;
   find: (manner: Manner) => Playable;
+  back: string;
 }
 
-function Ready({ id, usual, which, find }: ReadyProps) {
+function Ready({ id, usual, which, find, back }: ReadyProps) {
   useHeldWorkshop();
   const [pace, setPace] = useState(() => savedPace(id));
   const { shift, speed } = slower(usual, pace);
@@ -58,7 +62,7 @@ function Ready({ id, usual, which, find }: ReadyProps) {
       {...playable}
       which={which}
       home
-      rehearsal={{ pace, usual, recorded, onPace: setPace }}
+      rehearsal={{ pace, usual, recorded, onPace: setPace, back }}
     />
   );
 }

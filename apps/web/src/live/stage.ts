@@ -22,7 +22,7 @@ import { barAt, barStart, beatFrames } from "./pulse";
 /** Segundos que tarda la banda en apagarse para dejar solo el pad. */
 const RESCUE_FADE = 1.5;
 const FINISH_FADE = 5;
-const PAUSE_FADE = 0.12;
+export const PAUSE_FADE = 0.12;
 /** Bajar la banda es parte de la música, y va despacio. Para volver alcanza con un compás. */
 const BAND_DOWN = 4;
 const BAND_UP = 2.5;
@@ -360,6 +360,12 @@ export class Stage {
   /** Ni siquiera lo que le quedaba. */
   silence() {
     this.#deck.stop(PAUSE_FADE, true);
+  }
+
+  /** Se van de la pantalla: se apaga todo, también el pad. Cortado de golpe haría ruido en los auriculares. */
+  quit() {
+    this.silence();
+    this.#hush(PAUSE_FADE);
   }
 
   /**
