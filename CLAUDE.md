@@ -79,7 +79,8 @@ scripts/build-desk.sh       # el programa para esta compu. Los tres los arma Git
   `styles.css`. Los altos son fijos: tocando, nada cambia de lugar.
 - Tiene que verse igual en un equipo que no se actualiza: Chrome 111 o Safari 16.4, de 2023. Antes de usar
   algo nuevo de CSS, mirar desde cuándo existe. Con `E2E_CHROME=<ruta>` las pruebas corren en un Chrome
-  viejo, y el Android simulado ya trae uno.
+  viejo, y el Android simulado ya trae uno. Ahí el «sin internet» simulado no alcanza a lo que pide un hilo: lo que
+  dependa de eso falla sin que la app esté mal.
 - Los nombres de partes y de pistas van con `ui/name.tsx`, que los achica o los parte para que se lean
   enteros. Los escribe cada equipo y pueden ser largos.
 - Un botón que se usa tocando es un `ui/touch-button.tsx`, que responde al apoyar el dedo. Salvo el
