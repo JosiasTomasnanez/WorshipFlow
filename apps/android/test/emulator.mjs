@@ -4,10 +4,11 @@
  * no corte la música y que lo guardado siga ahí. Todo se prueba aunque algo falle, y al final se cuenta.
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { _android, chromium } from "@playwright/test";
 import { apart } from "../../web/e2e/apart.ts";
-import { multitrack, whole } from "../../web/e2e/multitrack.ts";
+import { full, multitrack, whole } from "../../web/e2e/multitrack.ts";
 import { SHEET } from "../../web/e2e/sheet.ts";
 import { startDesk } from "./desk.ts";
 
@@ -332,6 +333,69 @@ await step("Cargar varias juntas, sin repetir la que ya está", async () => {
   await button("Borrar la canción").click();
   await button("Borrar").click();
   await listed();
+});
+
+await step("Una canción del tamaño de las que se compran", async () => {
+  const big = await full();
+  // Por acá y no con `device.push`: son 700 MB.
+  const here = `${tmpdir()}/${big.name}`;
+  writeFileSync(here, big.buffer);
+  execFileSync("adb", ["push", here, "/sdcard/Download/"]);
+  rmSync(here);
+  await page.goto(`${PAGE}#cargar`);
+  await page.getByText("Elegir archivos").click();
+  if (!(await tap(big.name, 8000))) {
+    await tap("Show roots");
+    await tap("Downloads");
+    await tap(big.name);
+  }
+  // Un celu común tiene 3 o 4 GB para todo: si la app se lleva mucho, Android la cierra.
+  const most = { app: 0, free: Number.POSITIVE_INFINITY };
+  const measure = async () => {
+    const used = await shell("ps -A -o RSS,NAME | grep -E 'worshipflow|webview'");
+    const total = used.split("\n").reduce((sum, line) => sum + (Number.parseInt(line, 10) || 0), 0);
+    const [, free] = /MemAvailable:\s+(\d+)/.exec(await shell("cat /proc/meminfo")) ?? [];
+    most.app = Math.max(most.app, Math.round(total / 1024));
+    most.free = Math.min(most.free, Math.round(Number(free) / 1024));
+  };
+  const from = Date.now();
+  let ready = false;
+  const field = page.getByRole("textbox", { name: "Nombre de la canción" });
+  const waiting = field.waitFor({ timeout: 600_000 }).finally(() => {
+    ready = true;
+  });
+  for (let times = 0; !ready; times++) {
+    await measure();
+    if (times === 4) await photo("cargando-grande");
+    await wait(2000);
+  }
+  await waiting;
+  const took = `${(Date.now() - from) / 1000} s, ${most.app} MB de memoria, quedaron ${most.free}`;
+  check("la reconoce", (await field.inputValue()) === "Grande", took);
+  check("con las 16 pistas", await page.getByText("16 pistas").isVisible());
+  await photo("cargada-grande");
+
+  await page.getByRole("link", { name: "Tocar", exact: true }).click();
+  console.log(`  la canción se abrió en ${(await load()).toFixed(1)} s`);
+  await button("Empezar").click();
+  // Con saltos, que es cuando hay que leer de golpe todas las pistas.
+  for (let times = 0; times < 5; times++) {
+    await wait(5000);
+    await page.keyboard.press("ArrowRight");
+  }
+  await wait(5000);
+  await measure();
+  await button("Pausa").click();
+  await wait(1000);
+  const cuts = JSON.parse(await page.evaluate(() => shell.getItem("cortes")));
+  check("llega a leer todas las pistas", cuts.tracks === 0, `${JSON.stringify(cuts)}`);
+  await photo("tocando-grande");
+  await button("Volver al inicio").click();
+  await page.getByRole("link", { name: "Ajustar Grande" }).click();
+  await button("Borrar la canción").click();
+  await button("Borrar").click();
+  await listed();
+  await shell(`rm "/sdcard/Download/${big.name}"`);
 });
 
 await step("Separar una que vino entera", async () => {

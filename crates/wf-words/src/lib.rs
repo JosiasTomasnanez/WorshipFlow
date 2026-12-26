@@ -22,6 +22,8 @@ const EDGE: f64 = 0.06;
 const DISCOUNT: f32 = 0.6;
 /// Con menos seguridad que esto no se dice nada: que falte un nombre se nota, y uno equivocado puede pasar de largo.
 const SURE: f32 = 0.8;
+/// El número se confunde con la cuenta que viene atrás. Sin tanta seguridad, se dice la parte sola: «Coro».
+const SURE_NUMBER: f32 = 0.95;
 /// Si se dice que no es una parte y era, la parte desaparece: hay que estar más seguro.
 const SURE_NONE: f32 = 0.998;
 /// Con esto ya no hace falta escuchar otra de las veces que lo dice.
@@ -125,9 +127,18 @@ impl Words {
             for ((sum, one), phrase) in sums.iter_mut().zip(alike).zip(phrases) {
                 *sum += one.max(least - LOST) - DISCOUNT * phrase.plain;
             }
-            let (part, share) = likeliest(&sums, phrases);
-            let enough = if part.is_some() { SURE } else { SURE_NONE };
-            best = (share > enough).then(|| part.unwrap_or_default().to_string());
+            let (part, share) = likeliest(&sums, phrases, |part| part);
+            let enough = match part {
+                None => SURE_NONE,
+                Some(part) if part != unnumbered(part) => SURE_NUMBER,
+                Some(_) => SURE,
+            };
+            best = if share > enough {
+                Some(part.unwrap_or_default().to_string())
+            } else {
+                let (part, share) = likeliest(&sums, phrases, unnumbered);
+                part.filter(|_| share > SURE).map(String::from)
+            };
             if share > PLENTY && best.is_some() {
                 break;
             }
@@ -225,12 +236,22 @@ impl Words {
     }
 }
 
-/// La parte con más chances, sumando todas las maneras de decirla, y cuántas tiene de uno.
-fn likeliest<'a>(sums: &[f32], phrases: &'a [Phrase]) -> (Option<&'a str>, f32) {
+/// «Coro 2» es un coro.
+fn unnumbered(part: &str) -> &str {
+    part.trim_end_matches(|one: char| one.is_ascii_digit()).trim_end()
+}
+
+/// La parte con más chances, sumando todas las maneras de decirla, y cuántas tiene de uno. `named` dice cuáles se
+/// cuentan como la misma.
+fn likeliest<'a>(
+    sums: &[f32],
+    phrases: &'a [Phrase],
+    named: impl Fn(&'a str) -> &'a str,
+) -> (Option<&'a str>, f32) {
     let all = log_sum(sums.iter().copied());
     let mut parts: Vec<(Option<&str>, f32)> = Vec::new();
     for (sum, phrase) in sums.iter().zip(phrases) {
-        let (part, share) = (phrase.part.as_deref(), (sum - all).exp());
+        let (part, share) = (phrase.part.as_deref().map(&named), (sum - all).exp());
         match parts.iter_mut().find(|one| one.0 == part) {
             Some(one) => one.1 += share,
             None => parts.push((part, share)),
@@ -251,10 +272,21 @@ mod tests {
     fn adds_every_way_to_say_the_same_part() {
         let phrases = [Some("Final"), Some("Coro"), Some("Final"), None].map(phrase);
         let shares = [0.3, 0.4, 0.2, 0.1].map(f32::ln);
-        let (part, share) = likeliest(&shares, &phrases);
+        let (part, share) = likeliest(&shares, &phrases, |part| part);
         assert_eq!(part, Some("Final"));
         assert!((share - 0.5).abs() < 1e-5);
-        assert_eq!(likeliest(&[], &[]), (None, 0.0));
+        assert_eq!(likeliest(&[], &[], |part| part), (None, 0.0));
+    }
+
+    #[test]
+    fn a_doubtful_number_still_leaves_the_part() {
+        let phrases = [Some("Coro"), Some("Coro 2"), Some("Último coro"), None].map(phrase);
+        let shares = [0.45, 0.42, 0.1, 0.03].map(f32::ln);
+        assert_eq!(likeliest(&shares, &phrases, |part| part).0, Some("Coro"));
+        let (part, share) = likeliest(&shares, &phrases, unnumbered);
+        assert_eq!(part, Some("Coro"));
+        assert!((share - 0.87).abs() < 1e-5);
+        assert_eq!(unnumbered("Último coro"), "Último coro");
     }
 
     #[test]

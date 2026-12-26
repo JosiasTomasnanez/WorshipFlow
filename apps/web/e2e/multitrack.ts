@@ -119,6 +119,49 @@ export async function multitrack({ original = false, guided = false, words }: Ex
   };
 }
 
+/** Las pistas de una canción de las que se compran, y a cuál de las inventadas suena parecida. */
+const FULL = {
+  ...{ Click: "Click", Batería: "Batería", Percusión: "Batería", Loop: "Batería", Bajo: "Bajo" },
+  ...{ "Bajo Synth": "Bajo", Piano: "Piano", Órgano: "Piano", Synth: "Piano", Pad: "Piano" },
+  ...{ "Guitarra 1": "Piano", "Guitarra 2": "Piano", Acústica: "Piano", Cuerdas: "Piano" },
+  ...{ Coros: "Piano", Voz: "Bajo" },
+};
+/** Cuántas veces seguidas va la canción inventada: así dura cuatro minutos. */
+const ROUNDS = 5;
+
+/**
+ * Una del tamaño de las de verdad: dieciséis pistas en estéreo, de cuatro minutos. El ZIP pesa 700 MB. Las grabadas
+ * traen siempre un soplido que casi no se oye, y sin él ocuparían mucho menos una vez guardadas.
+ */
+export async function full(name = "Grande") {
+  const hiss = Float32Array.from({ length: RATE * 3 }, () => (Math.random() - 0.5) * 60);
+  const items = Object.entries(FULL).map(([track, like], order) => {
+    const plain = Buffer.from(wav(FILES[`${like}.wav`] as Voice));
+    const frames = (plain.length - 44) / 2;
+    const one = new Int16Array(frames * 2);
+    for (let frame = 0; frame < frames * 2; frame++) {
+      // Un lado va apenas después que el otro, y cada pista un poco más baja que la anterior.
+      const at = Math.max(0, (frame >> 1) - (frame & 1) * 20);
+      const value = plain.readInt16LE(44 + at * 2) / (1 + order / 8);
+      one[frame] =
+        like === "Click" ? value : value + (hiss[(frame + order * 997) % hiss.length] ?? 0);
+    }
+    const head = Buffer.from(plain.subarray(0, 44));
+    const size = one.byteLength * ROUNDS;
+    head.writeUInt32LE(36 + size, 4);
+    head.writeUInt16LE(2, 22);
+    head.writeUInt32LE(RATE * 4, 28);
+    head.writeUInt16LE(4, 32);
+    head.writeUInt32LE(size, 40);
+    const content = Buffer.concat([head, ...Array(ROUNDS).fill(Buffer.from(one.buffer))]);
+    return { name: `${name}/${track}.wav`, content };
+  });
+  return {
+    name: `${name} - Grupo de Prueba - D - 120bpm.zip`,
+    buffer: Buffer.from(await zipped(items).arrayBuffer()),
+  };
+}
+
 /** La misma canción como se la baja de internet: todo junto en un solo archivo, y sin el click. Puede tener voz. */
 export function whole(name = "Firme", words?: Words) {
   const { "Click.wav": _, ...band } = FILES;
