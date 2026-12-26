@@ -15,6 +15,8 @@ export interface Act {
   load: LoadDeck;
   /** Cómo se pasa a la que venga después. */
   pass: Pass;
+  /** A qué hora empieza, en el código de tiempo. */
+  hour?: number | undefined;
 }
 
 type Rates = readonly [number, ...number[]];
@@ -50,7 +52,8 @@ const ANSWER = 400;
 /** Si la que sigue termina de abrirse después de este rato, ya no arranca sola. */
 const PATIENCE = 6000;
 
-const saved = (song: Song): Knobs => ({
+const saved = (song: Song, hour?: number): Knobs => ({
+  hour,
   mix: savedMix(song),
   click: savedClick(song),
   padPlan: savedPadPlan(song),
@@ -369,8 +372,8 @@ export class Program {
     const act = next === null ? null : this.#acts[next];
     // La misma dos veces seguidas se abre recién cuando esta termine.
     if (this.#next || next === null || !act || this.#twice(next)) return;
-    const { song, load } = act;
-    const part = { song, load, knobs: () => saved(song) };
+    const { song, load, hour } = act;
+    const part = { song, load, knobs: () => saved(song, hour) };
     this.#next = { index: next, opened: this.#open(sound, part, true) };
   }
 
@@ -418,7 +421,7 @@ export class Program {
 
   /** Pasa a otra de la lista. Con `alone` cambió sola. */
   #turn(to: number, alone = false) {
-    const { song, load } = this.#acts[to] as Act;
+    const { song, load, hour } = this.#acts[to] as Act;
     const before = this.#now;
     const prepared = this.#next?.index === to ? this.#next.opened : null;
     if (prepared) this.#next = null;
@@ -431,7 +434,7 @@ export class Program {
     this.#hurried = false;
     this.#done = false;
     this.#held = 0;
-    this.#part = { song, load, knobs: () => saved(song) };
+    this.#part = { song, load, knobs: () => saved(song, hour) };
     const sound = this.#sound;
     // La misma otra vez ya está abierta, y parada en el principio.
     if (sound && (before?.song !== song || !before.stage)) {
@@ -459,6 +462,7 @@ export class Program {
     next.schedule(across(cue.at, stage.context, next.context), cue.beats);
     if (cue.leave) stage.leave(cue.leave.at, cue.leave.fade);
     else stage.stay();
+    stage.yieldCode(cue.at);
     this.#cue = { ...cue, byHand };
   }
 

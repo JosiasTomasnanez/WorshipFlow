@@ -3,19 +3,26 @@ import type { Song } from "../song/demo";
 import { useFrame } from "../ui/use-frame";
 import { type Performed, signaler } from "./signaler";
 import type { Stage } from "./stage";
+import { ticker } from "./ticker";
 
 /** Mientras se toca, les avisa a los otros programas. Con `null` no: al ensayar, la letra no se tiene que mover. */
 export function useSignals(stage: Stage | null, performed: Performed | null) {
   const { song, whole, place = null } = performed ?? {};
   useEffect(() => {
     signaler.show(song && whole ? { song, whole, place } : null);
-    return () => signaler.show(null);
+    ticker.show(song ?? null, performance.now());
+    return () => {
+      signaler.show(null);
+      ticker.show(null, performance.now());
+    };
   }, [song, whole, place]);
   const tick = useCallback(() => {
-    if (!signaler.wanted || !stage) return;
+    if (!(signaler.wanted || ticker.wanted) || !stage) return;
     // Lo que se muestra es de este instante: la hora que va con eso es la de ahora.
     stage.view();
-    signaler.tick(stage.shown, performance.now());
+    const now = performance.now();
+    signaler.tick(stage.shown, now);
+    ticker.tick(stage.shown, now);
   }, [stage]);
   useFrame(tick);
   // Casi siempre el otro programa está adelante, y esta pantalla no se dibuja.

@@ -2,6 +2,7 @@ use crate::click::{Click, Marking, Stroke};
 use crate::limiter::Limiter;
 use crate::mixer::{decay, Ramp, Role, Route, Strip};
 use crate::song::{Pulse, Song, When};
+use crate::timecode::{Pace, Timecode};
 use crate::voice::{Count, Cue, Speech, Voice};
 
 pub const DECKS: usize = 2;
@@ -192,6 +193,8 @@ pub struct Engine {
     told: Option<i64>,
     /// Por dónde se entra a lo último que se anunció.
     announced: Option<i64>,
+    /// El código de tiempo para las luces.
+    code: Option<Timecode>,
     limiters: Box<[Limiter]>,
     levels: Box<[f32]>,
     /// Volumen del plato que entra, cuadro por cuadro. El que sale lo recorre al revés.
@@ -250,6 +253,7 @@ impl Engine {
             voice_strip: Strip::new(outputs),
             told: None,
             announced: None,
+            code: None,
             limiters: (0..outputs).map(|_| Limiter::new(sample_rate, CEILING)).collect(),
             levels: vec![0.0; outputs].into(),
             curve,
@@ -454,6 +458,17 @@ impl Engine {
         self.voice_strip.set(gain, route, self.curve.len());
     }
 
+    /// Dice por `channel` por dónde va la canción, que empieza a la hora `hour`. No le hace caso a ningún volumen: una
+    /// consola de luces no lo entendería. Sin canal, no dice nada.
+    pub fn set_timecode(&mut self, channel: Option<usize>, pace: Pace, gain: f32, hour: i64) {
+        let gain = if gain.is_finite() { gain } else { 0.0 };
+        let channel = channel.filter(|channel| *channel < self.outputs);
+        let before = self.code.take();
+        self.code = channel.map(|channel| {
+            Timecode::new(self.rate as u32, pace, channel, gain, hour).after(before)
+        });
+    }
+
     // Consultas
 
     pub fn song(&self) -> &Song {
@@ -595,6 +610,11 @@ impl Engine {
                 }
             }
         }
+        if self.code.is_some() && self.phase == Phase::Playing {
+            let range =
+                self.song.section_at(self.place()).and_then(|at| self.song.section_range(at));
+            frames = frames.min(range.map_or(i64::MAX, |range| range.end - self.position));
+        }
         if let Some((at, end)) = self.trial {
             let stroke = self.stroke.map_or(end, |(frame, _)| frame);
             frames = frames.min(stroke.clamp(at + 1, end.max(at + 1)) - at);
@@ -705,6 +725,14 @@ impl Engine {
         }
         let ending = self.ending.fill(others).then_some(&*others);
         turn(out, stride, at, frames, ending);
+        let recorded = self.recorded();
+        if let Some(code) = &mut self.code {
+            let from = code.channel * stride + at;
+            match recorded {
+                Some(place) => code.write(place, &mut out[from..from + frames]),
+                None => code.rest(),
+            }
+        }
 
         if self.phase == Phase::Playing {
             self.position += frames as i64;
@@ -1197,6 +1225,18 @@ impl Engine {
             Some(Rest::Enter { target, .. }) => target,
             _ => self.place(),
         }
+    }
+
+    /// Por dónde va en la canción como se grabó. En la cuenta, lo que falta para entrar. Nada si está parada, o en
+    /// una parte que no está grabada.
+    fn recorded(&self) -> Option<i64> {
+        let left = match (self.phase, self.next) {
+            (Phase::CountIn, Some(Next { start: Start::In(lead), .. })) => lead,
+            (Phase::Playing, _) => 0,
+            _ => return None,
+        };
+        let section = self.song.sections.get(self.song.section_at(self.place())?)?;
+        Some(section.from? + self.position - left - section.start)
     }
 
     /// Cuadro que dice en qué parte de la canción estamos.

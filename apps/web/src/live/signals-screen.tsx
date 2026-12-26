@@ -1,4 +1,4 @@
-import { Cable, FileDown, Lightbulb, Projector } from "lucide-react";
+import { Cable, FileDown, Lightbulb, Projector, Timer } from "lucide-react";
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import type { SectionKind } from "../song/demo";
 import { type Recording, toSong } from "../song/recording";
@@ -21,6 +21,7 @@ import {
   type Signals,
   savedSignals,
   saveSignals,
+  toldOf,
 } from "./signals";
 
 /** A qué programas se les avisa mientras tocan, y con qué notas. */
@@ -31,14 +32,14 @@ export function SignalsScreen() {
   const { state, outputs } = midi;
   // Si ya lo venían usando, no hay nada que preguntar.
   useEffect(() => {
-    if (savedSignals().to !== null) midi.connect();
+    if (toldOf(savedSignals()).length > 0) midi.connect();
   }, []);
   const change = (news: Partial<Signals>) => {
     const next = { ...signals, ...news };
     setSignals(next);
     setFull(!saveSignals(next));
   };
-  const { to, words, songs, parts } = signals;
+  const { to, words, songs, parts, clock } = signals;
   const there = to !== null && outputs.includes(to);
   const attempt = (note: number, force: number) =>
     there ? () => knock(signals, note, force) : undefined;
@@ -57,7 +58,7 @@ export function SignalsScreen() {
           No se pudo guardar: este equipo no tiene lugar.
         </p>
       )}
-      {(state === "on" || to !== null) && (
+      {(state === "on" || toldOf(signals).length > 0) && (
         <>
           <Group icon={Projector} title="Para el que proyecta la letra">
             <Switch
@@ -140,6 +141,24 @@ export function SignalsScreen() {
               </ul>
             )}
           </Group>
+          <Group icon={Timer} title="El tempo, para los efectos">
+            <p className="text-soft text-pretty">
+              Un delay, un arpegio o unas luces que se mueven solas pueden seguir el tempo de cada
+              canción. Allá se llama «MIDI Clock» o reloj externo.
+            </p>
+            <Pick
+              label="A quién mandarle el tempo"
+              to={clock}
+              onChange={(clock) => change({ clock })}
+            />
+            {clock !== null && (
+              <p className="text-[0.9375rem] text-soft text-pretty">
+                {outputs.includes(clock)
+                  ? "Va desde que la app cuenta. Arranca con el primer compás y para cuando paran."
+                  : `No se ve ${clock}. Cuando aparezca, se conecta solo.`}
+              </p>
+            )}
+          </Group>
           {words && <Decks />}
         </>
       )}
@@ -163,6 +182,32 @@ const Group = ({ icon: Icon, title, children }: GroupProps) => (
   </section>
 );
 
+const FIELD =
+  "h-12 w-full min-w-0 rounded-xl bg-ground pr-8 pl-3 text-base inset-ring inset-ring-line";
+
+interface PickProps {
+  label: string;
+  to: string | null;
+  onChange: (to: string | null) => void;
+}
+
+/** Uno de los conectados, o ninguno. El que eligieron sigue en la lista aunque no esté: puede volver. */
+const Pick = ({ label, to, onChange }: PickProps) => (
+  <select
+    aria-label={label}
+    value={to ?? ""}
+    onChange={({ target }) => onChange(target.value || null)}
+    className={FIELD}
+  >
+    <option value="">A nadie</option>
+    {[...new Set([...midi.outputs, ...(to === null ? [] : [to])])].map((name) => (
+      <option key={name} value={name}>
+        {name}
+      </option>
+    ))}
+  </select>
+);
+
 interface WhereProps {
   signals: Signals;
   onChange: (news: Partial<Signals>) => void;
@@ -171,11 +216,6 @@ interface WhereProps {
 /** A cuál se le avisa. */
 function Where({ signals: { to, channel }, onChange }: WhereProps) {
   const { state, outputs } = midi;
-  const lost = to !== null && state === "on" && !outputs.includes(to);
-  // El que eligieron sigue en la lista aunque no esté: cuando lo enchufen, anda solo.
-  const every = lost ? [...outputs, to] : outputs;
-  const look =
-    "h-12 w-full min-w-0 rounded-xl bg-ground pr-8 pl-3 text-base inset-ring inset-ring-line";
   return (
     <section aria-label="A quién avisarle" className={`${PANEL} space-y-4`}>
       <div className="flex items-start gap-3.5">
@@ -187,26 +227,14 @@ function Where({ signals: { to, channel }, onChange }: WhereProps) {
           </p>
         </div>
       </div>
-      {state === "on" && every.length > 0 && (
+      {state === "on" && (outputs.length > 0 || to !== null) && (
         <div className="grid gap-3 sm:grid-cols-[1fr_9rem]">
-          <select
-            aria-label="A quién avisarle"
-            value={to ?? ""}
-            onChange={({ target }) => onChange({ to: target.value || null })}
-            className={look}
-          >
-            <option value="">A nadie</option>
-            {[...new Set(every)].map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
+          <Pick label="A quién avisarle" to={to} onChange={(to) => onChange({ to })} />
           <select
             aria-label="Canal MIDI"
             value={channel}
             onChange={({ target }) => onChange({ channel: Number(target.value) })}
-            className={look}
+            className={FIELD}
           >
             {Array.from({ length: CHANNELS }, (_, index) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: son siempre los mismos.

@@ -22,6 +22,14 @@ vi.stubGlobal("localStorage", {
   removeItem: (key: string) => store.delete(key),
 });
 
+/** Prende el código de tiempo. Sale por donde sale la banda: acá hay dos canales, y sin banda queda solo. */
+let lit = false;
+vi.mock("./timecode", () => ({
+  codeChannel: () => null,
+  codeFor: (_: number, hour: number | undefined) =>
+    lit && hour !== undefined ? { channel: 1, pace: "30", gain: 0.3, hour } : null,
+}));
+
 const short = demoSong("short");
 const [INTRO, VERSE, CHORUS, FINAL] = [0, 1, 2, 3] as const;
 const BAR = (60 * 4) / short.tempo;
@@ -187,6 +195,7 @@ const load: LoadDeck = async (context, song) => {
 };
 
 const beforeAnother = () => {
+  lit = false;
   store.clear();
   saveMix(band, setClickApart(savedMix(band), true));
   now = 10;
@@ -248,8 +257,9 @@ const open = () => tables.filter((one) => one.open).map(({ song }) => song.id);
 async function ready(...acts: (Act | null)[]) {
   list = acts;
   program.setList(acts);
-  const { song, load } = acts[0] as Act;
+  const { song, load, hour } = acts[0] as Act;
   program.perform(song, load, () => ({
+    hour,
     mix: savedMix(song),
     ...{ click: PLAIN, padPlan: savedPadPlan(song) },
   }));
@@ -358,6 +368,45 @@ describe("cómo se pasa a la que sigue", () => {
     expect(last).toBeLessThan(before * 0.2);
     expect(una.loudest("band", end + 0.02)).toBe(0);
     whole();
+  });
+
+  it("el código de tiempo lo dice siempre una sola, y sin callarse entre una y otra", async () => {
+    for (const how of ["go", "join", "blend"] as const) {
+      beforeAnother();
+      lit = true;
+      saveMix(band, { ...setClickApart(savedMix(band), true), master: 0 });
+      const [first, second] = [act("una", [INTRO], how), act("otra", [VERSE])];
+      await playing({ ...first, hour: 1 }, { ...second, hour: 2 });
+      const una = table("una");
+      const { end } = una;
+      // Con otra app adelante: la pantalla se entera tarde, y las luces no pueden esperarla.
+      await pass(end + BAR + 3 - now, undefined, HIDDEN);
+      expect(program.at).toBe(1);
+      const [one, other] = [una, table("otra")].map(({ heard }) =>
+        heard.filter(({ band }) => band > 0.2).map(({ at }) => at),
+      ) as [number[], number[]];
+      // Un bloque puede tener el final de una y el principio de la otra.
+      expect(Math.max(...one), how).toBeLessThan((other[0] as number) + 0.004);
+      // La que entra espera a que empiece un cuadro entero.
+      const pause = how === "go" ? 1.2 : 0.05;
+      expect((other[0] as number) - Math.max(...one), how).toBeLessThan(pause);
+      expect(other[0], how).toBeLessThan(end + pause);
+      whole();
+    }
+  });
+
+  it("si se arrepienten de pasar, lo sigue diciendo la que suena", async () => {
+    lit = true;
+    saveMix(band, { ...setClickApart(savedMix(band), true), master: 0 });
+    const first = act("una", [INTRO, VERSE], "blend");
+    await playing({ ...first, hour: 1 }, { ...act("otra", [VERSE]), hour: 2 });
+    program.passNow();
+    program.cancel();
+    await pass(4);
+    expect(program.at).toBe(0);
+    const late = now - 1;
+    expect(table("una").loudest("band", late)).toBeCloseTo(0.3, 2);
+    expect(table("otra").loudest("band")).toBe(0);
   });
 
   it("«Espera»: queda lista, y no suena nada hasta que la tocan", async () => {

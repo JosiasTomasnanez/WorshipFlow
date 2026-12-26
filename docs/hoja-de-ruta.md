@@ -116,7 +116,8 @@ Ya está. Para conectar a la banda, dirige un Android con la app instalada, o un
   los pedales de pasar páginas.
 - **Letra y luces:** la app le avisa por MIDI a otro programa qué letra va y qué parte empieza, y ese programa pasa
   solo las diapositivas o cambia las luces. Se elige a cuál y con qué notas, y se prueba cada una. Guarda además la
-  letra de cada canción partida en las mismas diapositivas, para abrirla allá.
+  letra de cada canción partida en las mismas diapositivas, para abrirla allá. También manda el tempo (reloj MIDI), para
+  un delay o unas luces que lo sigan.
 - **Equipo de respaldo:** otro equipo con el mismo repertorio sigue en silencio al que dirige. Si el primero falla, con un
   toque entra en el compás que viene.
 - **Antes de tocar:** la app dice si las canciones están enteras, si alcanzan la batería y el volumen, y prueba cada
@@ -160,12 +161,15 @@ Ya está:
   click y la voz guía van por los dos primeros, y la banda se reparte sola en los que queden; se puede cambiar cada
   cosa y probarla. Cada consola recuerda su reparto. Si no está enchufada, la app avisa y sale todo por dos, como con
   el cable.
+- **Código de tiempo para las luces** (SMPTE o LTC), por un canal que se reserva para eso: la consola de luces sabe por
+  qué segundo va la canción, aunque se salte.
 - **Un programa para Windows, Mac y Linux:** un solo archivo, con la app adentro. Suma lo que un navegador solo no puede,
   que es dirigir a la banda por el wifi. El sonido lo sigue haciendo el navegador que ya tiene la compu.
 
 Falta:
 
-- Probarlo con una consola de verdad. Hasta ahora fue con una placa simulada de 8 canales. Si el navegador no viera
+- Probarlo con una consola de verdad, y el código de tiempo con una de luces. Hasta ahora fue con una placa simulada de 8
+  canales, y al código lo leyó un programa hecho para eso. Si el navegador no viera
   todos los de una consola, el sonido pasaría a hacerlo el programa.
 - Que Windows y Mac no avisen que no lo conocen. Se saca firmándolo, y eso se paga todos los años.
 
@@ -173,6 +177,4 @@ Falta:
 
 ## Ideas para después, sin compromiso
 
-- Código de tiempo (SMPTE), para luces que ya vienen programadas al segundo.
-- Un segundo equipo tocando en paralelo, que sigue si el primero falla.
 - Grabar ensayos.

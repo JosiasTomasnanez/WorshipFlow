@@ -136,6 +136,8 @@ scripts/build-desk.sh       # el programa para esta compu. Los tres los arma Git
 - Los avisos por MIDI a otros programas (`live/signals.ts`) salen de la letra y de las partes: no se marca nada en la
   canción. Se mandan con la hora exacta y un poco antes, porque casi siempre el otro programa está adelante y el
   navegador deja mirar una vez por segundo. Una parte se avisa cuando se oye, no cuando el motor la calcula.
+- El reloj MIDI (`live/ticker.ts`) no puede perder ni repetir un pulso: quien los recibe los cuenta. Dónde va el sonido
+  se mide con algo de error, así que cada medida lo corrige apenas; si no, al otro le temblaría el tempo.
 - `e2e/apart.ts` mide cuánto difieren dos pantallas. Más de 100 milisegundos es una falla.
 
 ## Audio
@@ -156,6 +158,12 @@ scripts/build-desk.sh       # el programa para esta compu. Los tres los arma Git
 - **Casi siempre hay dos canales de salida.** Más, solo con una consola por USB y si lo eligieron
   (`audio/outputs.ts`). Un `Route` dice por cuáles sale algo; los lados son los dos del par que le tocó. Lo que saca
   sonido por su cuenta, como el pad, tiene que hacerle caso. Cómo se reparten está en `live/spread.ts`.
+- **El código de tiempo** (`timecode.rs`, `live/timecode.ts`) dice por qué lugar de la grabación se va, no cuánto hace
+  que suena. Su canal no lo usa nadie más, no le llega ningún volumen y nunca es uno de los dos primeros: por un parlante
+  es un chillido. Entre dos canciones lo dice siempre una sola. Lo que se le cambie se mide con un lector hecho por otros,
+  como libltc, que no se suma a la app.
+- Lo que el motor sabe de cada parte viaja en un orden fijo (`encodeMarks`, en `audio/protocol.ts`). Si cambia, hay que
+  compilar los módulos antes de probar: con los de antes, las pruebas no terminan.
 - **Lo que cambia solo en una parte** (`song/scene.ts`) es de ese lugar del orden, no de la grabación, y se multiplica
   con la mezcla. Lo que vuelve se oye desde donde entra; lo que se calla espera al compás.
 - **El orden lo arma el lector, no el motor.** `wf-feeder` lee la grabación salteada y une los cortes

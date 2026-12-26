@@ -15,11 +15,13 @@ interface StageOptions {
   start?: ((song: Song) => Mix) | undefined;
   /** La lista de la que es parte. Sin ella, se toca sola. */
   program?: Program | undefined;
+  /** A qué hora empieza, en el código de tiempo. Sin esto, no lo manda. */
+  hour?: number | undefined;
 }
 
 /** Abre la canción cuando se prende el sonido, y la vuelve a abrir si es otra. */
 export function useStage(song: Song, load: LoadDeck, options: StageOptions = {}) {
-  const { fixed, start, program: list } = options;
+  const { fixed, start, program: list, hour } = options;
   const [alone] = useState(() => new Program());
   const program = list ?? alone;
   useSyncExternalStore(program.subscribe, program.version);
@@ -27,8 +29,8 @@ export function useStage(song: Song, load: LoadDeck, options: StageOptions = {})
   const mix = fixed ?? own;
   const [click, setClick] = useState<Click>(() => (fixed ? PLAIN : savedClick(song)));
   const [padPlan, setPadPlan] = useState<PadPlan>(() => (fixed ? NO_PAD : savedPadPlan(song)));
-  const chosen = useRef({ mix, click, padPlan });
-  chosen.current = { mix, click, padPlan };
+  const chosen = useRef({ mix, click, padPlan, hour });
+  chosen.current = { mix, click, padPlan, hour };
 
   useEffect(() => program.perform(song, load, () => chosen.current), [program, song, load]);
   useEffect(() => () => alone.close(), [alone]);

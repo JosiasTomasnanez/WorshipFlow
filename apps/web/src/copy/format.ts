@@ -237,6 +237,7 @@ const recording = shape<Recording>({
   spoken: list(spoken, 500),
   manner: maybe(manner),
   themes: maybe(list(text(LONGEST_THEME), MOST_THEMES)),
+  hour: maybe(whole(0, 23)),
   source: maybe(source),
   score: maybe(score),
   medley: maybe(medley),

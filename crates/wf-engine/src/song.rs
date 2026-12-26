@@ -35,6 +35,8 @@ pub struct Section {
     pub flows: bool,
     /// No es una parte: es lo que queda sonando después de la última. No hay nada que anunciar.
     pub tail: bool,
+    /// En qué cuadro empieza en la canción como se grabó, para el código de tiempo. Nada si no está grabada.
+    pub from: Option<i64>,
 }
 
 impl Section {
@@ -51,6 +53,7 @@ impl Section {
             shade: None,
             flows: true,
             tail: false,
+            from: None,
         }
     }
 }

@@ -105,6 +105,8 @@ interface RigOptions {
   /** Qué hora es cuando se la abre, en segundos. */
   time?: number;
   speech?: Speech;
+  /** Cuántos canales tiene la salida. */
+  outputs?: number;
 }
 
 /** Todo el camino del audio, avanzando de a un bloque. */
@@ -113,7 +115,7 @@ export class Rig {
   readonly buffers: SharedBuffers;
   readonly engine: EngineHost;
   media: MediaHost;
-  readonly out = [new Float32Array(BLOCK), new Float32Array(BLOCK)];
+  readonly out: Float32Array[];
   /** Solo si cada hilo tiene su propia memoria. */
   apart: { mail: Mail; sender: Sender; receiver: Receiver } | null = null;
   readonly #files: MemoryFile[];
@@ -123,13 +125,14 @@ export class Rig {
   constructor(
     files: MemoryFile[],
     { timeline }: Pick<Song, "timeline">,
-    { audio, mail, time = 0, speech }: RigOptions = {},
+    { audio, mail, time = 0, speech, outputs = 2 }: RigOptions = {},
   ) {
     this.time = time;
+    this.out = Array.from({ length: outputs }, () => new Float32Array(BLOCK));
     this.#files = files;
     this.#timeline = timeline;
     if (mail) {
-      this.buffers = allocate(files.length, 2, ArrayBuffer, new ArrayBuffer(0));
+      this.buffers = allocate(files.length, outputs, ArrayBuffer, new ArrayBuffer(0));
       const [engineSide, screenSide] = mail.channel();
       const [readerSide, towardsReader] = mail.channel();
       const receiver = new Receiver(structuredClone(this.buffers), engineSide);
@@ -146,7 +149,7 @@ export class Rig {
       receiver.connect(towardsReader);
       this.apart = { mail, sender, receiver };
     } else {
-      this.buffers = allocate(files.length, 2, SharedArrayBuffer, audio);
+      this.buffers = allocate(files.length, outputs, SharedArrayBuffer, audio);
       const { buffers } = this;
       this.engine = new EngineHost({ wasm: engineWasm, buffers, timeline, speech });
       this.media = new MediaHost(mediaModule, files, buffers);
@@ -203,12 +206,12 @@ export class Rig {
     return peaks;
   }
 
-  /** Lo que sale por la izquierda en los próximos bloques. */
-  record(count: number): number[] {
+  /** Lo que sale por la izquierda en los próximos bloques, o por otro canal. */
+  record(count: number, channel = 0): number[] {
     const heard: number[] = [];
     for (let n = 0; n < count; n++) {
       this.blocks(1);
-      heard.push(...(this.out[0] as Float32Array));
+      heard.push(...(this.out[channel] as Float32Array));
     }
     return heard;
   }

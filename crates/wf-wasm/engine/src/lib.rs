@@ -6,7 +6,7 @@
 use std::cell::RefCell;
 
 use wf_engine::{
-    Beat, Engine, Feed, Marking, Phase, Rest, Role, Route, Section, Song, Sound, Speech, When,
+    Beat, Engine, Feed, Marking, Pace, Phase, Rest, Role, Route, Section, Song, Sound, Speech, When,
 };
 
 #[link(wasm_import_module = "feed")]
@@ -49,7 +49,7 @@ const SIDES: usize = 2;
 const OWN: usize = 2;
 const NONE: i32 = -1;
 /// Cuántos números lleva cada sección en [`marks`].
-const SECTION_WORDS: usize = 7;
+const SECTION_WORDS: usize = 8;
 
 struct Player {
     engine: Engine,
@@ -73,11 +73,11 @@ fn with<T: Default>(action: impl FnOnce(&mut Player) -> T) -> T {
 }
 
 /// Reserva lugar para escribir las marcas de la canción antes de llamar a [`load`]: primero los
-/// golpes (el cuadro por dos, más uno si es el primero del compás) y después, de a siete números, cada
+/// golpes (el cuadro por dos, más uno si es el primero del compás) y después, de a ocho números, cada
 /// sección: dónde empieza, cuánto se adelanta, adónde vuelve al repetirse, desde dónde, los avisos sumados
 /// (uno si se repite sola, dos si va sin click, cuatro si después no viene lo mismo que en la grabación, ocho si
-/// es lo que queda sonando después de la última), con qué palabra se la anuncia y qué fila de [`shades`] le toca,
-/// o un número negativo.
+/// es lo que queda sonando después de la última), con qué palabra se la anuncia, qué fila de [`shades`] le toca y en
+/// qué cuadro de la grabación empieza. Un número negativo es que no hay, y en el último, el más chico de todos.
 #[no_mangle]
 pub extern "C" fn marks(count: u32) -> *mut i32 {
     MARKS.with_borrow_mut(|marks| {
@@ -127,6 +127,7 @@ pub extern "C" fn load(
                 tail: section[4] & 8 != 0,
                 name: usize::try_from(section[5]).ok(),
                 shade: usize::try_from(section[6]).ok(),
+                from: Some(section[7]).filter(|from| *from != i32::MIN).map(i64::from),
             })
             .collect(),
     };
@@ -324,6 +325,15 @@ pub extern "C" fn set_marking(sound: u32, accent: u32, every: u32, split: u32) {
         split: split.clamp(1, 8),
     };
     with(|player| player.engine.set_marking(marking));
+}
+
+/// El código de tiempo para las luces, por el canal `channel`. Con un número negativo no va por ninguno. `pace` es el
+/// lugar en [`Pace::ALL`], y `hour` la hora a la que empieza la canción.
+#[no_mangle]
+pub extern "C" fn set_timecode(channel: i32, pace: u32, gain: f32, hour: u32) {
+    let pace = Pace::ALL.get(pace as usize).copied().unwrap_or_default();
+    let channel = usize::try_from(channel).ok();
+    with(|player| player.engine.set_timecode(channel, pace, safe(gain), i64::from(hour.min(23))));
 }
 
 /// Con todo parado, un compás de click para oír cómo quedó.

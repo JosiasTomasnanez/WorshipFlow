@@ -76,7 +76,8 @@ const actsOf = (entries: readonly Entry[], playables: readonly (Playable | null)
   entries.map(({ pass }, at): Act | null => {
     const one = playables[at];
     if (!one) return null;
-    return { song: arranged(one.song, arrangementIn(one.saved, one.which)), load: one.load, pass };
+    const { load, hour = entries.slice(0, at + 1).filter((entry) => "song" in entry).length } = one;
+    return { song: arranged(one.song, arrangementIn(one.saved, one.which)), load, pass, hour };
   });
 
 interface PlayingProps extends Pick<ReadyProps, "rest" | "songs"> {

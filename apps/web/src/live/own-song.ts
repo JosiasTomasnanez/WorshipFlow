@@ -40,10 +40,10 @@ export function ownSong(
   recording: Recording,
   manner: Manner = recording.manner ?? AS_RECORDED,
 ): Playable {
-  const { id } = recording;
+  const { id, hour } = recording;
   const recorded = toSong(recording);
   return {
-    ...{ recorded, manner },
+    ...{ recorded, manner, hour },
     song: inManner(recorded, manner),
     saved: arrangementsOf(recording),
     save: (change) => changeOrders(id, change),

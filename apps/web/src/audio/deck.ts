@@ -9,6 +9,7 @@ import {
   type SharedBuffers,
   SIDES,
   type Status,
+  type Timecode,
   type Timeline,
   type When,
 } from "./protocol";
@@ -34,6 +35,8 @@ export abstract class Deck {
   readonly #buffers: SharedBuffers;
   readonly #meters: Float32Array;
   #status: Status;
+  /** Por qué canal sale el código de tiempo. */
+  #coded: number | null = null;
 
   constructor(context: AudioContext, timeline: Timeline, buffers: SharedBuffers) {
     this.context = context;
@@ -139,6 +142,12 @@ export abstract class Deck {
     this.send({ type: "voice", gain, route: this.#fit(route) });
   }
 
+  /** El código de tiempo para las luces. Con `null` no sale por ningún canal. */
+  setTimecode(code: Timecode | null) {
+    this.#coded = code?.channel ?? null;
+    this.send({ type: "timecode", code });
+  }
+
   /** Si desenchufaron la consola justo antes de empezar, que salga por los dos que quedan: callado sería peor. */
   #fit(route: Route): Route {
     if (route.left < this.#buffers.outputs && route.right < this.#buffers.outputs) return route;
@@ -207,6 +216,8 @@ export abstract class Deck {
   outputLevel(side: number): number {
     let most = 0;
     for (let channel = side; channel < this.#buffers.outputs; channel += SIDES) {
+      // No es música: suena siempre igual de fuerte.
+      if (channel === this.#coded) continue;
       most = Math.max(most, this.stemLevel(this.stems + OWN, channel));
     }
     return most;

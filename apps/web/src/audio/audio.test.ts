@@ -24,12 +24,15 @@ import {
   SOUNDS,
   type Speech,
   type Status,
+  type Timeline,
   words,
 } from "./protocol";
 import { BLOCK, instruments, Mail, MemoryFile, mediaModule, Rig, RUN_UP, renderDemo } from "./rig";
 import { storageError } from "./storage";
 
 const LEFT: Route = { left: 0, right: 0 };
+/** Lo que dice una parte que no está grabada. */
+const NOWHERE = -(2 ** 31);
 const STEREO: Route = { left: 0, right: 1 };
 const song = demoSong("short");
 const [click, kick, , , , , bass, , , piano] = song.stems.map((_, stem) => stem) as number[];
@@ -136,8 +139,8 @@ describe("la canción armada en otro orden", () => {
     ];
     expect([...encodeMarks({ ...song.timeline, beats, sections })]).toEqual([
       ...[1, 1001 * 2 + 1, 2001 * 2],
-      ...[1001, 100, 1001, 2 ** 31 - 1, 0, -1, -1],
-      ...[2001, 0, 2500, 2901, 3 + 8, -1, -1],
+      ...[1001, 100, 1001, 2 ** 31 - 1, 0, -1, -1, 1001],
+      ...[2001, 0, 2500, 2901, 3 + 8, -1, -1, NOWHERE],
     ]);
   });
 
@@ -150,7 +153,7 @@ describe("la canción armada en otro orden", () => {
       { start: 3000, early: 0, gains: [...low] },
     ];
     const timeline = { ...song.timeline, beats: [], sections };
-    const rows = [...encodeMarks(timeline)].filter((_, at) => at % 7 === 6);
+    const rows = [...encodeMarks(timeline)].filter((_, at) => at % 8 === 6);
     expect(rows).toEqual([-1, 0, 1, 0]);
     expect([...encodeGains(timeline)]).toEqual([0.5, 1, 1, 0]);
     expect(encodeGains(song.timeline)).toHaveLength(0);
@@ -165,10 +168,59 @@ describe("la canción armada en otro orden", () => {
     // La última marca no es una parte: es lo que queda sonando.
     const marks = encodeMarks({ ...song.timeline, beats: [], sections }, [7, null]);
     expect([...marks]).toEqual([
-      ...[0, 0, 0, 2 ** 31 - 1, 4, 7, -1],
-      ...[1000, 0, 1000, 2 ** 31 - 1, 0, -1, -1],
-      ...[2000, 0, 2000, 2 ** 31 - 1, 8, -1, -1],
+      ...[0, 0, 0, 2 ** 31 - 1, 4, 7, -1, 0],
+      ...[1000, 0, 1000, 2 ** 31 - 1, 0, -1, -1, 1000],
+      ...[2000, 0, 2000, 2 ** 31 - 1, 8, -1, -1, 2000],
     ]);
+  });
+
+  it("y de qué lugar de la grabación sale cada una, que es lo que dice el código de tiempo", () => {
+    const recordedIn = (timeline: Timeline) =>
+      [...encodeMarks({ ...timeline, beats: [] })].filter((_, at) => at % 8 === 7);
+    const { parts } = recorded(song);
+    const starts = song.sections.map(({ start }) => Math.round(start)) as [number, number, number];
+    const [first, second, third] = starts;
+    const FROM = 30_000;
+    // Así queda una canción que en los archivos empieza más adelante.
+    const later = { ...song, timeline: { ...song.timeline, cuts: [{ at: 0, from: FROM }] } };
+    const built = arrange(later, { parts, order: [2, 0, "click", 1, "pad"] });
+    expect(recordedIn(built.timeline)).toEqual([
+      ...[third + FROM, first + FROM, NOWHERE, second + FROM],
+      // Ni la que no termina, ni lo que queda después de ella, están grabadas.
+      ...[NOWHERE, NOWHERE],
+    ]);
+    expect(recordedIn(song.timeline).slice(0, -1)).toEqual(starts);
+  });
+});
+
+describe("el código de tiempo para las luces", () => {
+  const code = { channel: 3, pace: "30", gain: 0.3, hour: 1 } as const;
+  const loudest = (samples: number[]) =>
+    samples.reduce((most, one) => Math.max(most, Math.abs(one)), 0);
+
+  it("sale solo por su canal, siempre igual de fuerte, y solo mientras suena la canción", () => {
+    const rig = new Rig(demo, song, { outputs: 4 });
+    rig.run({ type: "timecode", code }, { type: "master", band: 0, guides: 0 });
+    expect(loudest(rig.record(20, 3))).toBe(0);
+    rig.run({ type: "play" });
+    rig.blocks(40);
+    const said = rig.record(100, 3);
+    // Un cambio que cae justo entre dos muestras deja una en cero, y nunca dos.
+    expect(said.filter((one, at) => one === 0 && said[at + 1] === 0)).toEqual([]);
+    expect(loudest(said)).toBeCloseTo(0.3, 5);
+    for (const channel of [0, 1, 2]) expect(loudest(rig.record(20, channel))).toBe(0);
+    rig.run({ type: "timecode", code: null });
+    rig.blocks(2);
+    expect(loudest(rig.record(20, 3))).toBe(0);
+  });
+
+  it("si el motor se cae, el que lo reemplaza sigue diciéndolo", () => {
+    const rig = new Rig(demo, song, { outputs: 4 });
+    rig.run({ type: "timecode", code }, { type: "play" });
+    rig.blocks(40);
+    crash(rig);
+    rig.blocks(40);
+    expect(loudest(rig.record(20, 3))).toBeCloseTo(0.3, 5);
   });
 });
 

@@ -25,7 +25,7 @@ const setlist = {
 };
 const SCREENS = [
   ...["inicio", "repertorios", "repertorio/lista", "vivo/lista", "antes/lista", "copia"],
-  ...["cargar", "cargar/repertorio/lista", "medley/nuevo"],
+  ...["cargar", "cargar/repertorio/lista", "medley/nuevo", "salidas", "avisos"],
   ...["larga", "pegada"].flatMap((id) =>
     ["ajustar", "partes", "tocar", "ensayar"].map((screen) => `${screen}/${id}`),
   ),

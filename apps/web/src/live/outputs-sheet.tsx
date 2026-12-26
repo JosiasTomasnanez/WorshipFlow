@@ -43,11 +43,12 @@ export function OutputsSheet({ mix, onChange, onClose }: OutputsSheetProps) {
           <OutputRows
             rows={rows}
             outputs={mix.outputs}
+            taken={mix.taken}
             onChange={(id, route) => onChange(change(mix, id, { route }))}
           />
           <button
             type="button"
-            onClick={() => onChange(arrange(mix, spread(mix.outputs)))}
+            onClick={() => onChange(arrange(mix, spread(mix.outputs, mix.taken)))}
             className="inline-flex min-h-11 items-center gap-2 text-soft"
           >
             <RotateCcw aria-hidden className="size-4.5" />

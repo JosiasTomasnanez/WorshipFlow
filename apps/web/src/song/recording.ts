@@ -105,6 +105,8 @@ export interface Recording extends Span {
   manner?: Manner | undefined;
   /** De qué es: Navidad, Santa Cena. Sirve para encontrarla. */
   themes?: readonly string[] | undefined;
+  /** A qué hora empieza siempre en el código de tiempo para las luces. Sin esto, según el repertorio. */
+  hour?: number | undefined;
   /** De qué ZIP salió, para no cargarlo dos veces al elegir una carpeta entera. */
   source?: Source | undefined;
   /** Si la armaron con los acordes, qué escribieron: de acá salieron las pistas. */

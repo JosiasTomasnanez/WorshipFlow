@@ -9,6 +9,8 @@ import { PANEL, Page, Title } from "../ui/page";
 import { Segments } from "../ui/segments";
 import { GROUPS, isGuide, savedRoutes, saveRoutes } from "./mix";
 import { MixedUp, OutputRows } from "./output-rows";
+import { codeChannel } from "./timecode";
+import { TimecodePanel } from "./timecode-panel";
 
 const FAMILIES = [
   { id: "click", name: "Click" },
@@ -95,12 +97,23 @@ export function OutputsScreen() {
         )}
       </section>
       {many && on && (
-        <Spread
-          outputs={count}
-          sounding={sounding}
-          onTry={attempt}
-          onSaved={() => setTurn((turn) => turn + 1)}
-        />
+        <>
+          <Spread
+            outputs={count}
+            sounding={sounding}
+            onTry={attempt}
+            onSaved={() => setTurn((turn) => turn + 1)}
+          />
+          <TimecodePanel
+            key={count}
+            outputs={count}
+            onSaved={() => {
+              // Lo que se estaba probando puede haber quedado en otro canal.
+              silence();
+              setTurn((turn) => turn + 1);
+            }}
+          />
+        </>
       )}
     </Page>
   );
@@ -148,6 +161,7 @@ function Spread({ outputs, sounding, onTry, onSaved }: SpreadProps) {
       <OutputRows
         rows={rows}
         outputs={outputs}
+        taken={codeChannel(outputs)}
         sounding={sounding}
         onTry={onTry}
         onChange={(id, next) => {

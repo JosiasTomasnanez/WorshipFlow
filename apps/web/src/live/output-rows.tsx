@@ -1,12 +1,14 @@
 import { TriangleAlert, Volume2 } from "lucide-react";
 import type { Route } from "../audio/protocol";
 import { Name } from "../ui/name";
-import { choices, routeName } from "./spread";
+import { choices, routeName, type Taken } from "./spread";
 
 interface OutputRowsProps {
   /** Sin `route` es una familia que va repartida: cada pista por el suyo. */
   rows: readonly { id: string; name: string; route: Route | null }[];
   outputs: number;
+  /** El del código de tiempo: no se lo puede elegir. */
+  taken: Taken;
   onChange: (id: string, route: Route) => void;
   /** La que está sonando para probar. */
   sounding?: string | null;
@@ -17,8 +19,8 @@ interface OutputRowsProps {
 const keyOf = ({ left, right }: Route) => `${left} ${right}`;
 
 /** Por qué canales de la consola sale cada cosa. */
-export function OutputRows({ rows, outputs, onChange, sounding, onTry }: OutputRowsProps) {
-  const every = choices(outputs);
+export function OutputRows({ rows, outputs, taken, onChange, sounding, onTry }: OutputRowsProps) {
+  const every = choices(outputs, taken);
   return (
     <ul className="grid grid-cols-1 gap-2">
       {rows.map(({ id, name, route }) => (

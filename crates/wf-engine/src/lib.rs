@@ -12,6 +12,7 @@ mod engine;
 mod limiter;
 mod mixer;
 mod song;
+mod timecode;
 mod voice;
 
 pub use click::{Marking, Sound};
@@ -19,4 +20,5 @@ pub use engine::{Engine, Feed, Pending, Phase, Rest, Status, DECKS, READY_FRAMES
 pub use limiter::Limiter;
 pub use mixer::{Role, Route};
 pub use song::{Beat, Section, Song, When};
+pub use timecode::Pace;
 pub use voice::Speech;

@@ -102,7 +102,7 @@ export const LIVE_HELP: readonly Help[] = [
   },
   {
     name: "Letra y luces",
-    does: "Está en el inicio, en una compu. Le avisa a otro programa qué letra va, por ejemplo al que proyecta, y al de las luces qué parte empieza. No hay que marcar nada en la canción: pasan solos, aunque salten o repitan.",
+    does: "Está en el inicio, en una compu. Le avisa a otro programa qué letra va, por ejemplo al que proyecta, y al de las luces qué parte empieza. No hay que marcar nada en la canción: pasan solos, aunque salten o repitan. También manda el tempo, para un delay o unas luces que lo sigan.",
     known: "MIDI Cues",
   },
   {

@@ -73,6 +73,7 @@ export function compose(ingredients: Ingredients): { recording: Recording; outli
     others,
     manner: before?.manner,
     themes: before?.themes,
+    hour: before?.hour,
     medley,
   };
   return { recording, outlines };

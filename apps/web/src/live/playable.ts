@@ -22,6 +22,8 @@ export interface Playable {
   load: LoadDeck;
   /** Cómo se arregla una pista que no se pudo leer. */
   remedy: string;
+  /** A qué hora empieza siempre, en el código de tiempo. Sin esto, según su lugar en el repertorio. */
+  hour?: number | undefined;
   /** Dónde se corrige: el tempo, el tono, la letra. */
   adjust?: string | undefined;
 }

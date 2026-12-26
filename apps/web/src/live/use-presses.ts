@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { keyFor } from "./keys";
 import { midi } from "./midi";
 import { savedPedals } from "./pedals";
-import { savedSignals } from "./signals";
+import { savedSignals, toldOf } from "./signals";
 
 /** Una tecla, un pedal o un botón MIDI. Lo que llega por MIDI no trae `event`. */
 export type OnPress = (press: string, event: KeyboardEvent | null) => void;
@@ -29,6 +29,6 @@ export function usePresses(onPress: OnPress) {
 export function useOwnMidi() {
   useEffect(() => {
     const chosen = savedPedals().some(({ press }) => press.startsWith("midi "));
-    if (chosen || savedSignals().to !== null) midi.connect();
+    if (chosen || toldOf(savedSignals()).length > 0) midi.connect();
   }, []);
 }

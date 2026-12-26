@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { isSpread, outputs } from "../audio/outputs";
 import { isComplete } from "../audio/storage";
 import { midi } from "../live/midi";
-import { savedSignals } from "../live/signals";
+import { savedSignals, toldOf } from "../live/signals";
 import { aboutEntry, everySong } from "../setlist/about";
 import { HYMN } from "../song/demo";
 import { AS_RECORDED, type Manner } from "../song/manner";
@@ -65,16 +65,18 @@ function useSound(): Sound | null {
   return useMemo(() => readSound(text), [text]);
 }
 
-/** A qué programa se le avisa. `undefined` mientras se busca si está. */
+/** A quién se le avisa mientras se toca. Si falta alguno, es ese. `undefined` mientras se busca si está. */
 function useTold(): Condition["told"] | undefined {
-  const [to] = useState(() => savedSignals().to);
+  const [every] = useState(() => toldOf(savedSignals()));
   useSyncExternalStore(midi.watch, () => midi.version);
   useEffect(() => {
-    if (to !== null) midi.connect();
-  }, [to]);
-  if (to === null) return null;
+    if (every.length > 0) midi.connect();
+  }, [every]);
+  const [first] = every;
+  if (first === undefined) return null;
   if (midi.state === "ask" || midi.state === "asking") return undefined;
-  return { to, there: midi.outputs.includes(to) };
+  const lost = every.find((name) => !midi.outputs.includes(name));
+  return { to: lost ?? first, there: lost === undefined };
 }
 
 /** Lo que lleva un instante averiguar. */

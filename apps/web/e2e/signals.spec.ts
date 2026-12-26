@@ -2,6 +2,7 @@
 import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { button, expect, load, playing, SONG, stored, test } from "./help";
+import { spilled } from "./looks";
 
 /** Dos programas de mentira que anotan lo que les llega y para cuándo es. */
 const plug = (page: Page) =>
@@ -43,6 +44,8 @@ const notes = async (page: Page): Promise<Note[]> => {
     }));
 };
 
+/** Los del reloj. */
+const [PULSE, START, STOP] = [0xf8, 0xfa, 0xfc];
 const SLIDE = 19;
 const BLANK = 1;
 const [INTRO, VERSE, , CHORUS] = [60, 61, 62, 63];
@@ -90,6 +93,52 @@ test("mientras tocan, avisa qué diapositiva va y qué parte empieza, justo a ti
   const after = (await notes(page)).slice(4);
   expect(after.filter(({ note }) => note !== SLIDE)).toMatchObject([{ note: CHORUS }]);
   expect(after.at(-1)).toMatchObject({ note: CHORUS });
+});
+
+test("el tempo va a otro aparato, parejo, y sigue igual aunque salten", async ({ page }) => {
+  await plug(page);
+  await page.goto("/#avisos");
+  await button(page, "Buscar").click();
+  await page.getByRole("combobox", { name: "A quién mandarle el tempo" }).selectOption("Luces");
+  await expect(page.getByText(/^Va desde que la app cuenta/)).toBeVisible();
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await spilled(page)).toEqual([]);
+  if (size) await page.setViewportSize(size);
+
+  await page.goto("/#pianista");
+  await page.reload();
+  await load(page);
+  const said = () =>
+    page.evaluate(() =>
+      (globalThis as unknown as { sent: { to: string; data: number[]; at: number }[] }).sent.map(
+        ({ to, data: [status = 0], at }) => ({ to, status, at }),
+      ),
+    );
+  await page.waitForTimeout(500);
+  expect(await said()).toEqual([]);
+  await button(page, "Empezar").click();
+  await expect(playing(page)).toHaveText("Verso 1", { timeout: 40_000 });
+  await button(page, /^Coro/).first().click();
+  await button(page, /^Saltar ya Coro/).click();
+  await expect(playing(page)).toHaveText("Coro", { timeout: 20_000 });
+  await page.waitForTimeout(2000);
+  await button(page, "Pausa").click();
+  await expect.poll(async () => (await said()).at(-1)?.status).toBe(STOP);
+
+  const all = await said();
+  expect(new Set(all.map(({ to }) => to))).toEqual(new Set(["Luces"]));
+  expect(all.filter(({ status }) => status !== PULSE).map(({ status }) => status)).toEqual([
+    START,
+    STOP,
+  ]);
+  const pulses = all.filter(({ status }) => status === PULSE).map(({ at }) => at);
+  const every = BAR / 4 / 24;
+  const [first = 0, last = 0] = [pulses[0], pulses.at(-1)];
+  // Ni uno de más ni uno de menos, en todo ese rato.
+  expect(Math.abs((last - first) / every - (pulses.length - 1))).toBeLessThan(0.5);
+  const gaps = pulses.slice(1).map((at, index) => at - (pulses[index] ?? 0));
+  expect(Math.max(...gaps.map((gap) => Math.abs(gap - every)))).toBeLessThan(every / 4);
 });
 
 test("la letra se guarda para el otro programa, y si no está conectado lo dice", async ({

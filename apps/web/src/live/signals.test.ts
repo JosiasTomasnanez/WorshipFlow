@@ -12,6 +12,7 @@ import {
   noteOf,
   readSignals,
   type Signals,
+  toldOf,
   USUAL,
 } from "./signals";
 
@@ -67,6 +68,14 @@ describe("qué se avisa", () => {
       to: "Luces",
     });
     expect(readSignals({ ...ON, first: LAST_FIRST })).toEqual({ ...ON, first: LAST_FIRST });
+    expect(readSignals({ ...ON, clock: 7 }).clock).toBeNull();
+  });
+
+  it("el tempo puede ir a otro aparato, y hay que buscar a los dos", () => {
+    expect(toldOf(USUAL)).toEqual([]);
+    expect(toldOf(readSignals({ ...USUAL, clock: "Delay" }))).toEqual(["Delay"]);
+    expect(toldOf({ ...ON, clock: "Delay" })).toEqual(["Luces", "Delay"]);
+    expect(toldOf({ ...ON, clock: "Luces" })).toEqual(["Luces"]);
   });
 });
 

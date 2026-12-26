@@ -18,6 +18,7 @@ import {
   toggleSide,
 } from "./mix";
 import { choices, isRoute, pair, routeName, single, spread } from "./spread";
+import { saveCode, savedCode } from "./timecode";
 
 const memory = new Map<string, string>();
 vi.stubGlobal("localStorage", {
@@ -75,6 +76,23 @@ describe("cada cosa por su canal de la consola", () => {
         Array.from({ length: count }, (_, index) => 2 + 2 * index),
       );
     }
+  });
+
+  it("el del código de tiempo no lo usa nadie más, y lo demás se reparte en los que quedan", () => {
+    for (let outputs = 4; outputs <= 32; outputs += 2) {
+      for (let taken = 2; taken < outputs; taken++) {
+        const by = spread(outputs, taken);
+        for (const id of [...FAMILIES, "reference", "click", "guide"]) {
+          expect(isRoute(by(id), outputs, taken), `${id}: ${taken} de ${outputs}`).toBe(true);
+        }
+      }
+    }
+    // Con cuatro queda uno solo para la banda, y nunca es el del click.
+    expect(routeName(spread(4, 3)("drums"))).toBe("3");
+    expect(routeName(spread(4, 2)("drums"))).toBe("4");
+    expect(routeName(spread(8, 7)("voices"))).toBe("5 y 6");
+    expect(choices(4, 3).map(routeName)).toEqual(["1 y 2", "1", "2", "3"]);
+    expect(isRoute(pair(2), 4, 3)).toBe(false);
   });
 
   it("se puede elegir cada par, o uno solo", () => {
@@ -151,6 +169,22 @@ describe("la mezcla con muchos canales", () => {
   it("volver los volúmenes a cero no cambia por dónde sale", () => {
     const mix = change(open(8), "bass", { route: single(6), level: 0.2 });
     expect(resetLevels(mix, song)).toEqual({ ...change(open(8), "bass", { route: single(6) }) });
+  });
+
+  it("al prender el código de tiempo se corre lo que salía por ahí, y al apagarlo vuelve", () => {
+    saveMix(song, change(open(8), "voices", { route: pair(6) }));
+    const code = { ...savedCode(8), on: true };
+    saveCode(code);
+    const mix = open(8);
+    expect(mix.taken).toBe(7);
+    expect(routes(mix).voices).toEqual(pair(4));
+    expect([...mix.groups, ...mix.tracks].some(({ route }) => route.right === 7)).toBe(false);
+    expect(resetLevels(mix, song).taken).toBe(7);
+    expect(savedRoutes(8)("voices")).toEqual(pair(4));
+    // Con el cable de siempre no hay canal que darle.
+    expect(open(2).taken).toBeNull();
+    saveCode({ ...code, on: false });
+    expect(routes(open(8)).voices).toEqual(pair(6));
   });
 
   it("lo que quedó guardado mal se reparte de nuevo", () => {

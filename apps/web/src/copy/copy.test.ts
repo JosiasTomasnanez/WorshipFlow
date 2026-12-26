@@ -68,6 +68,7 @@ const recording: Recording = {
   spoken: [{ name: "Coro", said: [{ start: 8, end: 9 }] }],
   manner: { shift: -2, speed: 1.05 },
   themes: ["Santa Cena"],
+  hour: 5,
 };
 const setlist: Setlist = {
   id: "domingo",

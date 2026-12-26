@@ -7,7 +7,7 @@ use std::cell::Cell;
 
 use common::{frame_number, noise, song, Dice, Rig, BAR, BEAT, RATE, SECTION};
 use wf_engine::{
-    Beat, Engine, Marking, Phase, Rest, Role, Route, Section, Song, Sound, Speech, When,
+    Beat, Engine, Marking, Pace, Phase, Rest, Role, Route, Section, Song, Sound, Speech, When,
 };
 
 thread_local! {
@@ -81,6 +81,7 @@ fn eager(stems: usize) -> Song {
         section.name = Some(6 + at);
         section.shade = at.checked_sub(1);
         section.flows = at % 2 == 0;
+        section.from = (at != 2).then_some((3 - at as i64) * SECTION);
     }
     song
 }
@@ -101,6 +102,7 @@ fn the_audio_thread_never_asks_for_memory() {
     let mut rig = Rig::new(eager(16), noise);
     rig.engine.set_speech(speech());
     rig.engine.set_shades(rows(16));
+    rig.engine.set_timecode(Some(1), Pace::Drop, 0.3, 1);
     let mut dice = Dice(5);
     let mut out = [0.0; 256];
     for _ in 0..20_000 {
@@ -144,6 +146,7 @@ fn random_orders_never_break_the_engine() {
                     shade: (dice.roll(3) > 0).then_some(dice.roll(5) as usize),
                     flows: dice.roll(2) == 0,
                     tail: dice.roll(4) == 0,
+                    from: (dice.roll(3) > 0).then(|| mark(&mut dice)),
                 })
                 .collect(),
         };
@@ -155,6 +158,8 @@ fn random_orders_never_break_the_engine() {
         rig.engine.set_shades(rows.flat_map(|gain| [gain; 2]).collect());
         rig.engine.set_voice(0.0, Route::STEREO);
         rig.engine.set_click(0.0, Route::STEREO);
+        // Callado, para que no tape lo demás: lo que importa es que no se trabe.
+        rig.engine.set_timecode(Some(0), Pace::ALL[seed as usize % 4], 0.0, i64::from(seed % 24));
         rig.blocks(4);
         rig.left.clear();
         rig.right.clear();
@@ -197,6 +202,7 @@ fn the_block_size_does_not_change_the_result() {
         let mut rig = Rig::new(eager(2), noise);
         rig.engine.set_speech(speech());
         rig.engine.set_shades(rows(2));
+        rig.engine.set_timecode(Some(0), Pace::P25, 0.1, 1);
         rig.blocks(20);
         rig.engine.set_loop(Some(1));
         rig.engine.jump(SECTION + BAR, When::Now);

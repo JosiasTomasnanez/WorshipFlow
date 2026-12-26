@@ -6,6 +6,7 @@ import type { View } from "./look";
 import type { Mix } from "./mix";
 import type { PadPlan } from "./pad-plan";
 import { Stage } from "./stage";
+import { codeFor } from "./timecode";
 
 /** Consigue las pistas y deja la canción lista. */
 export type LoadDeck = (context: AudioContext, song: Song, how: LoadOptions) => Promise<Deck>;
@@ -28,6 +29,8 @@ export interface Knobs {
   mix: Mix;
   click: Click;
   padPlan: PadPlan;
+  /** A qué hora empieza, en el código de tiempo. Sin esto no lo dice: al ensayar, las luces no se mueven. */
+  hour?: number | undefined;
 }
 
 interface OpenOptions {
@@ -77,8 +80,9 @@ export class Opened {
       this.#deck = deck;
       // Se cayó del todo: queda el aviso, con el botón para cargarla de nuevo.
       deck.onFail = fail;
-      const { mix, click, padPlan } = knobs();
+      const { mix, click, padPlan, hour } = knobs();
       this.stage = new Stage(song, deck, null, mix, click, padPlan);
+      this.stage.setCode(codeFor(mix.outputs, hour));
       this.loading = null;
       onChange(this);
     } catch (error) {

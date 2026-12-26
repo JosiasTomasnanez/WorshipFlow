@@ -66,7 +66,8 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | Pedales y controladores MIDI | Ya está: **Pedales y teclas**. Se aprieta uno y se elige qué hace. En un iPhone o un iPad van solo los de pasar páginas, porque Safari no deja usar MIDI |
 | Ensayar en casa con la propia mezcla | Ya está: **Ensayar**. Se elige qué toca cada uno, y se puede ir más lento |
 | MIDI para letras proyectadas y luces | Ya está: **Letra y luces**. Le avisa a otro programa qué diapositiva va, qué canción es y qué parte empieza. No hay que marcar nada en cada canción: sale de la letra y de las partes, y sigue bien aunque se salte o se repita. Con Chrome o Edge en una compu, o con la app de Android; Safari no deja usar MIDI |
-| SMPTE, para luces programadas al segundo | Después de la Etapa 5 |
+| SMPTE, para luces programadas al segundo | Ya está: **Código de tiempo**, por un canal propio de la consola, a 24, 25, 29,97 o 30 cuadros. Cada canción empieza en una hora distinta, según su lugar en el repertorio o la que se le ponga. Si se salta o se cambia el orden, el código salta con la canción. Falta probarlo con una consola de luces de verdad |
+| Reloj MIDI, para efectos que siguen el tempo | Ya está, en **Letra y luces**. Va desde la cuenta, y no se corta al saltar. Puede ir a otro aparato que los demás avisos |
 | Dos equipos a la vez, por si uno falla | Ya está: **Equipo de respaldo**. Sigue en silencio al que dirige y, con un toque, entra en el compás que viene. No hace falta ningún aparato en el medio; a cambio no cambia solo, hay que tocarlo |
 
 ## Lo que acá es distinto
@@ -108,6 +109,7 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 [Sync](https://helpcenter.multitracks.com/en/articles/5451485-how-to-playback-sync) ·
 [MIDI](https://helpcenter.multitracks.com/en/articles/8280193-midi-mapping-controls-explained) ·
 [SMPTE](https://helpcenter.multitracks.com/en/articles/6371444-how-to-smpte-timecode-in-playback) ·
+[reloj MIDI](https://helpcenter.multitracks.com/en/articles/5524066-how-to-send-midi-clock-out-of-playback) ·
 [equipo de respaldo](https://helpcenter.multitracks.com/en/articles/5413358-how-to-playback-redundancy) ·
 [funciones](https://www.secuencias.com/products/playback/features/) ·
 [planes](https://www.secuencias.com/pricing/)

@@ -43,7 +43,7 @@ export function shifted(mix: Mix, { master, channels }: Shift): Mix {
     const news = Object.hasOwn(channels, one.id) && channels[one.id];
     if (!news) return one;
     const { route = one.route } = news;
-    return { ...one, ...news, route: isRoute(route, mix.outputs) ? route : one.route };
+    return { ...one, ...news, route: isRoute(route, mix.outputs, mix.taken) ? route : one.route };
   };
   return {
     ...mix,

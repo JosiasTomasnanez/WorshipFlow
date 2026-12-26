@@ -11,6 +11,7 @@ import {
   HAVE_GENERATION,
   LOWEST_MARGIN,
   meters,
+  PACES,
   ROLES,
   readStatus,
   SEQUENCE,
@@ -70,12 +71,13 @@ interface EngineExports extends WebAssembly.Exports {
   set_click(gain: number, left: number, right: number): void;
   set_voice(gain: number, left: number, right: number): void;
   set_marking(sound: number, accent: number, every: number, split: number): void;
+  set_timecode(channel: number, pace: number, gain: number, hour: number): void;
   try_click(): void;
 }
 
 /** Lo que queda como se lo dejó. Hay que reponerlo si se levanta otro motor. */
 const SETTINGS: ReadonlySet<Command["type"]> = new Set([
-  ...(["click", "marking", "master", "voice", "scenes"] as const),
+  ...(["click", "marking", "master", "voice", "scenes", "timecode"] as const),
 ]);
 
 /** Hoy todos los navegadores piden de a 128 cuadros, pero la norma permite que cambie. */
@@ -280,6 +282,10 @@ export class EngineHost {
         return engine.return_band();
       case "scenes":
         return engine.follow_shades(Number(command.on));
+      case "timecode": {
+        const { channel = -1, pace = "30", gain = 0, hour = 0 } = command.code ?? {};
+        return engine.set_timecode(channel, PACES.indexOf(pace), gain, hour);
+      }
       case "forget":
         return;
     }

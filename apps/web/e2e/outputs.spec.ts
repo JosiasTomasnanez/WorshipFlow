@@ -1,6 +1,7 @@
 /** Con una consola de muchos canales, cada cosa sale por el suyo. Sin ella, todo sigue como con el cable. */
 import { button, DOUBLE_TAP, expect, load, own, test } from "./help";
 import { heard, listen, sounding } from "./listen";
+import { spilled } from "./looks";
 
 test("con la consola por USB cada instrumento sale por su canal, y el click no se cuela", async ({
   page,
@@ -48,6 +49,61 @@ test("con la consola por USB cada instrumento sale por su canal, y el click no s
   await from("Bajo").selectOption("3");
   await expect.poll(() => sounding(page)).toEqual([3]);
   await button(page, "Cerrar").click();
+});
+
+test("el código de tiempo sale solo por su canal, y nadie más lo usa", async ({ page }) => {
+  test.setTimeout(150_000);
+  await listen(page, 8);
+  await own(page, "Firme");
+  await page.goto("/#salidas");
+  await button(page, "Ver cuántas tiene").click();
+  await button(page, "Cada cosa por su canal").click();
+  const voices = page.getByLabel("Por dónde sale Voces", { exact: true });
+  await expect(voices).toHaveValue("6 7");
+  await page.getByRole("switch", { name: /^Código de tiempo para las luces/ }).click();
+  await expect(page.getByLabel("Por qué canal sale")).toHaveValue("7");
+  // Las voces se corren, y el 8 ya no se puede elegir.
+  await expect(voices).not.toHaveValue("6 7");
+  expect(await voices.getByRole("option").allTextContents()).not.toContain("8");
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await spilled(page)).toEqual([]);
+  if (size) await page.setViewportSize(size);
+
+  await page.goto("/#inicio");
+  await page.getByRole("link", { name: /^Firme/ }).click();
+  await load(page);
+  await button(page, "Mezcla").click();
+  await button(page, "Silenciar Guía").click();
+  expect(await sounding(page)).toEqual([]);
+  await button(page, "Empezar").click();
+  await expect(page.getByText("Compás 2 de 4")).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => sounding(page)).toContain(8);
+  await button(page, "Silenciar Click").click();
+  await button(page, "Silenciar Bajo").click();
+  await expect.poll(() => sounding(page)).toEqual([8]);
+  await button(page, "Pausa").click();
+  await expect.poll(() => sounding(page), { timeout: 9000 }).toEqual([]);
+
+  // Se le puede poner su hora, y queda guardada.
+  const song = page.url();
+  await page.waitForTimeout(DOUBLE_TAP);
+  await button(page, "Volver al inicio").click();
+  await page.goto(song.replace("#tocar", "#ajustar"));
+  const hour = page.getByRole("combobox", { name: "A qué hora empieza para las luces" });
+  await expect(hour).toHaveValue("");
+  await hour.selectOption("Luces: 05:00:00:00");
+  await page.waitForTimeout(500);
+  await page.reload();
+  await expect(hour).toHaveValue("5");
+
+  // Al ensayar, las luces no se tienen que mover.
+  await page.goto(song.replace("#tocar", "#ensayar"));
+  await load(page);
+  await button(page, "Empezar").click();
+  await expect(page.getByText("Compás 2 de 4")).toBeVisible({ timeout: 15_000 });
+  await expect.poll(async () => (await sounding(page)).length).toBeGreaterThan(0);
+  expect(await sounding(page)).not.toContain(8);
 });
 
 test("si la consola no está enchufada lo dice, y suena todo por dos canales", async ({ page }) => {

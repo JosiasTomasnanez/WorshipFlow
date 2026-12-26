@@ -53,6 +53,15 @@ export function beatFrames(song: Song, frame: number): number {
   return length > 0 ? length : (song.timeline.sampleRate * 60) / song.tempo;
 }
 
+/** Dónde empezó el golpe en el que se está. El pulso sigue igual antes del primero y después del último. */
+export function beatStart(song: Song, frame: number): number {
+  const { beats } = marks(song);
+  const at = Math.min(beats.length - 1, Math.max(0, passed(beats, frame) - 1));
+  const start = beats[at] ?? 0;
+  const length = beatFrames(song, start);
+  return start + Math.floor((frame + MARGIN - start) / length) * length;
+}
+
 /** En qué golpe del compás se está, contando desde 0. Después del último marcado el pulso sigue. */
 export function beatAt(song: Song, frame: number): number {
   const { beats, places } = marks(song);

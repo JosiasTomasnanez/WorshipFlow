@@ -1,6 +1,6 @@
 import type { Deck } from "../audio/deck";
 import type { Pad } from "../audio/pad";
-import type { Status } from "../audio/protocol";
+import type { Status, Timecode } from "../audio/protocol";
 import type { Section, Song } from "../song/demo";
 import { padded } from "../song/endless";
 import { tonic } from "../song/key";
@@ -106,6 +106,9 @@ export class Stage {
   #onStage = false;
   /** Se dejó pedido que se vaya apagando. */
   #leaving = false;
+  /** El código de tiempo que le toca decir, y si ya se dejó pedido que lo siga la próxima. */
+  #code: Timecode | null = null;
+  #yielding = false;
   /** Lo que se dejó pedido para cuando le toque, y cuándo cae su primer compás. */
   #planned: { entry: number; beats: number; at: number } | null = null;
   /** La última vez que se le pidió al motor empezar o parar. */
@@ -341,6 +344,11 @@ export class Stage {
 
   /** Al final se queda. */
   stay() {
+    if (this.#yielding) {
+      this.#yielding = false;
+      this.#deck.forget();
+      this.#deck.setTimecode(this.#code);
+    }
     if (!this.#leaving) return;
     this.#leaving = false;
     this.#deck.forget();
@@ -349,12 +357,27 @@ export class Stage {
     this.#deck.setMaster(band, guides);
   }
 
+  /** El código de tiempo que va diciendo. Con `null`, ninguno. */
+  setCode(code: Timecode | null) {
+    if (code === null && this.#code === null) return;
+    this.#code = code;
+    this.#deck.setTimecode(code);
+  }
+
+  /** La que sigue empieza en `at`: desde ahí lo dice ella. Los dos a la vez no los entendería nadie. */
+  yieldCode(at: number) {
+    if (!this.#code) return;
+    this.#yielding = true;
+    this.#deck.schedule(at, { type: "timecode", code: null });
+  }
+
   /** Ya le toca a otra: lo que le quede por sonar, suena solo. */
   retire() {
     this.#pad = nobody();
     this.#onStage = false;
     this.beyond = null;
     this.onAct = null;
+    this.setCode(null);
   }
 
   /** Ni siquiera lo que le quedaba. */

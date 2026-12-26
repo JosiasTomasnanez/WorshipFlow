@@ -94,9 +94,12 @@ export function LiveSong(props: LiveSongProps) {
   /** Mientras se la arma, la versión que se está escuchando. */
   const [trial, setTrial] = useState<Song | null>(null);
   const song = trial ?? settled;
+  const among = lineup ? placeAmong(lineup.rows, program.at) : 1;
   const { stage, loading, problem, open, ...own } = useStage(song, load, {
     program,
     start: rehearsal && rehearsalMix,
+    // Al ensayarla o armarla, las luces no se tienen que mover.
+    hour: rehearsal || only ? undefined : (props.hour ?? among ?? undefined),
   });
   const { mix, mixNow, setMix, click, setClick, padPlan, setPadPlan } = own;
   // Si ya venía sonando, lo primero que se pinta es por dónde va.
@@ -134,7 +137,6 @@ export function LiveSong(props: LiveSongProps) {
       }),
     [song, called, lineup, program, mixNow, setMix],
   );
-  const among = lineup ? placeAmong(lineup.rows, program.at) : 1;
   useSignals(stage, rehearsal || relief ? null : { song, whole, place: among });
   useRelieving(relief, { song, stage }, lineup?.rows, program);
   useFrame(() => {

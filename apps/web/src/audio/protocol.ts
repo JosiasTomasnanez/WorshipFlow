@@ -196,6 +196,8 @@ export type Command =
   | { type: "returnBand" }
   /** Hacerle caso a lo que cambia en cada parte, o dejar todo como en la mezcla. */
   | { type: "scenes"; on: boolean }
+  /** Dice por un canal por dónde va la canción, para las luces. */
+  | { type: "timecode"; code: Timecode | null }
   /** Lo que estaba pedido para más adelante no va más. */
   | { type: "forget" };
 
@@ -215,6 +217,19 @@ export type Role = (typeof ROLES)[number];
 /** Cómo suena el click. El orden es el que espera el motor. */
 export const SOUNDS = ["beep", "wood", "cowbell", "sticks"] as const;
 export type Sound = (typeof SOUNDS)[number];
+
+/** Cuántas veces por segundo se dice la hora. El orden es el que espera el motor. */
+export const PACES = ["24", "25", "29.97", "30"] as const;
+export type Pace = (typeof PACES)[number];
+
+/** Por dónde y cómo sale el código de tiempo. No le hace caso a ningún volumen. */
+export interface Timecode {
+  channel: number;
+  pace: Pace;
+  gain: number;
+  /** A qué hora empieza la grabación. */
+  hour: number;
+}
 
 /** Qué golpes marca el click, y cómo. */
 export interface Marking {
@@ -298,6 +313,8 @@ export function encodeOrder({ cuts, fades = [], fadeFrom, length }: Timeline): I
 const LAST = 2 ** 31 - 1;
 /** Una parte que la voz no sabe nombrar, o que suena como dice la mezcla. */
 const NONE = -1;
+/** Una que no está grabada. Un cuadro negativo puede ser: es de antes de que empiece el archivo. */
+const NOWHERE = -(2 ** 31);
 
 /** Los avisos de cada parte, como los suma `load` del lado de Rust. */
 const HOLD = 1;
@@ -309,10 +326,8 @@ const TAIL = 8;
  * Las marcas de la canción, como las lee `load` del lado de Rust. Con muchos tempos caen entre dos
  * cuadros: van al más cercano, que es lo mismo que hace `Deck.jump`.
  */
-export function encodeMarks(
-  { beats, sections }: Timeline,
-  names: Speech["names"] = [],
-): Int32Array {
+export function encodeMarks(timeline: Timeline, names: Speech["names"] = []): Int32Array {
+  const { beats, sections } = timeline;
   const rows = rowsOf(sections);
   return Int32Array.from([
     ...beats.map(({ frame, downbeat }) => Math.round(frame) * 2 + Number(downbeat)),
@@ -327,8 +342,18 @@ export function encodeMarks(
         (index === sections.length - 1 ? TAIL : 0),
       names[index] ?? NONE,
       rows.indexOf(rowOf(gains)),
+      recordedAt(timeline, index),
     ]),
   ]);
+}
+
+/** En qué cuadro de los archivos empieza esa parte. Es lo que dice el código de tiempo. */
+function recordedAt({ sections, cuts }: Timeline, index: number): number {
+  const { start, hold } = sections[index] as Entry;
+  // Lo que queda sonando después de una sin final tampoco es de la canción.
+  const tail = index === sections.length - 1 && sections[index - 1]?.hold;
+  const cut = cuts.findLast(({ at }) => at <= Math.round(start));
+  return hold || tail || !cut ? NOWHERE : Math.round(cut.from + start - cut.at);
 }
 
 const rowOf = (gains: Entry["gains"]) => gains?.join(" ") ?? "";

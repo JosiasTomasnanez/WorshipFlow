@@ -23,7 +23,14 @@ export interface Signals {
   /** Una nota distinta por cada tipo de parte, desde esta en adelante. */
   parts: boolean;
   first: number;
+  /** A cuál se le manda el tempo. Puede ser otro aparato. Con `null`, a ninguno. */
+  clock: string | null;
 }
+
+/** A todos los que se les manda algo. */
+export const toldOf = ({ to, clock }: Signals): string[] => [
+  ...new Set([to, clock].filter((name) => name !== null)),
+];
 
 /** La nota y la fuerza más altas que hay en MIDI. */
 export const HIGHEST = 127;
@@ -34,7 +41,7 @@ export const USUAL: Signals = {
   ...{ to: null, channel: 1 },
   ...{ words: true, slide: 19, blank: 1 },
   ...{ songs: false, song: 18 },
-  ...{ parts: false, first: 60 },
+  ...{ parts: false, first: 60, clock: null },
 };
 
 /** En qué orden van las notas de las partes. No se cambia: ya las pueden tener anotadas en el otro programa. */
@@ -77,6 +84,7 @@ export function readSignals(saved: unknown): Signals {
     song: whole(found.song, 0, HIGHEST, USUAL.song),
     parts: truth(found.parts, USUAL.parts),
     first: whole(found.first, 0, LAST_FIRST, USUAL.first),
+    clock: typeof found.clock === "string" ? found.clock : null,
   };
 }
 

@@ -42,7 +42,7 @@ export interface Condition {
   handheld: boolean;
   /** Por cuántos canales va a salir, si eligieron que cada cosa vaya por el suyo. */
   spread: number | null;
-  /** A qué programa se le avisa mientras se toca, y si está conectado. `null` si a ninguno. */
+  /** A quién se le avisa mientras se toca, y si está conectado. `null` si a nadie. */
   told: { to: string; there: boolean } | null;
 }
 
@@ -154,13 +154,13 @@ const toldTo = ({ to, there }: NonNullable<Condition["told"]>): Finding =>
     ? {
         level: "ready",
         title: `Conectado: ${to}`,
-        advice: "La app le avisa qué letra va o qué parte empieza.",
+        advice: "La app le avisa por dónde va la canción.",
       }
     : {
         level: "careful",
         title: `No se ve ${to}`,
         advice:
-          "Es a quien la app le avisa qué letra va o qué parte empieza. Fijate que esté abierto y conectado, o cambialo en «Letra y luces».",
+          "Es a quien la app le avisa por dónde va la canción. Fijate que esté prendido y conectado, o cambialo en «Letra y luces».",
       };
 
 function equipment(condition: Condition): Finding[] {

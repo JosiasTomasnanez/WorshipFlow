@@ -3,7 +3,8 @@ import { outputs as inUse } from "../audio/outputs";
 import type { Route } from "../audio/protocol";
 import type { Song, Stem } from "../song/demo";
 import { recall, remember } from "../ui/memory";
-import { isRoute, pair, pairOf, single, spread } from "./spread";
+import { isRoute, pair, pairOf, single, spread, type Taken } from "./spread";
+import { codeChannel } from "./timecode";
 
 /** Una perilla de la mezcla. */
 export interface Channel {
@@ -35,6 +36,8 @@ export interface Mix {
   scenes: boolean;
   /** Por cuántos canales sale. Más de dos, con una consola por USB: ahí cada cosa va por el suyo. */
   outputs: number;
+  /** El que se queda con el código de tiempo. */
+  taken: Taken;
 }
 
 /** Cada cosa sale por sus canales de la consola, y no por la izquierda o la derecha. */
@@ -81,7 +84,8 @@ const plain = (id: string, name: string, stems: readonly number[], level = 1): C
 });
 
 /** Por dónde sale cada familia si nadie eligió otra cosa. */
-const usually = (outputs: number) => (outputs > 2 ? spread(outputs) : () => STEREO);
+const usually = (outputs: number, taken: Taken) =>
+  outputs > 2 ? spread(outputs, taken) : () => STEREO;
 
 /** Trae su propia voz guía. */
 export const isGuided = ({ stems }: Pick<Song, "stems">) =>
@@ -91,8 +95,9 @@ export function freshMix(
   song: Song,
   voice: Voice = isGuided(song) ? "song" : "app",
   outputs = inUse(),
+  taken = codeChannel(outputs),
 ): Mix {
-  const usual = usually(outputs);
+  const usual = usually(outputs, taken);
   const channel = (id: string, name: string, stems: readonly number[], level?: number) => ({
     ...plain(id, name, stems, level),
     route: usual(id),
@@ -116,6 +121,7 @@ export function freshMix(
     voice,
     scenes: true,
     outputs,
+    taken,
     groups: [
       channel("click", "Click", [], OWN_LEVEL),
       channel("pad", "Pad", [], OWN_LEVEL),
@@ -148,7 +154,7 @@ const loudness = (level: number) => level ** 2;
  * el equipo, y cambiarlos tocando mandaría el click a la iglesia.
  */
 export function resetLevels(mix: Mix, song: Song): Mix {
-  const { groups, tracks, ...rest } = freshMix(song, mix.voice, mix.outputs);
+  const { groups, tracks, ...rest } = freshMix(song, mix.voice, mix.outputs, mix.taken);
   const keep = (fresh: readonly Channel[], from: readonly Channel[]) =>
     fresh.map((one) => ({
       ...one,
@@ -433,7 +439,7 @@ function savedVoice(song: Song): Voice | undefined {
 /** La mezcla de la última vez, o la de fábrica para lo que no esté. */
 export function savedMix(song: Song, voice = savedVoice(song), outputs = inUse()): Mix {
   const mix = freshMix(song, voice, outputs);
-  const sideOf = (saved: unknown) => routeIn(saved, outputs);
+  const sideOf = (saved: unknown) => routeIn(saved, outputs, mix.taken);
   const all = channelsOf(MIX);
   const own = channelsOf(`${MIX} ${song.id}`);
   const restore = (one: Channel, volume: unknown, side: Route | undefined): Channel => ({
@@ -492,18 +498,19 @@ const isRecord = (value: unknown): value is Saved => typeof value === "object" &
 const isLevel = (value: unknown): value is number =>
   typeof value === "number" && value >= 0 && value <= LOUDEST;
 
-function routeIn(saved: unknown, outputs: number): Route | undefined {
+function routeIn(saved: unknown, outputs: number, taken: Taken): Route | undefined {
   const found = isRecord(saved) && saved[placeOf(outputs)];
   if (!Array.isArray(found)) return undefined;
   const [left, right] = found;
-  return isRoute({ left, right }, outputs) ? { left, right } : undefined;
+  return isRoute({ left, right }, outputs, taken) ? { left, right } : undefined;
 }
 
 /** Por dónde sale cada familia con esa consola, para elegirlo antes de abrir una canción. */
 export function savedRoutes(outputs: number): (id: string) => Route {
   const all = channelsOf(MIX);
-  const usual = usually(outputs);
-  return (id) => routeIn(all[id], outputs) ?? usual(id);
+  const taken = codeChannel(outputs);
+  const usual = usually(outputs, taken);
+  return (id) => routeIn(all[id], outputs, taken) ?? usual(id);
 }
 
 /** Cambia por dónde sale una familia en todas las canciones. Sin decir cuál, todas vuelven al reparto de la app. */

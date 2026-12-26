@@ -21,6 +21,7 @@ import { Page } from "../ui/page";
 import { Sheet } from "../ui/sheet";
 import { ClickCard } from "./click-card";
 import { Field } from "./field";
+import { HourField } from "./hour-field";
 import { KeyCard } from "./key-card";
 import { ListenBar } from "./listen-bar";
 import { LyricsCard } from "./lyrics-card";
@@ -109,6 +110,7 @@ function Adjust({ loaded, from }: AdjustProps) {
             className="mt-1 w-full text-lg text-soft"
           />
           <ThemesField recording={recording} edit={edit} />
+          <HourField recording={recording} edit={edit} />
         </div>
         <Disc
           songs={cover}
