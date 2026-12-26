@@ -132,7 +132,7 @@ export function PieceSheet({ draft, at, change, notation, full, onClose }: Piece
                 aria-haspopup="dialog"
                 onClick={() => setRenaming(true)}
               >
-                Otro nombre
+                Nombre y color
               </Button>
               {times > 1 && (
                 <Button

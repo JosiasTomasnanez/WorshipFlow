@@ -42,7 +42,7 @@ export function PartName({ name, colors, onName, onNone, onClose }: PartNameProp
   const shown = picked ?? colors.get(tidy(other)) ?? colors.get(name) ?? usualColor(tidy(other));
   return (
     <Sheet
-      title="Nombre de la parte"
+      title="Nombre y color"
       {...(name && { detail: `Ahora se llama ${name}.` })}
       onClose={onClose}
     >

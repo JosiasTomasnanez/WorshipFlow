@@ -17,7 +17,7 @@ import {
   withBar,
 } from "../song/score";
 import { composed, mentioned, reread } from "../song/sheet";
-import { type Color, painted } from "../song/tone";
+import { type Color, colorsIn, painted } from "../song/tone";
 import { recall, remember } from "../ui/memory";
 import { EVERYONE } from "./compose";
 
@@ -53,11 +53,13 @@ export function begun(text: string, before?: Draft): Draft {
   const { title = "", credits = "", tempo, meter = FOUR } = mentioned(text);
   const parts = composed(text);
   if (before) {
+    const colors = colorsIn(before.score.pieces);
+    const pieces = parts.pieces.map((one) => ({ ...one, color: colors.get(one.name) }));
     return {
       ...before,
       title: before.title || title,
       credits: before.credits || credits,
-      score: closed({ ...before.score, ...parts, each: undefined }),
+      score: closed({ ...before.score, ...parts, pieces, each: undefined }),
     };
   }
   const pace = tempo ?? USUAL_TEMPO;

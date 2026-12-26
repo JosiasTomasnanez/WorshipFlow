@@ -92,6 +92,11 @@ describe("al empezar", () => {
     expect(after).toMatchObject({ title: "Otra", credits: "Alguien", styled: true });
     expect(after.score).toMatchObject({ bpm: 100, style: "cumbia" });
     expect(order(after)[0]).toBe("Coro");
+    const pink = begun(
+      "Coro\n[A]Todo distinto",
+      named(before, place(before, "Coro"), "Coro", "pink"),
+    );
+    expect(pink.score.pieces[place(pink, "Coro")]?.color).toBe("pink");
   });
 
   it("una que ya se había armado se abre como estaba", () => {

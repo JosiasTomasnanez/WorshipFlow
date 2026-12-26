@@ -54,6 +54,17 @@ describe("la canción que tocó la banda", () => {
     expect(one.wave).toHaveLength(26 * WAVE);
   });
 
+  it("cada parte va del color que le eligieron", () => {
+    const own = score();
+    const pink = own.pieces.map((one) =>
+      one.name === "Coro" ? { ...one, color: "pink" as const } : one,
+    );
+    const { sections } = toSong(build({ ...own, pieces: pink }));
+    expect(sections.map(({ kind, color }) => color ?? kind)).toEqual([
+      ...["intro", "verse", "pink", "verse", "pink"],
+    ]);
+  });
+
   it("trae la letra con los acordes, y los compases donde nadie canta", () => {
     const { sections } = toSong(build(score()));
     expect(sections[0]).toMatchObject({ kind: "intro", lines: [], chords: ["G", "D"] });

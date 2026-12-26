@@ -404,7 +404,7 @@ test("cada parte puede ir del color que elijan", async ({ page }) => {
   await button(page, "Partes").click();
   await button(page, "Compás 13").click();
   await button(page, "Nombre").click();
-  const sheet = page.getByRole("dialog", { name: "Nombre de la parte" });
+  const sheet = page.getByRole("dialog", { name: "Nombre y color" });
   // Empieza en el suyo de siempre.
   await expect(sheet.getByRole("button", { name: "Naranja" })).toHaveAttribute(
     "aria-pressed",
