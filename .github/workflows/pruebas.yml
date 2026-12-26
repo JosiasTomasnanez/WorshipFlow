@@ -114,13 +114,15 @@ jobs:
 
   # Miden sonido en tiempo real y no pueden ir de a dos en la misma máquina: van en varias.
   navegador:
-    name: Navegador (${{ matrix.part }} de 4)
+    name: Navegador${{ matrix.old && ' de 2023' || '' }} (${{ matrix.part }} de 4)
     needs: interfaz
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
+        # También en uno como el de un celu que no se actualiza: ahí se congeló una vez algo que en los nuevos andaba.
+        old: [false, true]
         part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
@@ -138,7 +140,16 @@ jobs:
           name: compilado
           path: apps/web/src/audio/wasm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - if: ${{ !matrix.old }}
+        run: npx playwright install --with-deps chromium
+      - if: matrix.old
+        run: |
+          npx playwright install-deps chromium
+          curl --fail --silent --show-error --retry 3 --output "$RUNNER_TEMP/chrome.zip" \
+            https://storage.googleapis.com/chrome-for-testing-public/113.0.5672.63/linux64/chrome-linux64.zip
+          echo "ce5d55ba511058bfc87eb15a8cd6ea400afeb0de7d060d66f3513b495d62cee0  $RUNNER_TEMP/chrome.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/chrome.zip" -d "$RUNNER_TEMP"
+          echo "E2E_CHROME=$RUNNER_TEMP/chrome-linux64/chrome" >> "$GITHUB_ENV"
       - run: npm run test:e2e -- --trace off --shard=${{ matrix.part }}/4
 
   iphone:
