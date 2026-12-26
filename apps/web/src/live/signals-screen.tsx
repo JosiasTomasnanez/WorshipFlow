@@ -174,7 +174,8 @@ function Where({ signals: { to, channel }, onChange }: WhereProps) {
   const lost = to !== null && state === "on" && !outputs.includes(to);
   // El que eligieron sigue en la lista aunque no esté: cuando lo enchufen, anda solo.
   const every = lost ? [...outputs, to] : outputs;
-  const look = "h-12 w-full min-w-0 rounded-xl bg-ground px-3 text-base inset-ring inset-ring-line";
+  const look =
+    "h-12 w-full min-w-0 rounded-xl bg-ground pr-8 pl-3 text-base inset-ring inset-ring-line";
   return (
     <section aria-label="A quién avisarle" className={`${PANEL} space-y-4`}>
       <div className="flex items-start gap-3.5">

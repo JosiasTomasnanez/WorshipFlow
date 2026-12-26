@@ -104,6 +104,16 @@
     outline-offset: 3px;
   }
 
+  /* La flecha del navegador queda pegada al borde, y en cada equipo es distinta. */
+  select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239ba4af' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.625rem center;
+    background-repeat: no-repeat;
+    background-size: 1rem;
+    text-overflow: ellipsis;
+  }
+
   /* Hasta hace poco los navegadores no estiraban lo que un botón tiene adentro: las ondas quedaban sin ancho. */
   button {
     align-items: normal;

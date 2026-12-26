@@ -36,7 +36,7 @@ export function OutputRows({ rows, outputs, onChange, sounding, onTry }: OutputR
               const chosen = every.find((one) => keyOf(one) === value);
               if (chosen) onChange(id, chosen);
             }}
-            className="h-10 w-28 shrink-0 rounded-lg bg-raised px-3 text-base inset-ring inset-ring-line"
+            className="h-10 w-28 shrink-0 rounded-lg bg-raised pr-8 pl-3 text-base inset-ring inset-ring-line"
           >
             {!route && <option value="">Varios</option>}
             {every.map((one) => (

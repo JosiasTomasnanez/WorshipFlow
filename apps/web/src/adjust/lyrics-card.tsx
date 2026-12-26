@@ -218,7 +218,7 @@ function PasteSheet({ recording, text, onText, onUse, listen, onClose }: PasteSh
                       onChange={({ target: { value } }) =>
                         setPicked(new Map(picked).set(index, value ? Number(value) : null))
                       }
-                      className={`h-11 w-full truncate rounded-xl bg-raised px-3 text-base inset-ring inset-ring-line ${block === null ? "text-soft" : ""}`}
+                      className={`h-11 w-full truncate rounded-xl bg-raised pr-8 pl-3 text-base inset-ring inset-ring-line ${block === null ? "text-soft" : ""}`}
                     >
                       <option value="">
                         {isEmpty(wordsOf(recording, index)) ? "Sin letra" : "Dejar la que tiene"}
