@@ -6,16 +6,19 @@ import { EndlessPanel } from "../live/endless-panel";
 import { callFor, keyFor, songFor } from "../live/keys";
 import { type Around, comingIn, type Lineup } from "../live/lineup";
 import { ListSheet } from "../live/list-sheet";
+import { isHushed } from "../live/mix";
+import { Mixer } from "../live/mixer";
 import { NextUp } from "../live/next-up";
 import { DEEDS } from "../live/pedals";
 import { SongMap } from "../live/song-map";
-import { TopBar } from "../live/top-bar";
+import { REMOTE_PANELS, TopBar } from "../live/top-bar";
 import { turn as turnOf } from "../song/arrangement";
 import { type Notation, savedNotation, saveNotation } from "../song/chords";
 import type { Section, Song } from "../song/demo";
 import { raised } from "../song/key";
 import { Page, Title } from "../ui/page";
 import { Segments } from "../ui/segments";
+import { Tabs } from "../ui/tabs";
 import { useSteadyButtons } from "../ui/touch-button";
 import { useFrame } from "../ui/use-frame";
 import { useFreeKeys } from "../ui/use-free-keys";
@@ -28,6 +31,8 @@ import type { Turn } from "./wire";
 
 /** Lo que se abre tocando el título o el estado: el repertorio, o lo que es de quien mira. */
 type Shown = "list" | "own";
+/** Quien maneja puede tener a la vista la mezcla. */
+type Panel = (typeof REMOTE_PANELS)[number]["id"];
 
 /** Lo que hay en el equipo que dirige, por donde va. */
 export function Watch({ follower }: { follower: Follower }) {
@@ -48,6 +53,14 @@ export function Watch({ follower }: { follower: Follower }) {
   const [shown, show] = useState<Shown | null>(null);
   const [screen, setScreen] = useState<Screen>(savedScreen);
   const { song, turn, lineup, link } = follower;
+  // Al pasar de canción queda en la que estaba: quien está en el sonido no la tiene que buscar de nuevo.
+  const [chosen, setPanel] = useState<Panel>("chart");
+  const panel = follower.you.may ? chosen : "chart";
+  const mixing = panel === "mix" && screen === "band";
+  useEffect(() => {
+    follower.mix.watch(mixing);
+    return () => follower.mix.watch(false);
+  }, [follower, mixing]);
   const changeNotation = (next: Notation) => {
     setNotation(next);
     saveNotation(next);
@@ -94,6 +107,8 @@ export function Watch({ follower }: { follower: Follower }) {
       notation={notation}
       onNotation={changeNotation}
       onScreen={changeScreen}
+      panel={panel}
+      onPanel={setPanel}
       shown={shown}
       show={show}
     />
@@ -108,13 +123,17 @@ interface FollowedProps {
   notation: Notation;
   onNotation: (notation: Notation) => void;
   onScreen: (screen: Screen) => void;
+  panel: Panel;
+  onPanel: (panel: Panel) => void;
   shown: Shown | null;
   show: (what: Shown | null) => void;
 }
 
 function Followed(props: FollowedProps) {
   const { follower, song: real, turn, lineup, notation, onNotation, onScreen, shown, show } = props;
+  const { panel, onPanel } = props;
   const { may } = follower.you;
+  const mix = follower.mix.of(turn.song);
   const [fret, setFret] = useState(() => capoFor(real));
   const song = useMemo(() => fingered(real, fret), [real, fret]);
   const [view, setView] = useState(() => follower.view());
@@ -152,7 +171,7 @@ function Followed(props: FollowedProps) {
   return (
     <main data-tone={section.kind} className="h-full bg-ground text-ink select-none">
       <div
-        data-panel="chart"
+        data-panel={panel}
         data-bare={!may || undefined}
         className="live screen-pad mx-auto h-full max-w-6xl desk:max-w-[100rem]"
       >
@@ -165,7 +184,18 @@ function Followed(props: FollowedProps) {
           home={false}
           onDetails={() => show(lineup ? "list" : "own")}
         >
-          <State link={follower.link} onTap={() => show("own")} />
+          <State link={follower.link} brief={may} onTap={() => show("own")} />
+          {may && (
+            <Tabs<Panel>
+              label="Vistas"
+              tabs={REMOTE_PANELS.map((tab) => ({
+                ...tab,
+                alert: tab.id === "mix" && mix !== null && isHushed(mix) && "hay algo callado",
+              }))}
+              value={panel}
+              onChange={onPanel}
+            />
+          )}
         </TopBar>
         <SongMap
           label="Partes de la canción"
@@ -181,7 +211,17 @@ function Followed(props: FollowedProps) {
             turn={turnOf(song.sections, view.section)}
             beatsPerBar={song.beatsPerBar}
           />
-          {section.endless ? (
+          {panel === "mix" && mix && (
+            <Mixer
+              section={section}
+              mix={mix}
+              onChange={(next) => follower.mix.set(next)}
+              stage={follower.mix}
+              unreadable={view.unreadable}
+              remedy="Se arregla en el equipo que dirige."
+            />
+          )}
+          {panel === "mix" ? null : section.endless ? (
             <EndlessPanel
               song={song}
               view={view}
@@ -204,7 +244,9 @@ function Followed(props: FollowedProps) {
             </>
           )}
         </section>
-        <NextUp song={song} view={view} coming={coming} notation={notation} />
+        {panel === "chart" && (
+          <NextUp song={song} view={view} coming={coming} notation={notation} />
+        )}
         {may && <Remote follower={follower} song={song} view={view} turn={turn} around={around} />}
       </div>
       {shown === "list" && lineup && (
@@ -265,15 +307,19 @@ function useRemoteKeys(active: boolean, follower: Follower, listed: boolean) {
 }
 
 /** Si lo que se ve es lo que está pasando. Los dos textos ocupan lo mismo: al cortarse no se corre nada. */
-function State({ link, onTap }: { link: Link; onTap: () => void }) {
+function State({ link, brief, onTap }: { link: Link; brief: boolean; onTap: () => void }) {
   const on = link === "in";
   return (
     <div
       data-tone={on ? "ready" : "careful"}
-      className={`relative flex h-12 shrink-0 items-center gap-2.5 rounded-[0.875rem] px-3 text-[0.8125rem] leading-tight font-semibold inset-ring flat:h-9 flat:w-full flat:justify-center tight:h-11 desk:px-4 desk:text-base ${on ? "bg-deep text-ink inset-ring-line" : "bg-bright/16 text-bright inset-ring-bright"}`}
+      className={`relative flex h-12 shrink-0 items-center gap-2.5 rounded-[0.875rem] px-3 text-[0.8125rem] leading-tight font-semibold inset-ring flat:h-9 flat:justify-center tight:h-11 desk:px-4 desk:text-base ${brief ? "flat:w-auto" : "flat:w-full"} ${on ? "bg-deep text-ink inset-ring-line" : "bg-bright/16 text-bright inset-ring-bright"}`}
     >
       <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-bright" />
-      <p role="status" className="grid *:[grid-area:1/1]">
+      {/* Quien maneja tiene al lado las vistas, y abajo le dice por qué no puede tocar nada. */}
+      <p
+        role="status"
+        className={`grid *:[grid-area:1/1] ${brief ? "sr-only desk:not-sr-only" : ""}`}
+      >
         <span className={`self-center ${on ? "" : "invisible"}`}>En vivo</span>
         <span
           className={`max-w-min self-center flat:max-w-none desk:max-w-none ${on ? "invisible" : ""}`}

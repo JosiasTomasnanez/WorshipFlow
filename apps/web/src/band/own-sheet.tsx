@@ -88,14 +88,15 @@ export function OwnSheet(props: OwnSheetProps) {
             <Part title="Manejar la música">
               {may ? (
                 <p className="text-soft text-pretty">
-                  Podés manejarla desde acá, con los mismos botones que en el equipo que dirige.
+                  Podés manejarla desde acá, con los mismos botones que en el equipo que dirige. En
+                  «Mezcla» están también los volúmenes.
                 </p>
               ) : (
                 <>
                   <p className="mb-3 text-soft text-pretty">
                     {wishes
                       ? "Ya lo pediste. Te lo tienen que habilitar en el equipo que dirige, tocando el título y «Banda»."
-                      : "Para el director: repetir, saltar a otra parte o terminar desde este equipo. Hace falta que te lo habiliten."}
+                      : "Para el director o quien está en el sonido: repetir, saltar a otra parte o mover la mezcla desde este equipo. Hace falta que te lo habiliten."}
                   </p>
                   <Button
                     onClick={() => follower.wish(!wishes)}

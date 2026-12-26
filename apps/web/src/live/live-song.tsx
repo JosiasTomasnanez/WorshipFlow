@@ -94,7 +94,7 @@ export function LiveSong(props: LiveSongProps) {
     program,
     start: rehearsal && rehearsalMix,
   });
-  const { mix, setMix, click, setClick, padPlan, setPadPlan } = own;
+  const { mix, mixNow, setMix, click, setClick, padPlan, setPadPlan } = own;
   // Si ya venía sonando, lo primero que se pinta es por dónde va.
   const [seen, setSeen] = useState<{ song: Song; view: View } | null>(() => {
     const view = program.opened(song)?.view;
@@ -119,8 +119,12 @@ export function LiveSong(props: LiveSongProps) {
     : null;
 
   useEffect(
-    () => leader?.host.show({ song, order: called, lineup, program }),
-    [song, called, lineup, program],
+    () =>
+      leader?.host.show({
+        ...{ song, order: called, lineup, program },
+        mix: { now: mixNow, set: setMix },
+      }),
+    [song, called, lineup, program, mixNow, setMix],
   );
   useFrame(() => {
     const next = stage?.view();
@@ -293,7 +297,6 @@ export function LiveSong(props: LiveSongProps) {
                 )}
                 {panel === "mix" && (
                   <Mixer
-                    song={song}
                     section={section}
                     mix={mix}
                     onChange={setMix}

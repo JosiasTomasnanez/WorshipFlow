@@ -108,6 +108,8 @@ scripts/build-desk.sh       # el programa para esta compu. Los tres los arma Git
 
 - **Por la red nunca viaja «cambiá ahora».** Viaja por dónde iba la canción y a qué hora, y cada pantalla sigue
   sola (`band/forward.ts`). El sonido no depende de la red en ningún caso.
+- La mezcla se manda solo a quien la tiene a la vista, y se frena si deja de pedirla (`band/consoles.ts`). De lo que
+  mueven viaja el cambio, no la mezcla entera (`band/shift.ts`): si no, dos personas a la vez se pisarían.
 - La atienden `Band.java` en Android y `crates/wf-desk` en una compu. Lo que cambie en uno cambia en el otro: los dos
   pasan las pruebas de `apps/android/test/suite.mjs`.
 - El programa de la compu usa siempre el mismo puerto (7077): el navegador guarda las canciones por dirección, y con otro

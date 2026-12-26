@@ -1,8 +1,11 @@
 import type { Lineup } from "../live/lineup";
+import type { Mix } from "../live/mix";
 import type { Program } from "../live/program";
 import type { Song } from "../song/demo";
 import { recall, remember } from "../ui/memory";
 import { Announcer } from "./announcer";
+import { Consoles } from "./consoles";
+import { shifted } from "./shift";
 import { type ListTap, obey } from "./taps";
 import { type Down, LISTED, lightList, readUp, type Turn, type Up } from "./wire";
 
@@ -14,6 +17,8 @@ export interface Scene {
   /** El repertorio del que es parte. */
   lineup?: Lineup | undefined;
   program: Pick<Program, (typeof LISTED)[number] | ListTap | "opened">;
+  /** La mezcla, y cómo se la cambia. Se pregunta cada vez: puede haber cambiado sin que se dibuje. */
+  mix?: { now: () => Mix; set: (mix: Mix) => void };
 }
 
 /** Por dónde salen los mensajes. Cada equipo es un número. */
@@ -38,6 +43,8 @@ export interface Guest {
 
 /** Un toque que tardó más que esto en llegar era para otro momento. En milisegundos. */
 const LATE = 800;
+/** Una perilla sigue siendo para lo mismo aunque tarde bastante más. */
+const LATE_SHIFT = 3000;
 /** De cuántos equipos se recuerda que pueden manejar. */
 const MOST = 60;
 const MEMORY = "banda: pueden manejar";
@@ -54,6 +61,7 @@ export class Host {
   readonly #clock: () => number;
   readonly #announcer = new Announcer();
   readonly #trusted = trusted();
+  readonly #consoles = new Consoles();
   #guests: readonly Guest[] = [];
   #scene: Scene | null = null;
   /** Lo último que se dijo de cada cosa, para quien llegue después. */
@@ -96,6 +104,7 @@ export class Host {
   }
 
   left(id: number) {
+    this.#consoles.close(id);
     this.#update(this.#guests.filter((guest) => guest.id !== id));
   }
 
@@ -103,6 +112,8 @@ export class Host {
   allow(token: string, may: boolean) {
     this.#trusted.delete(token);
     if (may) this.#trusted.add(token);
+    else
+      for (const guest of this.#guests) if (guest.token === token) this.#consoles.close(guest.id);
     remember(MEMORY, [...this.#trusted].slice(-MOST));
     this.#change((guest) => guest.token === token, { may, wishes: false });
   }
@@ -125,7 +136,10 @@ export class Host {
     else if (!up || !guest) return;
     else if (up.type === "wish") {
       this.#change((one) => one.id === id, { wishes: up.on && !guest.may });
-    } else if (guest.may) this.#carryOut(up);
+    } else if (!guest.may) return;
+    else if (up.type === "mixing") this.#consoles.keep(id, this.#clock());
+    else if (up.type === "shift") this.#move(id, up);
+    else this.#carryOut(up);
   }
 
   #welcome(id: number, { token, name, device }: Extract<Up, { type: "hello" }>) {
@@ -154,6 +168,14 @@ export class Host {
     this.tick();
   }
 
+  #move(id: number, { at, song, number, shift }: Extract<Up, { type: "shift" }>) {
+    this.#consoles.got(id, number);
+    const { mix, song: here } = this.#scene ?? {};
+    const took = this.#clock() - at;
+    if (!mix || !here || song !== this.#numbers.get(here)) return;
+    if (Math.abs(took) < LATE_SHIFT) mix.set(shifted(mix.now(), shift));
+  }
+
   /** Cuenta lo que haya cambiado. Va en cada cuadro de pantalla: casi siempre no hay nada que decir. */
   tick() {
     if (this.#guests.length === 0) return;
@@ -173,6 +195,10 @@ export class Host {
     const listed = Object.fromEntries(LISTED.map((name) => [name, program[name]]));
     const turn = { type: "turn", song: number, order, ready: Boolean(stage), ...listed } as Turn;
     this.#tell("turn", turn);
+    if (scene.mix) {
+      const send = (to: number, news: Down) => this.#send(to, news);
+      this.#consoles.tell(this.#clock(), number, scene.mix.now(), stage ?? null, send);
+    }
     if (!stage) return;
     stage.view();
     const now =

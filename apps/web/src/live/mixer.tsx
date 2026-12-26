@@ -1,6 +1,6 @@
 import { CircleQuestionMark, TriangleAlert } from "lucide-react";
 import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
-import type { Section, Song } from "../song/demo";
+import type { Section } from "../song/demo";
 import type { Scene } from "../song/scene";
 import { Fader } from "../ui/fader";
 import { PeakMeter } from "../ui/meter";
@@ -8,8 +8,8 @@ import { Name } from "../ui/name";
 import { Segments } from "../ui/segments";
 import { TouchButton } from "../ui/touch-button";
 import { useSize } from "../ui/use-size";
-import { MixHelp } from "./help";
 import { stripWidth } from "./layout";
+import type { Meters } from "./meters";
 import {
   alone,
   type Channel,
@@ -22,20 +22,20 @@ import {
   type Mix,
   setClickApart,
   sides,
+  stemOf,
   toggleSide,
   withoutSolo,
 } from "./mix";
+import { MixHelp } from "./mix-help";
 import { OutputsSheet } from "./outputs-sheet";
 import { pairOf } from "./spread";
-import type { Stage } from "./stage";
 
 interface MixerProps {
-  song: Song;
   /** La parte en la que están. */
   section: Section;
   mix: Mix;
   onChange: (mix: Mix) => void;
-  stage: Stage | null;
+  stage: Meters | null;
   /** Pistas que no se pudieron leer, enteras o en parte. */
   unreadable: readonly number[];
   /** Cómo se arregla. */
@@ -44,7 +44,7 @@ interface MixerProps {
 
 /** La consola: qué se escucha, cuánto y de qué lado. */
 export function Mixer(props: MixerProps) {
-  const { song, section, mix, onChange, stage, unreadable, remedy } = props;
+  const { section, mix, onChange, stage, unreadable, remedy } = props;
   const [each, setEach] = useState(false);
   const [help, setHelp] = useState(false);
   const [list, { width, height }] = useSize<HTMLUListElement>();
@@ -94,7 +94,7 @@ export function Mixer(props: MixerProps) {
                 stage={stage}
                 mix={mix}
                 onChange={onChange}
-                changes={mix.scenes ? changesOf(song, channel, section.scene) : undefined}
+                changes={mix.scenes ? changesOf(mix, channel, section.scene) : undefined}
               />
             </li>
           ))}
@@ -115,8 +115,9 @@ export function Mixer(props: MixerProps) {
 }
 
 /** Si en esta parte suena distinto de lo que dice la perilla, o directamente no se oye. */
-function changesOf(song: Song, { stems }: Channel, scene: Scene | undefined) {
-  const gains = stems.map((stem) => scene?.tracks?.[song.stems[stem]?.id ?? ""] ?? 1);
+function changesOf({ tracks }: Mix, { stems }: Channel, scene: Scene | undefined) {
+  const own = tracks.filter((track) => stems.includes(track.stems[0] as number));
+  const gains = own.map((track) => scene?.tracks?.[stemOf(track)] ?? 1);
   if (gains.every((gain) => gain === 1)) return undefined;
   return gains.every((gain) => gain === 0) ? "gone" : "other";
 }
@@ -205,7 +206,7 @@ export function Outputs({
 
 interface ChannelStripProps {
   channel: Channel;
-  stage: Stage | null;
+  stage: Meters | null;
   mix: Mix;
   onChange: (mix: Mix) => void;
   /** Lo que le pasa solo mientras dure esta parte. */

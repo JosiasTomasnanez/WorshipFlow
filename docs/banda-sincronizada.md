@@ -30,6 +30,9 @@ que sí: si no, a los demás no les abre.
   - **Letra para los coristas:** suma en qué parte van y cómo empieza lo que sigue.
 - **Permisos:** al entrar solo miran. Quien dirige elige a quién dejar manejar, y desde ese equipo aparecen
   los mismos botones. También lo pueden pedir ellos: un punto amarillo avisa sin tapar nada.
+- **La mezcla, desde donde están los parlantes:** quien puede manejar tiene además la vista **Mezcla**, con los
+  volúmenes, los lados, el solo y los medidores del equipo que dirige. Lo que se mueve en uno se ve en el otro, y
+  dos personas pueden mover cosas distintas a la vez. La canción la guarda el equipo que dirige.
 - **Si a un celu se le corta el wifi**, su pantalla lo dice, sigue sola y se acomoda al volver. El sonido no
   depende de la red en ningún caso.
 
@@ -89,4 +92,3 @@ de la compu, y los prueba con varios navegadores.
 
 - Dirigir desde un iPhone o un iPad. Va a necesitar internet solo para presentar a los equipos entre sí; lo que se
   dicen después es lo mismo.
-- Elegir qué ver: por ejemplo la letra bien grande, o la mezcla.

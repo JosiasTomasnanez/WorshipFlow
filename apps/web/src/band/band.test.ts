@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Status } from "../audio/protocol";
 import type { Lineup, Row } from "../live/lineup";
 import { look, QUIET, type Source, STILL } from "../live/look";
+import { type Channel, change, freshMix, type Mix } from "../live/mix";
 import type { Opened } from "../live/opened";
 import { demoSong, type Song } from "../song/demo";
 import type { Pass } from "../song/setlist";
@@ -96,6 +97,13 @@ class Deck {
     for (const name of ["goTo", "step", "toggleRepeat", "advance", "pause", "start"]) {
       Object.assign(this, { [name]: note(name) });
     }
+  }
+
+  level({ id }: Pick<Channel, "id">, side: number) {
+    return id === "drums" ? 0.5 + side / 4 : 0;
+  }
+  outputLevel(side: number) {
+    return side / 2;
   }
 
   play(position: number) {
@@ -464,6 +472,164 @@ describe("manejar desde otro equipo", () => {
     expect(deckOf(first).taps).toEqual([]);
     expect(program.pick).not.toHaveBeenCalled();
     expect(host.guests).toHaveLength(1);
+    one.close();
+  });
+});
+
+describe("la mezcla desde otro equipo", () => {
+  let mix: Mix;
+  /** Con una perilla de cada uno en movimiento, no puede perderse lo que movió el otro. */
+  const set = vi.fn((next: Mix) => {
+    mix = next;
+  });
+  const levelIn = (from: Mix | null, id: string) =>
+    [...(from?.groups ?? []), ...(from?.tracks ?? [])].find((one) => one.id === id)?.level;
+  const open = (may = true) => {
+    mix = freshMix(first, "app", 2);
+    program.decks.set(first, new Deck(first));
+    host.show(scene(first, { mix: { now: () => mix, set } }));
+    const one = join();
+    wait(200);
+    if (may) host.allow("t1", true);
+    wait(50);
+    one.mix.watch(true);
+    wait(50);
+    return one;
+  };
+  const shown = (one: Follower) => one.mix.of(one.turn?.song);
+  const move = (one: Follower, id: string, level: number) =>
+    one.mix.set(change(shown(one) as Mix, id, { level }));
+
+  it("se la ve como está, y solo se la mandan a quien la mira", () => {
+    const one = open();
+    expect(shown(one)).toEqual(mix);
+    mix = change(mix, "bass", { level: 0.3 });
+    wait(200);
+    expect(levelIn(shown(one), "bass")).toBe(0.3);
+    one.mix.watch(false);
+    expect(shown(one)).toBeNull();
+    wait(3000);
+    sent = [];
+    mix = change(mix, "bass", { level: 0.4 });
+    wait(3000);
+    expect(sent.filter(({ type }) => type !== "now")).toEqual([]);
+    one.close();
+  });
+
+  it("sin permiso no se la muestran, y si se lo sacan deja de poder", () => {
+    const one = open(false);
+    wait(2000);
+    expect(shown(one)).toBeNull();
+    host.allow("t1", true);
+    wait(1000);
+    expect(shown(one)).toEqual(mix);
+    host.allow("t1", false);
+    move(one, "bass", 0.1);
+    wait(200);
+    expect(set).not.toHaveBeenCalled();
+    sent = [];
+    wait(3000);
+    expect(sent.filter(({ type }) => type === "mix" || type === "levels")).toEqual([]);
+    one.close();
+  });
+
+  it("la perilla se mueve en el momento, y no salta para atrás mientras viaja", () => {
+    delay = 60;
+    const one = open();
+    wait(1000);
+    const seen: (number | undefined)[] = [];
+    for (let level = 100; level >= 20; level--) {
+      move(one, "bass", level / 100);
+      expect(levelIn(shown(one), "bass")).toBe(level / 100);
+      wait(8);
+    }
+    for (let time = 0; time < 600; time += 8) {
+      seen.push(levelIn(shown(one), "bass"));
+      wait(8);
+    }
+    expect(new Set(seen)).toEqual(new Set([0.2]));
+    expect(levelIn(mix, "bass")).toBe(0.2);
+    // Se junta lo que se movió entre un mensaje y otro.
+    expect(set.mock.calls.length).toBeLessThan(20);
+    one.close();
+  });
+
+  it("dos personas pueden mover cosas distintas a la vez", () => {
+    delay = 40;
+    const one = open();
+    wait(500);
+    for (let step = 1; step <= 20; step++) {
+      move(one, "bass", 1 - step / 40);
+      mix = change(mix, "drums", { level: 1 - step / 40 });
+      wait(16);
+    }
+    wait(500);
+    expect([levelIn(mix, "bass"), levelIn(mix, "drums")]).toEqual([0.5, 0.5]);
+    expect(shown(one)).toEqual(mix);
+    one.close();
+  });
+
+  it("los medidores muestran lo que suena allá", () => {
+    const one = open();
+    wait(300);
+    expect([one.mix.outputLevel(0), one.mix.outputLevel(1)]).toEqual([0, 0.5]);
+    expect([one.mix.level({ id: "drums" }, 0), one.mix.level({ id: "drums" }, 1)]).toEqual([
+      0.5, 0.75,
+    ]);
+    expect(one.mix.level({ id: "bass" }, 1)).toBe(0);
+    // Si no cambia nada, no hay nada que contar.
+    sent = [];
+    wait(5000);
+    expect(sent.filter(({ type }) => type === "levels")).toEqual([]);
+    one.close();
+  });
+
+  it("si se corta, lo que se movió sin conexión no queda como si se hubiera hecho", () => {
+    const one = open();
+    wait(300);
+    (sockets.get(1) as Wire).dead = true;
+    move(one, "bass", 0.1);
+    wait(12_000);
+    expect(one.link).toBe("in");
+    expect(shown(one)).toEqual(mix);
+    expect(levelIn(shown(one), "bass")).toBe(1);
+    move(one, "bass", 0.6);
+    wait(300);
+    expect(levelIn(mix, "bass")).toBe(0.6);
+    expect(shown(one)).toEqual(mix);
+    one.close();
+  });
+
+  it("si el wifi se tapa, lo que se junta para mandar no crece", () => {
+    const one = open();
+    // Lo que llega de este equipo se demora, y no se entera nadie.
+    (sockets.get(1) as Wire).dead = true;
+    let turn = 0;
+    const drums = vi
+      .spyOn(deckOf(first), "outputLevel")
+      .mockImplementation(() => (turn++ % 100) / 100);
+    sent = [];
+    wait(6500);
+    expect(drums).toHaveBeenCalled();
+    // Con 64 en espera, el servidor corta la conexión.
+    expect(sent.length).toBeLessThan(50);
+    one.close();
+  });
+
+  it("al pasar de canción muestra la de la otra, y lo que venía viajando era para la de antes", () => {
+    const one = open();
+    wait(300);
+    move(one, "bass", 0.1);
+    let other = freshMix(second, "app", 2);
+    const change = (next: Mix) => {
+      other = next;
+    };
+    host.show(scene(second, { mix: { now: () => other, set: change } }));
+    wait(100);
+    expect(set).not.toHaveBeenCalled();
+    expect(levelIn(other, "bass")).toBe(1);
+    expect(one.song?.title).toBe("Otra");
+    expect(shown(one)).toEqual(other);
     one.close();
   });
 });

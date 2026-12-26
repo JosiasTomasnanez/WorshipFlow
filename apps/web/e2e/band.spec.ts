@@ -240,3 +240,86 @@ test("la letra se proyecta para la gente, sola y sin acordes", async ({ page }) 
   await wall.getByRole("group", { name: "Qué se ve" }).getByText("Todo").click();
   await expect(playing(wall)).toHaveText(await playing(page).innerText());
 });
+
+test("quien está en el sonido mueve la mezcla desde su equipo", async ({ page }) => {
+  await page.goto("/#banda");
+  const code = await share(page);
+  const other = await band.follow({ code, name: "Sonido" });
+  await button(other, "Entrar").click();
+  await expect(inside(other)).toBeVisible();
+  await page.goto("/#pianista");
+  await load(page);
+  await expect(playing(other)).toHaveText("Intro");
+  // Sin permiso, ni se la ve.
+  await expect(other.getByRole("navigation", { name: "Vistas" })).toHaveCount(0);
+  await button(page, /En la cruz/).click();
+  await button(page, /^Banda/).click();
+  await page.getByRole("switch", { name: /^Sonido/ }).click();
+  await button(page, "Cerrar").click();
+
+  await button(other, "Mezcla").click();
+  await button(page, "Mezcla").click();
+  const knob = (on: Page, name: string) => on.getByRole("slider", { name, exact: true });
+  await expect(knob(other, "Batería")).toHaveAttribute("aria-valuenow", "100");
+
+  // Entra entera en cualquier pantalla, como en el equipo que dirige.
+  for (const [width, height] of SIZES) {
+    await other.setViewportSize({ width, height });
+    expect(
+      await other.evaluate(() => {
+        const { scrollWidth, scrollHeight } = document.documentElement;
+        return [scrollWidth, scrollHeight];
+      }),
+    ).toEqual([width, height]);
+    await expect.poll(() => cut(other)).toEqual([]);
+    for (const control of await other.locator("main :is(header, nav) button:visible").all()) {
+      await expect(control).toBeInViewport({ ratio: 1 });
+    }
+    await expect(knob(other, "Master")).toBeInViewport({ ratio: 1 });
+  }
+
+  await button(page, "Empezar").click();
+  await expect(page.getByText(/^Compás \d+ de \d+$/)).toBeAttached({ timeout: 15_000 });
+  // Los medidores se mueven también allá.
+  const light = other.locator("li").filter({ has: knob(other, "Batería") });
+  await expect
+    .poll(() => light.locator("[style*=scaleY]").nth(1).getAttribute("style"), { intervals: [60] })
+    .not.toContain("scaleY(0)");
+
+  // Arrastrando, se oye en el otro equipo, y ninguna de las dos perillas vuelve para atrás.
+  const box = (await knob(other, "Batería").boundingBox()) as {
+    x: number;
+    y: number;
+    width: number;
+  };
+  const x = box.x + box.width / 2;
+  await other.mouse.move(x, box.y + 60);
+  await other.mouse.down();
+  await other.mouse.move(x, box.y + 130, { steps: 12 });
+  const left = await knob(other, "Batería").getAttribute("aria-valuenow");
+  await other.mouse.up();
+  expect(Number(left)).toBeLessThan(90);
+  await expect(knob(page, "Batería")).toHaveAttribute("aria-valuenow", left as string);
+  await other.waitForTimeout(300);
+  await expect(knob(other, "Batería")).toHaveAttribute("aria-valuenow", left as string);
+
+  // Y al revés: lo que mueve quien dirige se ve en el momento.
+  await knob(page, "Bajo").press("PageDown");
+  await expect(knob(other, "Bajo")).toHaveAttribute("aria-valuenow", "90");
+  await button(other, "Silenciar Bajo").click();
+  await expect(button(page, "Silenciar Bajo")).toHaveAttribute("aria-pressed", "true");
+  await button(other, "Click a la izquierda, banda a la derecha").click();
+  await expect(button(page, "Click a la izquierda, banda a la derecha")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  // De una pista sola, y queda guardado como cualquier otro cambio.
+  await button(other, "De a uno").click();
+  await button(other, "Bombo solo").click();
+  await expect(button(page, /Oír todo$/)).toBeVisible();
+  // Apareció solo: recién un momento después se le hace caso.
+  await page.waitForTimeout(DOUBLE_TAP);
+  await button(page, /Oír todo$/).click();
+  await expect(button(other, /Oír todo$/)).toHaveCount(0);
+  await expect(button(other, /^Pausa/)).toBeVisible();
+});

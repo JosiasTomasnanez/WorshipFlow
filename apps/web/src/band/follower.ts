@@ -4,6 +4,7 @@ import { look, QUIET, STILL, type View } from "../live/look";
 import type { Song } from "../song/demo";
 import { SharedClock } from "./clock";
 import { forward, type Moment } from "./forward";
+import { RemoteMix } from "./remote-mix";
 import { factsOf, type ListTap, songHands, type Tap, type With } from "./taps";
 import { type Down, type Now, REPLACED, type Turn, type Up, WRONG_CODE } from "./wire";
 
@@ -55,6 +56,11 @@ export class Follower {
   #now: Now | null = null;
   #you = { may: false, wishes: false };
   #lineup: Lineup | null = null;
+  /** La mezcla del equipo que dirige, si la tiene a la vista. */
+  readonly mix = new RemoteMix(
+    (up) => this.#say(up.type === "shift" ? { ...up, at: this.#time() } : up),
+    () => this.#tell(),
+  );
   /** Cuándo llegó algo por última vez, y cuándo se preguntó la hora. */
   #heard = 0;
   #asked = 0;
@@ -185,8 +191,13 @@ export class Follower {
     this.#say({ type: "hello", ...this.#me });
   }
 
-  #say(up: Up) {
-    if (this.#link === "in" || up.type === "hello") this.#socket?.send(JSON.stringify(up));
+  /** Contesta si salió. */
+  #say(up: Up): boolean {
+    // Al volver a probar todavía figura adentro, y la conexión nueva no está lista.
+    if (this.#socket?.readyState !== OPEN) return false;
+    if (this.#link !== "in" && up.type !== "hello") return false;
+    this.#socket.send(JSON.stringify(up));
+    return true;
   }
 
   /** Vuelve a probar ahora, sin esperar. Al desbloquear el celu, la conexión de antes ya no sirve. */
@@ -197,6 +208,7 @@ export class Follower {
 
   close() {
     clearInterval(this.#watch);
+    this.mix.watch(false);
     this.#drop();
   }
 
@@ -219,6 +231,7 @@ export class Follower {
     socket.onopen = () => {
       this.#heard = performance.now();
       socket.send(JSON.stringify({ type: "hello", ...this.#me } satisfies Up));
+      this.mix.drop();
       this.#ask(IN_A_ROW);
     };
     socket.onmessage = ({ data }) => {
@@ -242,6 +255,7 @@ export class Follower {
   #become(link: Link) {
     if (link === this.#link) return;
     this.#link = link;
+    if (link === "in") this.mix.joined();
     this.#tell();
   }
 
@@ -279,6 +293,7 @@ export class Follower {
       this.#now = news;
       return;
     }
+    if (news.type === "mix" || news.type === "levels") return this.mix.learn(news);
     if (news.type === "song") {
       this.#songs.delete(news.number);
       this.#songs.set(news.number, news.song);

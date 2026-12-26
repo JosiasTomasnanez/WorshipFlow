@@ -61,8 +61,11 @@ export function useStage(song: Song, load: LoadDeck, options: StageOptions = {})
     };
   }, [program, stage]);
 
+  /** La de este instante, sin esperar a que se dibuje. */
+  const mixNow = useCallback(() => chosen.current.mix, []);
   const mixer = useCallback(
     (next: Mix) => {
+      chosen.current = { ...chosen.current, mix: next };
       stage?.setMix(next);
       setMix(next);
       if (!start) saveMix(song, next);
@@ -98,6 +101,6 @@ export function useStage(song: Song, load: LoadDeck, options: StageOptions = {})
   const open = () => program.open();
   return {
     ...{ stage, loading, problem, open },
-    ...{ mix, setMix: mixer, click, setClick: clicker, padPlan, setPadPlan: padPlanner },
+    ...{ mix, mixNow, setMix: mixer, click, setClick: clicker, padPlan, setPadPlan: padPlanner },
   };
 }

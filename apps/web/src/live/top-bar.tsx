@@ -17,11 +17,11 @@ import { TouchButton } from "../ui/touch-button";
 
 export type Panel = "chart" | "mix" | "pads" | "rehearsal";
 
-const PANELS = [
-  { id: "chart", name: "Letra", icon: TextInitial },
-  { id: "mix", name: "Mezcla", icon: SlidersVertical },
-  { id: "pads", name: "Pads", icon: Waves },
-] as const;
+const CHART = { id: "chart", name: "Letra", icon: TextInitial } as const;
+const MIX = { id: "mix", name: "Mezcla", icon: SlidersVertical } as const;
+/** Lo que se puede ver desde otro equipo. */
+export const REMOTE_PANELS = [CHART, MIX];
+const PANELS = [CHART, MIX, { id: "pads", name: "Pads", icon: Waves }] as const;
 /** Ensayando no hacen falta los pads: en su lugar está lo que sirve para practicar. */
 const REHEARSAL = { id: "rehearsal", name: "Ensayo", icon: Headphones } as const;
 

@@ -65,6 +65,10 @@ export const GROUPS: Record<string, string> = {
 const GUIDES = new Set(["click", "guide"]);
 export const isGuide = (id: string) => GUIDES.has(id);
 
+const STEM = "stem:";
+/** De qué pista de la canción es la perilla. */
+export const stemOf = ({ id }: Pick<Channel, "id">) => id.slice(STEM.length);
+
 const kindOf = (stem: Stem) => (stem.kind in GROUPS ? stem.kind : "other");
 const plain = (id: string, name: string, stems: readonly number[], level = 1): Channel => ({
   id,
@@ -128,7 +132,7 @@ export function freshMix(
     ],
     tracks: families.flatMap(({ kind, own }) =>
       own.map((stem) => ({
-        ...plain(`stem:${stem.id}`, stem.name, [stem.index]),
+        ...plain(`${STEM}${stem.id}`, stem.name, [stem.index]),
         route: usual(kind),
         ...original(kind),
       })),

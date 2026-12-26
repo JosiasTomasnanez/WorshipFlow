@@ -131,7 +131,8 @@ function Guests({ leader }: { leader: Leader }) {
       {guests.length > 0 && (
         <>
           <p className="max-w-prose text-soft text-pretty">
-            Prendé el de quien pueda manejar la música desde su equipo, por ejemplo el director.
+            Prendé el de quien pueda manejar la música y la mezcla desde su equipo, por ejemplo el
+            director o quien está en el sonido.
           </p>
           <ul className="grid gap-2">
             {guests.map(({ id, token, name, device, may, wishes }) => (

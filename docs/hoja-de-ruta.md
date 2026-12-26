@@ -101,6 +101,7 @@ Ya está. Para conectar a la banda, dirige un Android con la app instalada, o un
   [La banda, en la misma parte](./banda-sincronizada.md).
 - **Permisos:** quien dirige decide quién puede manejar la canción y quién solo mira.
 - **Director:** desde su celu repite, salta o termina, y pasa a otra canción del repertorio.
+- **Operador:** el mezclador completo desde otro equipo, con sus medidores.
 - **Músico:** su letra y sus acordes, con cejilla si la usa.
 - **Cambios por parte:** al llegar al coro, un instrumento sube, baja o se calla solo, y el pad entra o se va. Se
   eligen al armar la canción, y tocando se pueden apagar.
@@ -115,10 +116,7 @@ Ya está. Para conectar a la banda, dirige un Android con la app instalada, o un
 - **Ensayar en casa:** cada uno elige qué toca, la pista suena sin eso y se la puede poner más lenta. La mezcla con
   la que se toca no cambia.
 
-Falta:
-
-- Dirigir también desde un iPhone o un iPad.
-- **Operador:** el mezclador completo, desde otro equipo.
+Falta dirigir también desde un iPhone o un iPad.
 
 **Lista cuando:** quien toca el piano hace un ensayo completo sin ayuda.
 

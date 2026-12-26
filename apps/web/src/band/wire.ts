@@ -1,8 +1,10 @@
 /** Lo que viaja por el wifi entre el equipo que dirige y los demás. */
 import type { Lineup } from "../live/lineup";
 import type { Source } from "../live/look";
+import type { Mix } from "../live/mix";
 import type { Program } from "../live/program";
 import type { Song } from "../song/demo";
+import { readShift, type Shift } from "./shift";
 import { type Facts, readTap, type Tap } from "./taps";
 
 /** Por dónde va la canción, y a qué hora. Con eso cada pantalla sigue sola. */
@@ -23,7 +25,11 @@ export type Down =
   | { type: "list"; lineup: Lineup | null }
   | Turn
   /** Lo que puede hacer ese equipo, y si pidió algo que todavía no le contestaron. */
-  | { type: "you"; may: boolean; wishes: boolean };
+  | { type: "you"; may: boolean; wishes: boolean }
+  /** La mezcla de esa canción, a quien la tiene a la vista. `got` es lo último suyo que ya está ahí. */
+  | { type: "mix"; song: number; mix: Mix; got: number }
+  /** Cuánto suena cada perilla ahora, para los medidores. */
+  | { type: "levels"; levels: number[] };
 
 /** Lo que hace falta saber de la lista mientras se toca. */
 export const LISTED = [
@@ -48,7 +54,11 @@ export type Up =
   /** Quiere manejar, o ya no. */
   | { type: "wish"; on: boolean }
   /** Cuándo lo tocó, en qué canción, y qué estaba viendo. */
-  | { type: "tap"; at: number; song: number; saw: Facts; tap: Tap };
+  | { type: "tap"; at: number; song: number; saw: Facts; tap: Tap }
+  /** Tiene la mezcla a la vista. Se repite mientras sea así. */
+  | { type: "mixing" }
+  /** Movió algo de la mezcla de esa canción. */
+  | { type: "shift"; at: number; song: number; number: number; shift: Shift };
 
 /** Un nombre más largo que esto no entra en la lista. */
 export const LONGEST_NAME = 24;
@@ -71,6 +81,16 @@ export function readUp(message: string): Up | null {
       return token ? { type, token, name, device: text(rest.device, LONGEST_NAME) } : null;
     }
     if (type === "wish") return { type, on: rest.on === true };
+    if (type === "mixing") return { type };
+    if (type === "shift") {
+      const [at, song, number] = [rest.at, rest.song, rest.number].map(Number) as [
+        number,
+        number,
+        number,
+      ];
+      const shift = readShift(rest.shift);
+      return shift && Number.isSafeInteger(number) ? { type, at, song, number, shift } : null;
+    }
     const tap = readTap(rest.tap);
     if (type !== "tap" || !tap || !rest.saw) return null;
     return { type, at: Number(rest.at), song: Number(rest.song), saw: rest.saw, tap };
