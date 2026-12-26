@@ -615,7 +615,6 @@ dependencies = [
 name = "wf-medley"
 version = "0.1.0"
 dependencies = [
- "thiserror",
  "wf-decode",
  "wf-encode",
  "wf-stretch",

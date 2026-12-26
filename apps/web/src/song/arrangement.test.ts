@@ -318,6 +318,11 @@ describe("cortar la grabación en otras partes", () => {
   it("el nombre de cada parte grabada ya da su color", () => {
     for (const { name, kind } of parts) expect([name, kindOf(name)]).toEqual([name, kind]);
   });
+
+  it("en un medley, el nombre de la canción no cambia el color", () => {
+    expect(kindOf("Parte 3 · Himno final")).toBe("interlude");
+    expect(kindOf("Coro · Verso de amor")).toBe("chorus");
+  });
 });
 
 describe("la misma parte varias veces seguidas", () => {

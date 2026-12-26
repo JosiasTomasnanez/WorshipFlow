@@ -23,8 +23,9 @@ read -r id ios < <(xcrun simctl list devices available -j |
       | select($ios <= ($sdk | numbers(".")))
       | .value[] | select(.name == $name) | {$ios, udid}]
     | sort_by(.ios) | last | "\(.udid) \(.ios | join("."))"')
-echo "Usando $DEVICE con iOS $ios ($id)"
-xcrun simctl boot "$id" 2>/dev/null || true
+# Con la hora y la memoria que falta: si la Mac no llega, se ve en qué se quedó.
+note() { echo "$(date +%T) $* ($(sysctl -n vm.swapusage))"; }
+note "Usando $DEVICE con iOS $ios ($id)"
 
 # Una canción para cargar, y una copia de la app que la elige sola.
 node --input-type=module -e '
@@ -62,9 +63,27 @@ run() {
     grep -E "^\| |^Test Case .*(passed|failed)|error:|\*\* TEST"
 }
 
-# Se compila para cualquiera: mientras el iPhone termina de prenderse, Xcode puede no encontrarlo.
+# Prende el iPhone y espera a que termine, hasta un cuarto de hora.
+turn_on() {
+  xcrun simctl bootstatus "$id" -b &
+  local waiting=$!
+  for _ in $(seq 90); do
+    if ! kill -0 "$waiting" 2>/dev/null; then
+      wait "$waiting"
+      return
+    fi
+    sleep 10
+  done
+  kill "$waiting" 2>/dev/null
+  return 1
+}
+
+# Primero se compila y después se lo prende. A la vez, con iOS 27, a la Mac de GitHub se le fue más de una
+# hora sin empezar a probar: parece que no le alcanza la memoria.
 xcode build-for-testing -quiet -destination "generic/platform=iOS Simulator"
-xcrun simctl bootstatus "$id" -b >/dev/null
+note "Compilado"
+turn_on || { note "No prende: se prueba otra vez" && xcrun simctl shutdown "$id" && turn_on; }
+note "Prendido"
 # La misma canción, donde quedaría si la hubieran bajado.
 folder=$(xcrun simctl get_app_container "$id" com.apple.DocumentsApp groups |
   awk '$1 == "group.com.apple.FileProvider.LocalStorage" { print $2 }')
@@ -74,6 +93,7 @@ cp "$OUT/cancion.zip" "$folder/File Provider Storage/Firme - Grupo de Prueba - D
 failed=0
 start=$(date +%s)
 run con-servidor -only-testing:SafariTests/Online || failed=1
+note "Terminó con servidor"
 
 kill "$server"
 wait "$server" 2>/dev/null || true
