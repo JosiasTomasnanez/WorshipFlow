@@ -3,9 +3,9 @@ import { Card } from "../adjust/card";
 import type { BandTrack } from "../audio/media-host";
 import type { Style } from "../song/score";
 import { Labelled } from "../ui/labelled";
+import type { Change } from "../ui/use-draft";
 import { EVERYONE, PLAYERS } from "./compose";
 import { type Draft, styled } from "./draft";
-import type { Change } from "./use-draft";
 
 const STYLES: readonly { value: Style; name: string; detail: string }[] = [
   { value: "calm", name: "Tranquila", detail: "Empieza casi sin batería y va creciendo" },
@@ -16,7 +16,7 @@ const STYLES: readonly { value: Style; name: string; detail: string }[] = [
 
 interface BandCardProps {
   draft: Draft;
-  change: Change;
+  change: Change<Draft>;
 }
 
 /** Cómo toca la banda, y quiénes. */

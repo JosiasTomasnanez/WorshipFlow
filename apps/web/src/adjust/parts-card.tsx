@@ -36,6 +36,9 @@ const SOURCES: Record<PartsSource, string> = {
   hand: "Así las cortaron ustedes.",
 };
 
+/** Las letras que entran al lado de los compases, con dos partes por renglón. */
+const LONG = 14;
+
 interface PartsCardProps {
   recording: Recording;
   /** El dibujo de cada pista, o `null` si todavía no llegó. */
@@ -74,6 +77,8 @@ export function PartsCard({ recording, outlines, edit, listen }: PartsCardProps)
     listen.from(startOf(recording, parts[index]?.bar ?? 0), name);
   };
   const unnamed = names.filter(isUnnamed).length;
+  /** De a dos por renglón, uno así se partiría en tres. */
+  const long = names.some((name) => name.length > LONG);
   return (
     <Card
       title="Partes"
@@ -93,7 +98,7 @@ export function PartsCard({ recording, outlines, edit, listen }: PartsCardProps)
     >
       <Hint>{SOURCES[partsSource]}</Hint>
       {byVoice && <NamingBar recording={recording} unnamed={unnamed} edit={edit} listen={listen} />}
-      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+      <ul className={`grid gap-2 sm:grid-cols-2 lg:grid-cols-1 ${long ? "" : "xl:grid-cols-2"}`}>
         {names.map((name, index) => {
           const button = `parte ${index}`;
           return (
@@ -112,7 +117,9 @@ export function PartsCard({ recording, outlines, edit, listen }: PartsCardProps)
                 onClick={() => setNaming(index)}
                 className="clip flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-xl px-3.5 text-left"
               >
-                <span className={`truncate font-semibold ${name ? "" : "text-soft"}`}>
+                <span
+                  className={`py-1 leading-tight font-semibold wrap-anywhere ${name ? "" : "text-soft"}`}
+                >
                   {name || "No es una parte"}
                 </span>
                 <span className="shrink-0 text-sm opacity-75">{detail(index)}</span>

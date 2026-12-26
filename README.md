@@ -8,6 +8,7 @@ Pistas, click, pad y letra en vivo para la iglesia. Se abre en el navegador de c
 
 - Carga una canción desde un ZIP, una carpeta o sus archivos sueltos, o muchas de una sola vez, también desde una carpeta de Google Drive que comparten todos los equipos, y reconoce sola los instrumentos, el tempo, el compás, el tono y las partes. Si trae voz guía, la escucha y les pone el nombre. Todo se puede corregir.
 - Si no están las pistas, alcanza con la letra y los acordes: los pegás como vengan y la toca una banda de instrumentos grabados, con batería, bajo, guitarras, piano, órgano y cuerdas. Cada parte puede ir más suave o con todo.
+- Arma medleys: partes de dos o más canciones unidas en una sola, en el mismo tono y al mismo tempo, que después se toca como cualquier otra.
 - Reproduce los multitracks de una canción, todos exactamente juntos.
 - Salta a cualquier parte, repite un coro o baja la banda en vivo, justo en el compás.
 - Antes de empezar se elige qué partes van, en qué orden y cuántas veces, y los cortes se pueden hacer a mano. Una canción puede tener varios órdenes, cada uno con su nombre.

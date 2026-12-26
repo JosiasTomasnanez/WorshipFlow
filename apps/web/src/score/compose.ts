@@ -1,6 +1,6 @@
 import type { BandTrack } from "../audio/media-host";
 import { kindOf, LONGEST_NAME, type Part } from "../song/arrangement";
-import type { Pieces } from "../song/arrangements";
+import { sameNamed } from "../song/arrangements";
 import { usualName } from "../song/key";
 import {
   drawing,
@@ -11,6 +11,8 @@ import {
   UNTITLED,
 } from "../song/recording";
 import { keyIn, laidOut, lengthOf, type Score, wordsIn } from "../song/score";
+
+const namesIn = (parts: readonly { name: string }[]) => parts.map(({ name }) => name);
 
 /** Lo mismo que en `wf-band`: siempre toca a esta frecuencia. */
 export const RATE = 44_100;
@@ -97,7 +99,7 @@ export function compose(ingredients: Ingredients): { recording: Recording; outli
     partsSource: "hand",
     ...reordered(
       { order: before?.order ?? null, others: before?.others },
-      moved(before?.parts ?? [], parts),
+      sameNamed(namesIn(before?.parts ?? []), namesIn(parts)),
       parts.length,
     ),
     lines,
@@ -108,20 +110,6 @@ export function compose(ingredients: Ingredients): { recording: Recording; outli
     score,
   };
   return { recording, outlines };
-}
-
-/** Dónde quedó cada parte: el segundo coro sigue siendo el segundo coro. */
-function moved(before: readonly Part[], now: readonly Part[]): Pieces {
-  const nth = (parts: readonly Part[]) => {
-    const times = new Map<string, number>();
-    return parts.map(({ name }) => {
-      const time = times.get(name) ?? 0;
-      times.set(name, time + 1);
-      return `${name} ${time}`;
-    });
-  };
-  const places = nth(now);
-  return nth(before).map((name) => places.flatMap((place, at) => (place === name ? at : [])));
 }
 
 /** Cuánto ocupa sin comprimir. */

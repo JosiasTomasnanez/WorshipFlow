@@ -3,6 +3,7 @@ import {
   CircleHelp,
   CircleX,
   CloudDownload,
+  Combine,
   Download,
   FileMusic,
   Files,
@@ -16,9 +17,11 @@ import {
   WifiOff,
 } from "lucide-react";
 import { type DragEvent, type ReactNode, useEffect, useId, useState } from "react";
+import { canJoin, NEW as NEW_MEDLEY } from "../medley/draft";
 import { NEW } from "../score/draft";
 import type { Recording } from "../song/recording";
 import { headline, type Setlist } from "../song/setlist";
+import { useSongs } from "../song/use-saved";
 import { BackLink } from "../ui/back-link";
 import { Button } from "../ui/button";
 import { PANEL, Page, Title } from "../ui/page";
@@ -51,11 +54,12 @@ export function LoadScreen({ id }: { id: string }) {
   const setlist = id && `#repertorio/${id}`;
   const back = setlist ? <BackLink href={setlist}>Repertorio</BackLink> : undefined;
   if (loader.state.step === "choose") {
-    const score = `#armar/${NEW}${setlist.replace("#", "/")}`;
+    const then = setlist.replace("#", "/");
     return (
       <Choose
         onChoose={loader.start}
-        score={score}
+        score={`#armar/${NEW}${then}`}
+        medley={`#medley/${NEW_MEDLEY}${then}`}
         drive={`#carpeta${id && `/${id}`}`}
         back={back}
       />
@@ -234,12 +238,15 @@ interface ChooseProps {
   onChoose: (chosen: Promise<readonly Chosen[]>) => void;
   /** Dónde se arma una sin tener las pistas. */
   score: string;
+  /** Dónde se unen las que ya están. */
+  medley: string;
   /** Dónde se las trae de una carpeta compartida. */
   drive: string;
   back: ReactNode;
 }
 
-function Choose({ onChoose, score, drive, back }: ChooseProps) {
+function Choose({ onChoose, score, medley, drive, back }: ChooseProps) {
+  const canJoinSome = (useSongs() ?? []).filter(canJoin).length > 1;
   const [help, setHelp] = useState(false);
   const [over, setOver] = useState(false);
   const received = useReceived();
@@ -334,27 +341,26 @@ function Choose({ onChoose, score, drive, back }: ChooseProps) {
           Para traer una de otro equipo, allá entrá a ajustarla y tocá «Llevarla a otro equipo».
         </Fact>
       </ul>
-      <section
-        data-tone="interlude"
-        className={`grid gap-4 sm:grid-cols-[1fr_auto] sm:items-center ${PANEL}`}
+      <Other
+        tone="interlude"
+        title="¿No tenés las pistas?"
+        detail="Pegá la letra con sus acordes, y la toca la banda de la app: batería, bajo, guitarras, piano y cuerdas."
+        icon={Guitar}
+        to={score}
       >
-        <div>
-          <h2 className="text-xl leading-tight font-semibold tracking-tight">
-            ¿No tenés las pistas?
-          </h2>
-          <p className="mt-1.5 text-[0.9375rem] leading-snug text-soft">
-            Pegá la letra con sus acordes, y la toca la banda de la app: batería, bajo, guitarras,
-            piano y cuerdas.
-          </p>
-        </div>
-        <a
-          href={score}
-          className="key inline-flex min-h-14 items-center justify-center gap-3 rounded-2xl px-6 py-3 text-lg leading-tight font-semibold tracking-tight transition active:scale-[0.98]"
+        Armarla con los acordes
+      </Other>
+      {canJoinSome && (
+        <Other
+          tone="bridge"
+          title="¿Querés unir canciones?"
+          detail="Un medley: partes de dos o más de las que ya tenés, una atrás de la otra, en una sola canción."
+          icon={Combine}
+          to={medley}
         >
-          <Guitar aria-hidden className="size-6 shrink-0 text-bright" />
-          Armarla con los acordes
-        </a>
-      </section>
+          Armar un medley
+        </Other>
+      )}
       <Button
         icon={CircleHelp}
         onClick={() => setHelp(true)}
@@ -366,6 +372,35 @@ function Choose({ onChoose, score, drive, back }: ChooseProps) {
     </Page>
   );
 }
+
+interface OtherProps {
+  tone: string;
+  title: string;
+  detail: string;
+  icon: LucideIcon;
+  to: string;
+  children: string;
+}
+
+/** Otra manera de tener una canción, sin cargar pistas. */
+const Other = ({ tone, title, detail, icon: Icon, to, children }: OtherProps) => (
+  <section
+    data-tone={tone}
+    className={`grid gap-4 sm:grid-cols-[1fr_auto] sm:items-center ${PANEL}`}
+  >
+    <div>
+      <h2 className="text-xl leading-tight font-semibold tracking-tight">{title}</h2>
+      <p className="mt-1.5 text-[0.9375rem] leading-snug text-soft">{detail}</p>
+    </div>
+    <a
+      href={to}
+      className="key inline-flex min-h-14 items-center justify-center gap-3 rounded-2xl px-6 py-3 text-lg leading-tight font-semibold tracking-tight transition active:scale-[0.98]"
+    >
+      <Icon aria-hidden className="size-6 shrink-0 text-bright" />
+      {children}
+    </a>
+  </section>
+);
 
 const Fact = ({ icon: Icon, children }: { icon: LucideIcon; children: string }) => (
   <li className="flex gap-3">

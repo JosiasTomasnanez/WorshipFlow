@@ -17,15 +17,15 @@ import {
 import { Button } from "../ui/button";
 import { Sheet } from "../ui/sheet";
 import { bars as countBars } from "../ui/time";
+import type { Change } from "../ui/use-draft";
 import { useReorder } from "../ui/use-reorder";
 import { appended, begun, type Draft, invented, moved } from "./draft";
 import { FORCES, Force } from "./force";
 import { PieceSheet } from "./piece-sheet";
-import type { Change } from "./use-draft";
 
 interface PiecesCardProps {
   draft: Draft;
-  change: Change;
+  change: Change<Draft>;
   notation: Notation;
 }
 

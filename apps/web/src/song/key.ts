@@ -15,6 +15,12 @@ export function tonic(key: string): number | null {
   return pitch(/^[A-G][#b]?/.exec(key)?.[0] ?? "");
 }
 
+/** Qué notas usa un tono: Re mayor y Si menor usan las mismas, y uno puede seguir al otro sin que se note. */
+export function notesOf(key: string): number | null {
+  const note = tonic(key);
+  return note === null ? null : (note + (isMinor(key) ? 3 : 0)) % 12;
+}
+
 /** El mismo tono con el nombre que usa todo el mundo: a Si bemol nadie le dice La sostenido. */
 export function usualName(key: string): string {
   const note = tonic(key);

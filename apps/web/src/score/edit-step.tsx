@@ -6,16 +6,16 @@ import { missing } from "../song/score";
 import { Button } from "../ui/button";
 import { Page } from "../ui/page";
 import { Sheet } from "../ui/sheet";
+import type { Change } from "../ui/use-draft";
 import { BandCard } from "./band-card";
 import type { Draft } from "./draft";
 import { PiecesCard } from "./pieces-card";
 import { TempoCard } from "./tempo-card";
 import { ToneCard } from "./tone-card";
-import type { Change } from "./use-draft";
 
 interface EditStepProps {
   draft: Draft;
-  change: Change;
+  change: Change<Draft>;
   /** Ya se había armado: ahora se la corrige. */
   built: boolean;
   /** Quedó sin armar de otra vez. */

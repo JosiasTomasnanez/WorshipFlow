@@ -400,6 +400,26 @@ export function saveMix(song: Song, { master, voice, groups, tracks, outputs }: 
   remember(`${MIX} ${song.id}`, { channels: own, ...(chosen && { voice }) });
 }
 
+/**
+ * La mezcla de una canción nueva hecha con pistas de otras: como estaba cada una en la primera que la tiene. Se
+ * calla la que estaba callada en todas, que es la que toca alguien de la banda.
+ */
+export function inheritMix(
+  song: string,
+  tracks: readonly { id: string; from: readonly (readonly [song: string, track: string])[] }[],
+) {
+  const own = tracks.map(({ id, from }): [string, Saved] => {
+    const before = from.map(([other, track]) => {
+      const saved = channelsOf(`${MIX} ${other}`)[track];
+      return isRecord(saved) ? saved : {};
+    });
+    const level = before[0]?.level;
+    const muted = before.length > 0 && before.every((one) => one.muted === true);
+    return [id, { level: isLevel(level) ? level : 1, muted }];
+  });
+  remember(`${MIX} ${song}`, { channels: Object.fromEntries(own) });
+}
+
 /** Quién anuncia en esta canción. Si trae su voz, es esa mientras no se elija otra cosa. */
 function savedVoice(song: Song): Voice | undefined {
   const saved = recall(`${MIX} ${song.id}`);

@@ -612,6 +612,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "wf-medley"
+version = "0.1.0"
+dependencies = [
+ "thiserror",
+ "wf-decode",
+ "wf-encode",
+ "wf-stretch",
+]
+
+[[package]]
 name = "wf-stretch"
 version = "0.1.0"
 dependencies = [
@@ -643,6 +653,7 @@ dependencies = [
  "wf-feeder",
  "wf-intake",
  "wf-listen",
+ "wf-medley",
  "wf-stretch",
  "wf-words",
 ]

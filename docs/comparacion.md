@@ -78,6 +78,8 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 - **También muestra la letra para la gente y para los coristas**, en una tele o en un proyector, y pasa sola.
 - **No trae catálogo.** Las canciones se compran sueltas o se arman. Más adelante, también se van a poder separar
   de una grabación.
+- **Medleys sin pasar de una canción a otra.** Se tocan las partes de cada una en el orden en que van, y quedan unidas
+  en una sola canción, en el mismo tono y al mismo tempo.
 - **Una canción sin pistas también se toca.** Con la letra y los acordes, la acompaña una banda de instrumentos
   grabados.
 

@@ -4,8 +4,8 @@ import { Labelled } from "../ui/labelled";
 import { Segments } from "../ui/segments";
 import { TempoField } from "../ui/tempo-field";
 import { minutes } from "../ui/time";
+import type { Change } from "../ui/use-draft";
 import { type Draft, metered, meterOf, paced, stretched, tempoOf } from "./draft";
-import type { Change } from "./use-draft";
 
 const METERS: readonly Meter[] = [
   { beatsPerBar: 4, beatUnit: 4 },
@@ -18,7 +18,7 @@ const FASTEST = 300;
 
 interface TempoCardProps {
   draft: Draft;
-  change: Change;
+  change: Change<Draft>;
 }
 
 /** A qué velocidad va, y cuánto dura cada renglón: de las dos cosas sale lo que dura la canción. */

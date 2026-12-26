@@ -1,4 +1,5 @@
 /** La voz guía grabada por el equipo: qué palabras hacen falta, y las que ya están. */
+import { withoutSong } from "../song/arrangement";
 import { Shelf } from "../song/store";
 import { plainName, type Wording, wordingOf } from "./names";
 import { LEAD } from "./settle";
@@ -112,6 +113,6 @@ export const toInt16 = (samples: Float32Array): Int16Array =>
 
 /** Con cuál de las grabadas se anuncia una parte, si alguna sirve. */
 export const ownFor = (name: string, has: (word: string) => boolean): string | null => {
-  const exact = plainName(name.replace(/\s+/g, " ").trim());
-  return has(exact) ? exact : null;
+  const exact = [name, withoutSong(name)].map((one) => plainName(one.replace(/\s+/g, " ").trim()));
+  return exact.find(has) ?? null;
 };

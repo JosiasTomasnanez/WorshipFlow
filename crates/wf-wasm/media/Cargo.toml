@@ -23,5 +23,6 @@ wf-encode = { path = "../../wf-encode" }
 wf-feeder = { path = "../../wf-feeder" }
 wf-intake = { path = "../../wf-intake" }
 wf-listen = { path = "../../wf-listen" }
+wf-medley = { path = "../../wf-medley" }
 wf-stretch = { path = "../../wf-stretch" }
 wf-words = { path = "../../wf-words" }

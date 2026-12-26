@@ -73,6 +73,26 @@ export interface BandScore {
   }[];
 }
 
+/** Un pedazo de una pista, y dónde va en la nueva. Todo en cuadros. Está en `crates/wf-medley`. */
+export interface Joint {
+  /** De qué archivo, por su lugar en la lista. */
+  source: number;
+  at: number;
+  from: number;
+  until: number;
+  /** Cuánto antes de terminar empieza a apagarse. */
+  fades: number;
+  /** Cuánto más fuerte que en la grabación. */
+  gain: number;
+}
+
+/** Una pista hecha con pedazos de otras. */
+export interface Joining {
+  rate: number;
+  frames: number;
+  pieces: readonly Joint[];
+}
+
 /** Desde y hasta qué segundo. */
 export type Moment = readonly [start: number, end: number];
 
@@ -94,6 +114,7 @@ interface Intake {
   cuts: { ask: { files: number; speed: number }; reply: readonly StretchCut[] };
   change: { ask: { semitones: number; speed: number; has: Recorded }; reply: null };
   band: { ask: { score: BandScore; track: BandTrack }; reply: { frames: number; peak: number } };
+  join: { ask: { files: number } & Joining; reply: { damaged: boolean; peak: number } };
 }
 
 export class IntakeError extends Error {

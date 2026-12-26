@@ -13,6 +13,7 @@ import {
   trim,
 } from "./grid";
 import type { Manner } from "./manner";
+import type { Medley } from "./medley";
 import { partOf } from "./scene";
 import type { Score } from "./score";
 import { calledBy, partsByEar, partsByVoice, type Spoken } from "./suggest";
@@ -108,6 +109,8 @@ export interface Recording extends Span {
   source?: Source | undefined;
   /** Si la armaron con los acordes, qué escribieron: de acá salieron las pistas. */
   score?: Score | undefined;
+  /** Si tiene partes de otras canciones, cuáles son y de dónde salieron. */
+  medley?: Medley | undefined;
 }
 
 /** Pedacitos por compás del dibujo. */
@@ -380,8 +383,9 @@ export function retimed(
 
 /** Con otras pistas prendidas, o de otra familia, puede cambiar dónde empieza la banda y cómo se la dibuja. */
 export function retracked(recording: Recording, tracks: readonly Track[], outlines: Outlines) {
-  // La que armó la app empieza y termina donde dicen sus acordes, toque quien toque.
-  const sound = recording.score ? recording.sound : soundOf(tracks, outlines);
+  // La que armó la app empieza y termina donde ella la armó, toque quien toque.
+  const made = recording.score || recording.medley;
+  const sound = made ? recording.sound : soundOf(tracks, outlines);
   return retimed({ ...recording, tracks, sound }, recording.tempo, outlines);
 }
 

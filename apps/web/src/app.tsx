@@ -16,6 +16,7 @@ import { SetlistLive } from "./live/setlist-live";
 import { FolderScreen, InvitedScreen } from "./load/folder-screen";
 import { LoadScreen } from "./load/load-screen";
 import { welcome } from "./load/received";
+import { MedleyScreen } from "./medley/medley-screen";
 import { ScoreScreen } from "./score/score-screen";
 import { SetlistScreen } from "./setlist/setlist-screen";
 import { SetlistsScreen } from "./setlist/setlists-screen";
@@ -35,6 +36,7 @@ const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   carpeta: FolderScreen,
   conectar: InvitedScreen,
   armar: ScoreScreen,
+  medley: MedleyScreen,
   tocar: OwnLive,
   ensayar: RehearsalScreen,
   ajustar: AdjustScreen,

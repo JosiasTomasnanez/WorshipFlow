@@ -22,6 +22,7 @@ import { KeyCard } from "./key-card";
 import { ListenBar } from "./listen-bar";
 import { LyricsCard } from "./lyrics-card";
 import { MannerCard } from "./manner-card";
+import { MedleyCard } from "./medley-card";
 import { PartsCard } from "./parts-card";
 import { ScoreCard } from "./score-card";
 import { ThemesField } from "./themes-field";
@@ -53,7 +54,7 @@ function Adjust({ loaded, from }: AdjustProps) {
   const [notation] = useState(savedNotation);
   const [open, setOpen] = useState<"copy" | "remove" | null>(null);
   const setlists = useSetlists() ?? [];
-  const { id, title, credits, score } = recording;
+  const { id, title, credits, score, medley } = recording;
   const shared = { recording, edit, listen, notation };
   const tone = (
     <>
@@ -116,7 +117,11 @@ function Adjust({ loaded, from }: AdjustProps) {
             <ScoreCard {...shared} from={from} />
           ) : (
             <>
-              <ClickCard {...shared} ready={outlines !== null} />
+              {medley ? (
+                <MedleyCard recording={recording} medley={medley} from={from} />
+              ) : (
+                <ClickCard {...shared} ready={outlines !== null} />
+              )}
               {tone}
               {tracks}
             </>

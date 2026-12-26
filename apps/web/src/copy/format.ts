@@ -11,6 +11,7 @@ import { isEndless } from "../song/endless";
 import type { Tempo } from "../song/grid";
 import { tonic } from "../song/key";
 import { FASTEST, type Manner, SLOWEST } from "../song/manner";
+import { type Donor, type Medley, type Piece as MedleyPiece, MOST_SONGS } from "../song/medley";
 import {
   type Ends,
   type LeftOut,
@@ -189,6 +190,19 @@ const score = shape<Score>({
   order: list(shape<Turn>({ piece: whole(0, 200), strength: maybe(whole(1, 4)) }), 400, 1),
 });
 
+const medley = shape<Medley>({
+  songs: list(shape<Donor>({ id, title: name, manner }), MOST_SONGS, 1),
+  pieces: list(
+    shape<MedleyPiece>({
+      song: whole(0, MOST_SONGS),
+      bar: whole(0, MOST_BARS),
+      bars: whole(1, MOST_BARS),
+    }),
+    LONGEST,
+    1,
+  ),
+});
+
 const source = shape<Source>({
   name: text(1000),
   size: whole(1, Number.MAX_SAFE_INTEGER),
@@ -225,6 +239,7 @@ const recording = shape<Recording>({
   themes: maybe(list(text(LONGEST_THEME), MOST_THEMES)),
   source: maybe(source),
   score: maybe(score),
+  medley: maybe(medley),
 });
 
 /** Que además de tener la forma de una canción, se pueda tocar. */
@@ -241,6 +256,7 @@ function makesSense(song: Recording): boolean {
   }
   try {
     const { timeline } = toSong(song);
+    if (song.medley?.pieces.some((piece) => !song.medley?.songs[piece.song])) return false;
     if (song.score) {
       if (song.score.order.some(({ piece }) => !song.score?.pieces[piece])) return false;
       toBand(song.score);

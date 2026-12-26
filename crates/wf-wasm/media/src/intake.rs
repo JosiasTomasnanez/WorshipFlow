@@ -14,6 +14,7 @@ use wf_decode::{DecodeError, Source, StemReader};
 use wf_encode::FlacWriter;
 use wf_intake::{keep, names, piece, small, Outline, FOR_GUIDES, FOR_MUSIC};
 use wf_listen::{Guide, Key, Pulse};
+use wf_medley::Piece;
 use wf_stretch::{change, Cut, Has, Manner};
 use wf_words::Words;
 
@@ -60,6 +61,19 @@ enum Request {
     Change { semitones: f32, speed: f64, has: Recorded },
     /// Toca una pista con los instrumentos del archivo 0 y la guarda en el 1. Deja su dibujo en la lista 0.
     Band { score: Score, track: Track },
+    /// Une pedazos de los primeros `files` archivos en una pista, y la guarda en el que sigue. Deja su dibujo en la
+    /// lista 0.
+    Join { files: u32, rate: u32, frames: u64, pieces: Vec<Joint> },
+}
+
+#[derive(Deserialize)]
+struct Joint {
+    source: usize,
+    at: u64,
+    from: i64,
+    until: u64,
+    fades: u64,
+    gain: f32,
 }
 
 /// Qué hay grabado. El ritmo va con sus cortes: el cuadro nuevo, el de la grabación y el fundido.
@@ -91,6 +105,10 @@ enum Reply {
     Cuts(Vec<(u64, u64, u32)>),
     Band {
         frames: u64,
+        peak: f32,
+    },
+    Join {
+        damaged: bool,
         peak: f32,
     },
     /// El archivo no sirve, o no se pudo leer o guardar.
@@ -231,6 +249,30 @@ fn answer(request: Request, lists: [Vec<f32>; LISTS]) -> Result<Reply, &'static 
                 record(&score, track, &mut told).map_err(|Why(why)| why)?;
             LISTS_OF_NUMBERS.set([outline, Vec::new(), Vec::new(), Vec::new()]);
             Reply::Band { frames, peak }
+        }
+        Request::Join { files, rate, frames, pieces } => {
+            let sources = (0..files).map(|n| Arc::new(File(n)) as Arc<dyn Source>).collect();
+            let pieces: Vec<Piece> = pieces
+                .iter()
+                .map(|&Joint { source, at, from, until, fades, gain }| Piece {
+                    source,
+                    at,
+                    from,
+                    until,
+                    fades,
+                    gain,
+                })
+                .collect();
+            let mut outline = Outline::new(rate);
+            let joined =
+                wf_medley::join(sources, &pieces, rate, frames, &mut File(files), |heard, done| {
+                    outline.hear(heard);
+                    told(done);
+                })
+                .map_err(|_| "unwritable")?;
+            let (points, peak) = outline.finish();
+            LISTS_OF_NUMBERS.set([points, Vec::new(), Vec::new(), Vec::new()]);
+            Reply::Join { damaged: joined.damaged, peak }
         }
     })
 }

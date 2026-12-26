@@ -37,6 +37,18 @@ const barOf = (tempo: Tempo, bar: number): Bar =>
     beatTime(tempo, bar * tempo.beatsPerBar + beat),
   );
 
+/** Todos los compases desde el 0, cada uno con su tramo. El último tramo no termina nunca. */
+function* counted(tempos: readonly Tempo[]): Generator<{ beats: Bar; tempo: Tempo }> {
+  for (const [which, tempo] of tempos.entries()) {
+    const limit = (tempos[which + 1]?.start ?? Number.POSITIVE_INFINITY) - beatLength(tempo) / 2;
+    for (let bar = 0; ; bar++) {
+      const beats = barOf(tempo, bar).filter((time) => time < limit);
+      if (beats.length === 0) break;
+      yield { beats, tempo };
+    }
+  }
+}
+
 /**
  * Tantos compases desde el compás `first`. El 0 es el primero del primer tramo, y los de antes siguen
  * con su pulso. El último de un tramo puede quedar más corto, si el siguiente empieza antes.
@@ -46,16 +58,69 @@ export function bars(tempos: readonly Tempo[], first: number, count: number): Ba
   const [opening] = tempos;
   if (!opening) return found;
   for (let bar = first; bar < 0 && found.length < count; bar++) found.push(barOf(opening, bar));
+  if (found.length >= count) return found;
   let index = 0;
-  for (const [which, tempo] of tempos.entries()) {
-    const limit = (tempos[which + 1]?.start ?? Number.POSITIVE_INFINITY) - beatLength(tempo) / 2;
-    for (let bar = 0; found.length < count; bar++, index++) {
-      const beats = barOf(tempo, bar).filter((time) => time < limit);
-      if (beats.length === 0) break;
-      if (index >= first) found.push(beats);
-    }
+  for (const { beats } of counted(tempos)) {
+    if (index++ >= first) found.push(beats);
+    if (found.length >= count) break;
   }
   return found;
+}
+
+/** En qué figura se cuentan los golpes de cada compás, desde el compás `first`. */
+export function unitsOf(tempos: readonly Tempo[], first: number, count: number): number[] {
+  const found: number[] = [];
+  const [opening] = tempos;
+  if (!opening || count <= 0) return found;
+  let index = 0;
+  for (const { tempo } of counted(tempos)) {
+    if (index++ >= first) found.push(tempo.beatUnit);
+    if (found.length >= count) break;
+  }
+  return found;
+}
+
+/** Un compás que ya se sabe dónde cae. */
+export interface Placed {
+  /** En segundos. */
+  start: number;
+  beats: number;
+  beatUnit: number;
+}
+
+/**
+ * Los tramos que caen en esos compases, uno atrás del otro hasta `end`. Cada tramo empieza justo, y adentro ningún
+ * compás se aparta más de `slack` segundos.
+ */
+export function gridOf(all: readonly Placed[], end: number, slack: number): Tempo[] {
+  const starts = [...all.map(({ start }) => start), end];
+  const tempos: Tempo[] = [];
+  /** El tempo que pasa por todos los compases entre esos dos, si hay uno. */
+  const fitting = (from: number, to: number): number | null => {
+    const { start, beats, beatUnit } = all[from] as Placed;
+    const exact = (240 * beats * (to - from)) / (beatUnit * ((starts[to] as number) - start));
+    const fits = (bpm: number) =>
+      starts
+        .slice(from + 1, to + 1)
+        .every(
+          (time, n) => Math.abs(start + ((n + 1) * 240 * beats) / (bpm * beatUnit) - time) <= slack,
+        );
+    // Si es uno redondo, mejor: es el que eligió quien la grabó.
+    return [Math.round(exact), Math.round(exact * 100) / 100, exact].find(fits) ?? null;
+  };
+  for (let from = 0; from < all.length; ) {
+    const { start, beats, beatUnit } = all[from] as Placed;
+    let to = from + 1;
+    let bpm = fitting(from, to) as number;
+    for (; all[to]?.beats === beats && all[to]?.beatUnit === beatUnit; to++) {
+      const next = fitting(from, to + 1);
+      if (next === null) break;
+      bpm = next;
+    }
+    tempos.push({ start, bpm, beatsPerBar: beats, beatUnit, bars: to - from });
+    from = to;
+  }
+  return tempos;
 }
 
 /** En qué compás cae un momento. Puede ser negativo: es antes del primer tramo. */

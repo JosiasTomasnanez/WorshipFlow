@@ -89,6 +89,20 @@ export function piecesOf(from: readonly number[], to: readonly number[]): Pieces
   });
 }
 
+/** Dónde quedó cada parte, por cómo se la llama: el segundo coro sigue siendo el segundo coro. */
+export function sameNamed(before: readonly string[], now: readonly string[]): Pieces {
+  const nth = (names: readonly string[]) => {
+    const times = new Map<string, number>();
+    return names.map((name) => {
+      const time = times.get(name) ?? 0;
+      times.set(name, time + 1);
+      return `${name} ${time}`;
+    });
+  };
+  const places = nth(now);
+  return nth(before).map((name) => places.flatMap((place, at) => (place === name ? at : [])));
+}
+
 /** El mismo orden, dicho con los cortes de ahora. */
 export function followed(order: readonly Item[], pieces: Pieces): readonly Item[] {
   if (pieces.every((own, old) => own.length === 1 && own[0] === old)) return order;

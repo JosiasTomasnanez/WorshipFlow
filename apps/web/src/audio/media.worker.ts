@@ -13,6 +13,7 @@ import {
   type BandScore,
   type BandTrack,
   IntakeError,
+  type Joining,
   MediaHost,
   type MediaProblem,
   type Moment,
@@ -63,6 +64,8 @@ export type MediaRequest =
     }
   // Para armarla con sus acordes.
   | { type: "band"; score: BandScore; track: BandTrack; file: string }
+  // Para unir partes de varias.
+  | ({ type: "join"; files: readonly string[]; file: string } & Joining)
   // Para llevarla a otro equipo.
   | { type: "sum"; file: string }
   | { type: "bring"; source: Incoming; file: string };
@@ -304,6 +307,21 @@ async function handle(request: MediaRequest, id: number): Promise<unknown> {
         const played = host.intake("band", { score, track });
         target.flush();
         return { ...played, outline: host.list(0) };
+      });
+    }
+    case "join": {
+      const { files, file, rate, frames, pieces } = request;
+      // De la que falte queda silencio, y las demás suenan.
+      const from = await Promise.all(files.map((name) => openShared(name).catch(() => GONE)));
+      const target = await openFile(file, true).catch((error) => {
+        for (const one of from) one.close();
+        throw error;
+      });
+      return using([...from, target], (host) => {
+        host.onProgress = onProgress;
+        const joined = host.intake("join", { files: files.length, rate, frames, pieces });
+        target.flush();
+        return { ...joined, outline: host.list(0) };
       });
     }
     case "sum": {

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LEFT, RIGHT, STEREO } from "../audio/deck";
 import { demoSong } from "../song/demo";
+import { recall, remember } from "../ui/memory";
 import {
   alone,
   arrange,
@@ -10,6 +11,7 @@ import {
   forgetMix,
   freshMix,
   guidesApart,
+  inheritMix,
   isArranged,
   isClickApart,
   isGuide,
@@ -17,6 +19,7 @@ import {
   isHushed,
   LOUDEST,
   levels,
+  MIX,
   type Mix,
   nudgeClick,
   resetLevels,
@@ -481,6 +484,37 @@ describe("la mezcla guardada", () => {
     const strange = { level: 40, muted: "no", route: [7, 7] };
     store.set("mezcla", JSON.stringify({ master: -1, channels: { bass: strange } }));
     expect(savedMix(song)).toEqual(fresh);
+  });
+
+  it("un medley hereda la mezcla de sus canciones", () => {
+    const saved = (channels: object) => ({ channels });
+    remember(`${MIX} a`, saved({ 0: { level: 0.5, muted: true }, 1: { level: 0.8, muted: true } }));
+    remember(`${MIX} b`, saved({ 5: { level: 0.2, muted: true }, 6: { level: 1, muted: false } }));
+    inheritMix("m", [
+      {
+        id: "keys-0",
+        from: [
+          ["a", "0"],
+          ["b", "5"],
+        ],
+      },
+      {
+        id: "bass-0",
+        from: [
+          ["a", "1"],
+          ["b", "6"],
+        ],
+      },
+      { id: "drums-0", from: [["b", "7"]] },
+    ]);
+    // El piano lo toca alguien en las dos. El bajo, solo en una: ahí hace falta la pista.
+    expect(recall(`${MIX} m`)).toEqual(
+      saved({
+        "keys-0": { level: 0.5, muted: true },
+        "bass-0": { level: 0.8, muted: false },
+        "drums-0": { level: 1, muted: false },
+      }),
+    );
   });
 
   it("con el almacenamiento bloqueado se toca igual", () => {

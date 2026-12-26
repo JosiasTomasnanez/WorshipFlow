@@ -6,12 +6,12 @@ import { keyIn, transposed } from "../song/score";
 import { Button } from "../ui/button";
 import { NoteGrid } from "../ui/note-grid";
 import { Sheet } from "../ui/sheet";
+import type { Change } from "../ui/use-draft";
 import type { Draft } from "./draft";
-import type { Change } from "./use-draft";
 
 interface ToneCardProps {
   draft: Draft;
-  change: Change;
+  change: Change<Draft>;
   notation: Notation;
 }
 

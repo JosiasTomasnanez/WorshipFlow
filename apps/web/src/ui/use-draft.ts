@@ -1,18 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Recording } from "../song/recording";
-import { type Draft, draftOf, keepDraft, reopened } from "./draft";
 
-/** Cambia algo de lo que se está escribiendo. */
-export type Change = (change: (now: Draft) => Draft) => void;
+/** Cambia algo de lo que se está armando. */
+export type Change<Draft> = (change: (now: Draft) => Draft) => void;
+
+/** Dónde queda lo que todavía no se armó. */
+interface Desk<Draft> {
+  draftOf(id: string): Draft | null;
+  keepDraft(id: string, draft: Draft | null): void;
+}
 
 /** Milisegundos sin tocar nada para guardarlo. */
 const PAUSE = 400;
 
-/** Lo que se está escribiendo. Queda guardado aunque se cierre la app, hasta que la canción se arma. */
-export function useDraft(id: string, loaded?: Recording) {
+/**
+ * Lo que se está escribiendo. Queda guardado aunque se cierre la app, hasta que la canción se arma. `built` es cómo
+ * estaba, si ya se había armado.
+ */
+export function useDraft<Draft>(
+  id: string,
+  { draftOf, keepDraft }: Desk<Draft>,
+  built: () => Draft | null,
+) {
   const [first] = useState(() => {
     const left = draftOf(id);
-    return { left, draft: left ?? (loaded?.score ? reopened(loaded, loaded.score) : null) };
+    return { left, draft: left ?? built() };
   });
   const [draft, setDraft] = useState(first.draft);
   /** Quedó sin armar de otra vez. */
@@ -44,7 +55,7 @@ export function useDraft(id: string, loaded?: Recording) {
     latest.current = next;
     setDraft(next);
   }, []);
-  const change: Change = useCallback(
+  const change: Change<Draft> = useCallback(
     (change) => {
       // Lo que quedó escribiéndose cuando se la armó no puede dejar otra vez algo pendiente.
       if (latest.current) put(change(latest.current));
@@ -53,7 +64,7 @@ export function useDraft(id: string, loaded?: Recording) {
   );
   /** Tira lo que se escribió. Si la canción ya existía, vuelve a como está armada. */
   const discard = () => {
-    const before = loaded?.score ? reopened(loaded, loaded.score) : null;
+    const before = built();
     put(before);
     kept.current = before;
     keepDraft(id, null);

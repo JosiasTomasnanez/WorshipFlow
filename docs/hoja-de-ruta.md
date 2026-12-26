@@ -131,13 +131,16 @@ Ya está:
   o como cumbia, y con cuánta fuerza va cada parte. Después es una canción como cualquier otra, con su click, su
   pad y su mezcla. No es la versión del disco: es una banda que acompaña.
 - La letra con acordes se pega de cualquier lado y se ordena sola: las partes, las que se repiten y el orden.
+- **Las partes vienen con su nombre**, si la canción trae una voz guía: la app la escucha, sin internet, y le pone a
+  cada una lo que dice. Si no está segura, la deja sin nombre.
+- **Medleys:** partes de dos o más canciones, unidas en una sola. Cada una se arrima al tono, al tempo y al volumen de
+  la primera, y se puede cambiar. Queda como una canción más, y se la puede volver a armar.
 
 Falta:
 
 - Separar con IA una canción entera en voz, batería, bajo y resto, en la propia compu. En un celular no: el modelo
   que mejor separa (Demucs) pide casi 3 GB de memoria. Se puede usar gratis, pero su dueño lo permite solo para uso
   personal y para investigar. Por eso no va a venir con la app: lo baja quien lo quiera usar.
-- Medleys: una canción armada con partes de dos o más.
 
 **Lista cuando:** de un MP3 se llega a una canción tocable con menos de 10 minutos de trabajo.
 

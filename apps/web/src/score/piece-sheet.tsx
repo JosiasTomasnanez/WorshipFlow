@@ -21,6 +21,7 @@ import { Labelled } from "../ui/labelled";
 import { Segments } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
 import { bars as countBars } from "../ui/time";
+import type { Change } from "../ui/use-draft";
 import { BarEditor } from "./bar-editor";
 import { PLAYERS } from "./compose";
 import {
@@ -38,7 +39,6 @@ import {
   timesOf,
 } from "./draft";
 import { FORCES, Force, STRENGTHS } from "./force";
-import type { Change } from "./use-draft";
 
 type View = "bars" | "text";
 
@@ -46,7 +46,7 @@ interface PieceSheetProps {
   draft: Draft;
   /** En qué lugar del orden está. */
   at: number;
-  change: Change;
+  change: Change<Draft>;
   notation: Notation;
   /** Ya no entran más. */
   full: boolean;
@@ -197,7 +197,7 @@ interface BarsProps {
   draft: Draft;
   piece: number;
   laid: LaidPiece;
-  change: Change;
+  change: Change<Draft>;
   notation: Notation;
 }
 

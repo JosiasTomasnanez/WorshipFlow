@@ -35,11 +35,16 @@ const KINDS: readonly [RegExp, SectionKind][] = [
   [/\b(final|fin|salida|outro|ending|tag|coda)\b/i, "ending"],
 ];
 
+/** En un medley, lo que va entre el nombre de la parte y el de su canción. */
+export const OF_SONG = " · ";
+export const withoutSong = (name: string) => name.split(OF_SONG)[0] as string;
+
 /**
  * El color sale del nombre: de la primera palabra que se conozca, así «Último coro» también es un coro.
  * Si no se conoce ninguna, va como una parte instrumental.
  */
-export function kindOf(name: string): SectionKind {
+export function kindOf(full: string): SectionKind {
+  const name = withoutSong(full);
   const found = KINDS.map(([word, kind]) => ({ at: name.search(word), kind })).filter(
     ({ at }) => at >= 0,
   );

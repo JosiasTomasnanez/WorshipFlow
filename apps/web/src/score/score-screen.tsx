@@ -1,18 +1,20 @@
 import { useEffect } from "react";
+import { useBuilder } from "../load/use-builder";
 import { Working } from "../load/working";
 import { NoSong } from "../no-song";
 import { type Recording, UNTITLED } from "../song/recording";
 import { useSong } from "../song/use-saved";
 import { BackLink } from "../ui/back-link";
+import { useDraft } from "../ui/use-draft";
 import { useStayPut } from "../ui/use-stay-put";
 import { useWakeLock } from "../ui/use-wake-lock";
-import { begun, NEW } from "./draft";
+import { buildSong } from "./build-song";
+import { begun, draftOf, keepDraft, NEW, reopened } from "./draft";
 import { EditStep } from "./edit-step";
 import { PasteStep } from "./paste-step";
-import { useBuilder } from "./use-builder";
-import { useDraft } from "./use-draft";
 
 const SETLIST = "repertorio/";
+const DESK = { draftOf, keepDraft };
 
 interface ScoreScreenProps {
   /** `nueva`, o la que ya se había armado. */
@@ -32,8 +34,10 @@ export function ScoreScreen({ id, from }: ScoreScreenProps) {
 function Write({ loaded, from }: { loaded: Recording | undefined; from: string }) {
   const id = loaded?.id ?? NEW;
   const setlist = !loaded && from.startsWith(SETLIST) ? from.slice(SETLIST.length) : "";
-  const { draft, left, latest, begin, change, discard, forget } = useDraft(id, loaded);
-  const { state, start, cancel } = useBuilder(setlist);
+  const { draft, left, latest, begin, change, discard, forget } = useDraft(id, DESK, () =>
+    loaded?.score ? reopened(loaded, loaded.score) : null,
+  );
+  const { state, start, cancel } = useBuilder(setlist, buildSong);
   const busy = state.step === "building";
   useWakeLock(busy);
   const { leave, back } = useStayPut(busy);
