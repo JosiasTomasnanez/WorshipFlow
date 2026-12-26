@@ -41,13 +41,13 @@ read -r id ios < <(xcrun simctl list devices available -j |
       | select($ios <= ($sdk | numbers(".")))
       | .value[] | select(.name == $name) | {$ios, udid}]
     | sort_by(.ios) | last | "\(.udid) \(.ios | join("."))"')
-# Con la hora y la memoria que falta: si la Mac no llega, se ve en qué se quedó.
-note() { echo "$(date +%T) $* ($(sysctl -n vm.swapusage))"; }
+# Con la hora y cuánto trabajo tiene encima: si la Mac no llega, se ve en qué se quedó.
+note() { echo "$(date +%T) $* (carga $(sysctl -n vm.loadavg))"; }
 note "Usando $DEVICE con iOS $ios ($id)"
-# Lo mismo cada cinco minutos, con lo que más memoria ocupa: si se cuelga, dice en qué.
+# Lo mismo cada cinco minutos, con lo que más trabaja: si se cuelga, dice en qué.
 while sleep 300; do
   note "Sigue"
-  top -l 1 -o mem -n 6 -stats command,mem,cpu | tail -6
+  ps -Aro pcpu,rss,comm | sed -n '2,9p'
 done &
 watch=$!
 # Con lo que esté esperando: si queda prendido, GitHub no da la prueba por terminada.
@@ -56,10 +56,26 @@ trap unwatch EXIT
 
 # Corta lo que pasa de esos segundos: una Mac recién instalada no trae `timeout`.
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-# Lo que comparten todos los programas del iPhone se prepara una vez. Si se lo prende antes de que esté, cada uno
-# lo carga por su lado: a la Mac no le alcanza la memoria y no llega a prenderse.
-limit 1500 xcrun simctl runtime dyld_shared_cache update --all || note "No quedó preparado"
-note "Preparado"
+
+# Un iPhone recién prendido pone a trabajar a cientos de servicios, y desde diciembre de 2026 la Mac de GitHub que trae
+# iOS 27 no se recupera más: https://github.com/actions/runner-images/issues/15553. Los que no usamos se apagan antes de
+# prenderlo. Solo ahí: en la Mac de alguien, ese iPhone quedaría así para siempre.
+UNUSED=(
+  PosterBoard chronod                                                                   # fondos y widgets
+  apsd amsengagementd email.maild newsd calaccessd remindd homed                        # avisos, correo, agenda y casa
+  assistantd siriactionsd linkd suggestd intelligenceplatformd intelligenceflowd searchd # Siri y el buscador
+  healthd healthappd fitcore nanotimekitcompaniond                                      # salud y reloj
+  assetsd photoanalysisd mediaanalysisd                                                 # fotos
+)
+if [ -n "${GITHUB_ACTIONS:-}" ]; then
+  settings="/private/var/tmp/com.apple.CoreSimulator.SimDevice.$id"
+  mkdir -p "$settings"
+  plutil -create xml1 "$settings/disabled.plist"
+  for service in "${UNUSED[@]}"; do
+    /usr/libexec/PlistBuddy -c "Add :com.apple.$service bool true" "$settings/disabled.plist"
+  done
+  note "Sin ${#UNUSED[@]} servicios que no se usan"
+fi
 
 # Una canción para cargar, la misma en un solo archivo, y una copia de la app que las elige sola.
 node --input-type=module -e '

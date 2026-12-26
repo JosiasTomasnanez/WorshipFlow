@@ -172,6 +172,11 @@ jobs:
           path: apps/web/dist
       - run: npm ci
       - run: brew install --quiet xcodegen
+      # El Xcode que viene puesto no maneja el último iOS. Va el más nuevo de los terminados: trae también los de prueba.
+      - if: matrix.mac == 'xcode-27'
+        run: |
+          newest=$(find /Applications -maxdepth 1 -type d -name 'Xcode_*.app' | grep -viE 'beta|candidate' | sort -V | tail -1)
+          sudo xcode-select --switch "$newest" && xcodebuild -version
       - run: scripts/test-iphone.sh
         env:
           PART: ${{ matrix.part }}
