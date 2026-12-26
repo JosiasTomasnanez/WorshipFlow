@@ -18,24 +18,32 @@ const ADDRESS =
 /** A cualquier otro lado no hay cómo llegar: en ese wifi puede no haber internet. */
 const NOWHERE_ELSE = { server: "http://localhost:9", bypass: ADDRESS };
 
-let folder: string | undefined;
+const folders = new Map<string, string>();
 
-/** La página como va adentro de la app de Android. */
-function built(): string {
-  if (folder) return folder;
-  folder = mkdtempSync(path.join(tmpdir(), "banda-pagina-"));
+/** La página como va adentro de la app de Android, o del programa para la compu. */
+export function built(mode: "android" | "desk" = "android"): string {
+  const known = folders.get(mode);
+  if (known) return known;
+  const folder = mkdtempSync(path.join(tmpdir(), `banda-pagina-${mode}-`));
+  folders.set(mode, folder);
   const web = path.resolve(import.meta.dirname, "..");
-  const options = ["--mode", "android", "--outDir", folder, "--emptyOutDir", "--logLevel", "warn"];
+  const options = ["--mode", mode, "--outDir", folder, "--emptyOutDir", "--logLevel", "warn"];
   // Va a su propia carpeta: no molesta a otro que esté armando la app.
   options.push("--bypass-lock");
   execFileSync("npx", ["vite", "build", web, ...options], { stdio: "inherit" });
   return folder;
 }
 
+interface Follow {
+  code?: string;
+  name?: string;
+  as?: BrowserContextOptions;
+}
+
 export interface Band {
   desk: Desk;
   /** Entra otro equipo, en su propio navegador. */
-  follow(options?: { code?: string; name?: string; as?: BrowserContextOptions }): Promise<Page>;
+  follow(options?: Follow): Promise<Page>;
   stop(): Promise<void>;
 }
 
@@ -71,10 +79,22 @@ export async function lead(page: Page, browser: Browser): Promise<Band> {
     },
     { port: desk.port, ahead: desk.ahead, address: ADDRESS },
   );
-  const contexts: { close(): Promise<void> }[] = [];
+  const others = following(browser, desk.port);
   return {
     desk,
-    async follow({ code = "", name = "", as = {} } = {}) {
+    follow: others.follow,
+    async stop() {
+      await others.close();
+      desk.stop();
+    },
+  };
+}
+
+/** Los que miran, cada uno en su propio navegador. */
+export function following(browser: Browser, port: number) {
+  const contexts: { close(): Promise<void> }[] = [];
+  return {
+    async follow({ code = "", name = "", as = {} }: Follow = {}) {
       const context = await browser.newContext({ proxy: NOWHERE_ELSE, ...as });
       contexts.push(context);
       const other = await context.newPage();
@@ -86,13 +106,12 @@ export async function lead(page: Page, browser: Browser): Promise<Band> {
         const waiting = message.text().startsWith("WebSocket connection to");
         if (message.type() === "error" && !waiting) throw new Error(message.text());
       });
-      await other.goto(`http://${ADDRESS}:${desk.port}/#${code}`);
+      await other.goto(`http://${ADDRESS}:${port}/#${code}`);
       if (name) await other.getByRole("textbox", { name: /^Tu nombre/ }).fill(name);
       return other;
     },
-    async stop() {
+    async close() {
       for (const context of contexts) await context.close();
-      desk.stop();
     },
   };
 }

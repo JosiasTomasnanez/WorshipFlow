@@ -1,16 +1,21 @@
 import { recall, remember } from "../ui/memory";
+import { ON_DESK } from "../ui/shell";
 import { SharedClock } from "./clock";
+import { Desk } from "./desk";
 import { Host } from "./host";
 import { REPLACED, WRONG_CODE } from "./wire";
 
 /**
- * Lo que la app de Android hace por la banda, y un navegador no puede: atender a los demás equipos del wifi.
- * Está en `BandBridge.java`. Lo que pasa con cada uno llega como un mensaje a la página: `joined 3 4821`,
- * `said 3 {…}` o `left 3`.
+ * Lo que un navegador no puede hacer por la banda: atender a los demás equipos del wifi. En la app de Android está en
+ * `BandBridge.java`, y en una compu lo hace el programa, por `desk.ts`. Lo que pasa con cada uno llega como un mensaje a
+ * la página: `joined 3 4821`, `said 3 {…}` o `left 3`.
  */
 export interface Server {
-  /** Empieza a atender. Contesta en qué puerto, o 0 si no se pudo. */
-  open(): number;
+  /**
+   * Empieza a atender. Contesta en qué puerto, o 0 si no se pudo. Con `null`, la respuesta llega después, como un
+   * mensaje: `opened 7070 192.168.0.12`.
+   */
+  open(): number | null;
   close(): void;
   /** Con qué direcciones llegan los demás hasta acá, separadas por un espacio. */
   addresses(): string;
@@ -40,6 +45,8 @@ export class Leader {
   /** Los que pusieron bien el código. */
   readonly #let = new Set<number>();
   #compared = Number.NEGATIVE_INFINITY;
+  /** Lo que se pidió. Lo que contesta el programa de la compu puede llegar cuando ya se arrepintieron. */
+  #wanted = false;
   #port = 0;
   #failed = false;
   #addresses: readonly string[] = [];
@@ -105,12 +112,19 @@ export class Leader {
 
   #open() {
     remember(CODE, this.#code);
-    this.#port = this.#server.open();
-    this.#failed = this.#port === 0;
+    this.#wanted = true;
+    const port = this.#server.open();
+    if (port !== null) this.#opened(port);
+  }
+
+  #opened(port: number) {
+    this.#port = port;
+    this.#failed = port === 0;
     this.#addresses = this.#read();
   }
 
   #close() {
+    this.#wanted = false;
     this.#server.close();
     this.#port = 0;
     this.#failed = false;
@@ -144,9 +158,12 @@ export class Leader {
   }
 
   #hear(news: string) {
-    const [, what, id = "", text = ""] = /^(joined|said|left) (\d+) (.*)$/s.exec(news) ?? [];
+    const [, what, id = "", text = ""] = /^(opened|joined|said|left) (\d+) (.*)$/s.exec(news) ?? [];
     const who = Number(id);
-    if (what === "joined") {
+    if (what === "opened") {
+      if (this.#wanted) this.#opened(who);
+      this.#tell();
+    } else if (what === "joined") {
       if (text === this.#code) this.#let.add(who);
       else setTimeout(() => this.#server.drop(who, WRONG_CODE), DOUBT);
     } else if (what === "said" && this.#let.has(who)) this.host.said(who, text);
@@ -170,5 +187,7 @@ export class Leader {
 
 const { bandServer } = globalThis as { bandServer?: Server };
 
-/** `null` donde no se puede: por ahora, en todos lados menos en la app de Android. */
-export const leader = bandServer ? new Leader(bandServer) : null;
+const server = bandServer ?? (ON_DESK ? new Desk() : null);
+
+/** `null` donde no se puede: en un navegador común. */
+export const leader = server && new Leader(server);

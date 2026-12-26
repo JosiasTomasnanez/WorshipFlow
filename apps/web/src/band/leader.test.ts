@@ -61,6 +61,25 @@ describe("compartir", () => {
     expect([leader.on, leader.failed]).toEqual([true, false]);
   });
 
+  it("en una compu la respuesta llega después, y si se arrepintieron no cuenta", () => {
+    server.open.mockReturnValue(null as never);
+    const leader = new Leader(server);
+    const changed = vi.fn();
+    leader.subscribe(changed);
+    leader.share(true);
+    expect([leader.on, leader.failed]).toEqual([false, false]);
+    hear("opened 7071 192.168.0.12");
+    expect([leader.on, leader.addresses]).toEqual([true, ["192.168.0.12:7071"]]);
+    expect(changed).toHaveBeenCalledTimes(2);
+    // Se cortó.
+    hear("opened 0 ");
+    expect([leader.on, leader.failed, leader.addresses]).toEqual([false, true, []]);
+    leader.share(false);
+    hear("opened 7071 192.168.0.12");
+    expect([leader.on, leader.failed]).toEqual([false, false]);
+    server.open.mockReturnValue(7070);
+  });
+
   it("al conectarse a otro wifi cambia la dirección", () => {
     const leader = new Leader(server);
     leader.share(true);

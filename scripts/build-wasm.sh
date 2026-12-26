@@ -17,5 +17,7 @@ mkdir -p "$destination"
 for name in engine media; do
   cp "target/wasm32-unknown-unknown/wasm/wf_wasm_$name.wasm" "$destination/$name.wasm"
 done
-node scripts/licenses.mjs "$destination/licenses.json"
+node scripts/licenses.mjs "$destination/licenses.json" wasm32-unknown-unknown wf-wasm-engine wf-wasm-media
+# Las del programa para compu, que muestra la misma app.
+node scripts/licenses.mjs "$destination/licenses-desk.json" todos wf-desk
 du -h "$destination"/*.wasm

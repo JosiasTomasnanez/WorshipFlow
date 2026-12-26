@@ -23,6 +23,15 @@ export default defineConfig({
           include: ["*.test.mjs"],
         },
       },
+      {
+        // El programa para compu. Lo compila con Rust.
+        test: {
+          name: "compu",
+          root: "crates/wf-desk/tests",
+          environment: "node",
+          include: ["*.test.mjs"],
+        },
+      },
     ],
   },
 });

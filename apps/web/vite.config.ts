@@ -38,21 +38,25 @@ const asPublished: Plugin = {
   },
 };
 
-/** La que ven los demás músicos en su navegador. La da la app de Android, por el wifi. */
+/** La que ven los demás músicos en su navegador. La da el equipo que dirige, por el wifi. */
 const BAND = "banda.html";
 
 /**
  * Adentro de la app de Android no hay un servidor que mande cabeceras: la política va en la página. Lo
- * de `frame-ancestors` ahí no se puede, y tampoco hace falta.
+ * de `frame-ancestors` ahí no se puede, y tampoco hace falta. En una compu la da el programa, que tiene una para
+ * cada página.
  */
-const withPolicy: Plugin = {
+const withPolicy = (desk: boolean): Plugin => ({
   name: "politica-en-la-pagina",
   transformIndexHtml: (_, { path: page }) => {
     const base = policy.replace(/;\s*frame-ancestors[^;]*/, "");
     // Esa habla con el equipo que se la dio, y deja la pantalla encendida con un video que lleva adentro.
     const own = page.endsWith(BAND)
       ? `${base.replace(/connect-src [^;]*/, "connect-src 'self' ws:")}; media-src data:`
-      : base;
+      : // La app habla con el programa que se la muestra.
+        desk
+        ? base.replace("connect-src", "connect-src ws://localhost:*")
+        : base;
     return [
       {
         tag: "meta",
@@ -61,7 +65,7 @@ const withPolicy: Plugin = {
       },
     ];
   },
-};
+});
 
 interface License {
   name: string;
@@ -75,7 +79,7 @@ interface License {
 const HIDDEN = ["@fontsource-variable/geist", "@fontsource-variable/geist-mono", "tailwindcss"];
 
 /** Las licencias de todo lo que lleva adentro lo publicado. Cada una pide que su texto vaya con la app. */
-export const withLicenses: Plugin = {
+export const withLicenses = (desk = false): Plugin => ({
   name: "licencias",
   apply: "build",
   generateBundle() {
@@ -87,6 +91,11 @@ export const withLicenses: Plugin = {
       if (folder && existsSync(`${folder}/package.json`)) folders.add(folder);
     }
     const all: License[] = JSON.parse(local("src/audio/wasm/licenses.json"));
+    if (desk) {
+      const known = new Set(all.map(({ name, version }) => `${name} ${version}`));
+      const more: License[] = JSON.parse(local("src/audio/wasm/licenses-desk.json"));
+      all.push(...more.filter(({ name, version }) => !known.has(`${name} ${version}`)));
+    }
     all.push({
       name: "MuseScore General HQ",
       version: "0.2.1",
@@ -127,7 +136,7 @@ export const withLicenses: Plugin = {
     this.emitFile({ type: "asset", fileName: "licencias.txt", source: parts.join("\n") });
     this.emitFile({ type: "asset", fileName: "agpl.txt", source: local("../../LICENSE") });
   },
-};
+});
 
 /** Los instrumentos y lo que entiende a la voz guía pesan más que toda la app, y para tocar no hacen falta. */
 const isExtra = (file: string) => file.endsWith(".bin");
@@ -163,15 +172,17 @@ const withOfflineCopy: Plugin = {
   },
 };
 
+/** Las que traen todo adentro: no hay nada que guardar para cuando no haya internet. */
+const PACKED = ["android", "desk"];
+
 export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     tailwindcss(),
-    withLicenses,
+    withLicenses(mode === "desk"),
     asPublished,
-    mode === "android" && withPolicy,
-    // La app de Android ya trae todo: no hay nada que guardar para cuando no haya internet.
-    mode !== "android" && withOfflineCopy,
+    PACKED.includes(mode) && withPolicy(mode === "desk"),
+    !PACKED.includes(mode) && withOfflineCopy,
   ],
 
   server: { headers: development },
@@ -181,7 +192,7 @@ export default defineConfig(({ mode }) => ({
     // En KB. Se guarda entera para abrir sin internet: partirla no ahorra nada.
     chunkSizeWarningLimit: 700,
     rolldownOptions: {
-      input: ["index.html", ...(mode === "android" ? [BAND] : [])].map((page) =>
+      input: ["index.html", ...(PACKED.includes(mode) ? [BAND] : [])].map((page) =>
         fileURLToPath(new URL(page, import.meta.url)),
       ),
     },

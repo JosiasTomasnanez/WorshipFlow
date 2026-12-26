@@ -1,12 +1,11 @@
-// Junta las licencias de lo que queda adentro de los módulos de audio. Lo usa build-wasm.sh, así la lista
+// Junta las licencias de lo que queda adentro de lo que se compila con Rust. Lo usa build-wasm.sh, así la lista
 // es siempre la de lo que se compiló.
+// licenses.mjs <salida> <para qué equipo, o «todos»> <paquetes…>
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-const [out] = process.argv.slice(2);
-const TARGET = "wasm32-unknown-unknown";
-const ROOTS = ["wf-wasm-engine", "wf-wasm-media"];
+const [out, target, ...roots] = process.argv.slice(2);
 
 const MIT = `Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
@@ -16,8 +15,9 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 const run = (command, ...args) =>
   execFileSync(command, args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+const only = target === "todos" ? [] : ["--filter-platform", target];
 const { packages, resolve } = JSON.parse(
-  run("cargo", "metadata", "--format-version", "1", "--filter-platform", TARGET),
+  run("cargo", "metadata", "--format-version", "1", ...only),
 );
 const known = new Map(packages.map((one) => [one.id, one]));
 const nodes = new Map(resolve.nodes.map((node) => [node.id, node]));
@@ -26,7 +26,7 @@ const nodes = new Map(resolve.nodes.map((node) => [node.id, node]));
 const builder = ({ targets }) => targets.some(({ kind }) => kind.includes("proc-macro"));
 
 const used = new Set();
-const pending = packages.filter(({ name }) => ROOTS.includes(name)).map(({ id }) => id);
+const pending = packages.filter(({ name }) => roots.includes(name)).map(({ id }) => id);
 while (pending.length > 0) {
   const id = pending.pop();
   if (used.has(id) || builder(known.get(id))) continue;
@@ -78,4 +78,4 @@ list.push({
 });
 list.sort((a, b) => a.name.localeCompare(b.name));
 writeFileSync(out, JSON.stringify(list));
-console.log(`${list.length} licencias de los módulos de audio`);
+console.log(`${list.length} licencias de ${roots.join(" y ")}`);

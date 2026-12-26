@@ -2,12 +2,16 @@ import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react
 import { Button } from "../ui/button";
 import { PANEL } from "../ui/page";
 import { Sheet } from "../ui/sheet";
+import { ON_DESK } from "../ui/shell";
 import { Switch } from "../ui/switch";
 import type { Leader } from "./leader";
 import { Qr } from "./qr";
 
 /** Cada cuánto se mira si el equipo se conectó a otra red, en milisegundos. */
 const LOOK_AGAIN = 2000;
+
+/** El sistema que pregunta antes de dejar que un programa atienda a otros equipos. */
+const ASKS = ON_DESK && /Windows|Mac/.exec(navigator.userAgent)?.[0];
 
 /** Compartir la pantalla con la banda: cómo entran los demás, quiénes están y quién puede manejar. */
 export function SharePanel({ leader }: { leader: Leader }) {
@@ -34,7 +38,9 @@ export function SharePanel({ leader }: { leader: Leader }) {
         )}
         {failed && (
           <p role="alert" data-tone="careful" className="mt-3 text-bright">
-            Este equipo no dejó compartir. Cerrá la app, abrila de nuevo y probá otra vez.
+            {ON_DESK
+              ? "No se puede compartir desde acá. Si WorshipFlow quedó abierto en otra ventana, compartí desde esa. Si no, cerralo, abrilo de nuevo y probá otra vez."
+              : "Este equipo no dejó compartir. Cerrá la app, abrila de nuevo y probá otra vez."}
           </p>
         )}
       </div>
@@ -47,10 +53,13 @@ export function SharePanel({ leader }: { leader: Leader }) {
 
 const NoNetwork = () => (
   <section role="status" data-tone="careful" className={PANEL}>
-    <h2 className="text-xl font-bold tracking-tight text-bright">Este equipo no tiene wifi</h2>
+    <h2 className="text-xl font-bold tracking-tight text-bright">
+      {ON_DESK ? "Esta compu no tiene red" : "Este equipo no tiene wifi"}
+    </h2>
     <p className="mt-2 text-soft text-pretty">
-      Conectalo al mismo que los demás. Si no hay ninguno, prendé la «Zona wifi» en los ajustes de
-      este celu y que se conecten ahí. No hace falta internet.
+      {ON_DESK
+        ? "Conectala a la misma que los demás, por wifi o con un cable. Si no hay ninguno, prendé la «Zona wifi» de un celu y conéctense todos ahí. No hace falta internet."
+        : "Conectalo al mismo que los demás. Si no hay ninguno, prendé la «Zona wifi» en los ajustes de este celu y que se conecten ahí. No hace falta internet."}
     </p>
   </section>
 );
@@ -85,6 +94,11 @@ function Door({ leader, address, others }: DoorProps) {
           )}
         </div>
       </div>
+      {ASKS && leader.host.guests.length === 0 && (
+        <p className="text-soft text-pretty">
+          {`La primera vez, ${ASKS} puede preguntar si WorshipFlow puede usar la red. Decile que sí: si no, a los demás no les abre.`}
+        </p>
+      )}
       <p className="text-soft text-pretty">
         Para una tele o un proyector, abrilo en esa compu y elegí «Letra para la gente» o «Letra
         para los coristas».

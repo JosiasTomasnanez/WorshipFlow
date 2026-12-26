@@ -25,5 +25,8 @@ interface Shell extends Pick<Storage, "getItem" | "setItem" | "removeItem"> {
   hand(): void;
 }
 
+/** La página que muestra el programa de la compu, `crates/wf-desk`. */
+export const ON_DESK = import.meta.env.MODE === "desk";
+
 /** `null` en cualquier otro navegador. */
 export const shell = (globalThis as { shell?: Shell }).shell ?? null;

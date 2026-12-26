@@ -1,6 +1,6 @@
 import { deviceName, isApple } from "../ui/device";
 import { offline } from "../ui/offline";
-import { shell } from "../ui/shell";
+import { ON_DESK, shell } from "../ui/shell";
 
 /** Qué puede hacer este equipo, antes de hacer sonar nada. */
 export interface Environment {
@@ -33,6 +33,7 @@ const SIMD = new Uint8Array([
 
 export const isInstalled = () =>
   shell !== null ||
+  ON_DESK ||
   (navigator as { standalone?: boolean }).standalone === true ||
   matchMedia("(display-mode: standalone)").matches;
 

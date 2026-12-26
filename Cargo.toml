@@ -4,6 +4,7 @@ members = [
     "crates/wf-band",
     "crates/wf-decode",
     "crates/wf-demo",
+    "crates/wf-desk",
     "crates/wf-encode",
     "crates/wf-engine",
     "crates/wf-feeder",

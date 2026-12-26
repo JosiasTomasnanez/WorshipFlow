@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { ON_DESK } from "./shell";
 
 /** Existe solo en Chrome, Edge y parecidos. En iPhone se instala a mano desde Compartir. */
 interface InstallEvent extends Event {
@@ -15,7 +16,8 @@ const update = (next: InstallEvent | null) => {
 // El navegador avisa una sola vez, apenas abre: hay que estar escuchando desde el principio.
 addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
-  update(event as InstallEvent);
+  // La que muestra el programa de la compu ya está instalada: es el programa.
+  if (!ON_DESK) update(event as InstallEvent);
 });
 addEventListener("appinstalled", () => update(null));
 

@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from "react";
-import { shell } from "./shell";
+import { ON_DESK, shell } from "./shell";
 
 /** Si la app ya se puede abrir sin internet: `no` es que no se pudo guardar entera. */
 export type Offline = "yes" | "saving" | "no";
 
-/** La de Android ya trae todo, y mientras se programa no se guarda nada. */
-const COMPLETE = shell !== null || import.meta.env.DEV;
+/** La de Android y la de la compu ya traen todo, y mientras se programa no se guarda nada. */
+const COMPLETE = shell !== null || ON_DESK || import.meta.env.DEV;
 
 let state: Offline = COMPLETE ? "yes" : "saving";
 const listeners = new Set<() => void>();

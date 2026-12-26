@@ -251,6 +251,71 @@ jobs:
             echo "::endgroup::"
           done
 
+  compu:
+    name: Programa para ${{ matrix.name }}
+    needs: interfaz
+    # Son tres máquinas más: corre solo si se pide y con lo que llega a main.
+    if: contains(github.event.head_commit.message, '[compu]') || github.ref == 'refs/heads/main'
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            machine: windows-latest
+            program: target/desk/WorshipFlow.exe
+            file: target/desk/WorshipFlow.exe
+          - name: Mac
+            machine: macos-26
+            program: target/desk/WorshipFlow.app/Contents/MacOS/worshipflow
+            file: target/desk/WorshipFlow-mac.zip
+          - name: Linux
+            machine: ubuntu-latest
+            program: target/desk/worshipflow
+            file: target/desk/worshipflow-linux.tar.gz
+    defaults:
+      run:
+        shell: bash
+    env:
+      E2E_DESK: ${{ github.workspace }}/${{ matrix.program }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/download-artifact@v8
+        with:
+          name: compilado
+          path: apps/web/src/audio/wasm
+      - run: npm ci
+      - run: scripts/build-desk.sh
+        env:
+          VITE_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/tree/${{ github.sha }}
+      - run: npx vitest run --project compu
+      - run: npx playwright install --with-deps chromium
+      # Lo muestra el programa mismo: no hace falta otro servidor.
+      - run: npm run test:e2e -- --trace off desk
+        env:
+          E2E_URL: http://localhost:7077
+      # Con el navegador que ya trae la máquina, como lo va a abrir una persona.
+      - name: Abrirlo y cerrarlo
+        run: ${{ matrix.name == 'Linux' && 'xvfb-run -a' || '' }} node crates/wf-desk/tests/window.mjs "$E2E_DESK"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: compu-${{ matrix.name }}
+          path: ${{ matrix.file }}
+          retention-days: 7
+      # Desde una sesión en la nube no siempre se pueden bajar archivos, pero sí leer el registro.
+      - name: Programa en el registro
+        run: |
+          gzip -9 -c "${{ matrix.file }}" > programa.gz
+          node -e 'const {createHash}=require("crypto"),f=require("fs").readFileSync(process.argv[1]);console.log(createHash("sha256").update(f).digest("hex"),f.length)' "${{ matrix.file }}"
+          echo "::group::programa"
+          node -e 'process.stdout.write(require("fs").readFileSync("programa.gz").toString("base64").replace(/.{200}/g,"$&\n")+"\n")'
+          echo "::endgroup::"
+
   publicar:
     name: Publicar
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

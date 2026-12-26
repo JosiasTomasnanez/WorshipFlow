@@ -8,7 +8,7 @@ import { withLicenses } from "../vite.config.ts";
 export default defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),
   base: "./",
-  plugins: [react(), tailwindcss(), withLicenses],
+  plugins: [react(), tailwindcss(), withLicenses()],
 
   build: {
     outDir: "../dist-maqueta",
