@@ -266,8 +266,7 @@ fn answer(request: Request, lists: [Vec<f32>; LISTS]) -> Result<Reply, &'static 
         }
         Request::Share => {
             let parts = PARTS as u32;
-            let notes: Vec<_> =
-                (1..=parts).map(|n| Arc::new(File(n)) as Arc<dyn Source>).collect();
+            let notes: Vec<_> = (1..=parts).map(|n| Arc::new(File(n)) as Arc<dyn Source>).collect();
             let sinks = (parts + 1..=parts * 2).map(File).collect();
             let shared = wf_split::share(file(), &notes, sinks, &mut told).map_err(refused)?;
             let peaks = shared.parts.iter().map(|part| part.peak).collect();
