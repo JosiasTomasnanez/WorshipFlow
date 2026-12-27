@@ -1,6 +1,6 @@
 /** Un medley: partes de dos canciones, unidas en una sola. Se compara lo que quedó con las grabaciones. */
 import type { Page } from "@playwright/test";
-import { button, card, DOUBLE_TAP, expect, load, own, playing, saved, test } from "./help";
+import { button, card, DOUBLE_TAP, expect, load, own, playing, saved, test, unfold } from "./help";
 import { listen, loudest } from "./listen";
 
 /** El primer compás de cada parte va en Re. La segunda canción se lleva a Mi. */
@@ -145,7 +145,7 @@ test("se lo cambia, y sigue sonando aunque borren una de sus canciones", async (
 
   await page.goto("/#inicio");
   await link(page, "Ajustar Otra").click();
-  await button(page, "Borrar la canción").click();
+  await unfold(button(page, "Borrar la canción"));
   await page.getByRole("dialog").getByRole("button", { name: "Borrar", exact: true }).click();
   await expect(link(page, "Ajustar Otra")).toBeHidden();
   await link(page, "Ajustar Adoración").click();

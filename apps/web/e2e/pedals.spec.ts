@@ -35,6 +35,8 @@ test("se elige qué hace cada pedal y cada tecla de un teclado MIDI, y sirve par
   // Un pedal de pasar páginas.
   await page.keyboard.press("PageDown");
   await expect(sheet.getByRole("heading")).toHaveText("Page Down");
+  // Se abrió solo: recién se puede tocar cuando dio tiempo a leerlo.
+  await page.waitForTimeout(DOUBLE_TAP);
   await sheet.getByRole("button", { name: "La parte que sigue" }).click();
   await expect(own.getByRole("button")).toHaveText(["Page DownLa parte que sigue"]);
 
@@ -43,6 +45,7 @@ test("se elige qué hace cada pedal y cada tecla de un teclado MIDI, y sirve par
   await expect(page.getByText("Conectado: Teclado.")).toBeVisible();
   await send(page, 0x90, 36, 90);
   await expect(sheet.getByRole("heading")).toHaveText("Nota Do (36)");
+  await page.waitForTimeout(DOUBLE_TAP);
   await sheet.getByRole("button", { name: "Empezar, y después siguiente ya" }).click();
   await expect(own.getByRole("button")).toHaveCount(2);
 

@@ -348,6 +348,11 @@ final class Online: PhoneTest {
         waitUntilLoaded()
         // Abre un panel, y para el iPhone eso no es un botón común.
         tap("Llevarla a otro equipo", as: .any)
+        // Una vez, después de ese toque, no había ningún panel. La foto muestra qué se ve si vuelve a pasar.
+        if !page.buttons["Cerrar"].firstMatch.waitForExistence(timeout: 10) {
+            photo("no se abrió el panel")
+            tap("Llevarla a otro equipo", as: .any)
+        }
         let save = button(startingWith: "Guardar el archivo")
         XCTAssertTrue(save.waitForExistence(timeout: 90), "no preparó el archivo")
         photo("para guardar")

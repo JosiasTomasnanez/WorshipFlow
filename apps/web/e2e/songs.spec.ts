@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { box, button, card, DOUBLE_TAP, expect, load, playing, saved, test } from "./help";
+import { box, button, card, DOUBLE_TAP, expect, load, playing, saved, test, unfold } from "./help";
 import { heard, listen } from "./listen";
 import { LYRICS, multitrack } from "./multitrack";
 
@@ -111,9 +111,9 @@ test("se corta y se ordena una canción propia, y al borrarla no queda nada", as
 
   await button(page, "Volver al inicio").click();
   await page.getByRole("link", { name: "Ajustar Firme" }).click();
-  await button(page, "Borrar la canción").click();
+  await unfold(button(page, "Borrar la canción"));
   await button(page, "Dejarla").click();
-  await button(page, "Borrar la canción").click();
+  await unfold(button(page, "Borrar la canción"));
   await button(page, "Borrar").click();
   await expect(page.getByRole("link", { name: /Modo pianista/ })).toBeVisible();
   expect(await tracks(page)).toEqual([]);

@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { box, button, DOUBLE_TAP, expect, load, playing, saved, test } from "./help";
+import { box, button, choose, DOUBLE_TAP, expect, load, playing, saved, test } from "./help";
 import { heard, listen } from "./listen";
 import { bare, broken, cut, lyrics, SIZES } from "./looks";
 import { publish } from "./publish";
@@ -582,6 +582,35 @@ test("un doble toque no hace dos cosas", async ({ page }) => {
       await page.waitForTimeout(DOUBLE_TAP);
     }
   }
+});
+
+test("un doble toque no cierra el panel que abre, ni toca lo que hay adentro", async ({ page }) => {
+  await page.goto("/#cargar");
+  await choose(page, "Firme");
+  const open = page.getByRole("dialog");
+  // Uno está bien arriba, donde queda lo oscuro. En el otro, «Borrar» aparece casi abajo del dedo.
+  for (const [name, side] of [
+    ["Ponerle un tema", 0.5],
+    ["Borrar la canción", 0.98],
+  ] as const) {
+    const opener = button(page, name);
+    await opener.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(DOUBLE_TAP);
+    const { x, y, width, height } = await box(opener);
+    const spot = [x + width / 2, y + height * side] as const;
+    await page.touchscreen.tap(...spot);
+    await page.waitForTimeout(150);
+    await page.touchscreen.tap(...spot);
+    await page.waitForTimeout(DOUBLE_TAP);
+    await expect(open).toBeVisible();
+    await button(page, "Cerrar").click();
+    await expect(open).toHaveCount(0);
+  }
+  // Después de leerlo, sí.
+  await button(page, "Borrar la canción").click();
+  await page.waitForTimeout(DOUBLE_TAP);
+  await open.getByRole("button", { name: "Borrar", exact: true }).click();
+  await expect(page).toHaveURL(/#inicio$/);
 });
 
 /** Con la canción ya lista, el sonido tarda todo esto en arrancar. A un iPhone exigido le pasa. */

@@ -12,6 +12,7 @@ import {
   SONG,
   stored,
   test,
+  unfold,
 } from "./help";
 import { heard, listen } from "./listen";
 
@@ -77,7 +78,7 @@ test("se arma un repertorio, y al volver otro día está como quedó", async ({ 
   await button(page, /^1 ?En la cruz/).click();
   await button(page, "Sacar del repertorio").click();
   await expect(rows(page)).toHaveCount(2);
-  await button(page, "Borrar el repertorio").click();
+  await unfold(button(page, "Borrar el repertorio"));
   await button(page, "Borrar").click();
   await expect(page.getByRole("link", { name: /^Tocar Domingo 5/ })).toBeVisible();
   await expect(next).not.toContainText("omingo 12");
@@ -85,7 +86,7 @@ test("se arma un repertorio, y al volver otro día está como quedó", async ({ 
 
   // Antes de borrar una canción avisa que se la va a extrañar.
   await page.getByRole("link", { name: "Ajustar Firme" }).click();
-  await button(page, "Borrar la canción").click();
+  await unfold(button(page, "Borrar la canción"));
   await expect(page.getByRole("dialog")).toContainText("Está en un repertorio.");
   await button(page, "Borrar").click();
   await page.getByRole("link", { name: "Cambiar Domingo 5 de enero de 2031" }).click();
@@ -104,7 +105,7 @@ async function perform(page: Page, songs: string[], between: () => Promise<void>
 
 /** Cómo se pasa de una a la que sigue, contando desde arriba. */
 async function link(page: Page, index: number, how: RegExp) {
-  await rows(page).nth(index).getByRole("button").last().click();
+  await unfold(rows(page).nth(index).getByRole("button").last());
   await page.getByRole("dialog").getByRole("button", { name: how }).click();
 }
 

@@ -89,7 +89,8 @@ scripts/build-desk.sh       # el programa para esta compu. Los tres los arma Git
 - Un botón que se usa tocando es un `ui/touch-button.tsx`, que responde al apoyar el dedo. Salvo el
   que enciende el audio: ese tiene que esperar al clic.
 - El segundo toque de un doble toque no hace otra cosa. Un botón que cambió por un toque no acepta, por
-  medio segundo, otro en el mismo lugar; uno en otro lado, sí. Si cambió solo, ninguno (`ui/press.ts`).
+  medio segundo, otro en el mismo lugar; uno en otro lado, sí. Si cambió solo, ninguno (`ui/press.ts`). Un panel que
+  se abre (`ui/sheet.tsx`) hace lo mismo: si no, se cerraría solo, o borraría la canción. En las pruebas, `unfold`.
 - Una frase es un solo texto (`` {`Compás ${n}`} ``). En pedazos, un iPhone la lee como cosas sueltas.
 - Medir un texto traba la pantalla de un celu lento. `ui/use-fit.ts` y `ui/name.tsx` lo hacen una vez y
   todos juntos: lo que se agregue, igual.

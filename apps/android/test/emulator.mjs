@@ -33,6 +33,12 @@ let page;
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const shell = async (command) => (await device.shell(command)).toString().trim();
 const button = (name) => page.getByRole("button", { name, exact: typeof name === "string" });
+/** Borra la canción que se está ajustando. Lo que aparece abajo del dedo espera a que se lo lea. */
+const remove = async () => {
+  await button("Borrar la canción").click();
+  await wait(DOUBLE_TAP);
+  await button("Borrar").click();
+};
 const photo = async (name) => writeFileSync(`${PHOTOS}/${name}.png`, await device.screenshot());
 
 /**
@@ -331,8 +337,7 @@ await step("Cargar varias juntas, sin repetir la que ya está", async () => {
   await photo("varias-listas");
   // Queda solo la primera, que es la que usan los pasos que siguen.
   await page.getByRole("link", { name: /^Santo/ }).click();
-  await button("Borrar la canción").click();
-  await button("Borrar").click();
+  await remove();
   await listed();
 });
 
@@ -393,8 +398,7 @@ await step("Una canción del tamaño de las que se compran", async () => {
   await photo("tocando-grande");
   await button("Volver al inicio").click();
   await page.getByRole("link", { name: "Ajustar Grande" }).click();
-  await button("Borrar la canción").click();
-  await button("Borrar").click();
+  await remove();
   await listed();
   await shell(`rm "/sdcard/Download/${big.name}"`);
 });
@@ -433,8 +437,7 @@ await step("Separar una que vino entera", async () => {
   await wait(1500);
   check("al terminar el aviso se va", (await service()) === null);
   await photo("separada");
-  await button("Borrar la canción").click();
-  await button("Borrar").click();
+  await remove();
   await listed();
 });
 
@@ -549,8 +552,7 @@ await step("Llevar una canción a otro equipo, en un archivo", async () => {
 
   // Sin ella en el celular, vuelve entera desde el archivo: la app revisa cada pista antes de darla por buena.
   await button("Listo").click();
-  await button("Borrar la canción").click();
-  await button("Borrar").click();
+  await remove();
   await page.getByRole("link", { name: /Modo pianista/ }).waitFor();
   await page.goto(`${PAGE}#cargar`);
   await page.getByText("Elegir archivos").click();

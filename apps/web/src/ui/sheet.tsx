@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { type MouseEvent, type PointerEvent, type ReactNode, useLayoutEffect, useRef } from "react";
+import { DOUBLE_TAP, SAME_SPOT } from "./press";
 
 interface SheetProps {
   title: string;
@@ -16,10 +17,52 @@ let left = Number.NEGATIVE_INFINITY;
 /** Si se fue hace menos que esto, en milisegundos, el que se abre lo reemplaza: ya estaba ahí, y no vuelve a entrar. */
 const SWAP = 80;
 
+/** El último toque en toda la pantalla. */
+let touched = { x: 0, y: 0, at: Number.NEGATIVE_INFINITY };
+// En las pruebas que no abren un navegador no hay dónde tocar.
+globalThis.addEventListener?.(
+  "pointerdown",
+  ({ clientX: x, clientY: y }) => {
+    touched = { x, y, at: performance.now() };
+  },
+  true,
+);
+
+/**
+ * El segundo de un doble toque cae en un panel que recién aparece: en lo oscuro lo cerraría, y arriba de un botón haría
+ * algo que nadie leyó, como borrar la canción. Se lo deja pasar. Uno en otro lado ya es otra cosa.
+ */
+function useCalmStart() {
+  const start = useRef({ x: 0, y: 0, at: 0, alone: false });
+  const late = useRef(false);
+  useLayoutEffect(() => {
+    const at = performance.now();
+    // Si se abrió solo, nadie llegó a ver qué había abajo del dedo.
+    start.current = { ...touched, at, alone: at - touched.at > DOUBLE_TAP };
+  }, []);
+  return {
+    onPointerDownCapture: (event: PointerEvent) => {
+      const { x, y, at, alone } = start.current;
+      const same = alone || Math.hypot(event.clientX - x, event.clientY - y) <= SAME_SPOT;
+      late.current = same && performance.now() - at < DOUBLE_TAP;
+      if (late.current) event.stopPropagation();
+      // Ya tocó otra cosa: el doble toque, si lo hubo, terminó.
+      else start.current.at = Number.NEGATIVE_INFINITY;
+    },
+    onClickCapture: (event: MouseEvent) => {
+      // Con el teclado o un lector de pantalla no hay dedo que caiga en otro lado.
+      if (!late.current || event.detail === 0) return;
+      event.stopPropagation();
+      event.preventDefault();
+    },
+  };
+}
+
 /** Un panel que tapa la pantalla: desde abajo en un celu, al costado donde hay lugar. */
 export function Sheet({ title, detail, onClose, letKeys = false, children }: SheetProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const close = () => dialog.current?.close();
+  const calm = useCalmStart();
   // Antes de que se pinte nada: puede reemplazar a otra que ya estaba abierta.
   useLayoutEffect(() => {
     dialog.current?.toggleAttribute("data-swap", performance.now() - left < SWAP);
@@ -41,6 +84,7 @@ export function Sheet({ title, detail, onClose, letKeys = false, children }: She
     <dialog
       ref={dialog}
       tabIndex={-1}
+      {...calm}
       onClose={onClose}
       onClick={(event) => event.target === dialog.current && close()}
       onKeyDown={(event) => !letKeys && event.stopPropagation()}

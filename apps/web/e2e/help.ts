@@ -29,6 +29,12 @@ export const button = (page: Page, name: string | RegExp) =>
 /** Más rápido que esto, y si cambiaron los botones, dos toques son uno solo. */
 export const DOUBLE_TAP = 700;
 
+/** Abre un panel y espera lo que tarda en poder tocarse ahí mismo: una persona primero lo lee. */
+export async function unfold(opener: Locator) {
+  await opener.click();
+  await opener.page().waitForTimeout(DOUBLE_TAP);
+}
+
 export const box = async (control: Locator) =>
   (await control.boundingBox()) as { x: number; y: number; width: number; height: number };
 
