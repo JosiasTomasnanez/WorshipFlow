@@ -66,7 +66,9 @@ test("una canción entera queda en cuatro pistas, y juntas suenan igual", async 
 
   await link(page, "Separar los instrumentos").click();
   await split(page).click();
-  await expect(page.getByText("Batería")).toBeVisible();
+  await expect(page.getByText(/^Escuchando qué toca cada uno\. Falta/)).toBeVisible({
+    timeout: LONG,
+  });
   await separated(page, 4);
   expect(new Set(asked).size).toBe(1);
   // Lo que ya le habían puesto sigue, y no se ofrece otra vez.
@@ -149,7 +151,7 @@ test("mientras separa se usa la app para otra cosa, y si la cierran retoma", asy
   await loaded(page);
   await link(page, "Separar los instrumentos").click();
   await split(page).click();
-  await expect(page.getByText("Batería")).toBeVisible();
+  await expect(page.getByText("Escuchando qué toca cada uno")).toBeVisible();
   await link(page, "Volver").click();
 
   // Se la puede ir corrigiendo, y sabe que se está separando.

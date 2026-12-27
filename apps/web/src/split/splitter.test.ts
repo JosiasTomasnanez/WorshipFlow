@@ -60,7 +60,7 @@ describe("separar mientras se usa la app para otra cosa", () => {
   it("cuando el equipo hace falta para tocar para, y después sigue", async () => {
     const { splitter, asked, steps } = setup();
     splitter.add(FIRST);
-    asked[0]?.options.onProgress?.([], { doing: "Escuchando", part: 0.4 });
+    asked[0]?.options.onProgress?.({ doing: "Escuchando", part: 0.4, left: null });
     await expect.poll(() => splitter.all()[0]).toMatchObject({ stage: { part: 0.4 } });
     const [free, other] = [splitter.hold(), splitter.hold()];
     await settle();
@@ -76,7 +76,7 @@ describe("separar mientras se usa la app para otra cosa", () => {
     expect(asked).toHaveLength(2);
     expect(steps()).toEqual(["Firme: working"]);
     // Lo que todavía diga la que se frenó no cuenta.
-    asked[0]?.options.onProgress?.([], { doing: "Escuchando", part: 0.1 });
+    asked[0]?.options.onProgress?.({ doing: "Escuchando", part: 0.1, left: null });
     expect(splitter.all()[0]).toMatchObject({ stage: { part: 0.4 } });
   });
 

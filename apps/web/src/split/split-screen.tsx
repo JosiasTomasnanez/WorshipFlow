@@ -18,6 +18,8 @@ import { Button } from "../ui/button";
 import { PANEL, Page, Title } from "../ui/page";
 import { ON_DESK, shell } from "../ui/shell";
 import { useStayPut } from "../ui/use-stay-put";
+import { leftText } from "./pace";
+import type { Progress } from "./separate";
 import { splitter, useSplitting } from "./splitter";
 
 /** Las instalables ya traen lo que hace falta. En la web se baja recién cuando se usa: no todos lo necesitan. */
@@ -32,6 +34,9 @@ interface SplitScreenProps {
   /** El repertorio desde el que se vino. */
   from: string;
 }
+
+const doing = ({ doing, left }: Progress) =>
+  left === null ? doing : `${doing}. ${leftText(left)}.`;
 
 /** Una canción que vino entera, en un solo archivo: se la separa en cuatro pistas. */
 export function SplitScreen({ id, from }: SplitScreenProps) {
@@ -67,9 +72,9 @@ function Split({ song, from }: { song: Recording; from: string }) {
             ? "Espera su turno: ahora se separa otra"
             : state.paused
               ? "En pausa: el equipo hace falta para otra cosa"
-              : state.stage.doing
+              : doing(state.stage)
         }
-        tracks={going ? state.tracks : []}
+        tracks={[]}
         part={going ? state.stage.part : 0}
         onCancel={() => splitter.cancel(id)}
         back={link}

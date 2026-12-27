@@ -3,13 +3,11 @@
  * y si la cierran, al abrirla retoma desde donde quedó. Va de a una, y para cuando el equipo hace falta para tocar.
  */
 import { useSyncExternalStore } from "react";
-import type { TrackProgress } from "../load/load-song";
 import { unloaded } from "../load/reasons";
-import type { Stage } from "../load/use-builder";
 import { workshop } from "../song/workshop";
 import { recall, remember } from "../ui/memory";
 import { shell } from "../ui/shell";
-import { dropNotes, separate } from "./separate";
+import { dropNotes, type Progress, separate } from "./separate";
 
 const KEY = "separando";
 /** Si se corta siempre, seguir probando cerraría la app cada vez que la abren. */
@@ -31,8 +29,7 @@ export type Splitting = Pick<Waiting, "id" | "title"> &
     | { step: "waiting" }
     | {
         step: "working";
-        tracks: readonly TrackProgress[];
-        stage: Stage;
+        stage: Progress;
         /** El equipo hace falta para otra cosa. Sigue sola después. */
         paused: boolean;
       }
@@ -50,7 +47,7 @@ function read(saved: unknown): Waiting[] {
   );
 }
 
-const START: Stage = { doing: "Preparando la canción", part: 0 };
+const START: Progress = { doing: "Preparando la canción", part: 0, left: null };
 
 export class Splitter {
   #queue: Waiting[] = [];
@@ -143,7 +140,7 @@ export class Splitter {
     const stop = new AbortController();
     this.#stop = stop;
     if (this.#going?.id !== id) {
-      this.#going = { id, title, step: "working", tracks: [], stage: START, paused: false };
+      this.#going = { id, title, step: "working", stage: START, paused: false };
     }
     const free = workshop.hold();
     shell?.working(true);
@@ -157,9 +154,9 @@ export class Splitter {
           next.opened = 0;
           this.#save();
         },
-        onProgress: (tracks, stage) => {
+        onProgress: (stage) => {
           if (stop.signal.aborted || !this.#going) return;
-          this.#going = { ...this.#going, tracks, stage };
+          this.#going = { ...this.#going, stage };
           this.#soon ??= setTimeout(() => {
             this.#soon = null;
             this.#tell();

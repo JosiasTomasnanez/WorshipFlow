@@ -2,7 +2,6 @@ import type { Split } from "../audio/media-host";
 import { checkRoom } from "../audio/room";
 import { keepFiles, removeOthers, sizeOf } from "../audio/storage";
 import { Team } from "../audio/team";
-import type { TrackProgress } from "../load/load-song";
 import type { Stage } from "../load/use-builder";
 import { editorOf } from "../song/editing";
 import {
@@ -16,6 +15,7 @@ import {
 } from "../song/library";
 import { POINTS, pack } from "../song/recording";
 import { SPLIT, splitUp, wholeOf } from "../song/split";
+import { pace } from "./pace";
 
 /** Entre lo que ocupan las cuatro sin comprimir y lo que ocupan guardadas: por lo bajo, y casi siempre. */
 const SMALLEST = 0.2;
@@ -49,8 +49,11 @@ export async function dropNotes() {
   }
 }
 
+/** Cómo va, y cuántos segundos faltan, si ya se sabe. */
+export type Progress = Stage & { left: number | null };
+
 interface SeparateOptions {
-  onProgress?(tracks: readonly TrackProgress[], stage: Stage): void;
+  onProgress?(progress: Progress): void;
   /** Terminó una mirada: desde acá, aunque se corte, esa no se hace de nuevo. */
   onNoted?(): void;
   /** Con un hilo solo, que es lo que menos memoria pide. */
@@ -99,15 +102,14 @@ async function work(id: string, options: SeparateOptions): Promise<boolean> {
   let heard = 0;
   /** Cuánto va de cada mirada. */
   let looks: number[] = [];
+  let left = pace(0, performance.now());
   const report = () => {
     // Si una se corta hay que hacerla de nuevo, pero no se cuenta para atrás: parecería que se perdió algo.
     heard = Math.max(heard, looks.reduce((sum, part) => sum + part, 0) / Math.max(1, looks.length));
-    // Escucha las cuatro a la vez.
-    const tracks = SPLIT.map(({ name }): TrackProgress => ({ name, part: heard }));
-    onProgress?.(tracks, {
-      doing: heard < 1 ? "Escuchando qué toca cada uno" : "Guardando cada pista",
-      part: HEARING * heard + (1 - HEARING) * shared,
-    });
+    const part = HEARING * heard + (1 - HEARING) * shared;
+    const doing = heard < 1 ? "Escuchando qué toca cada uno" : "Guardando cada pista";
+    onProgress?.({ doing, part, left: left(part, performance.now()) });
+    return part;
   };
   report();
   const team = new Team(signal, careful ? 1 : hands());
@@ -120,7 +122,7 @@ async function work(id: string, options: SeparateOptions): Promise<boolean> {
     // Si se había cortado, las que están enteras no se hacen otra vez.
     const noted = await Promise.all(files.map(sizeOf));
     looks = sizes.map((size, which) => (noted[which] === size ? 1 : 0));
-    report();
+    left = pace(report(), performance.now());
     const missing = [...sizes.keys()].filter((which) => looks[which] === 0);
     await team.each(missing, async (media, which) => {
       const notes = files[which] as string;
