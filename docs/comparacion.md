@@ -4,7 +4,8 @@ Playback es la app de Secuencias (MultiTracks), y es lo que muchas bandas ya sab
 está para dos cosas: que acá no falte nada de lo que se usa tocando, y que quien viene de ahí
 encuentre lo mismo en el mismo lugar.
 
-Está armada en diciembre de 2026 con su documentación pública, sin tener la app a mano. Lo que dice
+Está armada en diciembre de 2026 con su documentación pública y las capturas que trae, sin tener la app a
+mano. Lo que dice
 **Etapa** está en la [hoja de ruta](./hoja-de-ruta.md).
 
 ## Durante la canción
@@ -19,7 +20,7 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | Pausar, volver al principio, tiempo transcurrido | Ya está |
 | La onda de sonido con las partes marcadas | Ya está, con un color por parte, que se puede elegir |
 | Entrar con cuenta previa | Ya está. En cada canción se elige: un compás, dos o ninguno |
-| Pre-roll: entrar un poco antes para no comerse el comienzo | Ya está: **Entra antes** |
+| Pre-roll: empezar desde cualquier parte con un compás de cuenta, mientras la banda sube de a poco | Casi: la cuenta va igual desde cualquier parte, pero la banda entra de una. Acá, además, una parte que empieza antes del compás no pierde su comienzo: **Entra antes** |
 | Los mismos atajos de teclado | Ya están los de tocar, ver y pasar de canción |
 | Letra y acordes | Ya está, en la misma pantalla. En Playback va en otra app |
 | Rescate, si la banda se pierde | Ya está: **Solo pad** apaga todo menos un colchón en el tono |
@@ -69,6 +70,22 @@ Está armada en diciembre de 2026 con su documentación pública, sin tener la a
 | SMPTE, para luces programadas al segundo | Ya está: **Código de tiempo**, por un canal propio de la consola, a 24, 25, 29,97 o 30 cuadros. Cada canción empieza en una hora distinta, según su lugar en el repertorio o la que se le ponga. Si se salta o se cambia el orden, el código salta con la canción. Falta probarlo con una consola de luces de verdad |
 | Reloj MIDI, para efectos que siguen el tempo | Ya está, en **Letra y luces**. Va desde la cuenta, y no se corta al saltar. Puede ir a otro aparato que los demás avisos |
 | Dos equipos a la vez, por si uno falla | Ya está: **Equipo de respaldo**. Sigue en silencio al que dirige y, con un toque, entra en el compás que viene. No hace falta ningún aparato en el medio; a cambio no cambia solo, hay que tocarlo |
+
+## Lo que todavía falta
+
+Salió de mirar sus pantallas una por una. Está ordenado por lo que más se notaría tocando.
+
+| En Playback | Acá |
+| --- | --- |
+| Varios sonidos de pad, y elegir uno para cada canción | Uno solo, que genera la app |
+| La voz guía cuenta en todas las partes, en ninguna o solo en las que se elija. También se la calla en una sola | Nombra y cuenta siempre, en todas |
+| Once sonidos de click, y uno propio | Cuatro |
+| Mover los volúmenes con las perillas de un controlador MIDI | Con un controlador se maneja la canción, no la mezcla |
+| Avisos MIDI puestos a mano en cualquier punto, por ejemplo para cambiar el sonido de un teclado o de una pedalera | Salen solos de la letra y de las partes. A mano, no |
+| Automatizar en cualquier punto de la canción, de golpe o de a poco | Al empezar cada parte |
+| Acortar una parte golpe por golpe | Compás por compás |
+| Traer el repertorio de Planning Center | No |
+| Voz guía en inglés, portugués y francés | Solo en español, o la que graben |
 
 ## Lo que acá es distinto
 
