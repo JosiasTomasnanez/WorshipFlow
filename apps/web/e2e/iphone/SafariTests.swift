@@ -236,9 +236,12 @@ final class Online: PhoneTest {
         openInSafari("pianista")
         photo("antes de cargar")
         load()
-        tap("Empezar", within: 120)
-        seePlaying()
-        photo("intro")
+        XCTAssertTrue(page.buttons["Empezar"].firstMatch.waitForExistence(timeout: 120), "no cargó")
+        // El intro dura once segundos: en una Mac muy ocupada terminaba antes de llegar a pedir el salto. El verso, el doble.
+        tap("Verso 1")
+        tap("Empezar desde Verso 1")
+        seePlaying("Verso 1")
+        photo("primer verso")
 
         // Un toque espera a que termine la parte. «Saltar ya» va en el próximo compás.
         tap("Verso 2")
