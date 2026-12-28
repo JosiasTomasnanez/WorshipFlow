@@ -88,6 +88,8 @@ const pad = {
   stop: vi.fn((_release?: number, _delay?: number) => {
     Object.assign(pad, { note: null, auto: false });
   }),
+  sound: "warm",
+  renew: vi.fn(),
   setLevel: vi.fn(),
   level: () => 0.6,
 };
@@ -1000,6 +1002,19 @@ describe("el pad que va solo", () => {
     expect(pad.note).toBe(null);
   });
 
+  it("cambiarle el sonido se oye en el momento, y no prende el que apagaron a mano", () => {
+    inOrder([VERSE, CHORUS], { along: true });
+    playing(0);
+    expect(pad.note).toBe(TONIC);
+    stage.setPadPlan({ along: true, after: false, sound: "strings" });
+    expect(pad.sound).toBe("strings");
+    expect(pad.renew).toHaveBeenCalledTimes(1);
+    stage.togglePad(TONIC as number);
+    stage.setPadPlan({ along: true, after: false, sound: "choir" });
+    later();
+    expect(pad.note).toBe(null);
+  });
+
   it("queda sonando al terminar, y se va cuando empieza otra vez", () => {
     inOrder([VERSE, CHORUS], { after: true });
     playing(1);
@@ -1275,6 +1290,17 @@ describe("al pasar de otra canción", () => {
     enter(inKey("Dm"));
     expect(pad.play).not.toHaveBeenCalled();
     expect(pad.stop).toHaveBeenLastCalledWith(3, expect.closeTo(COUNT, 5));
+  });
+
+  it("suena con el de cada canción: el que viene de la otra cambia recién al empezar", () => {
+    left({ held: true });
+    const next = inKey("Dm", { ...NO_PAD, sound: "organ" });
+    next.take(pad as unknown as Pad);
+    expect(pad.sound).toBe("organ");
+    expect(pad.renew).not.toHaveBeenCalled();
+    next.start();
+    expect(pad.renew).toHaveBeenCalledTimes(1);
+    expect(pad.play).not.toHaveBeenCalled();
   });
 
   it("el que prendieron a mano queda, en el tono de la nueva", () => {

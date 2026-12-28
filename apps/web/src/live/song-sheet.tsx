@@ -16,6 +16,7 @@ import { listedKeys, SONG_KEYS } from "./keys";
 import type { Mix } from "./mix";
 import { MIX_HELP } from "./mix-help";
 import type { PadPlan } from "./pad-plan";
+import { PadSounds } from "./pad-sound";
 import { sceneWords } from "./scene-panel";
 import { VoiceSettings } from "./voice-settings";
 
@@ -165,6 +166,8 @@ export function SongSheet(props: SongSheetProps) {
                   ? "Hace falta saber el tono de la canción. Se elige en «Corregir la canción»."
                   : "Entra y se va solo, en el tono de la canción. Si lo apagás a mano, queda apagado."}
               </p>
+              <h4 className="mt-4 mb-2 font-semibold">Con qué suena</h4>
+              <PadSounds plan={padPlan} onChange={onPadPlan} />
             </Part>
           )}
 

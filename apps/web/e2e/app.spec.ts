@@ -1,5 +1,16 @@
 import type { Locator, Page } from "@playwright/test";
-import { box, button, choose, DOUBLE_TAP, expect, load, playing, saved, test } from "./help";
+import {
+  box,
+  button,
+  choose,
+  DOUBLE_TAP,
+  expect,
+  load,
+  playing,
+  saved,
+  test,
+  unfold,
+} from "./help";
 import { heard, listen } from "./listen";
 import { bare, broken, cut, lyrics, SIZES } from "./looks";
 import { publish } from "./publish";
@@ -256,6 +267,39 @@ test("un momento espontáneo: se va la banda, y vuelve con la parte que sigue", 
   await expect.poll(band).toBeGreaterThan(0.05);
   await expect(button(page, /^Espontáneo/)).toBeVisible();
   await expect(button(page, "Pad en D")).toHaveAttribute("aria-pressed", "false");
+});
+
+test("el sonido del pad: se elige mientras suena, y esa canción se lo acuerda", async ({
+  page,
+}) => {
+  await listen(page);
+  await page.goto("/#pianista");
+  await load(page);
+  await button(page, "Pads").click();
+  await button(page, "Pad en D").click();
+  const pad = async () => (await heard(page)).left;
+  await expect.poll(pad, { timeout: 10_000 }).toBeGreaterThan(0.02);
+
+  await unfold(button(page, "Sonido del pad: Cálido"));
+  const sounds = page.getByRole("group", { name: "Sonido del pad" });
+  await sounds.getByRole("button", { name: /^Cuerdas/ }).click();
+  await expect(sounds.getByRole("button", { name: /^Cuerdas/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  // El de antes se va recién cuando el nuevo ya suena: nunca queda un hueco.
+  for (let look = 0; look < 12; look++) {
+    expect(await pad()).toBeGreaterThan(0.01);
+    await page.waitForTimeout(250);
+  }
+  await button(page, "Listo").click();
+  await expect(button(page, "Sonido del pad: Cuerdas")).toBeVisible();
+  await expect(button(page, "Pad en D")).toHaveAttribute("aria-pressed", "true");
+
+  await page.reload();
+  await load(page);
+  await button(page, "Pads").click();
+  await expect(button(page, "Sonido del pad: Cuerdas")).toBeVisible();
 });
 
 test("el click a gusto: cómo suena, cuánto cuenta y su volumen", async ({ page }) => {

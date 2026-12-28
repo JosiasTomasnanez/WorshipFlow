@@ -11,7 +11,7 @@ La medida es que no falte nada de lo que ya da Playback, la app de Secuencias. F
 - **Modo pianista**, con un himno de ejemplo:
   - la canción entera a la vista, con la onda de sonido y un color por parte; letra y acordes que acompañan;
   - ir a cualquier parte, repetir, bajar las pistas, pausar, terminar de a poco y quedarse solo con el pad;
-  - consola con volumen, silencio, solo y lado de cada canal; pads en los 12 tonos;
+  - consola con volumen, silencio, solo y lado de cada canal; pads en los 12 tonos, con siete sonidos;
   - **orden y partes:** antes de empezar se elige qué partes van, en qué orden y cuántas veces, y se corrigen los cortes a mano.
 - La app web instalable y, para Android, también un APK que sigue sonando con otra app adelante.
 - Fallas que se arreglan solas: una descarga cortada, un archivo dañado, el celu sin lugar o un hilo de audio que se cae.

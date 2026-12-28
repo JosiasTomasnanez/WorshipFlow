@@ -6,6 +6,8 @@ import { Free } from "./controls";
 import type { View } from "./look";
 import type { Channel, Mix } from "./mix";
 import { ChannelStrip } from "./mixer";
+import type { PadPlan } from "./pad-plan";
+import { PadSoundButton } from "./pad-sound";
 import type { Stage } from "./stage";
 
 interface PadsProps {
@@ -15,21 +17,31 @@ interface PadsProps {
   notation: Notation;
   mix: Mix;
   onMix: (mix: Mix) => void;
+  plan: PadPlan;
+  onPlan: (plan: PadPlan) => void;
 }
 
 /** Un colchón en cualquier tono, para una oración o entre canciones. Sigue hasta que se lo apague. */
-export function Pads({ song, view, stage, notation, mix, onMix }: PadsProps) {
+export function Pads(props: PadsProps) {
+  const { song, view, stage, notation, mix, onMix, plan, onPlan } = props;
   const home = tonic(song.key);
   const channel = mix.groups.find((group) => group.id === "pad") as Channel;
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_minmax(6.75rem,1fr)] gap-2 overflow-y-auto overscroll-contain p-2.5 scrollbar-none flat:gap-1.5 flat:p-2 tight:p-2 tall:grid-rows-[minmax(0,1fr)] desk:grid-rows-[minmax(0,1fr)] desk:gap-4 desk:p-4">
-      <Free
-        wide
-        song={song}
-        view={view}
-        stage={stage}
-        className="col-span-2 min-h-13 flat:col-span-1 flat:min-h-11 flat:text-[0.9375rem]! tight:min-h-11 tall:hidden desk:hidden"
-      />
+    <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_minmax(6.75rem,1fr)] gap-2 overflow-y-auto overscroll-contain p-2.5 scrollbar-none flat:gap-1.5 flat:p-2 tight:p-2 desk:gap-4 desk:p-4">
+      <div className="col-span-2 flex min-w-0 gap-2 flat:col-span-1 flat:gap-1.5 tight:gap-1.5">
+        <Free
+          wide
+          song={song}
+          view={view}
+          stage={stage}
+          className="min-h-13 min-w-0 flex-1 flat:min-h-11 flat:text-[0.9375rem]! tight:min-h-11 tall:hidden desk:hidden"
+        />
+        <PadSoundButton
+          plan={plan}
+          onChange={onPlan}
+          className="min-h-13 shrink-0 flat:min-h-11 flat:text-[0.9375rem] tight:min-h-11 tall:min-h-12 desk:min-h-14 desk:px-5 desk:text-lg"
+        />
+      </div>
       <div className="grid min-h-0 min-w-0 auto-rows-fr grid-cols-3 gap-2 half:grid-cols-6 flat:grid-cols-6 flat:gap-1.5 tight:gap-1.5 desk:grid-cols-6 desk:gap-3">
         {keysOf(false).map((name, note) => {
           const on = view.pad === note;

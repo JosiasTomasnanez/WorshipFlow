@@ -16,7 +16,7 @@ mano. Lo que dice
 | Loop Infinito | Ya está: **Repetir** |
 | Reordenar en Vivo: tocar otra parte para ir ahí | Ya está. Avisa cuántos compases faltan, y con **Saltar ya** no espera a que termine |
 | Fade: se va la banda y queda el click | Ya está: **Bajar la banda**. Con **Espontáneo**, de un toque también se repite la parte y entra el pad, y la banda vuelve sola con la que sigue |
-| Pads en 12 tonos, con volumen propio | Ya está, en la vista **Pads** |
+| Pads en 12 tonos, con volumen propio y varios sonidos, uno por canción | Ya está, en la vista **Pads**: siete sonidos, que genera la app. Se puede cambiar mientras suena |
 | Pausar, volver al principio, tiempo transcurrido | Ya está |
 | La onda de sonido con las partes marcadas | Ya está, con un color por parte, que se puede elegir |
 | Entrar con cuenta previa | Ya está. En cada canción se elige: un compás, dos o ninguno |
@@ -77,7 +77,6 @@ Salió de mirar sus pantallas una por una. Está ordenado por lo que más se not
 
 | En Playback | Acá |
 | --- | --- |
-| Varios sonidos de pad, y elegir uno para cada canción | Uno solo, que genera la app |
 | La voz guía cuenta en todas las partes, en ninguna o solo en las que se elija. También se la calla en una sola | Nombra y cuenta siempre, en todas |
 | Once sonidos de click, y uno propio | Cuatro |
 | Mover los volúmenes con las perillas de un controlador MIDI | Con un controlador se maneja la canción, no la mezcla |

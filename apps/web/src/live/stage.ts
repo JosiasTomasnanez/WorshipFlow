@@ -16,7 +16,7 @@ import {
   type Output,
   sameRoute,
 } from "./mix";
-import { NO_PAD, type PadPlan } from "./pad-plan";
+import { NO_PAD, type PadPlan, soundOf } from "./pad-plan";
 import { barAt, barStart, beatFrames } from "./pulse";
 
 /** Segundos que tarda la banda en apagarse para dejar solo el pad. */
@@ -41,13 +41,15 @@ const JUST_BEFORE = 0.05;
 /** Lo que una canción le pide al pad. */
 type Hand = Pick<
   Pad,
-  "held" | "auto" | "loud" | "key" | "note" | "play" | "stop" | "setLevel" | "level"
+  | ("held" | "auto" | "loud" | "key" | "sound" | "note")
+  | ("play" | "renew" | "stop" | "setLevel" | "level")
 >;
 
 /** El pad es uno solo, y lo maneja la canción que se está tocando. Para las demás, este no hace nada. */
 const nobody = (): Hand => ({
-  ...{ held: false, auto: false, loud: false, key: "", note: null },
+  ...{ held: false, auto: false, loud: false, key: "", sound: "warm", note: null },
   play() {},
+  renew() {},
   stop() {},
   setLevel() {},
   level: () => 0,
@@ -125,6 +127,7 @@ export class Stage {
     this.song = song;
     this.#deck = deck;
     this.#pad = pad ?? nobody();
+    this.#pad.sound = soundOf(plan);
     this.#onStage = pad !== null;
     this.#mix = mix;
     this.#click = click;
@@ -485,6 +488,8 @@ export class Stage {
   take(pad: Pad, alone = false) {
     const now = performance.now();
     this.#pad = pad;
+    // El que viene sonando de la otra sigue como está: cambia recién al empezar esta.
+    pad.sound = soundOf(this.#plan);
     this.#onStage = true;
     this.#awake = now;
     if (alone) this.#seen = { section: 0, since: now, playing: now };
@@ -734,8 +739,11 @@ export class Stage {
 
   /** Qué hace el pad solo en esta canción. Si ya está sonando, se nota enseguida. */
   setPadPlan(plan: PadPlan) {
+    const { along, after } = this.#plan;
     this.#plan = plan;
-    this.#refused = false;
+    if (along !== plan.along || after !== plan.after) this.#refused = false;
+    this.#pad.sound = soundOf(plan);
+    this.#pad.renew();
   }
 
   finish() {
@@ -900,12 +908,14 @@ export class Stage {
     const strange = pad.key !== this.song.key && pad.note !== own;
     if (pad.held) {
       if (strange && own !== null) this.#play(own);
+      else pad.renew();
       return;
     }
     // Si donde se entra también va el pad, es el mismo: no se corta para empezar de nuevo.
     const into = this.#section(sectionAt(this.song, entry));
     if (padded(into) || (this.#wanted(into) ?? this.#plan.along)) {
       if (strange && own !== null) this.#play(own);
+      else pad.renew();
       pad.auto = true;
       return;
     }

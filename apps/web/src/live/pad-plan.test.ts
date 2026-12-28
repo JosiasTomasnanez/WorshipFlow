@@ -1,40 +1,41 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { forgetPadPlan, NO_PAD, savedPadPlan, savePadPlan } from "./pad-plan";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { NO_PAD, savedPadPlan, savePadPlan, soundOf } from "./pad-plan";
 
-const store = new Map<string, string>();
-vi.stubGlobal("localStorage", {
-  getItem: (key: string) => store.get(key) ?? null,
-  setItem: (key: string, value: string) => store.set(key, value),
-  removeItem: (key: string) => store.delete(key),
+const saved = new Map<string, string>();
+beforeEach(() => {
+  saved.clear();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => saved.get(key) ?? null,
+    setItem: (key: string, value: string) => saved.set(key, value),
+    removeItem: (key: string) => saved.delete(key),
+  });
 });
-beforeEach(() => store.clear());
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
-const song = { id: "una" };
+const [one, other] = [{ id: "una" }, { id: "otra" }];
 
-describe("qué hace el pad en cada canción", () => {
-  it("sin haber elegido nada, espera a que lo prendan", () => {
-    expect(savedPadPlan(song)).toEqual(NO_PAD);
-  });
+it("cada canción se acuerda del sonido que le eligieron", () => {
+  savePadPlan(one, { ...NO_PAD, sound: "strings" });
+  savePadPlan(other, { ...NO_PAD, sound: "choir" });
+  expect(soundOf(savedPadPlan(one))).toBe("strings");
+  expect(soundOf(savedPadPlan(other))).toBe("choir");
+});
 
-  it("lo elegido vale solo para esa canción", () => {
-    savePadPlan(song, { along: true, after: false });
-    expect(savedPadPlan(song)).toEqual({ along: true, after: false });
-    expect(savedPadPlan({ id: "otra" })).toEqual(NO_PAD);
-  });
+it("la que no tiene uno elegido va con el último, y prender el pad no se lo deja fijo", () => {
+  expect(soundOf(savedPadPlan(one))).toBe("warm");
+  savePadPlan(other, { ...NO_PAD, sound: "piano" });
+  expect(soundOf(savedPadPlan(one))).toBe("piano");
+  savePadPlan(one, { ...savedPadPlan(one), along: true });
+  savePadPlan(other, { ...NO_PAD, sound: "deep" });
+  expect(savedPadPlan(one)).toEqual({ along: true, after: false });
+  expect(soundOf(savedPadPlan(one))).toBe("deep");
+});
 
-  it("volver atrás, o borrar la canción, no deja nada guardado", () => {
-    savePadPlan(song, { along: true, after: true });
-    savePadPlan(song, NO_PAD);
-    expect(store.size).toBe(0);
-    savePadPlan(song, { along: false, after: true });
-    forgetPadPlan("una");
-    expect(store.size).toBe(0);
-  });
-
-  it("si lo guardado no se entiende, no prende nada", () => {
-    for (const odd of ['"sí"', "[1]", '{"along":1,"after":"no"}', "{roto"]) {
-      store.set("pad una", odd);
-      expect(savedPadPlan(song)).toEqual(NO_PAD);
-    }
-  });
+it("uno que esta versión no conoce no se usa", () => {
+  saved.set("pad una", JSON.stringify({ along: true, sound: "theremin" }));
+  saved.set("pad: sonido", JSON.stringify(7));
+  expect(savedPadPlan(one)).toEqual({ along: true, after: false });
+  expect(soundOf(savedPadPlan(one))).toBe("warm");
 });

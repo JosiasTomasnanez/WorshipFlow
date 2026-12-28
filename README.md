@@ -20,7 +20,7 @@ Pistas, click, pad y letra en vivo para la iglesia. Se abre en el navegador de c
 - Se maneja también con un pedal, con el teclado o con un teclado MIDI, y se elige qué hace cada uno.
 - Para ensayar en casa: cada uno saca de la pista lo que toca, y la pone más lenta, sin cambiar cómo suena cuando tocan.
 - Antes de empezar dice si está todo: las canciones enteras, la batería, el volumen y qué sale por cada lado.
-- Click propio, con el sonido, los acentos y la cuenta previa que se elijan, y pad en los 12 tonos.
+- Click propio, con el sonido, los acentos y la cuenta previa que se elijan, y pad en los 12 tonos, con siete sonidos para elegir.
 - Lleva la canción a otro tono o a otro tempo, con los acordes y el pad, para siempre o solo para una fecha.
 - Arma el repertorio de cada fecha y lo toca de corrido: cada canción espera, sigue sola o entra con un fundido, y se puede pasar a cualquiera en el momento.
 - Pasa canciones y repertorios a otro equipo tal como quedaron armados: por el wifi, sin internet, o en un archivo.

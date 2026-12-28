@@ -351,6 +351,8 @@ export function LiveSong(props: LiveSongProps) {
                     notation={notation}
                     mix={mix}
                     onMix={setMix}
+                    plan={padPlan}
+                    onPlan={setPadPlan}
                   />
                 )}
               </section>

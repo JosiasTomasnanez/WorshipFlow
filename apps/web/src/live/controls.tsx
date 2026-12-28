@@ -205,7 +205,7 @@ export function Free({ song, view, stage, wide = false, className }: FreeProps) 
   const [name, detail] = {
     in: ["Volver con la banda", `en ${back?.name}`],
     out: ["Vuelve la banda", `en ${back?.name}`],
-    none: ["Espontáneo", "repite, baja la banda y prende el pad"],
+    none: ["Espontáneo", "repite, solo con pad"],
   }[free ?? "none"] as [string, string];
   return (
     <LiveButton

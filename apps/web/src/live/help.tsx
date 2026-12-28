@@ -119,7 +119,7 @@ export const LIVE_HELP: readonly Help[] = [
   },
   {
     name: "El pad que va solo",
-    does: "Acá arriba, en «Pad en esta canción», elegís si acompaña toda la canción y si queda sonando al terminar.",
+    does: "Acá arriba, en «Pad en esta canción», elegís si acompaña toda la canción, si queda sonando al terminar y con qué sonido: piano, cuerdas, voces, órgano y otros. El sonido también se cambia tocando, en la vista Pads.",
   },
   {
     name: "Terminar",
