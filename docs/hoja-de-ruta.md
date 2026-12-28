@@ -39,7 +39,7 @@ Ya está todo hecho. Falta probarlo con canciones y equipos de verdad:
 - Las canciones y lo que se arma con ellas se guardan en el momento, en el equipo. Cada una con su mezcla,
   su orden y sus partes.
 - En el APK de Android se eligen archivos del celu, y una versión nueva se instala encima sin perder nada.
-- Click a gusto: sonido, subdivisiones, acentos y cuántos compases de cuenta previa. Mientras se toca, más
+- Click a gusto: once sonidos o uno propio, subdivisiones, acentos y cuántos compases de cuenta previa. Mientras se toca, más
   fuerte o más bajo con dos botones, sin que lo baje el volumen general.
 - **Espontáneo:** un solo toque repite la parte, baja la banda y prende el pad.
 - Partes de click, de pad o de los dos sin final, que duran hasta que se las suelta.
@@ -106,8 +106,8 @@ Ya está. Para conectar a la banda, dirige un Android con la app instalada, o un
 - **Director:** desde su celu repite, salta o termina, y pasa a otra canción del repertorio.
 - **Operador:** el mezclador completo desde otro equipo, con sus medidores.
 - **Músico:** su letra y sus acordes, con cejilla si la usa.
-- **Cambios por parte:** al llegar al coro, un instrumento sube, baja o se calla solo, y el pad entra o se va. Se
-  eligen al armar la canción, y tocando se pueden apagar.
+- **Cambios por parte:** al llegar al coro, o en el compás que se elija, un instrumento sube, baja o se calla solo, de
+  una o de a poco, y el pad entra o se va. Se eligen al armar la canción, y tocando se pueden apagar.
 - **Voz guía** en español, en cualquier equipo. Anuncia la parte que de verdad sigue: la que viene grabada en un
   multitrack anuncia la original, aunque se haya cambiado el orden. Si la canción trae la suya, se elige.
 - **Voz guía grabada por el equipo:** se dice cada palabra de corrido, y la app las separa y las acomoda en el golpe.

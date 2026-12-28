@@ -11,16 +11,16 @@ Pistas, click, pad y letra en vivo para la iglesia. Se abre en el navegador de c
 - Si la canción vino en un solo archivo, la separa en voz, batería, bajo y lo demás, sin subirla a ningún lado. No suena como las pistas de estudio, pero sirve para acompañar.
 - Arma medleys: partes de dos o más canciones unidas en una sola, en el mismo tono y al mismo tempo, que después se toca como cualquier otra.
 - Reproduce los multitracks de una canción, todos exactamente juntos.
-- Salta a cualquier parte, repite un coro o baja la banda en vivo, justo en el compás.
+- Salta a cualquier parte, repite un coro o baja la banda en vivo, justo en el compás. Al empezar por el medio, la banda puede ir subiendo mientras se cuenta.
 - Antes de empezar se elige qué partes van, en qué orden y cuántas veces, y los cortes se pueden hacer a mano, con el nombre y el color que quieran. Una parte puede terminar unos golpes antes. Una canción puede tener varios órdenes, cada uno con su nombre.
 - En cada parte un instrumento puede callarse, bajar o subir solo, de una o de a poco, y el pad entrar o irse.
 - Letra y acordes que acompañan, en la misma pantalla desde la que se maneja todo. Se pegan de cualquier lado.
 - Consola con volumen, silencio y solo; cada canal sale por la izquierda, por la derecha o por los dos lados. Con una consola conectada por USB a una compu, cada instrumento puede salir por su propio canal.
-- Una voz anuncia un compás antes la parte que viene y cuenta: «Coro, dos, tres, cuatro». Dice la que viene de verdad, también si se salta, se repite o se cambió el orden. Se puede grabar con la voz de alguien del equipo.
+- Una voz anuncia un compás antes la parte que viene y cuenta: «Coro, dos, tres, cuatro». Dice la que viene de verdad, también si se salta, se repite o se cambió el orden. En una parte puede nombrarla sin contar, o callarse. Se puede grabar con la voz de alguien del equipo.
 - Se maneja también con un pedal, con el teclado o con un teclado MIDI, y se elige qué hace cada uno.
 - Para ensayar en casa: cada uno saca de la pista lo que toca, y la pone más lenta, sin cambiar cómo suena cuando tocan.
 - Antes de empezar dice si está todo: las canciones enteras, la batería, el volumen y qué sale por cada lado.
-- Click propio, con el sonido, los acentos y la cuenta previa que se elijan, y pad en los 12 tonos, con siete sonidos para elegir.
+- Click con once sonidos, o el que quieran cargar, y con los acentos y la cuenta previa que se elijan. Pad en los 12 tonos, con siete sonidos: cada canción se acuerda del suyo.
 - Lleva la canción a otro tono o a otro tempo, con los acordes y el pad, para siempre o solo para una fecha.
 - Arma el repertorio de cada fecha y lo toca de corrido: cada canción espera, sigue sola o entra con un fundido, y se puede pasar a cualquiera en el momento.
 - Pasa canciones y repertorios a otro equipo tal como quedaron armados: por el wifi, sin internet, o en un archivo.
