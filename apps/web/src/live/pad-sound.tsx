@@ -59,7 +59,7 @@ export function PadSoundButton({ plan, onChange, className = "" }: PadSoundButto
       <TouchButton
         means="sonido"
         aria-label={`Sonido del pad: ${name}`}
-        onPress={() => setOpen(true)}
+        onTap={() => setOpen(true)}
         className={`key flex items-center justify-center gap-2 rounded-xl px-3 text-base leading-tight font-semibold tracking-tight transition-[filter,scale] active:scale-[0.97] active:brightness-125 ${className}`}
       >
         <AudioLines aria-hidden className="size-5 shrink-0" />

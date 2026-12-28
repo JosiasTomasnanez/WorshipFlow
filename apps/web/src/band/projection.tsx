@@ -58,8 +58,15 @@ export function Projection({ follower, choir, onOptions }: ProjectionProps) {
     return () => removeEventListener("keydown", onKey);
   }, []);
   const shown = stirred || !begun;
+  /** El toque que hace aparecer los botones no es para ninguno: al apoyar el dedo todavía no se veían. */
+  const waking = useRef(false);
   return (
     <main
+      onPointerDownCapture={() => {
+        waking.current = !shown;
+      }}
+      // Con el teclado o el control de una tele no hay dedo.
+      onClickCapture={(event) => waking.current && event.detail > 0 && event.stopPropagation()}
       onPointerMove={stir}
       onPointerDown={stir}
       onFocus={stir}

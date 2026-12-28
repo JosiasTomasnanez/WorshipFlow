@@ -1,17 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { toInt16, wave } from "../src/voice/own";
-import {
-  box,
-  button,
-  choose,
-  DOUBLE_TAP,
-  expect,
-  load,
-  playing,
-  saved,
-  test,
-  unfold,
-} from "./help";
+import { box, button, choose, DOUBLE_TAP, expect, load, playing, saved, test } from "./help";
 import { heard, listen, loudest } from "./listen";
 import { bare, broken, cut, lyrics, SIZES } from "./looks";
 import { RATE } from "./multitrack";
@@ -282,7 +271,9 @@ test("el sonido del pad: se elige mientras suena, y esa canción se lo acuerda",
   const pad = async () => (await heard(page)).left;
   await expect.poll(pad, { timeout: 10_000 }).toBeGreaterThan(0.02);
 
-  await unfold(button(page, "Sonido del pad: Cálido"));
+  // Con el dedo: el toque que abre los sonidos no los cierra.
+  await button(page, "Sonido del pad: Cálido").tap();
+  await page.waitForTimeout(DOUBLE_TAP);
   const sounds = page.getByRole("group", { name: "Sonido del pad" });
   await sounds.getByRole("button", { name: /^Cuerdas/ }).click();
   await expect(sounds.getByRole("button", { name: /^Cuerdas/ })).toHaveAttribute(

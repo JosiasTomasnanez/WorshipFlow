@@ -150,6 +150,8 @@ jobs:
           echo "ce5d55ba511058bfc87eb15a8cd6ea400afeb0de7d060d66f3513b495d62cee0  $RUNNER_TEMP/chrome.zip" | sha256sum --check
           unzip -q "$RUNNER_TEMP/chrome.zip" -d "$RUNNER_TEMP"
           echo "E2E_CHROME=$RUNNER_TEMP/chrome-linux64/chrome" >> "$GITHUB_ENV"
+          # El viejo es el de un celu que no se actualiza: ahí se toca con el dedo. El de ahora, con el mouse.
+          echo "E2E_FINGER=1" >> "$GITHUB_ENV"
       - run: npm run test:e2e -- --trace off --shard=${{ matrix.part }}/4
 
   iphone:

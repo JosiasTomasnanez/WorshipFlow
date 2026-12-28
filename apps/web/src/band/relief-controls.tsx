@@ -46,7 +46,7 @@ export function ReliefControls(props: ReliefControlsProps) {
           icon={RotateCw}
           name="Cargar de nuevo"
           className="min-h-0 flex-1"
-          onPress={open}
+          onTap={open}
         />
       ) : (
         <LiveButton

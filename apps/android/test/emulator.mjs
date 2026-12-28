@@ -162,6 +162,26 @@ async function tap(text, patience = 15_000, hold = 0) {
   }
   return false;
 }
+
+/**
+ * Toca algo de la página con el dedo de Android, que se apoya y se levanta. Los demás toques los manda la prueba como
+ * si fueran de un mouse: su clic va siempre a donde se apoyó, y el de un dedo, a lo que haya ahí cuando se levanta.
+ */
+async function touch(control) {
+  const screen = await shell(
+    "uiautomator dump /sdcard/pantalla.xml >/dev/null 2>&1; cat /sdcard/pantalla.xml",
+  );
+  const view = screen.match(/<node [^>]*class="android\.webkit\.WebView"[^>]*>/)?.[0] ?? "";
+  const edges = /bounds="\[(\d+),(\d+)\]\[(\d+),/.exec(view)?.slice(1).map(Number);
+  if (!edges) throw new Error("no se encontró dónde está la página");
+  const [left, top, right] = edges;
+  const scale = (right - left) / (await page.evaluate(() => innerWidth));
+  await control.scrollIntoViewIfNeeded();
+  const { x, y, width, height } = await control.boundingBox();
+  const spot = `${Math.round(left + (x + width / 2) * scale)} ${Math.round(top + (y + height / 2) * scale)}`;
+  await shell(`input swipe ${spot} ${spot} 90`);
+  await wait(1200);
+}
 const inFront = () => shell("dumpsys activity activities | grep -m1 topResumedActivity");
 
 /** Los segundos de la canción que muestra la pantalla. */
@@ -1009,6 +1029,26 @@ await step("Lo armado queda guardado", async () => {
   check("el nombre nuevo sigue después de cerrarla", true);
   const seconds = await load();
   check("las pistas también: abre rápido", seconds < 30, `${seconds.toFixed(1)} s`);
+});
+
+await step("Con un dedo: el toque que abre un panel no lo cierra", async () => {
+  const panel = page.getByRole("dialog");
+  await touch(button("Pads"));
+  await touch(button(/^Sonido del pad/));
+  check("los sonidos del pad quedan abiertos", (await panel.count()) === 1);
+  await photo("sonidos-del-pad");
+  await touch(panel.getByRole("button", { name: /^Piano/ }));
+  await touch(panel.getByRole("button", { name: "Listo" }));
+  check("se cierran con «Listo»", (await panel.count()) === 0);
+  check("y queda el que se eligió", (await button("Sonido del pad: Piano").count()) === 1);
+  await touch(button("Mezcla"));
+  await touch(button("Qué hace cada cosa"));
+  check("la ayuda de la mezcla queda abierta", (await panel.count()) === 1);
+  await touch(panel.getByRole("button", { name: "Cerrar" }));
+  await touch(button(/^En la cruz/));
+  check("los ajustes de la canción quedan abiertos", (await panel.count()) === 1);
+  await touch(panel.getByRole("button", { name: "Cerrar" }));
+  check("y se cierran con la cruz", (await panel.count()) === 0);
 });
 
 await step("Un enlace de afuera se abre afuera", async () => {

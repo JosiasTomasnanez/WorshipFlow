@@ -87,7 +87,8 @@ scripts/build-desk.sh       # el programa para esta compu. Los tres los arma Git
   enteros. Los escribe cada equipo y pueden ser largos. Que nada se salga por el costado lo controla
   `e2e/long-names.spec.ts`: una pantalla nueva se suma ahí.
 - Un botón que se usa tocando es un `ui/touch-button.tsx`, que responde al apoyar el dedo. Salvo el
-  que enciende el audio: ese tiene que esperar al clic.
+  que enciende el audio o abre un panel (`onTap`): ese tiene que esperar al clic. El de un dedo va a lo que haya ahí
+  cuando se levanta, no a donde se apoyó. Con el mouse eso no pasa: con `E2E_FINGER=1` las pruebas tocan con el dedo.
 - El segundo toque de un doble toque no hace otra cosa. Un botón que cambió por un toque no acepta, por
   medio segundo, otro en el mismo lugar; uno en otro lado, sí. Si cambió solo, ninguno (`ui/press.ts`). Un panel que
   se abre (`ui/sheet.tsx`) hace lo mismo: si no, se cerraría solo, o borraría la canción. En las pruebas, `unfold`.

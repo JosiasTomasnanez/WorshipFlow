@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { apart } from "./apart";
 import { type Band, lead } from "./band";
-import { button, DOUBLE_TAP, expect, load, playing, stored, test } from "./help";
+import { box, button, DOUBLE_TAP, expect, load, playing, stored, test } from "./help";
 import { bare, broken, cut, lyrics, SIZES } from "./looks";
 
 let band: Band;
@@ -191,7 +191,8 @@ test("lo que ve cada músico entra entero en su pantalla, también en un reperto
 test("la letra se proyecta para la gente, sola y sin acordes", async ({ page }) => {
   await page.goto("/#banda");
   const code = await share(page);
-  const wall = await band.follow({ code, as: { viewport: { width: 1280, height: 720 } } });
+  const as = { viewport: { width: 1280, height: 720 }, hasTouch: true };
+  const wall = await band.follow({ code, as });
   await button(wall, "Letra para la gente").click();
   await expect(wall.getByText(/^Lista\. Cuando abran una canción/)).toBeVisible();
   await expect(page.getByRole("switch", { name: /^Letra para la gente/ })).toBeVisible();
@@ -224,6 +225,16 @@ test("la letra se proyecta para la gente, sola y sin acordes", async ({ page }) 
   await wall.keyboard.press("b");
   await expect(wall.locator("main [aria-hidden=false]")).toHaveCount(0);
   await wall.keyboard.press("b");
+  await expect(wall.locator("main [aria-hidden=false]")).toHaveCount(1);
+
+  // En una tablet, el toque que hace aparecer los botones no aprieta el que estaba escondido abajo del dedo.
+  const off = await box(button(wall, "Apagar la letra"));
+  await wall.touchscreen.tap(off.x + off.width / 2, off.y + off.height / 2);
+  await expect(wall.locator("main > div").last()).toHaveCSS("opacity", "1");
+  await expect(wall.locator("main [aria-hidden=false]")).toHaveCount(1);
+  await button(wall, "Apagar la letra").tap();
+  await expect(wall.locator("main [aria-hidden=false]")).toHaveCount(0);
+  await button(wall, "Mostrar la letra").tap();
   await expect(wall.locator("main [aria-hidden=false]")).toHaveCount(1);
 
   // Para los coristas: en qué parte van, y cómo empieza lo que sigue.

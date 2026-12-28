@@ -5,6 +5,23 @@ import { multitrack, NAMES, RATE, type Words } from "./multitrack";
 
 export { expect };
 
+/**
+ * Los toques de las pruebas son de mouse, y un dedo no es igual: su clic no va a donde se apoyó sino a lo que haya ahí
+ * cuando se levanta. Un panel que se abría al apoyarlo se cerraba solo, y con el mouse andaba. Con `E2E_FINGER=1`
+ * se toca con el dedo en todas las pantallas que lo tienen.
+ */
+function touchWithFinger(page: Page) {
+  const locators = Object.getPrototypeOf(page.locator("body")) as Locator & { finger?: true };
+  if (locators.finger) return;
+  const { click } = locators;
+  locators.finger = true;
+  locators.click = async function (this: Locator, options) {
+    const touch = await this.page().evaluate(() => navigator.maxTouchPoints > 0);
+    if (touch && !options?.button) await this.tap(options);
+    else await click.call(this, options);
+  };
+}
+
 /** Cualquier error en la consola es una falla, aunque la pantalla se vea bien. */
 export const test = base.extend({
   page: async ({ page }, use) => {
@@ -19,6 +36,7 @@ export const test = base.extend({
     if (process.env.E2E_AMPLE) {
       await page.addInitScript(() => localStorage.setItem("audio: más reserva", "true"));
     }
+    if (process.env.E2E_FINGER) touchWithFinger(page);
     await use(page);
   },
 });

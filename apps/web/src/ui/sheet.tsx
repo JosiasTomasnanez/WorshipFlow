@@ -29,12 +29,15 @@ globalThis.addEventListener?.(
 );
 
 /**
+ * El dedo que abrió el panel puede seguir apoyado: cuando se levanta, su clic cae acá, y no era para esto.
+ *
  * El segundo de un doble toque cae en un panel que recién aparece: en lo oscuro lo cerraría, y arriba de un botón haría
  * algo que nadie leyó, como borrar la canción. Se lo deja pasar. Uno en otro lado ya es otra cosa.
  */
 function useCalmStart() {
   const start = useRef({ x: 0, y: 0, at: 0, alone: false });
-  const late = useRef(false);
+  /** El último dedo no era para el panel. Arranca así: el único que hay es el que lo abrió. */
+  const late = useRef(true);
   useLayoutEffect(() => {
     const at = performance.now();
     // Si se abrió solo, nadie llegó a ver qué había abajo del dedo.
