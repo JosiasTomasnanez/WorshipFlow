@@ -7,8 +7,11 @@ donde va.
 
 1. En la app de Android, o en el [programa para la compu](./publicar.md#windows-mac-y-linux-con-el-programa), entrar
    a **Banda conectada** y prender **Compartir por el wifi**. Queda prendido para las próximas veces.
-2. Los demás apuntan la cámara al código que aparece, o escriben la dirección y el número en su navegador.
-   No instalan nada: sirve cualquier celu, tablet o compu, también un iPhone.
+2. Los demás entran de una de estas dos maneras:
+   - **Con la app:** en **Banda conectada**, escriben el número de cuatro cifras, o lo escanean ahí mismo. La app busca
+     sola al que dirige, y todo se ve adentro de ella.
+   - **Sin la app:** apuntan la cámara del celu al código que aparece, o escriben la dirección y el número en su
+     navegador. No instalan nada: sirve cualquier celu, tablet o compu, también un iPhone.
 3. Cuando se abre una canción o un repertorio, les aparece solo.
 
 No hace falta internet, solo que todos estén en el mismo wifi. Si en el lugar no hay, sirve la **Zona wifi**
@@ -21,8 +24,10 @@ que sí: si no, a los demás no les abre.
 
 - **El que dirige** es el equipo conectado a la consola. Es el único que suena.
 - **Los demás** ven la letra, los acordes, la parte que viene y el repertorio. Lo que cada uno acomoda en
-  **Mi pantalla** vale solo ahí: la cejilla, que cambia los acordes a la forma que hace la mano, y si se
-  leen `C D E` o `Do Re Mi`.
+  **Mi pantalla** vale solo ahí: si ve la letra, los acordes o los dos, si los acordes van como `C D E`, `Do Re Mi` o en
+  números, y la cejilla, que los cambia a la forma que hace la mano.
+- **Indicaciones y notas:** arriba de la letra aparece lo que quien arma la canción les indicó a todos en esa parte, y lo
+  que cada uno se anotó para él en **Mis notas**.
 - **En una tele o en un proyector** se puede ver la letra sola, en grande y en fondo negro. Se elige al entrar,
   o después en **Mi pantalla**:
   - **Letra para la gente:** hasta cuatro renglones por vez, sin acordes. Pasa sola medio compás antes, así la
@@ -44,7 +49,7 @@ Un segundo equipo con la app puede seguir al que dirige sin sonar, y entrar si e
    canciones, los órdenes y los tonos son los mismos.
 2. Conectarlo a la consola **por su propio cable**, en otros dos canales.
 3. En el que dirige, prender **Compartir por el wifi**. En el de respaldo, abrir el repertorio, entrar a **Banda** y poner
-   la dirección y el código que muestra el otro.
+   el código que muestra el otro. La dirección la encuentra la app.
 4. Desde ahí pasa solo a la canción que abran en el otro, y dice **Listo para entrar**.
 
 Si el primero se apaga, se toca **Tomar la posta**: entra en el compás que viene, donde iría la canción, y la banda no
@@ -57,6 +62,14 @@ Los celus que miraban al primero no pasan solos al segundo: entran de nuevo, con
 
 Funciona entre celus y tablets con Android y el programa para la compu. Un iPhone puede mirar, pero no quedar de respaldo.
 En una compu, Chrome puede preguntar si WorshipFlow puede usar la red local: hay que decir que sí.
+
+## Cómo se encuentran
+
+La app pregunta por el wifi «¿hay alguien dirigiendo?» y el que dirige contesta en qué puerto atiende. El número de cuatro
+cifras no viaja en esa pregunta: se usa recién para entrar. Hay redes de lugares grandes que no dejan que un equipo le
+hable a todos los demás. Ahí la app lo dice, y se entra con la dirección o con el código de la cámara.
+
+La cámara se usa solo mientras se escanea, y la imagen no sale del equipo.
 
 ## Por qué no se nota la demora
 

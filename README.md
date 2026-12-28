@@ -28,7 +28,9 @@ Pistas, click, pad y letra en vivo para la iglesia. Se abre en el navegador de c
 - Momentos sin apuro: repetir la parte con el pad de un toque, o partes de click o de pad que duran hasta que se las suelta.
 - En Android también se puede instalar como APK, y ahí sigue sonando con otra app adelante.
 - Para Windows, Mac y Linux hay un programa que es un solo archivo: se abre y listo, sin instalar nada.
-- Desde esa app o desde ese programa se comparte la pantalla con toda la banda por el wifi, sin internet: cada uno ve en su celu la letra, los acordes y la parte que viene. El director puede manejar la música desde el suyo, y quien está en el sonido, la mezcla.
+- Desde esa app o desde ese programa se comparte la pantalla con toda la banda por el wifi, sin internet: cada uno ve en su celu la letra, los acordes o los dos, y la parte que viene. Con la app se entra escribiendo un número; sin ella, con la cámara y sin instalar nada. El director puede manejar la música desde el suyo, y quien está en el sonido, la mezcla.
+- En cada parte se le puede indicar algo a la banda («Suave», «Entra la batería»), y cada músico se anota lo suyo.
+- Trae un afinador, y deja todas las canciones parejas de volumen aunque se hayan grabado distinto.
 - Un segundo equipo puede quedar de respaldo: sigue en silencio al que dirige y, si ese falla, con un toque entra en el compás que viene.
 - Le avisa por MIDI a otro programa qué letra va y qué parte empieza, así el que proyecta y el de las luces pasan solos. También manda el tempo, para los efectos que lo siguen.
 - Con una consola por USB manda además código de tiempo (SMPTE), para luces programadas al segundo.

@@ -31,7 +31,7 @@ y no tiene que faltar, en `docs/comparacion.md`.
 | `crates/wf-medley`   | Une partes de varias canciones en una sola pista, en el cuadro exacto |
 | `crates/wf-wasm`     | El motor y el lector, compilados para el navegador         |
 | `crates/wf-desk`     | El programa para compu: muestra la app en una ventana del navegador y atiende a la banda por el wifi |
-| `apps/web/src`       | `audio/` puente con el motor, `song/` la canción, su orden y dónde se guarda, `home/` inicio y lista, `load/` cargar, `score/` armar una con los acordes, `medley/` armar una con partes de otras, `split/` separar una que vino entera, `adjust/` revisar, `setlist/` armar repertorios, `copy/` llevar una canción a otro equipo y la copia de todo, `live/` modo pianista, `band/` la banda conectada, `voice/` la voz que anuncia las partes, y cómo se graba una propia, `check/` prueba del equipo y «Antes de tocar» |
+| `apps/web/src`       | `audio/` puente con el motor, `song/` la canción, su orden y dónde se guarda, `home/` inicio y lista, `load/` cargar, `score/` armar una con los acordes, `medley/` armar una con partes de otras, `split/` separar una que vino entera, `adjust/` revisar, `setlist/` armar repertorios, `copy/` llevar una canción a otro equipo y la copia de todo, `live/` modo pianista, `band/` la banda conectada, `voice/` la voz que anuncia las partes, y cómo se graba una propia, `tuner/` el afinador, `check/` prueba del equipo y «Antes de tocar» |
 | `apps/web/sw`        | Guarda la app para abrirla sin internet. Corre aparte de la página |
 | `apps/web/maqueta`   | El modo pianista como página suelta, para mostrar          |
 | `apps/android`       | La app web como APK. Suma lo que un navegador no da: seguir sonando con otra app adelante, abrir una canción desde WhatsApp y atender a la banda por el wifi |
@@ -129,6 +129,10 @@ scripts/build-desk.sh       # el programa para esta compu. Los tres los arma Git
   sola (`band/forward.ts`). El sonido no depende de la red en ningún caso.
 - La mezcla se manda solo a quien la tiene a la vista, y se frena si deja de pedirla (`band/consoles.ts`). De lo que
   mueven viaja el cambio, no la mezcla entera (`band/shift.ts`): si no, dos personas a la vez se pisarían.
+- El que entra encuentra solo al que dirige (`Nearby.java`, `nearby.rs`): pregunta por el wifi y le contestan un puerto. El
+  código nunca viaja en esa pregunta, porque la oye cualquiera. Si la red no deja, se entra con la dirección.
+- Lo que se ve distinto en cada pantalla (`song/reading.ts`, `song/notes.ts`, `band/capo.ts`) es otra copia de la canción,
+  hecha solo para mostrarla. Lo que va al motor, a la banda y a guardarse es siempre la de verdad.
 - La atienden `Band.java` en Android y `crates/wf-desk` en una compu. Lo que cambie en uno cambia en el otro: los dos
   pasan las pruebas de `apps/android/test/suite.mjs`.
 - Un equipo de respaldo (`band/relief.ts`) es uno más de los que miran, con las canciones propias. **Nunca entra solo:** si
@@ -187,11 +191,16 @@ scripts/build-desk.sh       # el programa para esta compu. Los tres los arma Git
   puede llegar a tiempo. Las palabras las dice un modelo libre al compilar (`scripts/build-voice.mjs`), y la
   primera vocal de cada una cae justo en el golpe. Una grabada por el equipo pasa por el mismo `voice/settle.ts`. Lo
   que oye el micrófono no sale del equipo, y se suelta apenas se termina de grabar.
+- Una indicación (`hint`) es de ese lugar del orden, como lo de `scene.ts`. Las de `song/hints.ts` también se dicen: están
+  una por una en `HINTS`, de `scripts/voice-words.mjs`. Una nueva se escucha antes con un reconocedor de voz: «Sin batería»
+  se entendía «batería».
+- Qué tan fuerte suena cada canción se empareja al cargarla (`live/evenness.ts`) y queda en su mezcla, no en la grabación.
 - Adentro un acorde se escribe de una sola manera (`song/spelling.ts`), venga como venga: si no, la banda, el
   cambio de tono y la pantalla lo entenderían distinto.
 - La app sale a internet para una sola cosa: leer la carpeta de Drive que conectaron (`load/drive.ts`). Lo demás está
-  cerrado en `public/_headers` y, en Android, en `Main.java`. La llave de Google la escribe cada equipo: no va al
-  repositorio, ni en una dirección, donde quedaría anotada.
+  cerrado en `public/_headers` y, en Android, en `Main.java`. Lo normal es elegir los ZIP con el selector del
+  equipo, que no pide nada. Conectar la carpeta es aparte y necesita una llave de Google: la escribe quien la conecta, o va
+  puesta al compilar con el secreto `DRIVE_KEY`. No va al repositorio, ni en una dirección, donde quedaría anotada.
 - Una canción que llega de otro equipo (`copy/`) se revisa entera antes de reemplazar a la que está: el archivo
   pudo cortarse en el camino o cambiarlo cualquiera. Lo que se sume a `Recording` se suma también en
   `copy/format.ts`; el tipo lo exige. Por el wifi (`copy/lender.ts`, `copy/borrower.ts`) viaja ese mismo archivo, de a pedazos

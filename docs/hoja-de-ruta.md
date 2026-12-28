@@ -78,9 +78,11 @@ Los repertorios ya andan, por ahora en cada equipo por separado:
 - **Copia de todo**, por si al equipo le pasa algo: canciones, repertorios y la voz guía. La primera vez va entera, en
   archivos de hasta 1 GB, y después solo lo nuevo o lo que cambió. Para recuperarla se eligen todos los archivos
   juntos, en cualquier orden: de cada canción queda la más nueva.
-- **Una carpeta de Drive para todos los equipos.** Se la conecta una vez, con su enlace. Cada equipo ve cuáles le
+- **Las canciones, desde Drive.** Se abre Drive desde la app y se eligen los ZIP: las que ya están no se cargan de nuevo.
+  No hace falta configurar nada.
+- **Una carpeta de Drive conectada**, para quien quiera dar un paso más. Cada equipo ve cuáles le
   faltan y las trae con un toque; si se corta internet, sigue por donde iba. A los demás equipos se los invita con
-  un mensaje. Solo lee: a la carpeta no le cambia nada. Cómo se prepara está en [carpeta-de-drive.md](carpeta-de-drive.md).
+  un mensaje. Para esto Google pide una clave, que se saca una sola vez. Solo lee: a la carpeta no le cambia nada. Cómo se prepara está en [carpeta-de-drive.md](carpeta-de-drive.md).
 
 Falta:
 
@@ -105,7 +107,11 @@ Ya está. Para conectar a la banda, dirige un Android con la app instalada, o un
 - **Permisos:** quien dirige decide quién puede manejar la canción y quién solo mira.
 - **Director:** desde su celu repite, salta o termina, y pasa a otra canción del repertorio.
 - **Operador:** el mezclador completo desde otro equipo, con sus medidores.
-- **Músico:** su letra y sus acordes, con cejilla si la usa.
+- **Músico:** elige si ve la letra, los acordes o los dos, y con qué nombres: `C D E`, `Do Re Mi` o números. Con cejilla
+  si la usa, y con sus propias notas en cada parte. Tiene un afinador a mano.
+- **Indicaciones:** en cada parte, lo que la banda tiene que saber antes de llegar. La ven todos los que tocan, y las más
+  comunes también las dice la voz guía.
+- **Canciones parejas:** cada una queda tan fuerte como las demás, aunque se hayan grabado distinto.
 - **Cambios por parte:** al llegar al coro, o en el compás que se elija, un instrumento sube, baja o se calla solo, de
   una o de a poco, y el pad entra o se va. Se eligen al armar la canción, y tocando se pueden apagar.
 - **Voz guía** en español, en cualquier equipo. Anuncia la parte que de verdad sigue: la que viene grabada en un

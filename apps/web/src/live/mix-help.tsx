@@ -49,6 +49,11 @@ export const MIX_HELP: readonly Help[] = [
     known: "Reference",
   },
   {
+    name: "Toda la canción",
+    does: "Tocando el título, en «Mezcla». Sube o baja la canción entera, porque unas vienen grabadas más fuerte que otras. Las que cargues desde ahora ya quedan parejas; en las de antes, tocá «Emparejarla con las demás».",
+    known: "Song Specific Master",
+  },
+  {
     name: "Master",
     does: "El volumen de todo junto. Con el click aparte baja lo que oye la gente, y el click les sigue llegando igual a los músicos.",
   },

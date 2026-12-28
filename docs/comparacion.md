@@ -48,6 +48,7 @@ mano. Lo que dice
 | En Playback | Acá |
 | --- | --- |
 | Volumen, silencio y solo por pista, y volumen general | Ya está, en la vista **Mezcla**, por grupos o por pista |
+| Volumen general distinto en cada canción | Ya está: **Toda la canción**. Además, las que se cargan quedan parejas solas |
 | AutoPan: click de un lado y banda del otro | Ya está: **Click aparte**. Además, cada canal elige su lado, y el volumen general baja solo la banda |
 | Mezcla guardada por canción | Ya está. De qué lado sale cada cosa, el click y el pad valen para todas |
 | Pista de referencia, que no sale por los parlantes | Ya está: **Original**. No se suma a la banda: se la oye sola, y sale por donde sale el click |
@@ -71,6 +72,20 @@ mano. Lo que dice
 | SMPTE, para luces programadas al segundo | Ya está: **Código de tiempo**, por un canal propio de la consola, a 24, 25, 29,97 o 30 cuadros. Cada canción empieza en una hora distinta, según su lugar en el repertorio o la que se le ponga. Si se salta o se cambia el orden, el código salta con la canción. Falta probarlo con una consola de luces de verdad |
 | Reloj MIDI, para efectos que siguen el tempo | Ya está, en **Letra y luces**. Va desde la cuenta, y no se corta al saltar. Puede ir a otro aparato que los demás avisos |
 | Dos equipos a la vez, por si uno falla | Ya está: **Equipo de respaldo**. Sigue en silencio al que dirige y, con un toque, entra en el compás que viene. No hace falta ningún aparato en el medio; a cambio no cambia solo, hay que tocarlo |
+
+## La letra y los acordes
+
+En Playback van en otra app, que se llama ChartBuilder.
+
+| En ChartBuilder | Acá |
+| --- | --- |
+| Elegir entre acordes y letra, solo letra o solo acordes | Ya está, y cada músico elige lo suyo |
+| Acordes en números | Ya está, además de `C D E` y `Do Re Mi` |
+| Cejilla y otros tonos | Ya está |
+| Indicaciones en cada parte, para toda la banda | Ya está: **Indicación**. Se la ve antes de llegar, y la voz guía dice las más comunes |
+| Notas de cada uno | Ya está: **Mis notas**, un renglón por parte. Dibujar con el dedo sobre la letra, no |
+| Afinador | Ya está |
+| Partituras en PDF | No |
 
 ## Lo que todavía falta
 
@@ -124,5 +139,6 @@ Salió de mirar sus pantallas una por una. Está ordenado por lo que más se not
 [SMPTE](https://helpcenter.multitracks.com/en/articles/6371444-how-to-smpte-timecode-in-playback) ·
 [reloj MIDI](https://helpcenter.multitracks.com/en/articles/5524066-how-to-send-midi-clock-out-of-playback) ·
 [equipo de respaldo](https://helpcenter.multitracks.com/en/articles/5413358-how-to-playback-redundancy) ·
+[ChartBuilder](https://helpcenter.multitracks.com/en/articles/5132233-chartbuilder-user-guide) ·
 [funciones](https://www.secuencias.com/products/playback/features/) ·
 [planes](https://www.secuencias.com/pricing/)

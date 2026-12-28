@@ -64,6 +64,18 @@ export const LIVE_HELP: readonly Help[] = [
     known: "Trim Section",
   },
   {
+    name: "Indicación",
+    does: "En «Orden», abajo de todo. Es lo que tiene que saber la banda al llegar a esa parte: «Suave», «Entra la batería» o lo que escribas. La ven todos los que tocan, desde un poco antes, y las de la lista también las dice la voz guía de la app.",
+  },
+  {
+    name: "Mis notas",
+    does: "Acá arriba. Lo que vos no te querés olvidar en cada parte. Se ve arriba de la letra, solo en este equipo: los demás anotan lo suyo en el de ellos.",
+  },
+  {
+    name: "Letra, acordes o los dos",
+    does: "Acá arriba, en «Letra y acordes», cada uno elige qué ve en su pantalla. Los acordes también pueden ir en números, que quedan iguales aunque cambien el tono.",
+  },
+  {
     name: "Tono y tempo",
     does: "Se elige con la música en pausa. La app prepara las pistas de nuevo, y la próxima vez ya están listas. La batería y el click no cambian de tono. Si otra pista quedó en el de antes, en «Ajustar» elegí qué instrumento es.",
   },
@@ -144,7 +156,7 @@ export const LIVE_HELP: readonly Help[] = [
     ? [
         {
           name: "Banda",
-          does: "Acá arriba. Los demás ven en su celu la letra, los acordes y la parte que viene, sin internet y sin instalar nada. A quien vos elijas, por ejemplo el director o quien está en el sonido, le aparecen también los botones y la mezcla. Si alguien pide manejar, al lado del título se prende un punto.",
+          does: "Acá arriba. Los demás ven en su celu la letra, los acordes y la parte que viene, sin internet. Si tienen la app, entran en «Banda conectada» y escriben el número. Si no la tienen, apuntan la cámara al código y no instalan nada. A quien vos elijas, por ejemplo el director o quien está en el sonido, le aparecen también los botones y la mezcla. Si alguien pide manejar, al lado del título se prende un punto.",
           known: "Sync",
         },
         {
