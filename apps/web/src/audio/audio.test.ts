@@ -132,6 +132,10 @@ describe("la canción armada en otro orden", () => {
     expect(rig.status()).toMatchObject({ phase: "playing", pending: null, dropouts: 0 });
   });
 
+  /** Lo que dice cada parte en ese lugar, de los diez números que van de cada una. */
+  const each = (marks: Int32Array, place: number) =>
+    [...marks].filter((_, at) => at % 10 === place);
+
   it("las marcas van al cuadro más cercano sin perder cuál es el primer golpe", () => {
     const beats = [0, 1000.5, 2000.6].map((frame, n) => ({ frame, downbeat: n < 2 }));
     const sections = [
@@ -140,8 +144,8 @@ describe("la canción armada en otro orden", () => {
     ];
     expect([...encodeMarks({ ...song.timeline, beats, sections })]).toEqual([
       ...[1, 1001 * 2 + 1, 2001 * 2],
-      ...[1001, 100, 1001, 2 ** 31 - 1, 0, -1, -1, 1001],
-      ...[2001, 0, 2500, 2901, 3 + 8, -1, -1, NOWHERE],
+      ...[1001, 100, 1001, 2 ** 31 - 1, 0, -1, -1, 1001, 0, 0],
+      ...[2001, 0, 2500, 2901, 3 + 8, -1, -1, NOWHERE, 0, 0],
     ]);
   });
 
@@ -154,10 +158,22 @@ describe("la canción armada en otro orden", () => {
       { start: 3000, early: 0, gains: [...low] },
     ];
     const timeline = { ...song.timeline, beats: [], sections };
-    const rows = [...encodeMarks(timeline)].filter((_, at) => at % 8 === 6);
-    expect(rows).toEqual([-1, 0, 1, 0]);
+    expect(each(encodeMarks(timeline), 6)).toEqual([-1, 0, 1, 0]);
     expect([...encodeGains(timeline)]).toEqual([0.5, 1, 1, 0]);
     expect(encodeGains(song.timeline)).toHaveLength(0);
+  });
+
+  it("y desde qué cuadro cambian, y cuánto tardan", () => {
+    const sections = [
+      { start: 0, early: 0, over: 500.4 },
+      { start: 1000, early: 0, late: 100.6 },
+      { start: 2000, early: 0 },
+    ];
+    const marks = encodeMarks({ ...song.timeline, beats: [], sections });
+    expect([each(marks, 8), each(marks, 9)]).toEqual([
+      [0, 101, 0],
+      [500, 0, 0],
+    ]);
   });
 
   it("y cómo se anuncia cada una, si no va como las demás", () => {
@@ -169,7 +185,7 @@ describe("la canción armada en otro orden", () => {
       { start: 4000, early: 0 },
     ];
     const marks = encodeMarks({ ...song.timeline, beats: [], sections });
-    expect([...marks].filter((_, at) => at % 8 === 4)).toEqual([0, 16, 32 + 4, 48 + 1, 8]);
+    expect(each(marks, 4)).toEqual([0, 16, 32 + 4, 48 + 1, 8]);
   });
 
   it("y dicen con qué palabra se anuncia cada parte, y si después viene otra cosa", () => {
@@ -181,15 +197,14 @@ describe("la canción armada en otro orden", () => {
     // La última marca no es una parte: es lo que queda sonando.
     const marks = encodeMarks({ ...song.timeline, beats: [], sections }, [7, null]);
     expect([...marks]).toEqual([
-      ...[0, 0, 0, 2 ** 31 - 1, 4, 7, -1, 0],
-      ...[1000, 0, 1000, 2 ** 31 - 1, 0, -1, -1, 1000],
-      ...[2000, 0, 2000, 2 ** 31 - 1, 8, -1, -1, 2000],
+      ...[0, 0, 0, 2 ** 31 - 1, 4, 7, -1, 0, 0, 0],
+      ...[1000, 0, 1000, 2 ** 31 - 1, 0, -1, -1, 1000, 0, 0],
+      ...[2000, 0, 2000, 2 ** 31 - 1, 8, -1, -1, 2000, 0, 0],
     ]);
   });
 
   it("y de qué lugar de la grabación sale cada una, que es lo que dice el código de tiempo", () => {
-    const recordedIn = (timeline: Timeline) =>
-      [...encodeMarks({ ...timeline, beats: [] })].filter((_, at) => at % 8 === 7);
+    const recordedIn = (timeline: Timeline) => each(encodeMarks({ ...timeline, beats: [] }), 7);
     const { parts } = recorded(song);
     const starts = song.sections.map(({ start }) => Math.round(start)) as [number, number, number];
     const [first, second, third] = starts;
@@ -261,6 +276,32 @@ describe("lo que cambia solo en una parte", () => {
     expect(still).toBeLessThan(1e-6);
     expect(after).toBeGreaterThan(0.02);
     expect(rig.status().dropouts).toBe(0);
+  });
+
+  it("también de a poco, y recién desde el compás que se elija", () => {
+    const later = { part: 2, scene: { tracks, from: 1, over: 2 } };
+    const slow = arrange(song, { parts, order: [1, later, 1] });
+    const rig = new Rig(demo, slow);
+    const start = slow.sections[1]?.start as number;
+    /** Lo más fuerte en el compás siguiente, comparado con la misma grabación sin cambiar. */
+    const plain = new Rig(demo, slow);
+    plain.run({ type: "scenes", on: false });
+    const heard = [0, 1, 2, 3].map((bar) => {
+      const [now, usual] = [rig, plain].map((one) => {
+        const target = start + bar * 4 * BEAT;
+        one.run({ type: "jump", target, when: "now" }, { type: "play" });
+        while (one.status().position < target + BEAT) one.blocks(1);
+        return Math.max(...one.blocks(Math.ceil((2 * BEAT) / BLOCK)));
+      }) as [number, number];
+      return now / usual;
+    });
+    // Un compás como venía, dos bajando y ya no se oye.
+    expect(heard[0]).toBeCloseTo(1, 1);
+    expect(heard[1]).toBeGreaterThan(0.3);
+    expect(heard[1]).toBeLessThan(0.9);
+    expect(heard[2]).toBeGreaterThan(0.01);
+    expect(heard[2]).toBeLessThan(0.3);
+    expect(heard[3]).toBeLessThan(1e-6);
   });
 
   it("si no se les hace caso, suena como en la mezcla", () => {

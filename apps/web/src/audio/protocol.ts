@@ -274,6 +274,10 @@ export interface Entry {
   turns?: boolean;
   /** Cuánto se oye cada pista mientras dura, comparado con la mezcla. Si no está, igual que ahí. */
   gains?: readonly number[];
+  /** Cuántos cuadros después de empezar pasa a oírse así. Hasta ahí, como en la de antes. */
+  late?: number;
+  /** Cuántos tarda en llegar. */
+  over?: number;
   /** Cómo la anuncia la voz guía, si no va como las demás. */
   tell?: Telling;
 }
@@ -362,6 +366,8 @@ export function encodeMarks(timeline: Timeline, names: Speech["names"] = []): In
       names[index] ?? NONE,
       rows.indexOf(rowOf(gains)),
       recordedAt(timeline, index),
+      Math.round(is.late ?? 0),
+      Math.round(is.over ?? 0),
     ]),
   ]);
 }

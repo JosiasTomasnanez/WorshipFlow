@@ -6,7 +6,9 @@ import { tonic } from "../song/key";
 import { LEVELS, type Scene } from "../song/scene";
 import { Name } from "../ui/name";
 import { Segments } from "../ui/segments";
+import { bars as countBars } from "../ui/time";
 import { freshMix, isGuide } from "./mix";
+import { Nudge } from "./nudge";
 
 /** Un renglón: una familia entera, o una sola pista. */
 interface Row {
@@ -50,19 +52,27 @@ const GUIDE_WORDS: Record<Telling, string> = {
   nothing: "sin voz guía",
 };
 
+/** En cuántos compases se puede llegar. */
+const GLIDES = [1, 2, 4, 8];
+
 interface ScenePanelProps {
   song: Song;
   scene: Scene;
+  /** Cuántos compases dura la parte. */
+  bars: number;
   each: boolean;
   onEach: (each: boolean) => void;
   onChange: (scene: Scene) => void;
 }
 
 /** Qué cambia solo al llegar a una parte. «Igual» es como esté la mezcla ese día. */
-export function ScenePanel({ song, scene, each, onEach, onChange }: ScenePanelProps) {
+export function ScenePanel({ song, scene, bars, each, onEach, onChange }: ScenePanelProps) {
   const rows = rowsOf(song, each);
   const divides = rowsOf(song, true).length > rowsOf(song, false).length;
   const pad = scene.pad === undefined ? "same" : scene.pad ? "on" : "off";
+  // Pudo quedar de cuando la parte era más larga.
+  const from = Math.min(scene.from ?? 0, bars - 1);
+  const starts = (bar: number) => () => onChange({ ...scene, from: bar });
   return (
     <div className="flex flex-col gap-2 desk:gap-2.5">
       {divides && (
@@ -128,6 +138,35 @@ export function ScenePanel({ song, scene, each, onEach, onChange }: ScenePanelPr
           </Line>
         )}
       </ul>
+      <div className="mt-1.5 flex flex-col gap-2 border-t border-line pt-3.5 desk:gap-2.5">
+        <Nudge
+          value={from === 0 ? "Al empezar" : `En el compás ${from + 1}`}
+          less={{ name: "Un compás antes", onClick: from > 0 ? starts(from - 1) : undefined }}
+          more={{
+            name: "Un compás después",
+            onClick: from < bars - 1 ? starts(from + 1) : undefined,
+          }}
+        >
+          Cambia
+        </Nudge>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="min-w-0 flex-1 text-sm leading-tight font-semibold desk:text-base">
+            De a poco
+            <p className="font-normal text-soft">compases</p>
+          </div>
+          <Segments
+            label="De a poco"
+            options={[0, ...GLIDES].map((over) => ({
+              value: String(over),
+              name: over === 0 ? "No" : String(over),
+              said: over === 0 ? "No, de una" : `En ${countBars(over)}`,
+            }))}
+            value={String(scene.over ?? 0)}
+            onChange={(over) => onChange({ ...scene, over: Number(over) })}
+            className={CHOICES}
+          />
+        </div>
+      </div>
     </div>
   );
 }
@@ -183,5 +222,7 @@ export function sceneWords(song: Song, scene: Scene | undefined): string {
     ),
     ...(scene.pad === undefined ? [] : [scene.pad ? "con pad" : "sin pad"]),
     ...(scene.guide ? [GUIDE_WORDS[scene.guide]] : []),
+    ...(scene.from ? [`desde el compás ${scene.from + 1}`] : []),
+    ...(scene.over ? [`de a poco, en ${countBars(scene.over)}`] : []),
   ].join(" · ");
 }

@@ -234,6 +234,8 @@ describe("lo guardado", () => {
       { ...good, order: [{ part: 1, scene: { tracks: { bass: null } } }] },
       { ...good, order: [{ part: 1, scene: { tracks: [0] } }] },
       { ...good, order: [{ part: 1, scene: { pad: "sí" } }] },
+      { ...good, order: [{ part: 1, scene: { over: -1 } }] },
+      { ...good, order: [{ part: 1, less: "2" }] },
       { ...good, order: Array(LONGEST + 1).fill(1) },
       { ...good, parts: [] },
       { ...good, parts: usual.parts.slice(1) },

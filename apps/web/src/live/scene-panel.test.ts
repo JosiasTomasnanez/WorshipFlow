@@ -41,5 +41,9 @@ describe("lo que se elige para cada parte", () => {
     );
     expect(sceneWords(song, { guide: "nothing" })).toBe("sin voz guía");
     expect(sceneWords(song, { pad: true, guide: "name" })).toBe("con pad · la voz solo la nombra");
+    expect(sceneWords(song, { tracks: all(drums, 0), from: 4, over: 2 })).toBe(
+      "sin Batería · desde el compás 5 · de a poco, en 2 compases",
+    );
+    expect(sceneWords(song, { over: 1 })).toBe("de a poco, en 1 compás");
   });
 });

@@ -180,3 +180,93 @@ fn a_row_that_does_not_exist_changes_nothing() {
     rig.play();
     assert_heard(&mut rig, SECTION + BAR, [1.0, 1.0]);
 }
+
+/// La segunda parte recién cambia en su segundo compás, y tarda los dos que siguen.
+fn gradual() -> Rig {
+    let mut song = song(2, 16);
+    song.sections[1].shade = Some(0);
+    (song.sections[1].late, song.sections[1].over) = (BAR, 2 * BAR);
+    let mut rig = Rig::new(song, steady);
+    rig.engine.set_shades(vec![0.0, 1.44]);
+    rig.engine.set_click(0.0, Route::STEREO);
+    rig.blocks(40);
+    rig
+}
+
+/// Lo que se tiene que oír cuando pasó esa parte del camino.
+fn halfway(gone: f32) -> [f32; 2] {
+    [(1.0 - gone).powi(2), (1.0 + 0.2 * gone).powi(2)]
+}
+
+#[test]
+fn a_change_can_come_later_and_little_by_little() {
+    let mut rig = gradual();
+    rig.play();
+    rig.until_position(BEAT);
+    rig.left.clear();
+    rig.right.clear();
+    for (frame, gone) in [
+        (SECTION + BEAT, 0.0),
+        (SECTION + BAR, 0.0),
+        (SECTION + BAR + BAR / 2, 0.25),
+        (SECTION + 2 * BAR, 0.5),
+        (SECTION + 3 * BAR, 1.0),
+        (2 * SECTION - SHIFT - 1, 1.0),
+    ] {
+        assert_heard(&mut rig, frame, halfway(gone));
+    }
+    assert_heard(&mut rig, 2 * SECTION, [1.0, 1.0]);
+    assert_smooth(&rig);
+}
+
+#[test]
+fn landing_halfway_goes_on_from_there() {
+    let mut rig = gradual();
+    rig.play();
+    rig.until_position(BAR);
+    // Con un salto, hacia adelante y hacia atrás.
+    for (target, gone) in [(SECTION + 2 * BAR, 0.5), (SECTION + BAR + BEAT, 0.125), (SECTION, 0.0)]
+    {
+        rig.engine.jump(target, When::Bar);
+        rig.until(|engine| engine.status().entry == target);
+        assert_heard(&mut rig, target, halfway(gone));
+        let rest = (gone + BEAT as f32 / (2 * BAR) as f32) * f32::from(target > SECTION);
+        assert_heard(&mut rig, target + BEAT, halfway(rest));
+    }
+    // Y al volver a entrar después de una pausa.
+    rig.engine.stop(0, Rest::Here);
+    rig.until(|engine| engine.status().phase == Phase::Stopped);
+    for (target, gone) in [(SECTION + 2 * BAR, 0.5), (SECTION + BAR + BEAT, 0.125)] {
+        rig.engine.enter(target, 4, true);
+        rig.until_position(target + BEAT);
+        assert_heard(&mut rig, target + 2 * BEAT, halfway(gone + 0.25));
+        assert_heard(&mut rig, SECTION + 3 * BAR, halfway(1.0));
+        rig.engine.stop(0, Rest::Here);
+        rig.until(|engine| engine.status().phase == Phase::Stopped);
+    }
+}
+
+#[test]
+fn repeating_a_part_changes_it_again_from_the_start() {
+    let mut rig = gradual();
+    rig.engine.jump(SECTION, When::Now);
+    rig.play();
+    rig.engine.set_loop(Some(1));
+    for _ in 0..3 {
+        assert_heard(&mut rig, SECTION + BEAT, halfway(0.0));
+        assert_heard(&mut rig, SECTION + 2 * BAR, halfway(0.5));
+        assert_heard(&mut rig, 2 * SECTION - 4 * FADE, halfway(1.0));
+        rig.until(|engine| engine.status().position < SECTION + BEAT / 2);
+    }
+}
+
+#[test]
+fn a_jump_that_is_waiting_does_not_hold_back_a_change() {
+    let mut rig = gradual();
+    rig.play();
+    rig.until_position(SECTION + BEAT);
+    rig.engine.jump(3 * SECTION, When::SectionEnd);
+    assert_heard(&mut rig, SECTION + 2 * BAR, halfway(0.5));
+    assert_heard(&mut rig, SECTION + 3 * BAR, halfway(1.0));
+    assert_heard(&mut rig, 3 * SECTION + BEAT, [1.0, 1.0]);
+}

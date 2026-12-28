@@ -21,7 +21,7 @@ import {
   toSong,
   WAVE,
 } from "../song/recording";
-import { isStaged, partOf, sceneOf } from "../song/scene";
+import { type Item, isStaged, lessOf, partOf, sceneOf } from "../song/scene";
 import { type Piece, type Row, type Score, type Style, type Turn, toBand } from "../song/score";
 import {
   type Between,
@@ -41,8 +41,12 @@ import { type Check, either, flag, list, maybe, number, oneOf, shape, text, whol
 /** Así se llama adentro del ZIP. Con él al lado, las pistas vuelven a ser la canción tal como estaba. */
 export const INDEX = "worshipflow.json";
 const APP = "worshipflow";
-/** Se sube cuando una app de antes ya no lo entendería: desde esta puede traer la voz guía. */
-const VERSION = 3;
+/**
+ * Se sube cuando una app de antes ya no lo entendería: desde esta una parte puede terminar antes, o cambiar de a poco.
+ */
+const VERSION = 4;
+/** Con la voz guía que grabaron. */
+const VOICED = 3;
 /** Con cambios de sonido en alguna parte. */
 const STAGED = 2;
 /** La que alcanza si ninguna parte cambia cómo suena: esa la abren también las apps de antes. */
@@ -89,10 +93,17 @@ export interface Copy {
 }
 
 export function written({ songs, setlists, voice, made }: Copy): string {
-  const changes = songs.some(({ recording: { order, others = [] } }) =>
-    [order ?? [], ...others.map((one) => one.order)].flat().some((item) => sceneOf(item)),
+  const items = songs.flatMap(({ recording: { order, others = [] } }) =>
+    [order ?? [], ...others.map((one) => one.order)].flat(),
   );
-  const version = voice ? VERSION : changes ? STAGED : PLAIN;
+  const isNew = (item: Item) => lessOf(item) || sceneOf(item)?.from || sceneOf(item)?.over;
+  const version = items.some(isNew)
+    ? VERSION
+    : voice
+      ? VOICED
+      : items.some((item) => sceneOf(item))
+        ? STAGED
+        : PLAIN;
   return JSON.stringify({ app: APP, version, made, songs, setlists, voice });
 }
 

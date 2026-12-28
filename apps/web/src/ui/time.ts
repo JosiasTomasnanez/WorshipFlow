@@ -10,3 +10,6 @@ export const minutes = (seconds: number) => {
 /** Con su palabra: un número suelto no dice si son golpes, compases o segundos. */
 export const beats = (count: number) => (count === 1 ? "1 golpe" : `${count} golpes`);
 export const bars = (count: number) => (count === 1 ? "1 compás" : `${count} compases`);
+/** Un largo que puede no ser de compases enteros. */
+export const barsAndBeats = (whole: number, loose: number) =>
+  loose > 0 ? `${bars(whole)} y ${beats(loose)}` : bars(whole);

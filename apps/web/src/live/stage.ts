@@ -177,19 +177,23 @@ export class Stage {
     return view;
   }
 
-  /** Si en esa parte eligieron que el pad suene, o que no. */
-  #wanted({ scene }: Section): boolean | undefined {
-    return this.#mix.scenes ? scene?.pad : undefined;
+  /** Si en ese lugar eligieron que el pad suene, o que no. */
+  #wanted(section: number, bar: number): boolean | undefined {
+    const { scene } = this.#section(section);
+    // Si cambia más adelante, hasta ahí sigue como en la de antes.
+    const now = bar < (scene?.from ?? 0) ? this.song.sections[section - 1]?.scene : scene;
+    return this.#mix.scenes ? now?.pad : undefined;
   }
 
   /**
    * El pad que va solo: el que acompaña toda la canción, el de las partes que lo llevan y el que queda al
    * terminar. Lo que se hace a mano manda siempre.
    */
-  #follow({ mode, ending, section }: View, now: number) {
+  #follow({ mode, ending, section, bar }: View, now: number) {
     const part = this.#section(section);
+    const wanted = this.#wanted(section, bar);
     const going = (mode === "playing" || mode === "countIn") && !ending;
-    const inside = mode === "playing" && going && (padded(part) || this.#wanted(part) === true);
+    const inside = mode === "playing" && going && (padded(part) || wanted === true);
     if (inside && section !== this.#padPart) this.#refused = false;
     this.#padPart = inside ? section : -1;
     const note = tonic(this.song.key);
@@ -202,7 +206,7 @@ export class Stage {
     const over = ending || (mode === "playing" && this.position() >= last.end);
     const closing = this.#plan.after && !this.#trial && over;
     const pad = this.#pad;
-    if (inside || closing || (going && (this.#wanted(part) ?? this.#plan.along))) {
+    if (inside || closing || (going && (wanted ?? this.#plan.along))) {
       if (pad.note === null && !this.#refused) {
         this.#play(note, closing ? FINISH_FADE : undefined);
         pad.auto = true;
@@ -925,8 +929,10 @@ export class Stage {
       return;
     }
     // Si donde se entra también va el pad, es el mismo: no se corta para empezar de nuevo.
-    const into = this.#section(sectionAt(this.song, entry));
-    if (padded(into) || (this.#wanted(into) ?? this.#plan.along)) {
+    const section = sectionAt(this.song, entry);
+    const into = this.#section(section);
+    const wanted = this.#wanted(section, barAt(this.song, into, entry));
+    if (padded(into) || (wanted ?? this.#plan.along)) {
       if (strange && own !== null) this.#play(own);
       else pad.renew();
       pad.auto = true;

@@ -23,6 +23,7 @@ import {
   type Arrangement,
   arrange,
   LONGEST,
+  lengthOf,
   measures,
   type Part,
   recorded,
@@ -31,7 +32,7 @@ import {
 } from "../song/arrangement";
 import { keepUnfinished, reorders, USUAL, unfinished } from "../song/arrangements";
 import type { Notation } from "../song/chords";
-import { lasting, type SectionKind, type Song } from "../song/demo";
+import { lasting, type Section, type SectionKind, type Song } from "../song/demo";
 import {
   add,
   again,
@@ -44,18 +45,21 @@ import {
   move,
   partAt,
   rename,
+  shorten,
   stageAlike,
   stage as staged,
 } from "../song/draft";
 import { passing } from "../song/endless";
-import { partOf, sceneOf } from "../song/scene";
+import { lessOf, partOf, sceneOf } from "../song/scene";
 import { colorsIn, toneOf } from "../song/tone";
+import { Name } from "../ui/name";
 import { Tabs } from "../ui/tabs";
-import { beats, minutes } from "../ui/time";
+import { barsAndBeats, beats, minutes } from "../ui/time";
 import { TouchButton } from "../ui/touch-button";
 import { EndlessTiles } from "./endless-tiles";
 import { LiveButton } from "./live-button";
 import type { View } from "./look";
+import { Nudge } from "./nudge";
 import type { Loading } from "./opened";
 import { PartName } from "./part-name";
 import { Recording } from "./recording";
@@ -166,6 +170,8 @@ export function Arranger(props: ArrangerProps) {
   const { name, early } = here;
   const item = order[chosen];
   const scene = sceneOf(item) ?? {};
+  /** La elegida, con todo lo que tiene grabado. */
+  const whole = source.sections[partOf(item) ?? -1];
 
   useEffect(() => {
     if (cue && stage?.song === cue.song) stage.listen(cue.from);
@@ -369,6 +375,7 @@ export function Arranger(props: ArrangerProps) {
             <ScenePanel
               song={song}
               scene={scene}
+              bars={built.sections[chosen]?.bars ?? 1}
               each={each}
               onEach={setEach}
               onChange={(next) => edit(staged(draft, next))}
@@ -400,6 +407,14 @@ export function Arranger(props: ArrangerProps) {
             song={song}
             onPick={order.length < LONGEST ? (what) => edit(add(draft, what)) : undefined}
           />
+          {whole && (
+            <Length
+              song={source}
+              section={whole}
+              less={lessOf(item)}
+              onChange={(less) => edit(shorten(draft, less))}
+            />
+          )}
         </Panel>
       )}
       {tab === "parts" && (
@@ -557,6 +572,31 @@ export function Arranger(props: ArrangerProps) {
           onClose={() => setNaming(false)}
         />
       )}
+    </div>
+  );
+}
+
+interface LengthProps {
+  song: Song;
+  section: Section;
+  less: number;
+  onChange: (less: number) => void;
+}
+
+/** Hasta dónde se la toca: puede terminar antes, golpe por golpe. */
+function Length({ song, section, less, onChange }: LengthProps) {
+  const { bars, beats, most } = lengthOf(song, section, less);
+  const now = Math.min(less, most);
+  return (
+    <div data-tone={toneOf(section)} className="mt-4 border-t border-line pt-3.5">
+      <Nudge
+        value={barsAndBeats(bars, beats)}
+        less={{ name: "Un golpe menos", onClick: now < most ? () => onChange(now + 1) : undefined }}
+        more={{ name: "Un golpe más", onClick: now > 0 ? () => onChange(now - 1) : undefined }}
+      >
+        <Name className="text-bright">{section.name}</Name>
+        <p className="font-normal text-soft">dura</p>
+      </Nudge>
     </div>
   );
 }

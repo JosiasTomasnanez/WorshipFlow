@@ -9,12 +9,18 @@ export interface Scene {
   pad?: boolean;
   /** Cómo la anuncia la voz guía. Si no está, como a las demás. */
   guide?: Telling;
+  /** Desde qué compás de la parte, contando desde 0. Hasta ahí sigue como venía. */
+  from?: number;
+  /** En cuántos compases llegan las pistas a oírse así. Si no está, cambian de una. */
+  over?: number;
 }
 
 /** Una parte de lo grabado, con algo cambiado. */
 export interface Staged {
   part: number;
-  scene: Scene;
+  scene?: Scene;
+  /** Cuántos golpes antes termina. */
+  less?: number;
 }
 
 /** Lo que puede ir en el orden: una parte de lo grabado, por su lugar, o una sin final. */
@@ -26,6 +32,9 @@ export const partOf = (item: Item | undefined): number | null =>
 
 export const sceneOf = (item: Item | undefined): Scene | undefined =>
   typeof item === "object" ? item.scene : undefined;
+
+export const lessOf = (item: Item | undefined): number =>
+  (typeof item === "object" && item.less) || 0;
 
 /** Lo mismo, con otra parte en su lugar. */
 export const withPart = (item: Item, part: number): Item =>
@@ -41,8 +50,22 @@ export const LEVELS = [
 /** Más fuerte que esto no lo pide nadie: sería un error. */
 export const LOUDEST_SCENE = 2;
 
-/** Cómo queda la parte. Si al final no cambia nada, es una parte común. */
-export function withScene(item: Item, { tracks = {}, pad, guide }: Scene): Item {
+/** Si no cambia nada, es una parte común. */
+function made(part: number, scene: Scene | undefined, less: number): Item {
+  const changes = scene && Object.keys(scene).length > 0;
+  return changes || less > 0
+    ? { part, ...(changes && { scene }), ...(less > 0 && { less }) }
+    : part;
+}
+
+/** La parte termina tantos golpes antes. */
+export function withLess(item: Item, less: number): Item {
+  const part = partOf(item);
+  return part === null ? item : made(part, sceneOf(item), less);
+}
+
+/** La parte suena así. */
+export function withScene(item: Item, { tracks = {}, pad, guide, from, over }: Scene): Item {
   const part = partOf(item);
   if (part === null) return item;
   // Siempre en el mismo orden: así dos que suenan igual son iguales.
@@ -53,19 +76,42 @@ export function withScene(item: Item, { tracks = {}, pad, guide }: Scene): Item 
     ...(changed.length > 0 && { tracks: Object.fromEntries(changed) }),
     ...(pad !== undefined && { pad }),
     ...(guide && { guide }),
+    ...(from && { from }),
+    ...(over && { over }),
   };
-  return Object.keys(scene).length > 0 ? { part, scene } : part;
+  return made(part, scene, lessOf(item));
+}
+
+/**
+ * La misma, si ahora son varias una atrás de la otra. Lo que cambia llega con la primera y en las demás ya llegó, y
+ * lo que termina antes es la última.
+ */
+export function inPieces(item: Item, parts: readonly number[]): readonly Item[] {
+  const { from: _, over: __, ...arrived } = sceneOf(item) ?? {};
+  return parts.map((part, at) => {
+    const own = at > 0 ? withScene(item, arrived) : item;
+    return withPart(at < parts.length - 1 ? withLess(own, 0) : own, part);
+  });
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+/** Más compases o golpes que estos no tiene ninguna canción. */
+const MOST = 100_000;
+const isCount = (value: unknown) =>
+  value === undefined ||
+  (Number.isInteger(value) && (value as number) > 0 && (value as number) <= MOST);
+
 /** Lo guardado, o lo que llegó de otro equipo, puede ser cualquier cosa. */
 export function isStaged(value: unknown, parts: number): value is Staged {
-  if (!isRecord(value) || !isRecord(value.scene)) return false;
-  const { part, scene } = value;
-  const { tracks = {}, pad, guide } = scene;
+  // Una a la que no le cambia nada va con su número y listo.
+  if (!isRecord(value) || (value.scene ?? value.less) === undefined) return false;
+  const { part, scene = {}, less } = value;
+  if (!isRecord(scene)) return false;
+  const { tracks = {}, pad, guide, from, over } = scene;
   return (
+    [less, from, over].every(isCount) &&
     Number.isInteger(part) &&
     (part as number) >= 0 &&
     (part as number) < parts &&

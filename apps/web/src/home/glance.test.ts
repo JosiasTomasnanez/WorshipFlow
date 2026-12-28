@@ -74,6 +74,16 @@ describe("lo que se ve de cada canción", () => {
     expect(parts.map(({ tone }) => tone)).toEqual(["chorus", "verse", "chorus", "chorus"]);
   });
 
+  it("una parte que termina antes dura menos, y se la dibuja más corta", () => {
+    const { seconds, parts } = glance({ ...song, order: [{ part: 1, less: 6 }, 0] });
+    // Seis compases de dos segundos, menos seis golpes de medio.
+    expect(seconds).toBe(12 - 3 + 4);
+    expect(parts[0]).toMatchObject({ bars: 4.5, seconds: 9 });
+    expect(parts[0]?.wave).toHaveLength(4.5 * WAVE);
+    // Un compás le queda siempre.
+    expect(glance({ ...song, order: [{ part: 1, less: 99 }] }).seconds).toBeCloseTo(2);
+  });
+
   it("de cada orden que tiene se sabe cómo es y cuánto dura, y el de siempre va primero", () => {
     const { forms, seconds } = glance({
       ...song,

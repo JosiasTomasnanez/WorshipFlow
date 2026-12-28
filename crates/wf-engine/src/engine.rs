@@ -1,7 +1,7 @@
 use crate::click::{Click, Marking, Stroke};
 use crate::limiter::Limiter;
 use crate::mixer::{decay, Ramp, Role, Route, Strip};
-use crate::song::{Pulse, Song, When};
+use crate::song::{Pulse, Section, Song, When};
 use crate::timecode::{Pace, Timecode};
 use crate::voice::{Count, Cue, Speech, Telling, Voice};
 
@@ -114,13 +114,30 @@ impl Next {
     }
 }
 
-/// Cómo se oyen las pistas, según en qué parte se está.
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
-struct Scene {
-    /// La fila de la parte. Sin fila, todas como en la mezcla.
+/// Un lugar de la canción donde las pistas pasan a oírse de otra manera.
+#[derive(Clone, Copy)]
+struct Change {
+    at: i64,
+    /// Cuántos cuadros antes ya se oye algo de lo que viene.
+    early: i64,
+    /// Cuánto tarda.
+    over: i64,
+    /// La fila que dice cuánto se oye cada una. Sin fila, todas como en la mezcla.
     row: Option<usize>,
-    /// La de la que ya se adelanta: de cada pista se oye lo que más se oiga de las dos.
-    and: Option<Option<usize>>,
+}
+
+/// Cómo se oyen las pistas, según por dónde se va. De los cambios dice el lugar, contado desde uno: antes del primero
+/// se oye como en la mezcla.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum Scene {
+    /// Como en la mezcla, diga lo que diga la canción.
+    #[default]
+    Plain,
+    After(usize),
+    /// El que viene ya se adelanta: de cada pista se oye lo que más se oiga de los dos.
+    Both(usize),
+    /// Justo como en ese cuadro, que es por donde se va a entrar.
+    Into(i64),
 }
 
 #[derive(Clone, Copy, Default)]
@@ -184,6 +201,8 @@ pub struct Engine {
     /// Lo que cambian las partes: cuánto se oye cada pista, comparado con la mezcla. Una fila por cada
     /// manera distinta. Vacío si no cambia nunca.
     shades: Box<[f32]>,
+    /// En qué lugares cambian, en orden.
+    changes: Box<[Change]>,
     /// Se les hace caso. Quien toca puede preferir que suene todo.
     shaded: bool,
     /// Cómo se está oyendo ahora, y por dónde va cada pista hasta llegar ahí.
@@ -253,6 +272,7 @@ impl Engine {
             strips: (0..song.stems).map(|_| Strip::new(outputs)).collect(),
             roles: vec![Role::Band; song.stems].into(),
             shades: Box::default(),
+            changes: Box::default(),
             shaded: true,
             scene: Scene::default(),
             tones: Box::default(),
@@ -458,6 +478,13 @@ impl Engine {
         self.tones = (0..self.song.stems).map(|_| Ramp::at(1.0)).collect();
         self.shades = rows.into();
         self.scene = Scene::default();
+        let change = |section: &Section| {
+            let Section { start, early, late, over, shade: row, .. } = *section;
+            // Lo que se adelanta es del comienzo: si el cambio llega después o de a poco, no es suyo.
+            let early = if late + over > 0 { 0 } else { early };
+            Change { at: start + late, early, over, row }
+        };
+        self.changes = self.song.sections.iter().map(change).collect();
     }
 
     /// Hace caso a lo que cambian las partes, o deja todo como está en la mezcla.
@@ -648,7 +675,7 @@ impl Engine {
                 frames = frames.min(left.filter(|left| *left > 0).unwrap_or(i64::MAX));
             }
             if let Some((_, left, early)) = self.rolling() {
-                for left in [left - self.shift(), left - early - self.shift()] {
+                for left in [left, left - self.shift(), left - early - self.shift()] {
                     frames = frames.min(if left > 0 { left } else { i64::MAX });
                 }
             }
@@ -738,8 +765,8 @@ impl Engine {
             }
             if tones.next().is_some_and(|tone| tone.fill(shade)) {
                 for (frame, gain) in input.chunks_exact_mut(2).zip(&*shade) {
-                    frame[0] *= gain;
-                    frame[1] *= gain;
+                    frame[0] *= gain * gain;
+                    frame[1] *= gain * gain;
                 }
             }
             if *role == Role::Band {
@@ -853,51 +880,84 @@ impl Engine {
         }
     }
 
-    /// Si va a pasar de largo a la que sigue: cuál es, cuántos cuadros faltan, y cuántos antes ya se la oye.
-    fn rolling(&self) -> Option<(usize, i64, i64)> {
-        if self.shades.is_empty() || self.next.is_some() {
-            return None;
-        }
-        let coming = self.song.section_at(self.place())? + 1;
-        let early = self.song.sections.get(coming)?.early;
-        Some((coming, self.leaving()?, early))
+    /// El último cambio por el que se pasó antes de llegar a ese cuadro.
+    fn change_at(&self, place: i64) -> usize {
+        self.changes.partition_point(|change| change.at <= place)
     }
 
-    /// Lo que cambia con una parte ya tiene que estar cambiado en su primer golpe.
+    /// Si se va a llegar a otro cambio: cuál es, cuántos cuadros faltan, y cuántos antes ya se oye algo de lo que viene.
+    fn rolling(&self) -> Option<(usize, i64, i64)> {
+        let place = self.place();
+        let coming = self.change_at(place);
+        let Change { at, early, .. } = *self.changes.get(coming)?;
+        let left = at - self.position;
+        let stays = self.song.section_at(at) == self.song.section_at(place);
+        let leaves = self
+            .next
+            .is_some_and(|next| !stays || next.takeover().is_some_and(|takeover| takeover <= left));
+        (!leaves).then_some((coming + 1, left, early))
+    }
+
+    /// Cuánto se oye una pista después de ese cambio. Va en la raíz: así, si pasa de a poco, se oye parejo.
+    fn heard_after(&self, change: usize, stem: usize) -> f32 {
+        let row = change.checked_sub(1).and_then(|change| self.changes[change].row);
+        let gain = row.and_then(|row| self.shades.get(row * self.tones.len() + stem)).copied();
+        gain.filter(|gain| gain.is_finite()).map_or(1.0, |gain| gain.max(0.0)).sqrt()
+    }
+
+    /// Y en un cuadro cualquiera, que puede caer mientras va cambiando.
+    fn heard_at(&self, place: i64, stem: usize) -> f32 {
+        let last = self.change_at(place);
+        let now = self.heard_after(last, stem);
+        match last.checked_sub(1).map(|index| (index, self.changes[index])) {
+            Some((before, Change { at, over, .. })) if place < at + over => {
+                let from = self.heard_after(before, stem);
+                from + (now - from) * (place - at) as f32 / over as f32
+            }
+            _ => now,
+        }
+    }
+
+    /// Lo que cambia de una en un lugar ya tiene que estar cambiado en su primer golpe.
     fn change_scene(&mut self) {
         if self.shades.is_empty() {
             return;
         }
-        let (playing, shift) = (self.phase == Phase::Playing, self.shift());
-        let row = |section: usize| self.song.sections[section].shade;
-        let whole = |section: Option<usize>| Scene { row: section.and_then(row), and: None };
-        let here = whole(self.song.section_at(self.place()));
+        let (playing, shift, place) = (self.phase == Phase::Playing, self.shift(), self.place());
+        let last = self.change_at(place);
+        let going = last.checked_sub(1).map_or(0, |index| {
+            let Change { at, over, .. } = self.changes[index];
+            at + over - place
+        });
         let (scene, frames) = match (self.next, self.rolling()) {
-            _ if !self.shaded => (Scene::default(), shift),
-            // Entra otra: con el mismo fundido.
-            (Some(next), _) if self.fading || !playing => {
-                (whole(self.song.section_at(next.target)), self.fade())
+            _ if !self.shaded => (Scene::Plain, shift),
+            // Entra en otro lado: con el mismo fundido.
+            (Some(next), _) if self.fading || !playing => (Scene::Into(next.target), self.fade()),
+            _ if !playing => (Scene::Into(place), shift),
+            (_, Some((coming, left, _))) if left <= shift && self.changes[coming - 1].over == 0 => {
+                (Scene::After(coming), left)
             }
-            (_, Some((coming, left, _))) if left <= shift => (whole(Some(coming)), left),
             // Lo que vuelve a oírse no puede perderse lo que adelanta. Lo que se calla espera al compás.
-            (_, Some((coming, left, early))) if left - early <= shift => {
-                (Scene { and: Some(row(coming)), ..here }, left - early)
+            (_, Some((_, left, early))) if early > 0 && left - early <= shift => {
+                (Scene::Both(last), left - early)
             }
-            _ => (here, shift),
+            _ => (Scene::After(last), if going > 0 { going } else { shift }),
         };
         if self.scene == scene {
             return;
         }
         self.scene = scene;
-        let stems = self.tones.len();
-        let heard = |row: Option<usize>, stem: usize| {
-            let gain = row.and_then(|row| self.shades.get(row * stems + stem)).copied();
-            gain.filter(|gain| gain.is_finite()).map_or(1.0, |gain| gain.max(0.0))
-        };
         let frames = frames.max(self.curve.len() as i64) as usize;
-        for (stem, tone) in self.tones.iter_mut().enumerate() {
-            let (now, then) = (heard(scene.row, stem), scene.and.map(|row| heard(row, stem)));
-            let target = now.max(then.unwrap_or(0.0));
+        for stem in 0..self.tones.len() {
+            let target = match scene {
+                Scene::Plain => 1.0,
+                Scene::Into(target) => self.heard_at(target, stem),
+                Scene::Both(now) => {
+                    self.heard_after(now, stem).max(self.heard_after(now + 1, stem))
+                }
+                Scene::After(change) => self.heard_after(change, stem),
+            };
+            let tone = &mut self.tones[stem];
             if !playing {
                 *tone = Ramp::at(target);
             } else if tone.target() != target {

@@ -12,8 +12,8 @@ Pistas, click, pad y letra en vivo para la iglesia. Se abre en el navegador de c
 - Arma medleys: partes de dos o más canciones unidas en una sola, en el mismo tono y al mismo tempo, que después se toca como cualquier otra.
 - Reproduce los multitracks de una canción, todos exactamente juntos.
 - Salta a cualquier parte, repite un coro o baja la banda en vivo, justo en el compás.
-- Antes de empezar se elige qué partes van, en qué orden y cuántas veces, y los cortes se pueden hacer a mano, con el nombre y el color que quieran. Una canción puede tener varios órdenes, cada uno con su nombre.
-- En cada parte un instrumento puede callarse, bajar o subir solo, y el pad entrar o irse.
+- Antes de empezar se elige qué partes van, en qué orden y cuántas veces, y los cortes se pueden hacer a mano, con el nombre y el color que quieran. Una parte puede terminar unos golpes antes. Una canción puede tener varios órdenes, cada uno con su nombre.
+- En cada parte un instrumento puede callarse, bajar o subir solo, de una o de a poco, y el pad entrar o irse.
 - Letra y acordes que acompañan, en la misma pantalla desde la que se maneja todo. Se pegan de cualquier lado.
 - Consola con volumen, silencio y solo; cada canal sale por la izquierda, por la derecha o por los dos lados. Con una consola conectada por USB a una compu, cada instrumento puede salir por su propio canal.
 - Una voz anuncia un compás antes la parte que viene y cuenta: «Coro, dos, tres, cuatro». Dice la que viene de verdad, también si se salta, se repite o se cambió el orden. Se puede grabar con la voz de alguien del equipo.

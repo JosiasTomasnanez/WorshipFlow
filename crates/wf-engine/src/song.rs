@@ -34,6 +34,10 @@ pub struct Section {
     pub tell: Option<Telling>,
     /// Qué fila dice cuánto se oye cada pista. Sin fila, como en la mezcla.
     pub shade: Option<usize>,
+    /// Cuántos cuadros después de empezar pasa a oírse así. Hasta ahí sigue como en la de antes.
+    pub late: i64,
+    /// Cuánto tarda en llegar. Sin nada, cambia de una.
+    pub over: i64,
     /// Después viene lo mismo que en la grabación. Si no, la voz que traiga la canción anunciaría otra cosa.
     pub flows: bool,
     /// No es una parte: es lo que queda sonando después de la última. No hay nada que anunciar.
@@ -55,6 +59,8 @@ impl Section {
             name: None,
             tell: None,
             shade: None,
+            late: 0,
+            over: 0,
             flows: true,
             tail: false,
             from: None,
@@ -120,6 +126,8 @@ impl Song {
                 section.until = range.end;
             }
             section.until = section.until.min(range.end);
+            section.late = section.late.clamp(0, range.end - range.start);
+            section.over = section.over.clamp(0, range.end - range.start - section.late);
         }
         self
     }

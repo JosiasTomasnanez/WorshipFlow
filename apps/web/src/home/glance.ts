@@ -5,7 +5,7 @@ import { lasting, type Song } from "../song/demo";
 import { mainTempo, pulse } from "../song/grid";
 import { AS_RECORDED, type Facts, factsIn, type Manner } from "../song/manner";
 import { NO_TEMPO, type Recording, spanOf, startOf, WAVE } from "../song/recording";
-import { partOf } from "../song/scene";
+import { lessOf, partOf } from "../song/scene";
 import { isUnnamed } from "../song/suggest";
 import { type Tone, toneOf } from "../song/tone";
 
@@ -51,10 +51,22 @@ export function glance(recording: Recording): Glance {
       seconds: startOf(recording, to) - startOf(recording, from),
     };
   });
+  const { beatsPerBar } = mainTempo(tempo) ?? NO_TEMPO;
   const played = (order: readonly Item[]) => {
     const parts = order.flatMap((item) => {
       const part = partOf(item);
-      return part === null ? ENDLESS : (all[part] ?? []);
+      const one = part === null ? ENDLESS : all[part];
+      const less = lessOf(item);
+      if (!one || less === 0) return one ?? [];
+      // Con el compás que más se repite: es para un dibujo y para saber cuánto dura.
+      const share = Math.max(1 / one.bars, 1 - less / (one.bars * beatsPerBar));
+      const { bars, wave, seconds } = one;
+      return {
+        ...one,
+        bars: bars * share,
+        wave: wave.slice(0, Math.ceil(wave.length * share)),
+        seconds: seconds * share,
+      };
     });
     return { parts, seconds: parts.reduce((sum, { seconds }) => sum + seconds, 0) };
   };

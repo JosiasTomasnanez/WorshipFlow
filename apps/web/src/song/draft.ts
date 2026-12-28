@@ -6,7 +6,16 @@ import {
   LONGEST_NAME,
   type Part,
 } from "./arrangement";
-import { partOf, type Scene, sceneOf, withPart, withScene } from "./scene";
+import {
+  inPieces,
+  lessOf,
+  partOf,
+  type Scene,
+  sceneOf,
+  withLess,
+  withPart,
+  withScene,
+} from "./scene";
 import { type Color, painted } from "./tone";
 
 /**
@@ -92,6 +101,15 @@ export function stageAlike(draft: Draft): Draft {
   };
 }
 
+/** La parte elegida termina tantos golpes antes de lo que está grabada. */
+export function shorten(draft: Draft, less: number): Draft {
+  const { order, chosen } = draft;
+  return {
+    ...draft,
+    order: order.map((item, at) => (at === chosen ? withLess(item, less) : item)),
+  };
+}
+
 // Los cortes
 
 /** Desde el compás elegido empieza otra parte. En el orden van las dos, así nada cambia de lugar. */
@@ -108,7 +126,7 @@ export function cut(draft: Draft): Draft {
     order: order.flatMap((item): readonly Item[] => {
       const part = partOf(item) ?? -1;
       if (part < whole) return [item];
-      return [...(part === whole ? [item] : []), withPart(item, part + 1)];
+      return part === whole ? inPieces(item, [part, part + 1]) : [withPart(item, part + 1)];
     }),
     chosen:
       chosen + order.slice(0, Math.max(0, chosen)).filter((item) => partOf(item) === whole).length,
@@ -131,6 +149,9 @@ export function join(draft: Draft): Draft {
     order: kept.map((at) => {
       const item = order[at] as Item;
       const part = partOf(item) ?? -1;
+      // Lo que la segunda terminaba antes, ahora lo termina la que quedó.
+      const joined = part === first && partOf(order[at + 1]) === second;
+      if (joined) return withLess(item, lessOf(order[at + 1]));
       return part >= second ? withPart(item, part - 1) : item;
     }),
     chosen: kept.findLastIndex((at) => at <= chosen),

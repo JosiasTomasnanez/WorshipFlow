@@ -3,6 +3,7 @@ import {
   arrange,
   arranged,
   kindOf,
+  lengthOf,
   measures,
   type Part,
   recorded,
@@ -80,6 +81,96 @@ describe("lo que cambia solo en una parte", () => {
     const gone = { tracks: { "otra cosa": 0 } };
     const only = arrange(song, { parts, order: [{ part: VERSE, scene: gone }] });
     expect(only.timeline.sections.every((section) => section.gains === undefined)).toBe(true);
+  });
+});
+
+describe("lo que cambia después de empezar, o de a poco", () => {
+  const scene = { tracks: { piano: 0 }, from: 2, over: 4 };
+  const timed = (news: object) =>
+    arrange(song, { parts, order: [VERSE, { part: CHORUS, scene: { ...scene, ...news } }] })
+      .timeline.sections[1];
+
+  it("el motor recibe desde qué cuadro y cuánto tarda", () => {
+    expect(timed({})).toMatchObject({ late: 2 * BAR, over: 4 * BAR });
+    expect(timed({ from: undefined })).toMatchObject({ over: 4 * BAR });
+    expect(timed({ from: undefined })).not.toHaveProperty("late");
+    expect(timed({ over: undefined })).not.toHaveProperty("over");
+  });
+
+  it("si la parte es más corta que eso, llega antes de que termine", () => {
+    expect(timed({ from: 6 })).toMatchObject({ late: 6 * BAR, over: 2 * BAR });
+    expect(timed({ from: 40, over: 8 })).toMatchObject({ late: 7 * BAR, over: BAR });
+  });
+
+  it("también al volver a como está la mezcla", () => {
+    const back = arrange(song, { parts, order: [VERSE, { part: CHORUS, scene: { over: 2 } }] });
+    expect(back.timeline.sections[1]).toMatchObject({ over: 2 * BAR });
+    expect(back.timeline.sections[1]).not.toHaveProperty("gains");
+  });
+});
+
+describe("una parte que termina antes", () => {
+  const short = (part: number, less: number) => ({ part, less });
+  const built = arrange(song, { parts, order: [short(VERSE, 3), CHORUS, short(ENDING, 2)] });
+  const [verse, chorus] = built.sections as [Section, Section];
+
+  it("la que sigue empieza en ese golpe, que ahora es el primero de un compás", () => {
+    expect([verse.start, verse.end]).toEqual([0, 8 * BAR - 3 * BEAT]);
+    expect(chorus.start).toBe(verse.end);
+    expect(chorus.end - chorus.start).toBe(8 * BAR);
+    const near = built.timeline.beats.filter(({ frame }) => frame >= 7 * BAR).slice(0, 5);
+    expect(near.map(({ frame, downbeat }) => [(frame - 7 * BAR) / BEAT, downbeat])).toEqual([
+      [0, true],
+      [1, true],
+      ...[2, 3, 4].map((beat) => [beat, false]),
+    ]);
+  });
+
+  it("y suena desde su comienzo, no lo que quedaba de la anterior", () => {
+    const { cuts } = built.timeline;
+    expect(cuts.map(({ at }) => at)).toEqual([0, chorus.start, built.sections[2]?.start]);
+    const base = song.timeline.cuts[0]?.from ?? 0;
+    expect(cuts[1]?.from).toBe(base + start(CHORUS));
+    // A una voz que venga con la canción no hay que creerle lo que anuncia.
+    expect(built.timeline.sections[0]?.turns).toBe(true);
+  });
+
+  it("su letra, sus acordes y su dibujo son los de lo que se toca", () => {
+    const half = arrange(song, { parts, order: [short(VERSE, 18)] }).sections[0] as Section;
+    const own = song.sections[VERSE] as Section;
+    expect(half.bars).toBe(4);
+    expect(half.lines).toEqual(own.lines.filter(({ bar }) => bar < 4));
+    expect(half.chords).toEqual(own.chords.slice(0, 4));
+    expect(half.wave).toEqual(own.wave.slice(0, Math.ceil((own.wave.length * 14) / 32)));
+  });
+
+  it("un compás entero le queda siempre", () => {
+    const own = song.sections[VERSE] as Section;
+    expect(lengthOf(song, own)).toEqual({ bars: 8, beats: 0, most: 28 });
+    expect(lengthOf(song, own, 1)).toEqual({ bars: 7, beats: 3, most: 28 });
+    expect(lengthOf(song, own, 4)).toEqual({ bars: 7, beats: 0, most: 28 });
+    expect(lengthOf(song, own, 99)).toEqual({ bars: 1, beats: 0, most: 28 });
+    const least = arrange(song, { parts, order: [short(VERSE, 99), CHORUS] });
+    expect(least.sections[0]?.end).toBe(BAR);
+  });
+
+  it("si es la última, se va apagando en un compás", () => {
+    const { length, fadeFrom } = built.timeline;
+    const end = built.sections[2]?.end as number;
+    expect([fadeFrom, length]).toEqual([end, end + BAR]);
+  });
+
+  it("si después viene una sin final, se apaga desde ahí", () => {
+    const held = arrange(song, { parts, order: [short(ENDING, 2), "pad", VERSE] });
+    const end = held.sections[0]?.end as number;
+    expect(held.sections[1]?.start).toBe(end);
+    expect(held.timeline.fades).toEqual([{ from: end, to: end + BAR }]);
+  });
+
+  it("el cambio que tarda llega antes de que termine", () => {
+    const both = { part: VERSE, less: 14, scene: { tracks: { piano: 0 }, from: 2, over: 8 } };
+    const [first] = arrange(song, { parts, order: [both, CHORUS] }).timeline.sections;
+    expect(first).toMatchObject({ late: 2 * BAR, over: 18 * BEAT - 2 * BAR });
   });
 });
 

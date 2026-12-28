@@ -93,6 +93,7 @@ fn eager(stems: usize) -> Song {
         section.name = Some(6 + at);
         section.tell = [None, Some(Telling::Name), Some(Telling::Nothing), None][at];
         section.shade = at.checked_sub(1);
+        (section.late, section.over) = [(0, 0), (BAR, 0), (0, 0), (BEAT, 2 * BAR)][at];
         section.flows = at % 2 == 0;
         section.from = (at != 2).then_some((3 - at as i64) * SECTION);
     }
@@ -158,6 +159,8 @@ fn random_orders_never_break_the_engine() {
                     name: (dice.roll(3) > 0).then_some(dice.roll(9) as usize),
                     tell: tellings(&mut dice),
                     shade: (dice.roll(3) > 0).then_some(dice.roll(5) as usize),
+                    late: mark(&mut dice) / 4,
+                    over: mark(&mut dice) / 4,
                     flows: dice.roll(2) == 0,
                     tail: dice.roll(4) == 0,
                     from: (dice.roll(3) > 0).then(|| mark(&mut dice)),

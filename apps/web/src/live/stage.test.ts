@@ -713,6 +713,25 @@ describe("el pad que entra o se va con una parte", () => {
     expect(stage.view().pad).toBe(tonic("D"));
   });
 
+  it("si cambia desde un compás, hasta ahí sigue como en la de antes", () => {
+    const later = { part: VERSE, scene: { pad: true, from: 4 } };
+    inOrder([VERSE, later, VERSE]);
+    const at = (section: number, bar: number) =>
+      playing(0, { position: (other.sections[section] as Section).start + bar * BAR + 100 });
+    at(1, 2);
+    expect(stage.view().pad).toBeNull();
+    at(1, 4);
+    expect(stage.view().pad).toBe(tonic("D"));
+    at(2, 1);
+    expect(stage.view().pad).toBeNull();
+    // Y al revés: el que venía sonando sigue hasta que toque callarse.
+    inOrder([withPad(true), { part: VERSE, scene: { pad: false, from: 4 } }]);
+    at(1, 2);
+    expect(stage.view().pad).toBe(tonic("D"));
+    at(1, 4);
+    expect(stage.view().pad).toBeNull();
+  });
+
   it("lo que se hace a mano manda, y con los cambios apagados no pasa nada", () => {
     inOrder([VERSE, withPad(true)]);
     inside(1);

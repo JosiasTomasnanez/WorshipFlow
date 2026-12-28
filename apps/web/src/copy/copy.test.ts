@@ -4,6 +4,7 @@ import { collect } from "../load/collect";
 import { unzip } from "../load/zip";
 import { zipped } from "../load/zip.fixture";
 import type { Recording } from "../song/recording";
+import type { Item } from "../song/scene";
 import type { Setlist } from "../song/setlist";
 import {
   type CopiedSong,
@@ -142,6 +143,21 @@ describe("el archivo para llevar una canción a otro equipo", () => {
     }
   });
 
+  it("y con una que termina antes o cambia de a poco, que las apps de antes tocarían entera", () => {
+    for (const item of [
+      { part: 1, less: 2 },
+      { part: 1, scene: { tracks: { 0: 0 }, over: 4 } },
+      { part: 1, scene: { pad: true, from: 1 } },
+    ]) {
+      const changed = {
+        ...copy,
+        songs: [{ ...song, recording: { ...recording, order: [0, item] } }],
+      };
+      expect(JSON.parse(written(changed)).version).toBe(4);
+      expect(readCopy(written(changed))).toEqual(changed);
+    }
+  });
+
   it("la voz guía va sola, y una app de antes avisa que no la entiende", () => {
     const samples = Int16Array.from([0, 1, -1, 32_767, -32_768]);
     // Un pedazo de otro más grande: tienen que ir solo los suyos.
@@ -173,7 +189,7 @@ describe("el archivo para llevar una canción a otro equipo", () => {
     expect(() => readCopy("null")).toThrow(damaged);
     expect(read({ app: "otra" })).toThrow(damaged);
     expect(read({ songs: undefined })).toThrow(damaged);
-    expect(read({ version: 4 })).toThrow("copia: newer");
+    expect(read({ version: 5 })).toThrow("copia: newer");
     // Con ese nombre interno se escribiría en cualquier lado.
     expect(withSong({ id: "../otra" })).toThrow(damaged);
     expect(withSong({ title: 3 as unknown as string })).toThrow(damaged);
@@ -187,6 +203,14 @@ describe("el archivo para llevar una canción a otro equipo", () => {
     expect(withSong({ order: [{ part: 2, scene: { pad: true } }] })).toThrow(damaged);
     const loud = { part: 1, scene: { tracks: { 0: 50 } } };
     expect(withSong({ order: [loud] })).toThrow(damaged);
+    for (const odd of [
+      { less: -1 },
+      { less: 1.5 },
+      { scene: { over: 1e9 } },
+      { scene: { from: "1" } },
+    ]) {
+      expect(withSong({ order: [{ part: 1, ...odd } as Item] })).toThrow(damaged);
+    }
     expect(withSong({ others: [{ id: "x", name: "X", order: [7] }] })).toThrow(damaged);
     expect(withSong({ parts: recording.parts.toReversed(), order: null, others: [] })).toThrow(
       damaged,

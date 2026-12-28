@@ -25,7 +25,8 @@ mano. Lo que dice
 | Letra y acordes | Ya está, en la misma pantalla. En Playback va en otra app |
 | Rescate, si la banda se pierde | Ya está: **Solo pad** apaga todo menos un colchón en el tono |
 | Pasar a otra canción con un fundido | Ya está: se la elige en la **Lista** y se toca **Pasar ahora**. Mientras una se va apagando, la otra cuenta |
-| Automatizar volumen, silencio y pad en cada parte | Ya está: **Sonido**, al armar la canción. Un instrumento se calla, baja o sube solo, y el pad entra o se va, justo cuando empieza la parte. En Playback se dibuja una curva; acá se elige entre cuatro y se copia de un toque a todos los coros |
+| Automatizar volumen, silencio y pad en cada parte | Ya está: **Sonido**, al armar la canción. Un instrumento se calla, baja o sube solo, y el pad entra o se va, cuando empieza la parte o en el compás que se elija, de una o de a poco en hasta ocho compases. En Playback se dibuja una curva; acá se elige entre cuatro volúmenes y se copia de un toque a todos los coros |
+| Acortar una parte golpe por golpe | Ya está, en **Orden**. Es solo en ese lugar del orden, y nunca queda en menos de un compás, igual que en Playback |
 
 ## Antes de la canción
 
@@ -79,8 +80,6 @@ Salió de mirar sus pantallas una por una. Está ordenado por lo que más se not
 | --- | --- |
 | Mover los volúmenes con las perillas de un controlador MIDI | Con un controlador se maneja la canción, no la mezcla |
 | Avisos MIDI puestos a mano en cualquier punto, por ejemplo para cambiar el sonido de un teclado o de una pedalera | Salen solos de la letra y de las partes. A mano, no |
-| Automatizar en cualquier punto de la canción, de golpe o de a poco | Al empezar cada parte |
-| Acortar una parte golpe por golpe | Compás por compás |
 | Traer el repertorio de Planning Center | No |
 | Voz guía en inglés, portugués y francés | Solo en español, o la que graben |
 

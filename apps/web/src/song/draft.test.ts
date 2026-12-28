@@ -13,6 +13,7 @@ import {
   move,
   partAt,
   rename,
+  shorten,
   stage,
   stageAlike,
 } from "./draft";
@@ -126,6 +127,37 @@ describe("lo que cambia en cada parte", () => {
     const before: Draft = { ...start, order: [calm(CHORUS), 7], chosen: 0, bar: 16 };
     const halves = cut(before);
     expect(halves.order).toEqual([calm(CHORUS), calm(CHORUS + 1), 8]);
+    expect(join(halves).order).toEqual(before.order);
+  });
+
+  it("si llega después o de a poco, al cortar la segunda mitad ya está cambiada", () => {
+    const scene = { ...quiet, from: 1, over: 2 };
+    const before: Draft = { ...start, order: [{ part: CHORUS, scene }, 7], chosen: 0, bar: 16 };
+    expect(cut(before).order).toEqual([{ part: CHORUS, scene }, calm(CHORUS + 1), 8]);
+  });
+});
+
+describe("terminar antes", () => {
+  const draft = (order: Item[], chosen: number): Draft => ({ ...start, order, chosen });
+
+  it("es de ese lugar del orden, y vuelve a ser una parte común", () => {
+    const once = shorten(draft([CHORUS, VERSE, CHORUS], 2), 3);
+    expect(once.order).toEqual([CHORUS, VERSE, { part: CHORUS, less: 3 }]);
+    expect(shorten(once, 0).order).toEqual([CHORUS, VERSE, CHORUS]);
+  });
+
+  it("no se pierde al cambiar cómo suena, ni se copia con eso a los demás", () => {
+    const quiet = { tracks: { bass: 0 } };
+    const once = stage(shorten(draft([CHORUS, CHORUS], 0), 3), quiet);
+    expect(once.order[0]).toEqual({ part: CHORUS, scene: quiet, less: 3 });
+    expect(stageAlike(once).order[1]).toEqual({ part: CHORUS, scene: quiet });
+    expect(stage(once, {}).order[0]).toEqual({ part: CHORUS, less: 3 });
+  });
+
+  it("al cortarla, la que termina antes es la segunda mitad. Y al unir, la entera", () => {
+    const before: Draft = { ...start, order: [{ part: CHORUS, less: 3 }, 7], chosen: 0, bar: 16 };
+    const halves = cut(before);
+    expect(halves.order).toEqual([CHORUS, { part: CHORUS + 1, less: 3 }, 8]);
     expect(join(halves).order).toEqual(before.order);
   });
 });

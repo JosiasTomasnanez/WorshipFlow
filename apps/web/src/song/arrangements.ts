@@ -11,7 +11,7 @@ import {
 } from "./arrangement";
 import type { Song } from "./demo";
 import { isEndless } from "./endless";
-import { isStaged, partOf, withPart } from "./scene";
+import { inPieces, isStaged, partOf } from "./scene";
 
 /** Otro orden para la misma canción. */
 export interface Variant {
@@ -112,7 +112,7 @@ export function followed(order: readonly Item[], pieces: Pieces): readonly Item[
     const own = pieces[part] ?? [];
     // Dos que iban una atrás de la otra y ahora son una sola, van una vez.
     const joined = partOf(order[at - 1]) === part - 1 && pieces[part - 1]?.at(-1) === own[0];
-    return (joined ? own.slice(1) : own).map((now) => withPart(item, now));
+    return inPieces(item, joined ? own.slice(1) : own);
   });
   return next.slice(0, LONGEST);
 }

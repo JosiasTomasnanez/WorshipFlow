@@ -55,8 +55,13 @@ export const LIVE_HELP: readonly Help[] = [
   },
   {
     name: "Sonido",
-    does: "Está al lado de Partes. En cada parte elegís si un instrumento se calla, baja o sube, y si entra el pad. Al tocar pasa solo, justo cuando empieza la parte, y después vuelve a como está en la mezcla.",
+    does: "Está al lado de Partes. En cada parte elegís si un instrumento se calla, baja o sube, y si entra el pad. Al tocar pasa solo, justo cuando empieza la parte, y después vuelve a como está en la mezcla. Más abajo elegís si cambia en otro compás, y si llega de a poco.",
     known: "Automations",
+  },
+  {
+    name: "Terminar antes",
+    does: "En «Orden», abajo de todo, dice cuánto dura la parte elegida. Con el menos le sacás de a un golpe del final, y la que sigue entra ahí. Es solo en ese lugar del orden.",
+    known: "Trim Section",
   },
   {
     name: "Tono y tempo",

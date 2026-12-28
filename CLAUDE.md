@@ -171,7 +171,9 @@ scripts/build-desk.sh       # el programa para esta compu. Los tres los arma Git
 - Lo que el motor sabe de cada parte viaja en un orden fijo (`encodeMarks`, en `audio/protocol.ts`). Si cambia, hay que
   compilar los módulos antes de probar: con los de antes, las pruebas no terminan.
 - **Lo que cambia solo en una parte** (`song/scene.ts`) es de ese lugar del orden, no de la grabación, y se multiplica
-  con la mezcla. Lo que vuelve se oye desde donde entra; lo que se calla espera al compás.
+  con la mezcla. Lo que vuelve se oye desde donde entra; lo que se calla espera al compás. Si cambia más adelante
+  (`from`), hasta ahí sigue como en la de antes. Que termine unos golpes antes (`less`) también es de ese lugar, y no se
+  copia a las demás.
 - **El orden lo arma el lector, no el motor.** `wf-feeder` lee la grabación salteada y une los cortes
   con un fundido que termina justo en el compás; el motor ve una canción común.
 - **La grabación no se cambia.** Otro tono u otro tempo son archivos aparte (`version-…`), que

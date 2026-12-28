@@ -7,6 +7,8 @@ interface SegmentsProps<T extends string> {
   options: readonly {
     value: T;
     name: string;
+    /** Lo que oye quien usa un lector de pantalla, si el nombre solo no alcanza. */
+    said?: string;
     picture?: ReactNode;
     /** Hay algo ahí que conviene saber sin entrar: se marca con un punto. */
     alert?: string | false;
@@ -31,7 +33,7 @@ export function Segments<T extends string>(props: SegmentsProps<T>) {
           key={option.value}
           type="button"
           aria-pressed={option.value === value}
-          aria-label={option.picture ? option.name : undefined}
+          aria-label={option.said ?? (option.picture ? option.name : undefined)}
           onClick={() => onChange(option.value)}
           className="relative min-h-9 flex-1 rounded-lg px-3 text-sm font-semibold text-soft transition-colors aria-pressed:bg-white/14 aria-pressed:text-ink"
         >
