@@ -5,7 +5,7 @@ import { type Server, server } from "./leader";
 /** `nobody`: en este wifi no dirige nadie. `code`: sí, pero ninguno tiene ese código. */
 export type Sought = { host: string } | { problem: "nobody" | "code" };
 
-/** Lo más que se espera la respuesta del equipo. Suele tardar menos de dos segundos. */
+/** Lo más que se espera la respuesta del equipo. Suele tardar menos de tres segundos. */
 const PATIENCE = 5000;
 /** Lo que se espera a que atienda uno, y desde ahí a que diga que el código no era. */
 const REACH = 3000;

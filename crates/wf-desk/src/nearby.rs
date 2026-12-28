@@ -14,13 +14,21 @@ use crate::addresses;
 const ASK: &[u8] = b"worshipflow?";
 const ANSWER: &str = "worshipflow ";
 /// Cuándo se pregunta. Un celular con el wifi dormido puede perderse la primera.
-const TURNS: [Duration; 3] =
-    [Duration::ZERO, Duration::from_millis(250), Duration::from_millis(700)];
+const TURNS: [Duration; 4] = [
+    Duration::ZERO,
+    Duration::from_millis(250),
+    Duration::from_millis(700),
+    Duration::from_millis(1500),
+];
 /// Cuánto se espera si no contesta nadie, y cuánto a los demás desde que contestó uno.
-const PATIENCE: Duration = Duration::from_millis(1600);
+const PATIENCE: Duration = Duration::from_millis(2600);
 const REST: Duration = Duration::from_millis(300);
+/// Cada cuánto se mira si llegó algo.
+const BREATH: Duration = Duration::from_millis(10);
 /// Hasta cuántos equipos se les pregunta de a uno. En una red más grande que eso, solo a los de cerca.
-const MOST: u32 = 1024;
+const MOST: u32 = 512;
+/// A cuántos se les pregunta por el mismo canal.
+const CROWD: usize = 128;
 
 /// Contesta que en esta compu hay alguien que dirige, mientras no se lo suelte.
 pub struct Beacon {
@@ -65,7 +73,7 @@ impl Drop for Beacon {
     }
 }
 
-/// Los que dirigen en este wifi, con su puerto, como «192.168.0.12:7070». Tarda menos de dos segundos.
+/// Los que dirigen en este wifi, con su puerto, como «192.168.0.12:7070». Tarda menos de tres segundos.
 pub fn find(port: u16) -> Vec<String> {
     let mut own = Vec::new();
     let mut around = Vec::new();
@@ -85,34 +93,53 @@ pub fn find(port: u16) -> Vec<String> {
 }
 
 fn ask(port: u16, around: &[Ipv4Addr]) -> io::Result<Vec<String>> {
-    let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))?;
-    socket.set_broadcast(true)?;
     let start = Instant::now();
     let mut until = PATIENCE;
     let mut turns = TURNS.iter().peekable();
+    let mut asked = Vec::new();
     let mut found = Vec::new();
-    let mut said = [0; 64];
     loop {
         let now = start.elapsed();
         if now >= until {
             return Ok(found);
         }
         if turns.next_if(|turn| now >= **turn).is_some() {
-            for one in around {
-                // A alguna puede no llegarse. A las demás, sí.
-                let _ = socket.send_to(ASK, (*one, port));
+            // Lo que va a una dirección donde no hay nadie queda guardado unos segundos, y eso llena lo que le toca a cada
+            // canal: de ahí que vaya uno cada tantas, y uno nuevo cada vez.
+            for crowd in around.chunks(CROWD) {
+                let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))?;
+                socket.set_nonblocking(true)?;
+                socket.set_broadcast(true)?;
+                for one in crowd {
+                    // A alguna puede no llegarse. A las demás, sí.
+                    let _ = socket.send_to(ASK, (*one, port));
+                }
+                asked.push(socket);
             }
-            continue;
         }
-        let next = turns.peek().map_or(until, |turn| until.min(**turn));
-        socket.set_read_timeout(Some((next - now).max(Duration::from_millis(1))))?;
-        // Se acabó la espera, o en Windows, que allá no hay nadie escuchando.
-        let Ok((size, who)) = socket.recv_from(&mut said) else { continue };
+        let none = found.is_empty();
+        for socket in &asked {
+            hear(socket, &mut found);
+        }
+        if none && !found.is_empty() {
+            until = until.min(now + REST);
+        }
+        thread::sleep(BREATH);
+    }
+}
+
+/// Lee lo que haya llegado, sin esperar.
+fn hear(socket: &UdpSocket, found: &mut Vec<String>) {
+    let mut said = [0; 64];
+    loop {
+        let (size, who) = match socket.recv_from(&mut said) {
+            Ok(one) => one,
+            // Windows avisa así, de a uno, que allá no hay nadie escuchando.
+            Err(error) if error.kind() == io::ErrorKind::ConnectionReset => continue,
+            Err(_) => return,
+        };
         let Some(door) = door_in(said.get(..size).unwrap_or_default()) else { continue };
         let there = SocketAddr::new(who.ip(), door).to_string();
-        if found.is_empty() {
-            until = until.min(start.elapsed() + REST);
-        }
         if !found.contains(&there) {
             found.push(there);
         }
@@ -170,6 +197,14 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "necesita otro equipo en la red: la corre scripts/test-nearby.sh"]
+    fn finds_who_leads_in_a_whole_network() {
+        let start = Instant::now();
+        assert_eq!(find(7070), ["10.77.0.20:7070"]);
+        assert!(start.elapsed() < PATIENCE, "{:?}", start.elapsed());
+    }
+
+    #[test]
     fn reads_the_door_and_nothing_else() {
         assert_eq!(door_in(b"worshipflow 7070"), Some(7070));
         for odd in [&b""[..], b"worshipflow", b"worshipflow 99999", b"worshipflow 70 1", b"\xff"] {
@@ -188,8 +223,9 @@ mod tests {
         assert!(!home.contains(&"192.168.0.12".to_owned()));
         // La que arma un iPhone tiene muy pocos lugares.
         assert_eq!(all([172, 20, 10, 2], [255, 255, 255, 240]).len(), 13);
-        assert_eq!(all([10, 0, 5, 9], [255, 255, 252, 0]).len(), 1021);
+        assert_eq!(all([10, 0, 5, 9], [255, 255, 254, 0]).len(), 509);
         // En una más grande, solo a los de cerca.
+        assert_eq!(all([10, 0, 5, 9], [255, 255, 252, 0]).len(), 253);
         assert_eq!(all([10, 0, 5, 9], [255, 0, 0, 0]).len(), 253);
         assert_eq!(all([10, 0, 5, 9], [255, 255, 255, 255]).len(), 0);
     }

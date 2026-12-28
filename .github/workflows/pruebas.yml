@@ -52,6 +52,7 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets
       - run: cargo test --workspace
+      - run: scripts/test-nearby.sh
 
   interfaz:
     name: Interfaz

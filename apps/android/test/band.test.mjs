@@ -33,6 +33,6 @@ describe("buscar quién dirige", () => {
   it("si no hay nadie, no se queda esperando", async () => {
     const { line, took } = await find(desk.port + 1);
     expect(line).toBe("found ");
-    expect(took).toBeLessThan(2500);
+    expect(took).toBeLessThan(3200);
   });
 });

@@ -48,7 +48,7 @@ final class BandBridge implements Band.Ear {
     return String.join(" ", Band.addresses());
   }
 
-  /** Quién dirige en este wifi. Lleva hasta dos segundos: la respuesta le llega a la página como un mensaje. */
+  /** Quién dirige en este wifi. Lleva hasta tres segundos: la respuesta le llega a la página como un mensaje. */
   @JavascriptInterface
   public void find() {
     new Thread(() -> tell("found " + String.join(" ", Band.find())), "banda: quién dirige").start();

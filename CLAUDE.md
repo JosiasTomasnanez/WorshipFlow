@@ -52,6 +52,7 @@ npm run lint                # `npm run format` corrige lo que se puede
 npm run check:repo
 scripts/build-apk.sh        # necesita el SDK de Android; si no está, que lo haga GitHub con `[android]`
 scripts/sign-apk.sh         # lo firma. Sin la clave en `ANDROID_KEY`, con una de descarte
+scripts/test-nearby.sh      # entrar a la banda con el código solo, en una red armada en esta compu. Solo en Linux
 scripts/build-desk.sh       # el programa para esta compu. Los tres los arma GitHub con `[compu]`
 ```
 
@@ -130,7 +131,8 @@ scripts/build-desk.sh       # el programa para esta compu. Los tres los arma Git
 - La mezcla se manda solo a quien la tiene a la vista, y se frena si deja de pedirla (`band/consoles.ts`). De lo que
   mueven viaja el cambio, no la mezcla entera (`band/shift.ts`): si no, dos personas a la vez se pisarían.
 - El que entra encuentra solo al que dirige (`Nearby.java`, `nearby.rs`): pregunta por el wifi y le contestan un puerto. El
-  código nunca viaja en esa pregunta, porque la oye cualquiera. Si la red no deja, se entra con la dirección.
+  código nunca viaja en esa pregunta, porque la oye cualquiera. Si la red no deja, se entra con la dirección. Preguntar no
+  puede trabarse: lo que va a una dirección vacía queda guardado unos segundos y llena el canal.
 - Lo que se ve distinto en cada pantalla (`song/reading.ts`, `song/notes.ts`, `band/capo.ts`) es otra copia de la canción,
   hecha solo para mostrarla. Lo que va al motor, a la banda y a guardarse es siempre la de verdad.
 - La atienden `Band.java` en Android y `crates/wf-desk` en una compu. Lo que cambie en uno cambia en el otro: los dos

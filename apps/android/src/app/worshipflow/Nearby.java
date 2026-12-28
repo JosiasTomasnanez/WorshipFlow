@@ -5,11 +5,15 @@ import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.Inet4Address;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.InterfaceAddress;
 import java.net.NetworkInterface;
+import java.net.SocketAddress;
 import java.net.SocketException;
-import java.net.SocketTimeoutException;
+import java.net.StandardProtocolFamily;
+import java.net.StandardSocketOptions;
 import java.nio.ByteBuffer;
+import java.nio.channels.DatagramChannel;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -28,12 +32,16 @@ final class Nearby implements AutoCloseable {
   private static final byte[] ASK = bytes("worshipflow?");
   private static final String ANSWER = "worshipflow ";
   /** Cuándo se pregunta, en milisegundos. Un celular con el wifi dormido puede perderse la primera. */
-  private static final int[] TURNS = {0, 250, 700};
+  private static final int[] TURNS = {0, 250, 700, 1500};
   /** Cuánto se espera si no contesta nadie, y cuánto a los demás desde que contestó uno. */
-  private static final int PATIENCE = 1600;
+  private static final int PATIENCE = 2600;
   private static final int REST = 300;
+  /** Cada cuánto se mira si llegó algo. */
+  private static final int BREATH = 10;
   /** Hasta cuántos equipos se les pregunta de a uno. En una red más grande que eso, solo a los de cerca. */
-  private static final int MOST = 1024;
+  private static final int MOST = 512;
+  /** A cuántos se les pregunta por el mismo canal. */
+  private static final int CROWD = 128;
 
   private final DatagramSocket socket;
 
@@ -67,7 +75,7 @@ final class Nearby implements AutoCloseable {
     socket.close();
   }
 
-  /** Los que dirigen en este wifi, con su puerto, como «192.168.0.12:7070». Tarda menos de dos segundos. */
+  /** Los que dirigen en este wifi, con su puerto, como «192.168.0.12:7070». Tarda menos de tres segundos. */
   static List<String> find(int port) {
     return find(port, around());
   }
@@ -75,52 +83,84 @@ final class Nearby implements AutoCloseable {
   static List<String> find(int port, Collection<InetAddress> around) {
     Set<String> found = new LinkedHashSet<>();
     if (around.isEmpty()) return new ArrayList<>();
-    try (DatagramSocket socket = new DatagramSocket()) {
-      socket.setBroadcast(true);
+    List<DatagramChannel> asked = new ArrayList<>();
+    try {
       long start = System.nanoTime();
       long until = PATIENCE;
-      DatagramPacket said = new DatagramPacket(new byte[64], 64);
       for (int turn = 0; ; ) {
         long now = (System.nanoTime() - start) / 1_000_000;
         if (now >= until) break;
         if (turn < TURNS.length && now >= TURNS[turn]) {
-          ask(socket, around, port);
+          ask(asked, around, port);
           turn++;
-          continue;
         }
-        long wait = turn < TURNS.length ? Math.min(until, TURNS[turn]) - now : until - now;
-        socket.setSoTimeout((int) Math.max(1, wait));
-        try {
-          said.setLength(64);
-          socket.receive(said);
-        } catch (SocketTimeoutException nobody) {
-          continue;
-        }
-        String door = doorIn(said);
-        if (door == null) continue;
-        if (found.isEmpty()) until = Math.min(until, (System.nanoTime() - start) / 1_000_000 + REST);
-        found.add(said.getAddress().getHostAddress() + ":" + door);
+        boolean none = found.isEmpty();
+        for (DatagramChannel one : asked) hear(one, found);
+        if (none && !found.isEmpty()) until = Math.min(until, now + REST);
+        Thread.sleep(BREATH);
       }
-    } catch (IOException none) {
+    } catch (IOException | InterruptedException none) {
       // Sin red no hay a quién preguntarle.
+    } finally {
+      for (DatagramChannel one : asked) hangUp(one);
     }
     return new ArrayList<>(found);
   }
 
-  private static String doorIn(DatagramPacket said) {
-    String text = new String(said.getData(), 0, said.getLength(), StandardCharsets.US_ASCII);
+  /** Lee lo que haya llegado, sin esperar. */
+  private static void hear(DatagramChannel channel, Set<String> found) {
+    ByteBuffer said = ByteBuffer.allocate(64);
+    try {
+      for (SocketAddress who = channel.receive(said); who != null; who = channel.receive(said)) {
+        said.flip();
+        String door = doorIn(StandardCharsets.US_ASCII.decode(said).toString());
+        if (door != null) found.add(hostOf(who) + ":" + door);
+        said.clear();
+      }
+    } catch (IOException missed) {
+      // Los demás, puede que sí hayan contestado.
+    }
+  }
+
+  private static String hostOf(SocketAddress who) {
+    return ((InetSocketAddress) who).getAddress().getHostAddress();
+  }
+
+  private static String doorIn(String text) {
     if (!text.startsWith(ANSWER)) return null;
     String door = text.substring(ANSWER.length());
     return door.matches("\\d{1,5}") ? door : null;
   }
 
-  private static void ask(DatagramSocket socket, Collection<InetAddress> around, int port) {
+  /**
+   * Les pregunta a todos, sin esperar a ninguno. Lo que va a una dirección donde no hay nadie queda guardado unos segundos, y
+   * eso llena lo que le toca a cada canal: de ahí que vaya uno cada tantas, y uno nuevo cada vez.
+   */
+  private static void ask(List<DatagramChannel> asked, Collection<InetAddress> around, int port)
+      throws IOException {
+    int count = 0;
+    DatagramChannel channel = null;
     for (InetAddress one : around) {
+      if (count++ % CROWD == 0) {
+        channel = DatagramChannel.open(StandardProtocolFamily.INET);
+        asked.add(channel);
+        channel.configureBlocking(false);
+        channel.setOption(StandardSocketOptions.SO_BROADCAST, true);
+        channel.bind(null);
+      }
       try {
-        socket.send(new DatagramPacket(ASK, ASK.length, one, port));
+        channel.send(ByteBuffer.wrap(ASK), new InetSocketAddress(one, port));
       } catch (IOException | RuntimeException unreachable) {
         // A esa no se llega. Las demás, puede que sí.
       }
+    }
+  }
+
+  private static void hangUp(DatagramChannel channel) {
+    try {
+      channel.close();
+    } catch (IOException closed) {
+      // Ya estaba.
     }
   }
 
