@@ -11,6 +11,7 @@ import type { Arrangements } from "../song/arrangements";
 import type { Section, Song } from "../song/demo";
 import type { Manner } from "../song/manner";
 import { momentText } from "../song/moment";
+import { dressed } from "../song/reading";
 import { toneOf } from "../song/tone";
 import { Button } from "../ui/button";
 import { Guard } from "../ui/guard";
@@ -114,7 +115,7 @@ export function LiveSong(props: LiveSongProps) {
     () => (seen?.song === song ? seen.view : look(song, STILL, 0, QUIET)),
     [seen, song],
   );
-  const { panel, setPanel, tab, setTab, hold, leave, notation, setNotation } = desk;
+  const { panel, setPanel, tab, setTab, hold, leave, notation, setNotation, reading } = desk;
   /** Sigue en silencio a otro equipo: lo que se ve es por dónde va ese, y acá no se maneja nada. */
   const { relief } = desk.backing;
   const theirs = relief?.view(song) ?? null;
@@ -127,6 +128,14 @@ export function LiveSong(props: LiveSongProps) {
   const row = lineup?.rows[program.at];
   const moment = row?.moment;
   const coming = lineup ? comingIn(lineup, program) : null;
+  /** Lo mismo, como lo quiere leer quien toca: sin acordes, o en números. */
+  const read = useMemo(() => dressed(song, reading, notation), [song, reading, notation]);
+  const comingSong = coming?.song;
+  const comingRead = useMemo(
+    () => comingSong && dressed(comingSong, reading, notation),
+    [comingSong, reading, notation],
+  );
+  const after = coming && { ...coming, song: comingRead ?? coming.song };
   const around: Around | null = lineup
     ? { lineup, program, coming, onList: () => setTab("list") }
     : null;
@@ -298,9 +307,9 @@ export function LiveSong(props: LiveSongProps) {
                 />
                 {panel === "chart" && section.endless && (
                   <EndlessPanel
-                    song={song}
+                    song={read}
                     view={view}
-                    coming={coming}
+                    coming={after}
                     note={moment && row?.note}
                     notation={notation}
                   />
@@ -310,13 +319,13 @@ export function LiveSong(props: LiveSongProps) {
                     <HintStrip hint={section.hint} />
                     <Chart
                       key={section.start}
-                      section={section}
+                      section={read.sections[view.section] as Section}
                       notation={notation}
                       line={place ? view.line : undefined}
                       bar={place ? view.bar : undefined}
                       position={position}
                     />
-                    <Peek song={song} view={view} coming={coming} notation={notation} />
+                    <Peek song={read} view={view} coming={after} notation={notation} />
                   </>
                 )}
                 {panel === "mix" && (
@@ -360,7 +369,7 @@ export function LiveSong(props: LiveSongProps) {
               </section>
 
               {panel === "chart" && (
-                <NextUp song={song} view={view} coming={coming} notation={notation} />
+                <NextUp song={read} view={view} coming={after} notation={notation} />
               )}
               {relief && <ReliefControls {...{ relief, theirs, stage, loading, problem, open }} />}
               {!relief && (
@@ -418,6 +427,8 @@ export function LiveSong(props: LiveSongProps) {
             loaded={stage !== null}
             notation={notation}
             onNotation={setNotation}
+            reading={reading}
+            onReading={desk.setReading}
             onReset={() => setMix(rehearsal ? rehearsalMix(song) : resetLevels(mix, song))}
             onClose={() => setTab(null)}
           />

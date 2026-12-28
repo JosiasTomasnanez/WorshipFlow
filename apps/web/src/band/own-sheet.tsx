@@ -3,8 +3,9 @@ import type { ReactNode } from "react";
 import { LongText, SOURCE } from "../about";
 import { Field } from "../adjust/field";
 import { type Notation, spell } from "../song/chords";
+import type { Reading } from "../song/reading";
 import { Button } from "../ui/button";
-import { NotationChoice } from "../ui/notation-choice";
+import { ReadingChoice } from "../ui/reading-choice";
 import { Segments } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
 import { Switch } from "../ui/switch";
@@ -22,6 +23,8 @@ interface OwnSheetProps {
   onScreen: (screen: Screen) => void;
   notation: Notation;
   onNotation: (notation: Notation) => void;
+  reading: Reading;
+  onReading: (reading: Reading) => void;
   /** En qué traste va la cejilla, si la canción tiene acordes. `key` es el tono en el que suena. */
   capo: { fret: number; key: string; shape: string; onChange: (fret: number) => void } | null;
   /** Adentro de la app, para dejar de mirar. */
@@ -37,6 +40,7 @@ const FRET_NAMES = Array.from({ length: FRETS + 1 }, (_, fret) => ({
 /** Lo que es de quien mira, y no cambia nada en las demás pantallas. */
 export function OwnSheet(props: OwnSheetProps) {
   const { follower, tabs, screen, onScreen, notation, onNotation, capo, onLeave, onClose } = props;
+  const { reading, onReading } = props;
   const { may, wishes } = follower.you;
   return (
     <Sheet
@@ -82,8 +86,14 @@ export function OwnSheet(props: OwnSheetProps) {
           )}
 
           {screen === "band" && (
-            <Part title="Acordes">
-              <NotationChoice value={notation} onChange={onNotation} />
+            <Part title="Letra y acordes">
+              <ReadingChoice
+                reading={reading}
+                onReading={onReading}
+                notation={notation}
+                onNotation={onNotation}
+                songKey={follower.song?.key ?? ""}
+              />
             </Part>
           )}
 

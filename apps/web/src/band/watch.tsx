@@ -17,6 +17,7 @@ import { turn as turnOf } from "../song/arrangement";
 import { type Notation, savedNotation, saveNotation } from "../song/chords";
 import type { Section, Song } from "../song/demo";
 import { raised } from "../song/key";
+import { dressed, type Reading, savedReading, saveReading } from "../song/reading";
 import { toneOf } from "../song/tone";
 import { BackLink } from "../ui/back-link";
 import { Page, Title } from "../ui/page";
@@ -59,6 +60,7 @@ export function Watch({ follower, onLeave }: WatchProps) {
     };
   }, [follower]);
   const [notation, setNotation] = useState<Notation>(savedNotation);
+  const [reading, setReading] = useState(savedReading);
   const [shown, show] = useState<Shown | null>(null);
   const [screen, setScreen] = useState<Screen>(savedScreen);
   const { song, turn, lineup, link } = follower;
@@ -73,6 +75,10 @@ export function Watch({ follower, onLeave }: WatchProps) {
   const changeNotation = (next: Notation) => {
     setNotation(next);
     saveNotation(next);
+  };
+  const changeReading = (next: Reading) => {
+    setReading(next);
+    saveReading(next);
   };
   const changeScreen = (next: Screen) => {
     setScreen(next);
@@ -97,6 +103,8 @@ export function Watch({ follower, onLeave }: WatchProps) {
             onScreen={changeScreen}
             notation={notation}
             onNotation={changeNotation}
+            reading={reading}
+            onReading={changeReading}
             capo={null}
             onLeave={onLeave}
             onClose={() => show(null)}
@@ -116,6 +124,8 @@ export function Watch({ follower, onLeave }: WatchProps) {
       lineup={lineup}
       notation={notation}
       onNotation={changeNotation}
+      reading={reading}
+      onReading={changeReading}
       onScreen={changeScreen}
       panel={panel}
       onPanel={setPanel}
@@ -134,6 +144,8 @@ interface FollowedProps {
   lineup: Lineup | null;
   notation: Notation;
   onNotation: (notation: Notation) => void;
+  reading: Reading;
+  onReading: (reading: Reading) => void;
   onScreen: (screen: Screen) => void;
   panel: Panel;
   onPanel: (panel: Panel) => void;
@@ -143,11 +155,15 @@ interface FollowedProps {
 
 function Followed(props: FollowedProps) {
   const { follower, song: real, turn, lineup, notation, onNotation, onScreen, shown, show } = props;
-  const { panel, onPanel, onLeave } = props;
+  const { panel, onPanel, onLeave, reading, onReading } = props;
   const { may } = follower.you;
   const mix = follower.mix.of(turn.song);
   const [fret, setFret] = useState(() => capoFor(real));
-  const song = useMemo(() => fingered(real, fret), [real, fret]);
+  /** Como la quiere leer: con cejilla, sin acordes, en números. */
+  const song = useMemo(
+    () => dressed(fingered(real, fret), reading, notation, raised(real.key, -fret)),
+    [real, fret, reading, notation],
+  );
   const [view, setView] = useState(() => follower.view());
   useFrame(() => {
     // Entre que llega otra canción y se la dibuja, lo que se sabe ya es de la otra.
@@ -158,8 +174,11 @@ function Followed(props: FollowedProps) {
 
   const coming = useMemo(() => {
     const next = lineup && comingIn(lineup, turn);
-    return next && { ...next, song: fingered(next.song, capoFor(next.song)) };
-  }, [lineup, turn]);
+    if (!next) return next;
+    const own = capoFor(next.song);
+    const key = raised(next.song.key, -own);
+    return { ...next, song: dressed(fingered(next.song, own), reading, notation, key) };
+  }, [lineup, turn, reading, notation]);
   const around: Around | null = lineup
     ? { lineup, program: follower.list, coming, onList: () => show("list") }
     : null;
@@ -283,6 +302,8 @@ function Followed(props: FollowedProps) {
           onScreen={onScreen}
           notation={notation}
           onNotation={onNotation}
+          reading={reading}
+          onReading={onReading}
           capo={
             real.key && hasChords(real)
               ? {

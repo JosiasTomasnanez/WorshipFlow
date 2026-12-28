@@ -3,8 +3,9 @@ import { type Notation, spell } from "../song/chords";
 import { lasting, type Section, type Song } from "../song/demo";
 import { tonic } from "../song/key";
 import { described, type Manner } from "../song/manner";
+import type { Reading } from "../song/reading";
 import { Button } from "../ui/button";
-import { NotationChoice } from "../ui/notation-choice";
+import { ReadingChoice } from "../ui/reading-choice";
 import { Sheet } from "../ui/sheet";
 import { Switch } from "../ui/switch";
 import { minutes } from "../ui/time";
@@ -63,6 +64,8 @@ interface SongSheetProps {
   loaded: boolean;
   notation: Notation;
   onNotation: (notation: Notation) => void;
+  reading: Reading;
+  onReading: (reading: Reading) => void;
   /** Deja los volúmenes como vienen de fábrica. */
   onReset: () => void;
   onClose: () => void;
@@ -85,6 +88,7 @@ export function SongSheet(props: SongSheetProps) {
   } = props;
   const { onAdjust, click, onClickChange, onClickHear, mix, onMix, voiceless } = props;
   const { padPlan, onPadPlan, loaded, notation, onNotation, onReset, onClose } = props;
+  const { reading, onReading } = props;
   const [reset, setReset] = useState(false);
   const lost = tonic(song.key) === null;
   const how = typeof order === "string" ? order : order ? "Armado por ustedes" : "Como se grabó";
@@ -194,8 +198,14 @@ export function SongSheet(props: SongSheetProps) {
             </Part>
           )}
 
-          <Part title="Acordes">
-            <NotationChoice value={notation} onChange={onNotation} />
+          <Part title="Letra y acordes">
+            <ReadingChoice
+              reading={reading}
+              onReading={onReading}
+              notation={notation}
+              onNotation={onNotation}
+              songKey={song.key}
+            />
           </Part>
 
           <Part title="Mezcla">

@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { leader } from "../band/leader";
 import { useRelief } from "../band/use-relief";
 import { type Notation, savedNotation, saveNotation } from "../song/chords";
+import { type Reading, savedReading, saveReading } from "../song/reading";
 import { useSteadyButtons } from "../ui/touch-button";
 import { useFreeKeys } from "../ui/use-free-keys";
 import { useStayPut } from "../ui/use-stay-put";
@@ -20,6 +21,7 @@ export function useDesk(program: Program, home: boolean, first: Panel = "chart")
   const [panel, setPanel] = useState<Panel>(first);
   const [tab, setTab] = useState<Tab | null>(null);
   const [notation, setNotation] = useState<Notation>(savedNotation);
+  const [reading, setReading] = useState(savedReading);
   /** Volver atrás sin querer cortaría algo. Lo sabe la canción que está en la pantalla. */
   const [held, hold] = useState(false);
   const { leave, back } = useStayPut(home && held);
@@ -36,7 +38,11 @@ export function useDesk(program: Program, home: boolean, first: Panel = "chart")
     [program],
   );
   return {
-    ...{ panel, setPanel, tab, setTab, hold, leave, back, notation, backing },
+    ...{ panel, setPanel, tab, setTab, hold, leave, back, notation, reading, backing },
+    setReading(next: Reading) {
+      setReading(next);
+      saveReading(next);
+    },
     setNotation(next: Notation) {
       setNotation(next);
       saveNotation(next);

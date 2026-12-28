@@ -134,12 +134,15 @@ interface LyricsProps {
 }
 
 export function Lyrics({ section, notation, line, largest, numbered }: LyricsProps) {
-  const box = useFollow(`${section.start} ${notation}`, line ?? 0, {
+  const texts = section.lines.map(({ text }) => text).join("\n");
+  const box = useFollow(`${section.start} ${notation} ${texts}`, line ?? 0, {
     largest,
     columns: 2,
     foresee: foreseeLyrics,
   });
   const half = Math.ceil(section.lines.length / 2);
+  // Sin ningún acorde, el lugar que ocupaban es para una letra más grande.
+  const bare = !section.lines.some(({ text }) => text.includes("["));
   return (
     <div
       ref={box as React.RefObject<HTMLDivElement | null>}
@@ -154,12 +157,12 @@ export function Lyrics({ section, notation, line, largest, numbered }: LyricsPro
               <p
                 key={index}
                 data-step
-                className={`leading-[1.12] font-semibold tracking-[-0.018em] transition-colors duration-150 ${on ? "bg-bright/15 text-white" : numbered ? "text-ink/75" : "text-ink/65"} ${numbered ? "grid grid-cols-[1.15em_minmax(0,1fr)] px-[0.6em] pb-[0.34em]" : "pb-[0.3em]"}`}
+                className={`leading-[1.12] font-semibold tracking-[-0.018em] transition-colors duration-150 ${on ? "bg-bright/15 text-white" : numbered ? "text-ink/75" : "text-ink/65"} ${numbered ? "grid grid-cols-[1.15em_minmax(0,1fr)] px-[0.6em] pb-[0.34em]" : "pb-[0.3em]"} ${bare ? "pt-[0.3em]" : ""}`}
               >
                 {numbered && (
                   <span
                     aria-hidden
-                    className={`pt-[1.7em] font-mono text-[0.6em] leading-[1.87] font-medium tracking-normal ${on ? "text-bright" : "text-soft/80"}`}
+                    className={`${bare ? "" : "pt-[1.7em]"} font-mono text-[0.6em] leading-[1.87] font-medium tracking-normal ${on ? "text-bright" : "text-soft/80"}`}
                   >
                     {bar !== section.lines[index - 1]?.bar && bar + 1}
                   </span>
@@ -167,7 +170,7 @@ export function Lyrics({ section, notation, line, largest, numbered }: LyricsPro
                 <span className="block text-balance">
                   {words(text).map((word, at) => (
                     // biome-ignore lint/suspicious/noArrayIndexKey: las palabras no cambian de lugar.
-                    <Word key={at} word={word} notation={notation} lit={on} />
+                    <Word key={at} word={word} notation={notation} lit={on} bare={bare} />
                   ))}
                 </span>
               </p>
@@ -183,9 +186,11 @@ interface WordProps {
   word: readonly Syllable[];
   notation: Notation;
   lit: boolean;
+  /** Ningún renglón de la parte tiene acordes. */
+  bare: boolean;
 }
 
-function Word({ word, notation, lit }: WordProps) {
+function Word({ word, notation, lit, bare }: WordProps) {
   return (
     <span className="inline-block whitespace-pre">
       {word.map(({ chord, text }, at) => {
@@ -194,7 +199,7 @@ function Word({ word, notation, lit }: WordProps) {
           <span
             // biome-ignore lint/suspicious/noArrayIndexKey: las sílabas no cambian de lugar.
             key={at}
-            className="relative inline-block pt-[0.98em]"
+            className={`relative inline-block ${bare ? "" : "pt-[0.98em]"}`}
             // Un acorde largo sobre una sílaba corta no tiene que pisar al siguiente.
             style={name ? { minWidth: `${name.length * 0.42 + 0.14}em` } : undefined}
           >
@@ -227,7 +232,7 @@ const columns = (bars: number) => {
 /** Una parte sin letra: su sonido y los acordes de cada compás. */
 function Bars({ section, notation, bar, position }: ChartProps) {
   const { chords, wave, start, end } = section;
-  const box = useFollow(`${start} ${notation}`, bar ?? 0, { largest: 60 });
+  const box = useFollow(`${start} ${notation} ${chords.join("|")}`, bar ?? 0, { largest: 60 });
   const whole = useProgress<HTMLDivElement>(() => progress(start, end, position()));
   const length = (end - start) / chords.length;
   return (
