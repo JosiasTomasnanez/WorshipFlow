@@ -1,0 +1,21 @@
+[package]
+name = "wf-split"
+description = "Separa una canción entera en voz, batería, bajo y lo demás"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rustfft = "6.4"
+wide = "1"
+thiserror.workspace = true
+wf-decode = { path = "../wf-decode" }
+wf-encode = { path = "../wf-encode" }
+wf-intake = { path = "../wf-intake" }
+wf-stretch = { path = "../wf-stretch" }
+
+[dev-dependencies]
+wf-band = { path = "../wf-band" }

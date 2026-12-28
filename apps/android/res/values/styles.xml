@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="background">#101215</color>
+
+  <style name="App" parent="android:Theme.DeviceDefault.NoActionBar">
+    <item name="android:windowBackground">@color/background</item>
+    <item name="android:statusBarColor">@color/background</item>
+    <item name="android:navigationBarColor">@color/background</item>
+    <!-- Que la app no quede debajo de la hora ni de los botones del sistema. -->
+    <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+  </style>
+
+  <!-- Mientras la app se abre: el logo quieto, en el mismo lugar donde después lo mueve la página. -->
+  <style name="Opening" parent="App">
+    <item name="android:windowBackground">@drawable/opening</item>
+  </style>
+</resources>

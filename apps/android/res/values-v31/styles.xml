@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Desde Android 12 la entrada la dibuja el sistema, con este fondo y este logo. -->
+  <style name="Opening" parent="App">
+    <item name="android:windowSplashScreenBackground">@color/background</item>
+    <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash</item>
+  </style>
+</resources>

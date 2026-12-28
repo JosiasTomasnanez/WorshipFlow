@@ -1,0 +1,20 @@
+[package]
+name = "wf-intake"
+description = "Recibe las pistas de una canción nueva: las revisa, las convierte y las reconoce"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+thiserror.workspace = true
+wf-decode = { path = "../wf-decode" }
+wf-encode = { path = "../wf-encode" }
+wf-stretch = { path = "../wf-stretch" }
+
+[dev-dependencies]
+wf-demo = { path = "../wf-demo" }
+wf-listen = { path = "../wf-listen" }
+hound = "3.5"

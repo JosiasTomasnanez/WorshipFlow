@@ -1,0 +1,8 @@
+// Cómo se publica la app en Cloudflare. Por ahora son solo archivos; la biblioteca de canciones se
+// suma en la etapa 2.
+{
+  "name": "worshipflow",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": { "directory": "apps/web/dist" }
+}

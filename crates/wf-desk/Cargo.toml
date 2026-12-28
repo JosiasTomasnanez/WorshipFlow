@@ -1,0 +1,20 @@
+[package]
+name = "wf-desk"
+description = "La app en una compu: la muestra en el navegador y atiende a la banda por el wifi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "worshipflow"
+path = "src/main.rs"
+
+[dependencies]
+if-addrs = "0.16"
+
+# Para que Windows le muestre su ícono y su nombre.
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"

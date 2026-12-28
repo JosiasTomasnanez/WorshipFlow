@@ -1,0 +1,15 @@
+[package]
+name = "wf-encode"
+description = "Guarda pistas en FLAC con un índice para saltar rápido"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+flacenc = { version = "0.5.1", default-features = false }
+
+[dev-dependencies]
+wf-decode = { path = "../wf-decode" }

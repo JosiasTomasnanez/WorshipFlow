@@ -1,0 +1,20 @@
+[package]
+name = "wf-stretch"
+description = "Cambia el tono y el tempo de una pista, sin correrla de su lugar"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+audio-stretch = "0.1.0"
+thiserror.workspace = true
+wf-decode = { path = "../wf-decode" }
+wf-encode = { path = "../wf-encode" }
+wf-engine = { path = "../wf-engine" }
+
+# La usa la librería, no nosotros. Está para pedirle que en el navegador haga las cuentas de a cuatro.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+rustfft = { version = "6.4", features = ["wasm_simd"] }
