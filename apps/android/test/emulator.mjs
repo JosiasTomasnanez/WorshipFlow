@@ -19,7 +19,13 @@ const PHOTOS = "test-results/android";
 const DOUBLE_TAP = 700;
 /** Lo único que le pide al celular. Uno más es algo que hay que explicarle a quien la instala. */
 const PERMISSIONS = [
-  ...["FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "FOREGROUND_SERVICE_MEDIA_PLAYBACK"],
+  ...[
+    "ACCESS_NETWORK_STATE",
+    "CAMERA",
+    "FOREGROUND_SERVICE",
+    "FOREGROUND_SERVICE_DATA_SYNC",
+    "FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+  ],
   ...["FOREGROUND_SERVICE_MEDIA_PROCESSING", "INTERNET", "MODIFY_AUDIO_SETTINGS", "RECORD_AUDIO"],
   "WAKE_LOCK",
 ];
@@ -875,6 +881,52 @@ await step("La banda la sigue desde otros equipos", async () => {
   }
 });
 
+await step("Entra a la banda con el código solo, sin salir de la app", async () => {
+  const heard = [];
+  // En el puerto de siempre: es donde la app pregunta quién dirige.
+  const desk = await startDesk(PHOTOS, (line) => heard.push(line), 7070);
+  try {
+    await wifi();
+    await page.goto(`${PAGE}#banda`);
+    await page.getByRole("textbox", { name: /^El código/ }).fill("4821");
+    await page.getByRole("textbox", { name: /^Tu nombre/ }).fill("Dami");
+    await photo("banda-codigo");
+    const start = Date.now();
+    await button("Entrar").click();
+    for (let times = 0; times < 60 && heard.length < 2; times++) await wait(200);
+    const took = `${Date.now() - start} ms`;
+    check("encuentra al que dirige", /^joined \d+ 4821/.test(heard[0] ?? ""), took);
+    check("y le dice quién es", /"name":"Dami"/.test(heard[1] ?? ""), heard[1]);
+    await photo("banda-adentro");
+    await page.getByRole("link", { name: "Banda conectada" }).click();
+    await button("Entrar").waitFor();
+    for (let times = 0; times < 20 && !heard.at(-1)?.startsWith("left"); times++) await wait(200);
+    check("al volver, sale", heard.at(-1)?.startsWith("left"), heard.at(-1));
+
+    // Con la cámara. El celular simulado muestra un dibujo que se mueve: alcanza con que se vea.
+    const scanner = button("Escanear el código");
+    check("ofrece escanearlo", await scanner.isVisible());
+    await scanner.click();
+    const allowed =
+      (await tap("While using the app", 15_000)) ||
+      (await tap("Allow", 5000)) ||
+      (await tap("OK", 3000));
+    check("Android pregunta si puede usar la cámara", allowed);
+    const seen = page.getByLabel("Lo que ve la cámara");
+    const size = () => seen.evaluate((video) => video.videoWidth);
+    for (let times = 0; times < 60 && !(await size()); times++) await wait(300);
+    check("y se ve lo que muestra", (await size()) > 0, `${await size()} puntos de ancho`);
+    await wait(1500);
+    await photo("escanear");
+    await button("Cerrar").click();
+    await page.goto(`${PAGE}#inicio`);
+    await listed();
+  } finally {
+    desk.stop();
+    await shell("cmd connectivity airplane-mode enable");
+  }
+});
+
 await step("Queda de respaldo de otro equipo", async () => {
   // Esta computadora hace del que dirige: alcanza con ver que la app llega hasta ahí por el wifi, sin `https`.
   const heard = [];
@@ -884,8 +936,9 @@ await step("Queda de respaldo de otro equipo", async () => {
     await page.goto(`${PAGE}#pianista`);
     await button(/^En la cruz/).click();
     await button("Banda").click();
+    await button("Escribir su dirección").click();
     await page.getByRole("textbox", { name: /^La dirección/ }).fill(`10.0.2.2:${desk.port}`);
-    await page.getByRole("textbox", { name: "Su código" }).fill("4821");
+    await page.getByRole("textbox", { name: /^El código/ }).fill("4821");
     await button("Seguir a ese equipo").click();
     for (let times = 0; times < 60 && !heard.length; times++) await wait(500);
     check("llega al otro", /^joined \d+ 4821/.test(heard[0] ?? ""), heard[0]);
@@ -976,8 +1029,9 @@ await step("Pasar una canción por el wifi, ida y vuelta", async () => {
 
     offer = { songs: [{ ...got.song, mark: "otra" }], setlists: [], voice: "" };
     await page.getByRole("link", { name: "Pasar canciones por el wifi" }).click();
+    await button("Escribir su dirección").click();
     await page.getByRole("textbox", { name: /^La dirección/ }).fill(`10.0.2.2:${desk.port}`);
-    await page.getByRole("textbox", { name: "Su código" }).fill("4821");
+    await page.getByRole("textbox", { name: /^El código/ }).fill("4821");
     await button("Ver qué tiene el otro").click();
     await page.getByText("Firme", { exact: true }).click();
     await wait(DOUBLE_TAP);

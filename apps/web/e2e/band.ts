@@ -44,6 +44,8 @@ interface Follow {
 
 export interface Band {
   desk: Desk;
+  /** Por dónde se entra. */
+  address: string;
   /** Entra otro equipo, en su propio navegador. */
   follow(options?: Follow): Promise<Page>;
   stop(): Promise<void>;
@@ -76,6 +78,8 @@ export async function lead(page: Page, browser: Browser): Promise<Band> {
           send: (who: number, message: string) => desk("send", who, message),
           drop: (who: number, code: number) => desk("drop", who, code),
           clock: () => performance.timeOrigin + performance.now() + ahead,
+          find: () => postMessage("found ", "*"),
+          near() {},
         },
       });
     },
@@ -84,6 +88,7 @@ export async function lead(page: Page, browser: Browser): Promise<Band> {
   const others = following(browser, desk.port);
   return {
     desk,
+    address: `${ADDRESS}:${desk.port}`,
     follow: others.follow,
     async stop() {
       await others.close();
@@ -119,8 +124,8 @@ export function following(browser: Browser, port: number) {
 }
 
 export interface Second {
-  /** Otro equipo con la app, que también podría dirigir. */
-  open(): Promise<Page>;
+  /** Otro equipo con la app, que también podría dirigir. Encuentra solo a los que están en `hosts`. */
+  open(options?: { hosts?: readonly string[]; as?: BrowserContextOptions }): Promise<Page>;
   stop(): void;
 }
 
@@ -139,8 +144,9 @@ export async function secondApp(browser: Browser, address = ""): Promise<Second>
   });
   await new Promise<void>((done) => server.listen(7077, "127.0.0.1", done));
   return {
-    async open() {
+    async open({ hosts = [], as = {} } = {}) {
       const context = await browser.newContext({
+        ...as,
         baseURL: "http://localhost:7077",
         serviceWorkers: "block",
         proxy: { ...NOWHERE_ELSE, bypass: `${NOWHERE_ELSE.bypass},localhost` },
@@ -150,10 +156,13 @@ export async function secondApp(browser: Browser, address = ""): Promise<Second>
         throw error;
       });
       await listen(page);
-      await page.addInitScript(() => {
+      await page.addInitScript((found) => {
         const server = { open: () => 0, addresses: () => "", clock: () => performance.now() };
-        Object.assign(globalThis, { bandServer: { ...server, close() {}, send() {}, drop() {} } });
-      });
+        const find = () => setTimeout(() => postMessage(`found ${found}`, "*"), 300);
+        Object.assign(globalThis, {
+          bandServer: { ...server, find, near() {}, close() {}, send() {}, drop() {} },
+        });
+      }, hosts.join(" "));
       return page;
     },
     stop() {

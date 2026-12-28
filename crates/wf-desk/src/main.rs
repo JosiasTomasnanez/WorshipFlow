@@ -9,6 +9,7 @@ mod band;
 mod clock;
 mod door;
 mod http;
+mod nearby;
 mod pages;
 mod sha1;
 mod socket;

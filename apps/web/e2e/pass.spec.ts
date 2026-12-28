@@ -21,20 +21,18 @@ const sizes = async (page: Page) =>
     .map(([, size]) => size)
     .sort();
 
-/** Abre la pantalla para darlas, y dice por dónde se entra. */
+/** Abre la pantalla para darlas, y dice con qué código se entra. */
 async function give(page: Page) {
   await page.goto("/#cargar");
   await page.getByRole("link", { name: "De otro equipo por el wifi" }).click();
   await button(page, "Dar las de este equipo").click();
   const door = page.getByRole("region", { name: "Cómo entra el otro equipo" });
-  const address = await door.getByText(/^\d+(\.\d+){3}:\d+$/).textContent();
-  const code = await door.getByText(/^\d{4}$/).textContent();
-  return { address: address as string, code: code as string };
+  return (await door.getByText(/^\d{4}$/).textContent()) as string;
 }
 
-async function look(page: Page, { address, code }: Awaited<ReturnType<typeof give>>) {
-  await page.getByRole("textbox", { name: /^La dirección/ }).fill(address);
-  await page.getByRole("textbox", { name: "Su código" }).fill(code);
+/** Con el código alcanza: dónde está el otro lo averigua la app. */
+async function look(page: Page, code: string) {
+  await page.getByRole("textbox", { name: /^El código/ }).fill(code);
   await button(page, "Ver qué tiene el otro").click();
 }
 
@@ -50,13 +48,13 @@ test("las canciones y el repertorio pasan por el wifi, con un código", async ({
   await page.getByRole("textbox", { name: "Nombre del repertorio" }).fill("Santa Cena");
   const listed = await rows(page).allInnerTexts();
 
-  const other = await desk.open();
+  const other = await desk.open({ hosts: [band.address] });
   await other.goto("/#pasar");
-  const door = await give(page);
+  const code = await give(page);
   // Con otro código no se ve nada.
-  await look(other, { ...door, code: door.code === "1234" ? "4321" : "1234" });
+  await look(other, code === "1234" ? "4321" : "1234");
   await expect(other.getByRole("alert")).toContainText("Ese código no es", { timeout: 10_000 });
-  await look(other, door);
+  await look(other, code);
   await expect(other.getByText("Allá hay 2 canciones, y acá no está ninguna.")).toBeVisible();
   await expect(page.getByText("Se conectó un equipo, y está eligiendo")).toBeVisible();
   await button(other, /^Traer 2 canciones y un repertorio, \d+ MB$/).click();
@@ -68,7 +66,7 @@ test("las canciones y el repertorio pasan por el wifi, con un código", async ({
 
   // Otra vez: no hay nada para traer.
   await other.goto("/#pasar");
-  await look(other, door);
+  await look(other, code);
   await expect(other.getByText("Los dos equipos tienen lo mismo.")).toBeVisible();
 
   // Cambian una allá, y acá se propone sin pisar nada solo.
@@ -80,7 +78,7 @@ test("las canciones y el repertorio pasan por el wifi, con un código", async ({
   // Mientras no tengan abierta la pantalla, no se dan.
   await other.goto("/#inicio");
   await other.goto("/#pasar");
-  await look(other, door);
+  await look(other, code);
   await expect(other.getByRole("alert")).toContainText("No se llega al otro equipo", {
     timeout: 15_000,
   });
@@ -106,7 +104,7 @@ test("las canciones y el repertorio pasan por el wifi, con un código", async ({
 test("si se corta el wifi mientras pasa una, sigue sola desde donde iba", async ({ page }) => {
   test.setTimeout(Number(process.env.LIMITE ?? 150_000));
   await own(page, "Firme");
-  const other = await desk.open();
+  const other = await desk.open({ hosts: [band.address] });
   // Se corta en la mitad de la primera, una sola vez.
   await other.addInitScript(() => {
     const Real = WebSocket;

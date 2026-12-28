@@ -25,6 +25,10 @@ export interface Server {
   drop(who: number, code: number): void;
   /** La hora que les da a los demás, en milisegundos. */
   clock(): number;
+  /** Quién dirige en este wifi. La respuesta llega como un mensaje: `found 192.168.0.12:7070`. */
+  find(): void;
+  /** Lo que se le pida a otro equipo va por el wifi, aunque ese wifi no tenga internet. */
+  near(on: boolean): void;
 }
 
 /** Piden canciones, y acá no abrieron la pantalla para darlas. */
@@ -213,7 +217,7 @@ export class Leader {
 
 const { bandServer } = globalThis as { bandServer?: Server };
 
-const server = bandServer ?? (ON_DESK ? new Desk() : null);
+export const server = bandServer ?? (ON_DESK ? new Desk() : null);
 
 /** `null` donde no se puede: en un navegador común. */
 export const leader = server && new Leader(server);

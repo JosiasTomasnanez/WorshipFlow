@@ -1,8 +1,9 @@
 import { ArrowDownToLine, ArrowUpFromLine, RefreshCw } from "lucide-react";
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
 import { type Address, keepAddress } from "../band/address";
-import { AddressForm } from "../band/address-form";
+import { JoinForm } from "../band/join-form";
 import { type Leader, leader } from "../band/leader";
+import { dial, useNear } from "../band/seek";
 import { AppDoor } from "../band/share-panel";
 import type { Distant } from "../load/batches";
 import { Loading } from "../load/load-screen";
@@ -37,6 +38,7 @@ export function PassScreen() {
   const [doing, setDoing] = useState<"lend" | "borrow" | null>(null);
   const [borrower, setBorrower] = useState<Borrower | null>(null);
   useEffect(() => () => borrower?.close(), [borrower]);
+  useNear(borrower !== null);
   const [problem, setProblem] = useState<PassProblem | null>(null);
   if (!leader) return <Elsewhere />;
   const start = () => {
@@ -60,7 +62,7 @@ export function PassScreen() {
   const enter = (address: Address) => {
     keepAddress(address);
     setProblem(null);
-    setBorrower(new Borrower(() => new WebSocket(`ws://${address.host}/?${address.code}`)));
+    setBorrower(new Borrower(() => dial(address.host, address.code)));
     setDoing("borrow");
   };
   return (
@@ -74,7 +76,7 @@ export function PassScreen() {
         <section aria-label="Dar" className={PANEL}>
           <Heading>1. En el equipo que las tiene</Heading>
           <p className="mt-2 text-soft text-pretty">
-            Muestra una dirección y un código, para escribirlos en el otro.
+            Muestra un código, para escribirlo o escanearlo en el otro.
           </p>
           <Button icon={ArrowUpFromLine} onClick={() => setDoing("lend")} className="mt-4 w-full">
             Dar las de este equipo
@@ -82,13 +84,15 @@ export function PassScreen() {
         </section>
         <section aria-label="Traer" className={PANEL}>
           <Heading>2. En el equipo que las quiere</Heading>
-          <AddressForm
-            icon={ArrowDownToLine}
-            problem={problem ? UNPASSED[problem] : ""}
-            onEnter={enter}
-          >
-            Ver qué tiene el otro
-          </AddressForm>
+          <div className="mt-4">
+            <JoinForm
+              icon={ArrowDownToLine}
+              problem={problem ? UNPASSED[problem] : ""}
+              onEnter={enter}
+            >
+              Ver qué tiene el otro
+            </JoinForm>
+          </div>
         </section>
       </div>
     </Page>

@@ -1,3 +1,4 @@
+import { LogOut } from "lucide-react";
 import type { ReactNode } from "react";
 import { LongText, SOURCE } from "../about";
 import { Field } from "../adjust/field";
@@ -23,6 +24,8 @@ interface OwnSheetProps {
   onNotation: (notation: Notation) => void;
   /** En qué traste va la cejilla, si la canción tiene acordes. `key` es el tono en el que suena. */
   capo: { fret: number; key: string; shape: string; onChange: (fret: number) => void } | null;
+  /** Adentro de la app, para dejar de mirar. */
+  onLeave: (() => void) | undefined;
   onClose: () => void;
 }
 
@@ -33,7 +36,7 @@ const FRET_NAMES = Array.from({ length: FRETS + 1 }, (_, fret) => ({
 
 /** Lo que es de quien mira, y no cambia nada en las demás pantallas. */
 export function OwnSheet(props: OwnSheetProps) {
-  const { follower, tabs, screen, onScreen, notation, onNotation, capo, onClose } = props;
+  const { follower, tabs, screen, onScreen, notation, onNotation, capo, onLeave, onClose } = props;
   const { may, wishes } = follower.you;
   return (
     <Sheet
@@ -131,6 +134,12 @@ export function OwnSheet(props: OwnSheetProps) {
               tiempo que tarda en bloquearse.
             </p>
           </Part>
+
+          {onLeave && (
+            <Button icon={LogOut} onClick={onLeave} className="w-full min-h-12! text-base!">
+              Salir de la banda
+            </Button>
+          )}
 
           <Part title="Acerca de">
             <p className="mb-3 text-sm text-soft text-pretty">

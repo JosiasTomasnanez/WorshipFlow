@@ -37,8 +37,9 @@ export function SharePanel({ leader }: { leader: Leader }) {
         <Switch label="Compartir por el wifi" on={on} onChange={(next) => leader.share(next)} />
         {!on && (
           <p className="mt-1 max-w-prose text-soft text-pretty">
-            Los demás ven la letra, los acordes y la parte que viene, al mismo tiempo que vos. La
-            abren en el navegador del celu, sin instalar nada. El sonido sale solo de este equipo.
+            Los demás ven la letra, los acordes y la parte que viene, al mismo tiempo que vos.
+            Entran con esta app o con el navegador del celu, sin instalar nada. El sonido sale solo
+            de este equipo.
           </p>
         )}
         {failed && (
@@ -73,7 +74,7 @@ interface DoorProps {
   others: readonly string[];
 }
 
-/** Por dónde entra otro equipo que tiene la app. No hay nada para abrir con la cámara: se escribe allá. */
+/** Por dónde entra otro equipo que tiene la app. */
 export function AppDoor({ leader }: { leader: Leader }) {
   useAddresses(leader);
   const [address, ...others] = leader.addresses;
@@ -83,34 +84,39 @@ export function AppDoor({ leader }: { leader: Leader }) {
   return (
     <section aria-label="Cómo entra el otro equipo" className={`${PANEL} grid gap-4`}>
       <p className="text-lg leading-snug text-pretty">
-        En el otro equipo, entrá a «Cargar», tocá «De otro equipo por el wifi» y escribí:
+        En el otro equipo, entrá a «Cargar», tocá «De otro equipo por el wifi» y escribí este
+        código, o escanealo desde ahí:
       </p>
-      <Written address={address} code={leader.code} others={others} />
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-5">
+        <Code>{leader.code}</Code>
+        <Qr address={`http://${address}/#${leader.code}`} />
+      </div>
+      <Fallback address={address} others={others}>
+        Si no lo encuentra, escribí también la dirección:
+      </Fallback>
       {ASKS && <Asks />}
     </section>
   );
 }
 
-interface WrittenProps {
+const Code = ({ children }: { children: string }) => (
+  <p className="font-mono text-6xl leading-none font-semibold tracking-[0.12em]">{children}</p>
+);
+
+interface FallbackProps {
   address: string;
-  code: string;
   others: readonly string[];
+  children: string;
 }
 
-const Written = ({ address, code, others }: WrittenProps) => (
-  <div className="flex flex-wrap gap-x-10 gap-y-3">
-    <div>
-      <p className="text-soft">La dirección</p>
-      <p className="mt-1 font-mono text-2xl font-semibold tracking-tight select-text sm:text-3xl">
-        {address}
-      </p>
-    </div>
-    <div>
-      <p className="text-soft">El código</p>
-      <p className="mt-1 font-mono text-2xl font-semibold tracking-widest sm:text-3xl">{code}</p>
-    </div>
+const Fallback = ({ address, others, children }: FallbackProps) => (
+  <div>
+    <p className="text-soft text-pretty">{children}</p>
+    <p className="mt-1 font-mono text-xl font-semibold tracking-tight select-text sm:text-2xl">
+      {address}
+    </p>
     {others.length > 0 && (
-      <p className="w-full text-sm text-soft text-pretty">
+      <p className="mt-2 max-w-prose text-sm text-soft text-pretty">
         {`Si no llega, probá con ${others.join(" o con ")}.`}
       </p>
     )}
@@ -135,26 +141,28 @@ function Door({ leader, address, others }: DoorProps) {
   const { code } = leader;
   return (
     <section aria-label="Cómo entran los demás" className={`${PANEL} space-y-5`}>
-      <ol className="space-y-1 text-lg leading-snug">
-        <Step number={1}>Que se conecten al mismo wifi que este equipo.</Step>
-        <Step number={2}>Que apunten la cámara acá y abran el link.</Step>
-      </ol>
-      <div className="flex flex-wrap items-center gap-x-7 gap-y-5">
-        <Qr address={`http://${address}/#${code}`} />
-        <div>
-          <p className="text-soft">Sin cámara, se escribe en el navegador:</p>
-          <p className="mt-1 font-mono text-xl font-semibold tracking-tight select-text sm:text-2xl">
-            {address}
+      <p className="text-lg leading-snug text-pretty">
+        Que se conecten al mismo wifi que este equipo. Después:
+      </p>
+      <div className="grid gap-6 sm:grid-cols-2">
+        <Way title="Si tienen la app">
+          <p className="text-soft text-pretty">
+            Entran a «Banda conectada» y escriben este código, o lo escanean desde ahí.
           </p>
-          <p className="mt-3 text-soft">y el código:</p>
-          <p className="mt-1 font-mono text-4xl font-semibold tracking-widest">{code}</p>
-          {others.length > 0 && (
-            <p className="mt-3 max-w-xs text-sm text-soft text-pretty">
-              {`Si no abre, probá con ${others.join(" o con ")}.`}
-            </p>
-          )}
-        </div>
+          <div className="mt-4">
+            <Code>{code}</Code>
+          </div>
+        </Way>
+        <Way title="Si no la tienen">
+          <p className="mb-4 text-soft text-pretty">
+            Apuntan la cámara del celu acá y abren el link.
+          </p>
+          <Qr address={`http://${address}/#${code}`} />
+        </Way>
       </div>
+      <Fallback address={address} others={others}>
+        Sin cámara, se escribe en el navegador esta dirección, y después el código:
+      </Fallback>
       {ASKS && leader.host.guests.length === 0 && <Asks />}
       <p className="text-soft text-pretty">
         Para una tele o un proyector, abrilo en esa compu y elegí «Letra para la gente» o «Letra
@@ -164,13 +172,11 @@ function Door({ leader, address, others }: DoorProps) {
   );
 }
 
-const Step = ({ number, children }: { number: number; children: ReactNode }) => (
-  <li className="flex gap-3">
-    <span aria-hidden className="font-mono text-soft">
-      {number}
-    </span>
-    <span className="text-pretty">{children}</span>
-  </li>
+const Way = ({ title, children }: { title: string; children: ReactNode }) => (
+  <div>
+    <h3 className="mb-1 font-semibold">{title}</h3>
+    {children}
+  </div>
 );
 
 function Guests({ leader }: { leader: Leader }) {

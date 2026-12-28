@@ -85,6 +85,8 @@ final class Band implements AutoCloseable {
   private final Files files;
   private final Ear ear;
   private final ServerSocket server;
+  /** `null` si no se pudo: los demás escriben la dirección. */
+  private final Nearby nearby;
   private final Map<String, byte[]> read = new ConcurrentHashMap<>();
   private final Map<Integer, Peer> peers = new ConcurrentHashMap<>();
   private final AtomicInteger open = new AtomicInteger();
@@ -97,7 +99,21 @@ final class Band implements AutoCloseable {
     this.files = files;
     this.ear = ear;
     server = listen(favorite);
+    nearby = answer(favorite, port());
     run("banda", this::accept);
+  }
+
+  private static Nearby answer(int favorite, int door) {
+    try {
+      return new Nearby(favorite, door);
+    } catch (IOException taken) {
+      return null;
+    }
+  }
+
+  /** Los que dirigen en este wifi, sin contar a este equipo. */
+  static List<String> find() {
+    return Nearby.find(PORT);
   }
 
   private static ServerSocket listen(int favorite) throws IOException {
@@ -132,9 +148,8 @@ final class Band implements AutoCloseable {
     List<String> others = new ArrayList<>();
     try {
       for (NetworkInterface one : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+        if (!isNear(one)) continue;
         String name = one.getName();
-        // Los datos del celular y las redes privadas: por ahí no llega nadie de la banda.
-        if (!one.isUp() || one.isLoopback() || name.matches("(rmnet|ccmni|tun|ppp|dummy).*")) continue;
         for (InetAddress address : Collections.list(one.getInetAddresses())) {
           if (!(address instanceof Inet4Address) || !address.isSiteLocalAddress()) continue;
           (name.equals("wlan0") ? wifi : others).add(address.getHostAddress());
@@ -145,6 +160,12 @@ final class Band implements AutoCloseable {
     }
     wifi.addAll(others);
     return wifi;
+  }
+
+  /** Por ahí puede llegar alguien de la banda: no son los datos del celular ni una red privada. */
+  static boolean isNear(NetworkInterface one) throws SocketException {
+    boolean inner = one.getName().matches("(rmnet|ccmni|tun|ppp|dummy).*");
+    return one.isUp() && !one.isLoopback() && !inner;
   }
 
   /** Le manda algo. Si ya se fue, no pasa nada. */
@@ -162,6 +183,7 @@ final class Band implements AutoCloseable {
   @Override
   public void close() {
     hangUp(server);
+    if (nearby != null) nearby.close();
     for (Peer peer : peers.values()) hangUp(peer.socket);
   }
 

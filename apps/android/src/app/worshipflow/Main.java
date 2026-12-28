@@ -51,7 +51,7 @@ public final class Main extends Activity {
   /** Con estos números vuelven los archivos elegidos, y el lugar donde guardar uno. */
   private static final int CHOOSING = 1;
   private static final int SAVING = 2;
-  private static final int LISTENING = 3;
+  private static final int ASKING = 3;
 
   /** Lo más que se sostiene el logo quieto esperando a la página, en milisegundos. */
   private static final int PATIENCE = 2500;
@@ -73,8 +73,8 @@ public final class Main extends Activity {
   /** La página está esperando que elijan archivos. */
   private ValueCallback<Uri[]> waiting;
 
-  /** La página está esperando que dejen usar el micrófono. */
-  private PermissionRequest listening;
+  /** La página está esperando que dejen usar el micrófono, o la cámara. */
+  private PermissionRequest asking;
 
   /** Los que mandaron desde otra app, hasta que se los cargue. */
   private volatile Uri[] received = new Uri[0];
@@ -227,6 +227,7 @@ public final class Main extends Activity {
     keep(Sounding.class, false);
     keep(Working.class, false);
     dropSaving();
+    band.near(false);
     band.close();
     web.destroy();
     super.onDestroy();
@@ -310,6 +311,7 @@ public final class Main extends Activity {
       held = false;
       keep(Sounding.class, false);
       keep(Working.class, false);
+      band.near(false);
     }
 
     @Override
@@ -334,28 +336,30 @@ public final class Main extends Activity {
   /** Lo que el navegador de adentro no resuelve solo: elegir archivos y dar permisos. */
   private final class Files extends WebChromeClient {
     /**
-     * Se dan dos: el de los teclados MIDI enchufados y el del micrófono, para grabar la voz guía. La página es
-     * siempre la de la app.
+     * Se dan tres: el de los teclados MIDI enchufados, el del micrófono, para grabar la voz guía, y el de la cámara, para
+     * entrar a la banda. La página es siempre la de la app.
      */
     @Override
     public void onPermissionRequest(PermissionRequest asked) {
       String[] keyboards = {PermissionRequest.RESOURCE_MIDI_SYSEX};
-      String[] microphone = {PermissionRequest.RESOURCE_AUDIO_CAPTURE};
       if (Arrays.equals(asked.getResources(), keyboards)) {
         asked.grant(keyboards);
-      } else if (Arrays.equals(asked.getResources(), microphone)) {
-        answer();
-        listening = asked;
-        if (canListen()) answer();
-        else requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, LISTENING);
-      } else {
-        asked.deny();
+        return;
       }
+      String permission = permissionFor(asked);
+      if (permission == null) {
+        asked.deny();
+        return;
+      }
+      answer();
+      asking = asked;
+      if (has(permission)) answer();
+      else requestPermissions(new String[] {permission}, ASKING);
     }
 
     @Override
     public void onPermissionRequestCanceled(PermissionRequest asked) {
-      if (asked == listening) listening = null;
+      if (asked == asking) asking = null;
     }
 
     @Override
@@ -383,22 +387,29 @@ public final class Main extends Activity {
     }
   }
 
-  private boolean canListen() {
-    return checkSelfPermission(Manifest.permission.RECORD_AUDIO)
-        == PackageManager.PERMISSION_GRANTED;
+  /** El que hay que pedirle a la persona, o `null` si es algo que la app no usa. */
+  private static String permissionFor(PermissionRequest asked) {
+    String[] microphone = {PermissionRequest.RESOURCE_AUDIO_CAPTURE};
+    String[] camera = {PermissionRequest.RESOURCE_VIDEO_CAPTURE};
+    if (Arrays.equals(asked.getResources(), microphone)) return Manifest.permission.RECORD_AUDIO;
+    return Arrays.equals(asked.getResources(), camera) ? Manifest.permission.CAMERA : null;
   }
 
-  /** Le contesta a la página si puede usar el micrófono. */
+  private boolean has(String permission) {
+    return checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
+  }
+
+  /** Le contesta a la página si puede usar lo que pidió. */
   private void answer() {
-    if (listening == null) return;
-    if (canListen()) listening.grant(listening.getResources());
-    else listening.deny();
-    listening = null;
+    if (asking == null) return;
+    if (has(permissionFor(asking))) asking.grant(asking.getResources());
+    else asking.deny();
+    asking = null;
   }
 
   @Override
   public void onRequestPermissionsResult(int request, String[] names, int[] answers) {
-    if (request == LISTENING) answer();
+    if (request == ASKING) answer();
   }
 
   /** Por dónde sale la música. Hasta Android 12 no lo dice: se mira qué hay conectado, y el cable va primero. */

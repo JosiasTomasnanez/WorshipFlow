@@ -12,7 +12,11 @@ let classes: string | undefined;
 function compile(): string {
   if (classes) return classes;
   const folder = mkdtempSync(path.join(tmpdir(), "banda-"));
-  const sources = ["../src/app/worshipflow/Band.java", "Desk.java"];
+  const sources = [
+    "../src/app/worshipflow/Band.java",
+    "../src/app/worshipflow/Nearby.java",
+    "Desk.java",
+  ];
   const flags = ["--release", "11", "-encoding", "utf-8", "-d", folder];
   const { status, stderr, error } = spawnSync("javac", [...flags, ...sources], { cwd: here });
   if (status !== 0) throw error ?? new Error(`No compila: ${stderr}`);
@@ -34,6 +38,11 @@ export interface Desk {
   stop(): void;
 }
 
+interface AndroidDesk extends Desk {
+  /** Le pregunta a esa dirección si ahí dirige alguien. Llega como `found 127.0.0.1:7070`. */
+  find(port: number, address: string): void;
+}
+
 /**
  * Muestra esa carpeta. Lo que pasa con cada equipo llega a `onEvent`, igual que adentro de la app:
  * `joined 1 4821`, `said 1 {…}` o `left 1`.
@@ -41,9 +50,9 @@ export interface Desk {
 export async function startDesk(
   folder: string,
   onEvent: (line: string) => void = () => {},
-): Promise<Desk> {
   // Cada uno en el suyo: dos pruebas a la vez, si no, pueden terminar hablando con el servidor de la otra.
-  const own = 20_000 + 3 * randomInt(3000);
+  own = 20_000 + 3 * randomInt(3000),
+): Promise<AndroidDesk> {
   const java = spawn("java", ["-cp", compile(), "app.worshipflow.Desk", folder, `${own}`], {
     stdio: ["pipe", "pipe", "ignore"],
   });
@@ -69,6 +78,7 @@ export async function startDesk(
     close: () => order("close 0"),
     open: () => order("open 0"),
     threads: () => order("threads 0"),
+    find: (port, address) => order(`find ${port} ${address}`),
     stop() {
       java.removeAllListeners("exit");
       java.kill();

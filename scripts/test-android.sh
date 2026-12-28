@@ -17,7 +17,7 @@ yes 2>/dev/null | "$tools/sdkmanager" --install emulator platform-tools "$image"
 echo no | "$tools/avdmanager" --silent create avd --force --name prueba --package "$image" --device pixel_6
 
 "$ANDROID_HOME/emulator/emulator" -avd prueba -no-window -no-audio -no-boot-anim -no-snapshot \
-  -gpu swiftshader_indirect -memory 4096 >emulador.txt 2>&1 &
+  -gpu swiftshader_indirect -memory 4096 -camera-back emulated >emulador.txt 2>&1 &
 emulator=$!
 finish() {
   local code=$?

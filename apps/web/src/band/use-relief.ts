@@ -5,6 +5,7 @@ import { keepAddress } from "./address";
 import { Follower } from "./follower";
 import { myName, myToken } from "./me";
 import { Relief } from "./relief";
+import { dial, useNear } from "./seek";
 
 /** Lo que se le da a la conexión para avisarle al otro que se calle, antes de soltarla. En milisegundos. */
 const GOODBYE = 1500;
@@ -15,6 +16,7 @@ const nothing = () => () => {};
 export function useRelief(program: Program) {
   const [relief, setRelief] = useState<Relief | null>(null);
   useSyncExternalStore(relief?.subscribe ?? nothing, () => relief?.version() ?? 0);
+  useNear(relief !== null);
   const last = useRef<Relief | null>(null);
   last.current = relief;
   useEffect(() => () => last.current?.close(), []);
@@ -35,8 +37,8 @@ export function useRelief(program: Program) {
     relief?.close();
     keepAddress(address);
     const me = { token: myToken(), name: myName(), device: "Respaldo" };
-    const url = `ws://${address.host}/?${address.code}`;
-    const fresh: Relief = new Relief(new Follower(me, () => new WebSocket(url)), () => {
+    const line = () => dial(address.host, address.code);
+    const fresh: Relief = new Relief(new Follower(me, line), () => {
       setRelief((now) => (now === fresh ? null : now));
       setTimeout(() => fresh.close(), GOODBYE);
     });

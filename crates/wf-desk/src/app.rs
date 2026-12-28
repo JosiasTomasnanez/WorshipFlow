@@ -4,11 +4,13 @@ use std::io::{self, BufReader, Write};
 use std::net::{Ipv4Addr, TcpStream};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread;
 
 use crate::addresses;
 use crate::band::{Band, Ear};
 use crate::door::Door;
 use crate::http::{answer, kind_of, refuse, Request};
+use crate::nearby;
 use crate::pages::{Pages, Rule};
 use crate::socket::{Limits, Peer};
 
@@ -141,7 +143,7 @@ impl Desk {
         Ok(())
     }
 
-    fn obey(self: &Arc<Self>, order: &str, page: &Peer) {
+    fn obey(self: &Arc<Self>, order: &str, page: &Arc<Peer>) {
         let mut words = order.splitn(3, ' ');
         let what = words.next().unwrap_or("");
         let who = words.next().and_then(|word| word.parse().ok());
@@ -153,6 +155,13 @@ impl Desk {
             }
             ("close", _) => *lock(&self.band) = None,
             ("addresses", _) => page.send(&format!("addresses {}", addresses::all().join(" "))),
+            ("find", _) => {
+                // Lleva un rato, y mientras tanto la página puede pedir otras cosas.
+                let (page, favorite) = (Arc::clone(page), self.favorite);
+                thread::spawn(move || {
+                    page.send(&format!("found {}", nearby::find(favorite).join(" ")));
+                });
+            }
             ("send", Some(who)) => {
                 if let Some(band) = &*lock(&self.band) {
                     band.send(who, rest);

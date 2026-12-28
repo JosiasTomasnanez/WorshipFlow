@@ -1,5 +1,6 @@
 /** Lo que tiene que cumplir el servidor de la banda, con conexiones de verdad: el de Android y el de la compu. */
 import { createHash, randomBytes } from "node:crypto";
+import { createSocket } from "node:dgram";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { connect } from "node:net";
@@ -324,7 +325,7 @@ export function suite(start) {
         }
         return now;
       };
-      const before = await settled(5);
+      const before = await settled(6);
       for (let turn = 0; turn < 5; turn++) {
         const guests = await Promise.all(Array.from({ length: 20 }, () => join()));
         for (const { socket } of guests) socket.destroy();
@@ -352,12 +353,38 @@ export function suite(start) {
     });
   });
 
+  /** Le manda eso como lo mandan los que buscan quién dirige, y junta lo que contesta en ese rato. */
+  async function shout(texts, patience = 300) {
+    const socket = createSocket("udp4");
+    const heard = [];
+    socket.on("message", (text) => heard.push(text.toString()));
+    // En Windows avisa así que allá no hay nadie.
+    socket.on("error", () => {});
+    for (const text of texts) socket.send(text, desk.port, "127.0.0.1");
+    await new Promise((resolve) => setTimeout(resolve, patience));
+    socket.close();
+    return heard;
+  }
+
+  describe("los que lo buscan en el wifi", () => {
+    it("le preguntan, y contesta por dónde se entra", async () => {
+      expect(await shout(["worshipflow?"])).toEqual([`worshipflow ${desk.port}`]);
+    });
+
+    it("a cualquier otra cosa no contesta, y sigue atendiendo", async () => {
+      const odd = ["", "hola", "worshipflow", "worshipflow?!", "WORSHIPFLOW?", "x".repeat(1200)];
+      expect(await shout(odd)).toEqual([]);
+      expect(await shout(["worshipflow?", "worshipflow?"])).toHaveLength(2);
+    });
+  });
+
   describe("al dejar de compartir", () => {
-    it("se cortan todos, y nadie más puede entrar", async () => {
+    it("se cortan todos, y nadie más puede entrar ni lo encuentra", async () => {
       const guest = await join();
       desk.close();
       await until(() => guest.closed, "que se corte");
       await expect(ask("/")).rejects.toThrow();
+      expect(await shout(["worshipflow?"])).toEqual([]);
     });
   });
 }

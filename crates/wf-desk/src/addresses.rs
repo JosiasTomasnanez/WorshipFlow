@@ -2,6 +2,8 @@
 
 use std::net::{IpAddr, Ipv4Addr, UdpSocket};
 
+use if_addrs::{IfAddr, Ifv4Addr};
+
 /// Redes que arma la propia compu para otros programas: por ahí no llega nadie de la banda.
 const INNER: [&str; 11] = [
     "vethernet",
@@ -16,6 +18,18 @@ const INNER: [&str; 11] = [
     "tun",
     "utun",
 ];
+
+/// Las redes por las que puede llegar alguien de la banda.
+pub fn nets() -> Vec<Ifv4Addr> {
+    let found = if_addrs::get_if_addrs().unwrap_or_default().into_iter();
+    found
+        .filter(|one| !is_inner(&one.name) && !one.is_loopback() && !one.is_link_local())
+        .filter_map(|one| match one.addr {
+            IfAddr::V4(net) => Some(net),
+            IfAddr::V6(_) => None,
+        })
+        .collect()
+}
 
 /// De la más probable a la menos: primero la que esta compu usa para salir, y después las de una casa.
 pub fn all() -> Vec<String> {

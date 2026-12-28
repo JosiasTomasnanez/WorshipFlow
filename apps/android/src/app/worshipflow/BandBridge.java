@@ -14,10 +14,12 @@ final class BandBridge implements Band.Ear {
   private final WebView web;
   private final Uri page;
   private final Band.Files files;
+  private final Wifi wifi;
   private Band band;
 
   BandBridge(WebView web, Uri page, Band.Files files) {
     this.web = web;
+    wifi = new Wifi(web.getContext());
     this.page = page;
     this.files = files;
   }
@@ -44,6 +46,18 @@ final class BandBridge implements Band.Ear {
   @JavascriptInterface
   public String addresses() {
     return String.join(" ", Band.addresses());
+  }
+
+  /** Quién dirige en este wifi. Lleva hasta dos segundos: la respuesta le llega a la página como un mensaje. */
+  @JavascriptInterface
+  public void find() {
+    new Thread(() -> tell("found " + String.join(" ", Band.find())), "banda: quién dirige").start();
+  }
+
+  /** Mientras se siga a otro equipo, o se le pidan canciones. */
+  @JavascriptInterface
+  public void near(boolean on) {
+    wifi.hold(on);
   }
 
   @JavascriptInterface

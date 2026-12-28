@@ -15,6 +15,7 @@
     "@fontsource-variable/geist-mono": "^5.3.1",
     "lucide-react": "^1.94.0",
     "nosleep.js": "0.12.0",
+    "qr": "0.7.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.0",
     "uqr": "0.1.3"

@@ -101,4 +101,11 @@ export class Desk implements Server {
   clock() {
     return performance.now() + (this.#clock.ahead ?? 0);
   }
+
+  find() {
+    this.#say("find");
+  }
+
+  /** Una compu ya va por donde tiene que ir. */
+  near() {}
 }

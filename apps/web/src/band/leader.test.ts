@@ -11,6 +11,8 @@ const server = {
   send: vi.fn((_who: number, _message: string) => {}),
   drop: vi.fn(),
   clock: vi.fn(() => performance.now() + AHEAD),
+  find: vi.fn(),
+  near: vi.fn(),
 };
 let hear: (news: string) => void;
 const kept = new Map<string, string>();

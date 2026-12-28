@@ -17,6 +17,7 @@ import { type Notation, savedNotation, saveNotation } from "../song/chords";
 import type { Section, Song } from "../song/demo";
 import { raised } from "../song/key";
 import { toneOf } from "../song/tone";
+import { BackLink } from "../ui/back-link";
 import { Page, Title } from "../ui/page";
 import { Segments } from "../ui/segments";
 import { Tabs } from "../ui/tabs";
@@ -35,8 +36,14 @@ type Shown = "list" | "own";
 /** Quien maneja puede tener a la vista la mezcla. */
 type Panel = (typeof REMOTE_PANELS)[number]["id"];
 
+interface WatchProps {
+  follower: Follower;
+  /** Adentro de la app, cómo se vuelve. En el navegador no hay adónde. */
+  onLeave?: () => void;
+}
+
 /** Lo que hay en el equipo que dirige, por donde va. */
-export function Watch({ follower }: { follower: Follower }) {
+export function Watch({ follower, onLeave }: WatchProps) {
   useSyncExternalStore(follower.subscribe, follower.version);
   useFreeKeys();
   useSteadyButtons();
@@ -90,13 +97,14 @@ export function Watch({ follower }: { follower: Follower }) {
             notation={notation}
             onNotation={changeNotation}
             capo={null}
+            onLeave={onLeave}
             onClose={() => show(null)}
           />
         )}
       </>
     );
   }
-  if (!song || !turn) return <Empty link={link} />;
+  if (!song || !turn) return <Empty link={link} onLeave={onLeave} />;
   return (
     <Followed
       // Es otra pantalla: de la canción anterior no puede quedar nada.
@@ -112,12 +120,14 @@ export function Watch({ follower }: { follower: Follower }) {
       onPanel={setPanel}
       shown={shown}
       show={show}
+      onLeave={onLeave}
     />
   );
 }
 
 interface FollowedProps {
   follower: Follower;
+  onLeave: (() => void) | undefined;
   song: Song;
   turn: Turn;
   lineup: Lineup | null;
@@ -132,7 +142,7 @@ interface FollowedProps {
 
 function Followed(props: FollowedProps) {
   const { follower, song: real, turn, lineup, notation, onNotation, onScreen, shown, show } = props;
-  const { panel, onPanel } = props;
+  const { panel, onPanel, onLeave } = props;
   const { may } = follower.you;
   const mix = follower.mix.of(turn.song);
   const [fret, setFret] = useState(() => capoFor(real));
@@ -182,7 +192,9 @@ function Followed(props: FollowedProps) {
           seconds={view.seconds}
           order={[fret > 0 && `cejilla ${fret}`, turn.order].filter(Boolean).join(" · ")}
           place={lineup ? { at: turn.at + 1, of: lineup.rows.length } : undefined}
-          home={false}
+          home={onLeave !== undefined}
+          onLeave={onLeave}
+          leaving="Salir de la banda"
           onDetails={() => show(lineup ? "list" : "own")}
         >
           <State link={follower.link} brief={may} onTap={() => show("own")} />
@@ -280,6 +292,7 @@ function Followed(props: FollowedProps) {
                 }
               : null
           }
+          onLeave={onLeave}
           onClose={() => show(null)}
         />
       )}
@@ -346,7 +359,7 @@ function State({ link, brief, onTap }: { link: Link; brief: boolean; onTap: () =
 const PATIENCE = 4000;
 
 /** Todavía no hay nada para mostrar. */
-function Empty({ link }: { link: Link }) {
+function Empty({ link, onLeave }: { link: Link; onLeave: (() => void) | undefined }) {
   const [waited, setWaited] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setWaited(true), PATIENCE);
@@ -354,15 +367,21 @@ function Empty({ link }: { link: Link }) {
   }, []);
   if (link === "in") {
     return (
-      <Notice title="Ya estás adentro">
+      <Notice title="Ya estás adentro" onLeave={onLeave}>
         En el equipo que dirige todavía no hay una canción abierta. Cuando la abran, aparece acá
         sola.
       </Notice>
     );
   }
-  if (link === "joining" && !waited) return <Notice title="Entrando…">Es un momento.</Notice>;
+  if (link === "joining" && !waited) {
+    return (
+      <Notice title="Entrando…" onLeave={onLeave}>
+        Es un momento.
+      </Notice>
+    );
+  }
   return (
-    <Notice title="No encuentro al equipo que dirige" careful>
+    <Notice title="No encuentro al equipo que dirige" careful onLeave={onLeave}>
       Fijate que los dos estén en el mismo wifi, y que siga compartiendo. Esto vuelve a probar solo.
     </Notice>
   );
@@ -371,11 +390,15 @@ function Empty({ link }: { link: Link }) {
 interface NoticeProps {
   title: string;
   careful?: boolean;
+  onLeave: (() => void) | undefined;
   children: ReactNode;
 }
 
-const Notice = ({ title, careful = false, children }: NoticeProps) => (
-  <Page back={null} tone={careful ? "careful" : "ready"}>
+const Notice = ({ title, careful = false, onLeave, children }: NoticeProps) => (
+  <Page
+    back={onLeave ? <BackLink href="#banda">Banda conectada</BackLink> : null}
+    tone={careful ? "careful" : "ready"}
+  >
     <div role="status" className="my-auto space-y-4">
       <Title>{title}</Title>
       <p className="max-w-prose text-lg text-soft text-pretty">{children}</p>

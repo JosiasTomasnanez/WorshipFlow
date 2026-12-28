@@ -6,7 +6,7 @@ interface PageProps {
   tone?: string;
   /** Con lugar, en dos columnas. */
   wide?: boolean;
-  /** Para volver a otro lado que no sea el inicio. */
+  /** Para volver a otro lado que no sea el inicio. Con `null` no hay adónde. */
   back?: ReactNode;
   /** Si en la misma dirección hay otra pantalla, su nombre: cada una recuerda por dónde iba. */
   place?: string;
@@ -17,8 +17,7 @@ interface PageProps {
 
 /** Una pantalla que no es para tocar: se lee de arriba abajo y se desliza. */
 export function Page(props: PageProps) {
-  const { tone, wide = false, place, action, children } = props;
-  const back = props.back ?? <BackLink />;
+  const { tone, wide = false, place, back = <BackLink />, action, children } = props;
   useSamePlace(place);
   return (
     <main data-tone={tone} className="min-h-dvh bg-ground text-ink">
@@ -31,7 +30,7 @@ export function Page(props: PageProps) {
             {action}
           </header>
         ) : (
-          <div className="-order-3">{back}</div>
+          back && <div className="-order-3">{back}</div>
         )}
         {children}
       </div>

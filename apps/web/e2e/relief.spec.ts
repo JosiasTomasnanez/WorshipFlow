@@ -29,8 +29,9 @@ async function share(page: Page) {
 async function back(page: Page, { address, code }: Awaited<ReturnType<typeof share>>) {
   await button(page, /En la cruz/).click();
   await button(page, /^Banda/).click();
+  await button(page, "Escribir su dirección").click();
   await page.getByRole("textbox", { name: /^La dirección/ }).fill(address);
-  await page.getByRole("textbox", { name: "Su código" }).fill(code);
+  await page.getByRole("textbox", { name: /^El código/ }).fill(code);
   await button(page, "Seguir a ese equipo").click();
 }
 

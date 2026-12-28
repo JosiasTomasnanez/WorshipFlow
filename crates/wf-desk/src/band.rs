@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use crate::door::Door;
 use crate::http::{answer, kind_of, refuse, Request};
+use crate::nearby::Beacon;
 use crate::pages::Pages;
 use crate::socket::{Limits, Peer};
 
@@ -34,6 +35,8 @@ fn open(peers: &Peers) -> MutexGuard<'_, HashMap<u32, Arc<Peer>>> {
 pub struct Band {
     /// `None` recién al dejar de compartir.
     door: Option<Door>,
+    /// `None` si no se pudo: los demás escriben la dirección.
+    _beacon: Option<Beacon>,
     peers: Arc<Peers>,
 }
 
@@ -50,7 +53,10 @@ impl Band {
                 let _ = attend(&socket, &mut from, &pages, &ear, &inside);
             };
             match Door::open((Ipv4Addr::UNSPECIFIED, port).into(), MOST, attend) {
-                Ok(door) => return Ok(Self { door: Some(door), peers }),
+                Ok(door) => {
+                    let _beacon = Beacon::new(favorite, door.port()).ok();
+                    return Ok(Self { door: Some(door), _beacon, peers });
+                }
                 Err(taken) => busy = Some(taken),
             }
         }

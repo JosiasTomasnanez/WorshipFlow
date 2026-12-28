@@ -4,9 +4,11 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintStream;
+import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 /**
  * El servidor de la banda, suelto, para probarlo en una computadora. Muestra los archivos de una carpeta y se
@@ -27,6 +29,10 @@ final class Desk {
       if (order[0].equals("drop")) band.drop(number, Integer.parseInt(order[2]));
       if (order[0].equals("close") || order[0].equals("open")) band.close();
       if (order[0].equals("open")) band = open(folder, port);
+      if (order[0].equals("find")) {
+        List<InetAddress> here = List.of(InetAddress.getByName(order[2]));
+        say("found " + String.join(" ", Nearby.find(number, here)));
+      }
       if (order[0].equals("threads")) say("threads " + Thread.activeCount() + " ");
     }
     band.close();

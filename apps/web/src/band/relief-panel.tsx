@@ -1,7 +1,7 @@
 import { LifeBuoy } from "lucide-react";
 import { Button } from "../ui/button";
 import { PANEL } from "../ui/page";
-import { AddressForm } from "./address-form";
+import { JoinForm } from "./join-form";
 import type { useRelief } from "./use-relief";
 
 interface ReliefPanelProps extends ReturnType<typeof useRelief> {
@@ -30,8 +30,8 @@ export function ReliefPanel({ relief, follow, unfollow, busy, onDone }: ReliefPa
           Dejar de seguir
         </Button>
       ) : (
-        <>
-          <AddressForm
+        <div className="mt-4">
+          <JoinForm
             busy={busy}
             problem={
               out === "refused"
@@ -44,13 +44,13 @@ export function ReliefPanel({ relief, follow, unfollow, busy, onDone }: ReliefPa
             }}
           >
             Seguir a ese equipo
-          </AddressForm>
+          </JoinForm>
           <p className="mt-4 text-sm text-soft text-pretty">
             {busy
               ? "Primero pará la música acá."
               : "Si acá faltan canciones, se traen por el wifi: en «Cargar», «De otro equipo por el wifi»."}
           </p>
-        </>
+        </div>
       )}
     </section>
   );
