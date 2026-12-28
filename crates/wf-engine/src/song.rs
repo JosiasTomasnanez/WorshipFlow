@@ -1,6 +1,7 @@
 use std::ops::Range;
 
 use crate::click::{Marking, Stroke};
+use crate::voice::Telling;
 
 /// Un golpe del pulso.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,6 +30,8 @@ pub struct Section {
     pub quiet: bool,
     /// Con qué palabra la anuncia la voz.
     pub name: Option<usize>,
+    /// Cómo se la anuncia, si en esta eligieron otra cosa que en el resto.
+    pub tell: Option<Telling>,
     /// Qué fila dice cuánto se oye cada pista. Sin fila, como en la mezcla.
     pub shade: Option<usize>,
     /// Después viene lo mismo que en la grabación. Si no, la voz que traiga la canción anunciaría otra cosa.
@@ -50,6 +53,7 @@ impl Section {
             hold: false,
             quiet: false,
             name: None,
+            tell: None,
             shade: None,
             flows: true,
             tail: false,
@@ -192,6 +196,22 @@ impl Song {
         })
     }
 
+    /// Cuánto dura el compás de antes de `target`, si va al mismo pulso que lo que empieza ahí: encima de él se
+    /// puede contar. Nada si no hay uno entero, o si el tempo o el compás cambian justo ahí.
+    pub(crate) fn run_up(&self, target: i64) -> Option<i64> {
+        let Pulse { interval, per_bar } = self.pulse_at(target)?;
+        // Los tempos que no caen en cuadros enteros se corren uno o dos.
+        let slack = interval / 100 + 2;
+        let falls = |n: i64| {
+            let place = target - n * interval;
+            let near = self.beats.partition_point(|beat| beat.frame < place - slack);
+            self.beats
+                .get(near)
+                .is_some_and(|beat| beat.frame <= place + slack && beat.downbeat == (n == per_bar))
+        };
+        (per_bar > 0 && (1..=per_bar).all(falls)).then_some(per_bar * interval)
+    }
+
     /// El último golpe que empieza en `frame` o antes.
     pub(crate) fn beat_before(&self, frame: i64) -> Option<i64> {
         let after = self.beats.partition_point(|beat| beat.frame <= frame);
@@ -252,6 +272,29 @@ mod tests {
         assert_eq!(song.section_range(1), Some(800..1600));
         assert_eq!(song.section_range(2), Some(1600..2400));
         assert_eq!(song.section_range(3), None);
+    }
+
+    #[test]
+    fn counts_over_the_bar_before_only_if_it_goes_the_same_way() {
+        assert_eq!(song().run_up(800), Some(400));
+        // Antes de la primera no hay nada, y por el medio de un compás no se entra contando.
+        assert_eq!(song().run_up(0), None);
+        assert_eq!(song().run_up(300), None);
+        assert_eq!(song().run_up(900), None);
+        // Un tempo que no cae en cuadros enteros.
+        let mut uneven = song();
+        uneven.beats[5].frame += 1;
+        assert_eq!(uneven.run_up(800), Some(400));
+        // Lo de antes iba más lento, o en tres.
+        let mut slower = song();
+        slower.beats.retain(|beat| beat.frame >= 800 || beat.frame % 200 == 0);
+        assert_eq!(slower.run_up(800), None);
+        let mut threes = song();
+        for beat in &mut threes.beats[..8] {
+            beat.downbeat = (800 - beat.frame) % 300 == 0;
+        }
+        assert_eq!(threes.run_up(800), None);
+        assert_eq!(Song { length: 99, ..Song::default() }.run_up(50), None);
     }
 
     #[test]

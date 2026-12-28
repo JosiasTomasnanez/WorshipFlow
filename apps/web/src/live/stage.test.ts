@@ -62,6 +62,8 @@ const deck = {
   setMaster: vi.fn(),
   setStem: vi.fn(),
   followScenes: vi.fn(),
+  setCounting: vi.fn(),
+  setSwell: vi.fn(),
   setClick: vi.fn(),
   setVoice: vi.fn(),
   setMarking: vi.fn(),
@@ -1150,8 +1152,8 @@ describe("el click", () => {
 
   it("arranca como se lo dejó, sin hacerse oír", () => {
     new Stage(song, deck as unknown as Deck, pad as unknown as Pad, mix, wood);
-    const { count: _, ...marking } = wood;
-    expect(deck.setMarking.mock.calls).toEqual([[marking]]);
+    const { sound, accent, every, split } = wood;
+    expect(deck.setMarking.mock.calls).toEqual([[{ sound, accent, every, split }]]);
     expect(deck.tryClick).not.toHaveBeenCalled();
   });
 
@@ -1163,6 +1165,16 @@ describe("el click", () => {
     stage.setClick({ ...wood, accent: false });
     expect(deck.setMarking).toHaveBeenCalledTimes(2);
     expect(deck.tryClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("cómo se entra se lo pide solo si cambió, y sin cuenta no hay debajo de qué subir", () => {
+    expect([deck.setCounting.mock.calls, deck.setSwell.mock.calls]).toEqual([[], []]);
+    stage.setClick({ ...PLAIN, swell: true, spoken: false });
+    expect(deck.setCounting.mock.calls).toEqual([[false]]);
+    expect(deck.setSwell.mock.calls).toEqual([[true]]);
+    stage.setClick({ ...PLAIN, swell: true, spoken: false, count: 0 });
+    expect(deck.setSwell).toHaveBeenLastCalledWith(false);
+    expect(deck.setMarking).not.toHaveBeenCalled();
   });
 
   it("cambiar la cuenta no hace sonar nada", () => {

@@ -1,5 +1,6 @@
-import { Moon, SlidersVertical } from "lucide-react";
+import { Mic, Moon, SlidersVertical } from "lucide-react";
 import type { ReactNode } from "react";
+import { TELLINGS, type Telling } from "../audio/protocol";
 import type { Song } from "../song/demo";
 import { tonic } from "../song/key";
 import { LEVELS, type Scene } from "../song/scene";
@@ -35,6 +36,19 @@ const PADS = [
   { value: "same", name: "Igual" },
   { value: "on", name: "Sí" },
 ] as const;
+
+const GUIDES = [
+  { value: "nothing", name: "Nada" },
+  { value: "name", name: "Nombra" },
+  { value: "same", name: "Igual" },
+  { value: "count", name: "Cuenta" },
+] as const;
+
+const GUIDE_WORDS: Record<Telling, string> = {
+  count: "la voz cuenta",
+  name: "la voz solo la nombra",
+  nothing: "sin voz guía",
+};
 
 interface ScenePanelProps {
   song: Song;
@@ -86,6 +100,19 @@ export function ScenePanel({ song, scene, each, onEach, onChange }: ScenePanelPr
             </Line>
           );
         })}
+        <Line name="Voz guía" picture={<Mic aria-hidden className="size-4 shrink-0 text-soft" />}>
+          <Segments
+            label="Voz guía"
+            options={GUIDES}
+            value={scene.guide ?? "same"}
+            onChange={(value) => {
+              const { guide: _, ...rest } = scene;
+              const guide = TELLINGS.find((telling) => telling === value);
+              onChange(guide ? { ...rest, guide } : rest);
+            }}
+            className={CHOICES}
+          />
+        </Line>
         {tonic(song.key) !== null && (
           <Line name="Pad" picture={<Moon aria-hidden className="size-4 shrink-0 text-soft" />}>
             <Segments
@@ -106,7 +133,7 @@ export function ScenePanel({ song, scene, each, onEach, onChange }: ScenePanelPr
 }
 
 /** Todos los renglones con los botones del mismo ancho, así se comparan de un vistazo. */
-const CHOICES = "w-56 shrink-0 *:px-0 min-[400px]:w-64 desk:w-96 desk:*:text-base";
+const CHOICES = "w-60 shrink-0 *:px-0 min-[400px]:w-64 desk:w-96 desk:*:text-base";
 
 interface LineProps {
   name: string;
@@ -155,5 +182,6 @@ export function sceneWords(song: Song, scene: Scene | undefined): string {
       those((level) => level > 1),
     ),
     ...(scene.pad === undefined ? [] : [scene.pad ? "con pad" : "sin pad"]),
+    ...(scene.guide ? [GUIDE_WORDS[scene.guide]] : []),
   ].join(" · ");
 }

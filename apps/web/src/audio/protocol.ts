@@ -196,6 +196,10 @@ export type Command =
   | { type: "returnBand" }
   /** Hacerle caso a lo que cambia en cada parte, o dejar todo como en la mezcla. */
   | { type: "scenes"; on: boolean }
+  /** La voz guía cuenta además de nombrar la parte, salvo en las que dicen otra cosa. */
+  | { type: "counting"; on: boolean }
+  /** Al empezar por el medio, la banda sube de a poco durante la cuenta. */
+  | { type: "swell"; on: boolean }
   /** Dice por un canal por dónde va la canción, para las luces. */
   | { type: "timecode"; code: Timecode | null }
   /** Lo que estaba pedido para más adelante no va más. */
@@ -263,7 +267,13 @@ export interface Entry {
   turns?: boolean;
   /** Cuánto se oye cada pista mientras dura, comparado con la mezcla. Si no está, igual que ahí. */
   gains?: readonly number[];
+  /** Cómo la anuncia la voz guía, si no va como las demás. */
+  tell?: Telling;
 }
+
+/** La voz guía nombra la parte y cuenta, solo la nombra o no dice nada. El orden es el que espera el motor. */
+export const TELLINGS = ["count", "name", "nothing"] as const;
+export type Telling = (typeof TELLINGS)[number];
 
 /** Lo que sabe decir la voz que anuncia las partes, para una canción. */
 export interface Speech {
@@ -321,6 +331,7 @@ const HOLD = 1;
 const QUIET = 2;
 const TURNS = 4;
 const TAIL = 8;
+const TELL = 16;
 
 /**
  * Las marcas de la canción, como las lee `load` del lado de Rust. Con muchos tempos caen entre dos
@@ -339,6 +350,7 @@ export function encodeMarks(timeline: Timeline, names: Speech["names"] = []): In
       (is.hold ? HOLD : 0) +
         (is.quiet ? QUIET : 0) +
         (is.turns ? TURNS : 0) +
+        (is.tell ? TELL * (TELLINGS.indexOf(is.tell) + 1) : 0) +
         (index === sections.length - 1 ? TAIL : 0),
       names[index] ?? NONE,
       rows.indexOf(rowOf(gains)),

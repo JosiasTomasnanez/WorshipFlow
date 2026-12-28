@@ -20,7 +20,7 @@ mano. Lo que dice
 | Pausar, volver al principio, tiempo transcurrido | Ya está |
 | La onda de sonido con las partes marcadas | Ya está, con un color por parte, que se puede elegir |
 | Entrar con cuenta previa | Ya está. En cada canción se elige: un compás, dos o ninguno |
-| Pre-roll: empezar desde cualquier parte con un compás de cuenta, mientras la banda sube de a poco | Casi: la cuenta va igual desde cualquier parte, pero la banda entra de una. Acá, además, una parte que empieza antes del compás no pierde su comienzo: **Entra antes** |
+| Pre-roll: empezar desde cualquier parte con un compás de cuenta, mientras la banda sube de a poco | Ya está: **La banda entra de a poco**, en «Click». Además, una parte que empieza antes del compás no pierde su comienzo: **Entra antes** |
 | Los mismos atajos de teclado | Ya están los de tocar, ver y pasar de canción |
 | Letra y acordes | Ya está, en la misma pantalla. En Playback va en otra app |
 | Rescate, si la banda se pierde | Ya está: **Solo pad** apaga todo menos un colchón en el tono |
@@ -40,7 +40,7 @@ mano. Lo que dice
 | Sonido del click, subdivisiones y acentos | Ya está. El volumen también se cambia tocando, sin salir de la letra |
 | Partes de click o pad sin final, hasta que se las suelte | Ya está, y también con los dos juntos. Del pad solo se sale con una cuenta, para entrar todos a la vez |
 | Cómo se comporta el pad en cada canción | Ya está. Puede acompañar toda la canción o quedar sonando al terminar |
-| Voz guía que anuncia lo que viene, también si cambia el orden | Sí: la de la app, la que trae la canción o una grabada por ustedes, palabra por palabra |
+| Voz guía que anuncia lo que viene, también si cambia el orden | Sí: la de la app, la que trae la canción o una grabada por ustedes, palabra por palabra. Puede contar hasta entrar o solo nombrar la parte, en toda la canción o en una, y callarse en la que se elija |
 
 ## Mezcla y salidas
 
@@ -77,7 +77,6 @@ Salió de mirar sus pantallas una por una. Está ordenado por lo que más se not
 
 | En Playback | Acá |
 | --- | --- |
-| La voz guía cuenta en todas las partes, en ninguna o solo en las que se elija. También se la calla en una sola | Nombra y cuenta siempre, en todas |
 | Once sonidos de click, y uno propio | Cuatro |
 | Mover los volúmenes con las perillas de un controlador MIDI | Con un controlador se maneja la canción, no la mezcla |
 | Avisos MIDI puestos a mano en cualquier punto, por ejemplo para cambiar el sonido de un teclado o de una pedalera | Salen solos de la letra y de las partes. A mano, no |

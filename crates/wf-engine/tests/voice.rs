@@ -4,7 +4,7 @@
 mod common;
 
 use common::{song, Content, Rig, BAR, BEAT, FADE, SECTION};
-use wf_engine::{Beat, Phase, Rest, Role, Route, Section, Song, Speech, When};
+use wf_engine::{Beat, Phase, Rest, Role, Route, Section, Song, Speech, Telling, When};
 
 /// Cuánto antes del golpe empieza cada palabra.
 const LEAD: i64 = 2000;
@@ -134,6 +134,69 @@ fn a_jump_is_announced_instead_of_what_was_coming() {
     rig.engine.jump(3 * SECTION, When::SectionEnd);
     rig.until_position(3 * SECTION + BAR);
     assert_eq!(said_from(&rig, FADE), bar(16, 'D'));
+}
+
+#[test]
+fn it_can_say_only_the_name() {
+    let mut rig = short(12);
+    rig.engine.set_telling(Telling::Name);
+    rig.play();
+    rig.until(|engine| engine.status().phase == Phase::Stopped);
+    assert_eq!(said_from(&rig, FADE), [(12, 'B'), (28, 'C')]);
+
+    // También en la cuenta.
+    let mut rig = short(12);
+    rig.engine.set_telling(Telling::Name);
+    rig.engine.enter(SECTION, 4, false);
+    rig.until_position(SECTION + BAR);
+    assert_eq!(said_late(&rig), "B");
+}
+
+#[test]
+fn a_part_can_be_announced_its_own_way() {
+    let own = |general: Telling, follows: bool| {
+        let mut song = song(1, 16);
+        song.sections[1].tell = Some(Telling::Nothing);
+        song.sections[2].tell = Some(Telling::Count);
+        song.sections[3].tell = Some(Telling::Name);
+        let mut rig = talking(song, BEAT * 9 / 10);
+        rig.engine.set_telling(general);
+        rig.engine.follow_shades(follows);
+        rig.play();
+        rig.until(|engine| engine.status().phase == Phase::Stopped);
+        said_late(&rig)
+    };
+    assert_eq!(own(Telling::Count, true), "C234D");
+    assert_eq!(own(Telling::Name, true), "C234D");
+    // Si prefieren que no cambie nada solo, van todas como las demás.
+    assert_eq!(own(Telling::Count, false), "B234C234D234");
+    assert_eq!(own(Telling::Name, false), "BCD");
+}
+
+#[test]
+fn the_songs_own_voice_gives_way_to_what_was_chosen_for_a_part() {
+    let mut chosen = song(2, 16);
+    chosen.sections[1].tell = Some(Telling::Nothing);
+    chosen.sections[2].tell = Some(Telling::Name);
+    chosen.sections[3].tell = Some(Telling::Count);
+    let mut rig = with_its_own_voice(chosen);
+    rig.play();
+    rig.until_position(4 * SECTION - BEAT);
+    // La grabada nombra y cuenta: para la última está bien así.
+    assert_eq!(said_from(&rig, FADE), [(28, 'C')]);
+    assert_eq!(hushed(&rig), [(7.5, 16.0), (23.5, 32.0)]);
+}
+
+#[test]
+fn the_app_counts_while_the_band_swells() {
+    let mut rig = with_its_own_voice(song(2, 16));
+    rig.engine.set_swell(true);
+    rig.engine.enter(2 * SECTION, 8, false);
+    rig.until_position(2 * SECTION + BAR);
+    // La grabada estaría diciendo lo que sigue, pero nadie sabe si es lo mismo: espera a que se entre.
+    assert_eq!(said_late(&rig), "C1234");
+    let heard = rig.right.iter().position(|sample| *sample > 0.0).unwrap() as i64;
+    assert!((0..200).contains(&(heard - rig.engine.latency() as i64 - 8 * BEAT)), "{heard}");
 }
 
 #[test]

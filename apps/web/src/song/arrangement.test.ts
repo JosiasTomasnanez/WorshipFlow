@@ -67,6 +67,15 @@ describe("lo que cambia solo en una parte", () => {
     expect(only.timeline.sections.every((section) => section.gains === undefined)).toBe(true);
   });
 
+  it("y cómo la anuncia la voz guía: lo sabe el motor, que es el que la dice", () => {
+    const silent = { part: CHORUS, scene: { guide: "nothing" as const } };
+    const built = arrange(song, { parts, order: [VERSE, silent, CHORUS] });
+    expect(built.timeline.sections.map(({ tell }) => tell)).toEqual([
+      ...[undefined, "nothing"],
+      ...[undefined, undefined],
+    ]);
+  });
+
   it("y con una pista que ya no está, tampoco", () => {
     const gone = { tracks: { "otra cosa": 0 } };
     const only = arrange(song, { parts, order: [{ part: VERSE, scene: gone }] });

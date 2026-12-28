@@ -21,6 +21,18 @@ pub struct Speech {
     pub lead: i64,
 }
 
+/// Cómo avisa la voz que viene una parte.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Telling {
+    /// La nombra y cuenta: «Coro, dos, tres, cuatro».
+    #[default]
+    Count,
+    /// Solo la nombra.
+    Name,
+    /// No dice nada.
+    Nothing,
+}
+
 /// Una cuenta hacia una entrada.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Count {

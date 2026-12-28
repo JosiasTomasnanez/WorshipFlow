@@ -51,6 +51,79 @@ test("una voz anuncia la parte que viene de verdad, solo de su lado, y se puede 
   await expect(voice(page)).not.toBeChecked();
 });
 
+test("puede solo nombrar la parte, o no decir nada en una", async ({ page }) => {
+  await listen(page);
+  await page.goto("/#pianista");
+  await load(page);
+  // En la segunda parte, nada. Se elige al armar el orden.
+  await button(page, "Orden").click();
+  await button(page, "Sonido").click();
+  await page.getByRole("group", { name: "Así va a ir" }).getByRole("button").nth(1).click();
+  const guide = page.getByRole("group", { name: "Voz guía", exact: true });
+  await guide.getByRole("button", { name: "Nada" }).click();
+  await expect(page.getByText("sin voz guía", { exact: true })).toBeVisible();
+  await button(page, "Listo").click();
+  await expect(button(page, "Empezar")).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(DOUBLE_TAP);
+
+  await button(page, "En la cruz").click();
+  await page.getByRole("switch", { name: "Cuenta hasta entrar" }).click();
+  await button(page, "Cerrar").click();
+  await button(page, "Mezcla").click();
+  await button(page, "Click a la izquierda, banda a la derecha").click();
+  await button(page, "Silenciar Click").click();
+  await button(page, "Guía solo").click();
+  await page.waitForTimeout(DOUBLE_TAP);
+  await button(page, "Empezar").click();
+  const said = async () => (await heard(page)).left;
+  // Dice cómo se llama la primera, y no cuenta: en el resto del compás no se oye nada.
+  await expect.poll(said).toBeGreaterThan(0.1);
+  await page.waitForTimeout(1400);
+  for (let look = 0; look < 5; look++) {
+    expect(await said()).toBeLessThan(SILENCE);
+    await page.waitForTimeout(150);
+  }
+  await expect(page.getByText("Compás 4 de 4")).toBeVisible({ timeout: 15_000 });
+  for (let look = 0; look < 12; look++) {
+    expect(await said()).toBeLessThan(SILENCE);
+    await page.waitForTimeout(200);
+  }
+  await expect(playing(page)).toContainText("Verso 1", { timeout: 5000 });
+});
+
+test("al empezar por el medio, la banda sube de a poco mientras se cuenta", async ({ page }) => {
+  await listen(page);
+  await page.goto("/#pianista");
+  await load(page);
+  await button(page, "Mezcla").click();
+  await button(page, "Click a la izquierda, banda a la derecha").click();
+  await button(page, "En la cruz").click();
+  const swell = page.getByRole("switch", { name: /^La banda entra de a poco/ });
+  await swell.click();
+  await expect(swell).toBeChecked();
+  await button(page, "Cerrar").click();
+  await page.waitForTimeout(DOUBLE_TAP);
+  const map = page.getByRole("group", { name: "Partes de la canción" });
+  await map.getByRole("button", { name: /^Coro/ }).first().click();
+  await button(page, "Empezar").click();
+  await expect(page.getByText(/^Entra en 1$/)).toBeVisible({ timeout: 6000 });
+  const before = (await heard(page)).right;
+  expect(before).toBeGreaterThan(0.005);
+  await expect(playing(page)).toContainText("Coro");
+  await expect
+    .poll(async () => (await heard(page)).right, { timeout: 4000 })
+    .toBeGreaterThan(before);
+
+  // Queda así para la próxima, y la primera parte entra como siempre: antes no hay nada.
+  await page.waitForTimeout(3000);
+  await page.reload();
+  await load(page);
+  await button(page, "Mezcla").click();
+  await button(page, "Empezar").click();
+  await expect(page.getByText(/^Entra en 2$/)).toBeVisible({ timeout: 6000 });
+  expect((await heard(page)).right).toBeLessThan(SILENCE);
+});
+
 test("si la canción trae su voz, se elige cuál anuncia", async ({ page }) => {
   await listen(page);
   await page.goto("/#cargar");

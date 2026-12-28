@@ -6,7 +6,8 @@
 use std::cell::RefCell;
 
 use wf_engine::{
-    Beat, Engine, Feed, Marking, Pace, Phase, Rest, Role, Route, Section, Song, Sound, Speech, When,
+    Beat, Engine, Feed, Marking, Pace, Phase, Rest, Role, Route, Section, Song, Sound, Speech,
+    Telling, When,
 };
 
 #[link(wasm_import_module = "feed")]
@@ -50,6 +51,9 @@ const OWN: usize = 2;
 const NONE: i32 = -1;
 /// Cuántos números lleva cada sección en [`marks`].
 const SECTION_WORDS: usize = 8;
+/// Cómo se anuncia una parte, si no va como las demás.
+const TELLINGS: [Option<Telling>; 4] =
+    [None, Some(Telling::Count), Some(Telling::Name), Some(Telling::Nothing)];
 
 struct Player {
     engine: Engine,
@@ -76,7 +80,7 @@ fn with<T: Default>(action: impl FnOnce(&mut Player) -> T) -> T {
 /// golpes (el cuadro por dos, más uno si es el primero del compás) y después, de a ocho números, cada
 /// sección: dónde empieza, cuánto se adelanta, adónde vuelve al repetirse, desde dónde, los avisos sumados
 /// (uno si se repite sola, dos si va sin click, cuatro si después no viene lo mismo que en la grabación, ocho si
-/// es lo que queda sonando después de la última), con qué palabra se la anuncia, qué fila de [`shades`] le toca y en
+/// es lo que queda sonando después de la última, y dieciséis por el lugar en [`TELLINGS`]), con qué palabra se la anuncia, qué fila de [`shades`] le toca y en
 /// qué cuadro de la grabación empieza. Un número negativo es que no hay, y en el último, el más chico de todos.
 #[no_mangle]
 pub extern "C" fn marks(count: u32) -> *mut i32 {
@@ -126,6 +130,7 @@ pub extern "C" fn load(
                 flows: section[4] & 4 == 0,
                 tail: section[4] & 8 != 0,
                 name: usize::try_from(section[5]).ok(),
+                tell: TELLINGS[(section[4] >> 4 & 3) as usize],
                 shade: usize::try_from(section[6]).ok(),
                 from: Some(section[7]).filter(|from| *from != i32::MIN).map(i64::from),
             })
@@ -279,6 +284,19 @@ pub extern "C" fn lower_band(lowered: u32, fade: u32) {
 #[no_mangle]
 pub extern "C" fn return_band() {
     with(|player| player.engine.return_band());
+}
+
+/// Si la voz cuenta al anunciar una parte, además de nombrarla. Vale para las que no dicen otra cosa.
+#[no_mangle]
+pub extern "C" fn set_counting(on: u32) {
+    let telling = if on == 0 { Telling::Name } else { Telling::Count };
+    with(|player| player.engine.set_telling(telling));
+}
+
+/// Al entrar contando por el medio de la canción, la banda sube de a poco durante el último compás de la cuenta.
+#[no_mangle]
+pub extern "C" fn set_swell(on: u32) {
+    with(|player| player.engine.set_swell(on != 0));
 }
 
 /// Hace caso a lo que cambia en cada parte, o deja todo como en la mezcla.

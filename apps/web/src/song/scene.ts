@@ -1,3 +1,4 @@
+import { TELLINGS, type Telling } from "../audio/protocol";
 import type { Endless } from "./endless";
 
 /** Lo que cambia solo en una parte del orden, comparado con cómo está la mezcla. */
@@ -6,6 +7,8 @@ export interface Scene {
   tracks?: Readonly<Record<string, number>>;
   /** Si suena el pad, haga lo que haga en el resto de la canción. */
   pad?: boolean;
+  /** Cómo la anuncia la voz guía. Si no está, como a las demás. */
+  guide?: Telling;
 }
 
 /** Una parte de lo grabado, con algo cambiado. */
@@ -39,7 +42,7 @@ export const LEVELS = [
 export const LOUDEST_SCENE = 2;
 
 /** Cómo queda la parte. Si al final no cambia nada, es una parte común. */
-export function withScene(item: Item, { tracks = {}, pad }: Scene): Item {
+export function withScene(item: Item, { tracks = {}, pad, guide }: Scene): Item {
   const part = partOf(item);
   if (part === null) return item;
   // Siempre en el mismo orden: así dos que suenan igual son iguales.
@@ -49,6 +52,7 @@ export function withScene(item: Item, { tracks = {}, pad }: Scene): Item {
   const scene: Scene = {
     ...(changed.length > 0 && { tracks: Object.fromEntries(changed) }),
     ...(pad !== undefined && { pad }),
+    ...(guide && { guide }),
   };
   return Object.keys(scene).length > 0 ? { part, scene } : part;
 }
@@ -60,7 +64,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export function isStaged(value: unknown, parts: number): value is Staged {
   if (!isRecord(value) || !isRecord(value.scene)) return false;
   const { part, scene } = value;
-  const { tracks = {}, pad } = scene;
+  const { tracks = {}, pad, guide } = scene;
   return (
     Number.isInteger(part) &&
     (part as number) >= 0 &&
@@ -69,7 +73,8 @@ export function isStaged(value: unknown, parts: number): value is Staged {
     Object.values(tracks).every(
       (gain) => typeof gain === "number" && gain >= 0 && gain <= LOUDEST_SCENE,
     ) &&
-    (pad === undefined || typeof pad === "boolean")
+    (pad === undefined || typeof pad === "boolean") &&
+    (guide === undefined || TELLINGS.some((telling) => telling === guide))
   );
 }
 

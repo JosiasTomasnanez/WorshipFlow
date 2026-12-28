@@ -143,7 +143,14 @@ export function SongSheet(props: SongSheetProps) {
 
           {!moment && (
             <Part title="Voz guía">
-              <VoiceSettings song={song} mix={mix} onMix={onMix} missing={voiceless} />
+              <VoiceSettings
+                song={song}
+                mix={mix}
+                onMix={onMix}
+                click={click}
+                onClick={onClickChange}
+                missing={voiceless}
+              />
             </Part>
           )}
 

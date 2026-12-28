@@ -65,6 +65,8 @@ interface EngineExports extends WebAssembly.Exports {
   lower_band(lowered: number, fade: number): void;
   return_band(): void;
   follow_shades(on: number): void;
+  set_counting(on: number): void;
+  set_swell(on: number): void;
   set_role(stem: number, role: number): void;
   set_master(band: number, guides: number): void;
   set_stem(stem: number, gain: number, left: number, right: number): void;
@@ -77,7 +79,7 @@ interface EngineExports extends WebAssembly.Exports {
 
 /** Lo que queda como se lo dejó. Hay que reponerlo si se levanta otro motor. */
 const SETTINGS: ReadonlySet<Command["type"]> = new Set([
-  ...(["click", "marking", "master", "voice", "scenes", "timecode"] as const),
+  ...(["click", "marking", "master", "voice", "scenes", "counting", "swell", "timecode"] as const),
 ]);
 
 /** Hoy todos los navegadores piden de a 128 cuadros, pero la norma permite que cambie. */
@@ -280,6 +282,10 @@ export class EngineHost {
         return engine.lower_band(Number(command.lowered), command.fade);
       case "returnBand":
         return engine.return_band();
+      case "counting":
+        return engine.set_counting(Number(command.on));
+      case "swell":
+        return engine.set_swell(Number(command.on));
       case "scenes":
         return engine.follow_shades(Number(command.on));
       case "timecode": {

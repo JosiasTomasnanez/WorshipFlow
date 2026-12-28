@@ -5,7 +5,7 @@ import type { Section, Song } from "../song/demo";
 import { padded } from "../song/endless";
 import { tonic } from "../song/key";
 import { DOUBLE_TAP } from "../ui/press";
-import { type Click, PLAIN, sameMarking } from "./click";
+import { type Click, PLAIN, sameMarking, swells } from "./click";
 import { type Intent, look, QUIET, type Source, sectionAt, type View } from "./look";
 import {
   type Channel,
@@ -133,6 +133,7 @@ export class Stage {
     this.#click = click;
     this.#plan = plan;
     this.#mark();
+    this.#count();
     this.#cast(mix);
     if (!mix.scenes) deck.followScenes(false);
     this.setMix(mix);
@@ -774,6 +775,7 @@ export class Stage {
   setClick(click: Click) {
     const before = this.#click;
     this.#click = click;
+    if (before.spoken !== click.spoken || swells(before) !== swells(click)) this.#count();
     if (sameMarking(before, click)) return;
     this.#mark();
     if (!this.#onStage) return;
@@ -784,6 +786,12 @@ export class Stage {
   #mark() {
     const { sound, accent, every, split } = this.#click;
     this.#deck.setMarking({ sound, accent, every, split });
+  }
+
+  /** Cómo se entra: con la voz contando o no, y con la banda debajo o no. */
+  #count() {
+    this.#deck.setCounting(this.#click.spoken);
+    this.#deck.setSwell(swells(this.#click));
   }
 
   /** Qué pistas no se van con la banda. Ahí está la original, y la voz que anuncia las partes. */

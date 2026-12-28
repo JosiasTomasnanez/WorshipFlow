@@ -39,5 +39,7 @@ describe("lo que se elige para cada parte", () => {
     expect(sceneWords(song, { tracks: { ...all(drums, 0.35), piano: 1.4 }, pad: false })).toBe(
       "menos Batería · más Piano · sin pad",
     );
+    expect(sceneWords(song, { guide: "nothing" })).toBe("sin voz guía");
+    expect(sceneWords(song, { pad: true, guide: "name" })).toBe("con pad · la voz solo la nombra");
   });
 });

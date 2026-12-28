@@ -4,7 +4,7 @@
 mod common;
 
 use common::{decode, frame_number, noise, song, Dice, Rig, BAR, BEAT, FADE, RATE, SECTION};
-use wf_engine::{Marking, Phase, Rest, Role, Route, Section, Sound, When};
+use wf_engine::{Marking, Phase, Rest, Role, Route, Section, Song, Sound, When};
 
 /// Los tramos que sonaron de corrido: primer cuadro y último. Ignora silencios y fundidos.
 fn stretches(heard: &[i64]) -> Vec<(i64, i64)> {
@@ -792,6 +792,143 @@ fn changing_the_entry_over_the_early_part_keeps_the_count() {
     let start = rig.engine.latency() as i64;
     assert_eq!(when(SECTION - 2 * BEAT + 1000), start + 2 * BEAT + 1000);
     assert_eq!(when(3 * SECTION + 1000), start + 4 * BEAT + 1000);
+}
+
+/// Lo que se oye de una pista pareja al entrar por la segunda parte, y los golpes del click por el otro lado.
+fn swelling(song: Song, count: u32) -> Rig {
+    let mut rig = Rig::new(song, |_, _, _| 0.5);
+    rig.engine.set_stem(0, 1.0, Route::LEFT);
+    rig.engine.set_click(1.0, Route::RIGHT);
+    rig.engine.set_swell(true);
+    rig.engine.jump(SECTION, When::Now);
+    rig.blocks(200);
+    rig.left.clear();
+    rig.right.clear();
+    rig.engine.play(count);
+    rig
+}
+
+#[test]
+fn the_band_swells_under_the_last_bar_of_the_count() {
+    for count in [4, 8] {
+        let mut rig = swelling(song(1, 16), count);
+        // Para la pantalla es la cuenta de siempre.
+        while rig.engine.status().phase == Phase::CountIn {
+            assert_eq!(rig.engine.status().entry, SECTION);
+            assert!(!rig.engine.status().lowered);
+            rig.block();
+        }
+        rig.until_position(SECTION + BAR);
+        rig.blocks(1);
+        let start = rig.engine.latency() + (count as usize - 4) * BEAT as usize;
+        let at = |beats: f32| rig.left[start + (beats * BEAT as f32) as usize];
+        let silent = start.saturating_sub(FADE as usize);
+        assert!(rig.left[..silent].iter().all(|sample| *sample == 0.0));
+        // De nada a todo, siempre para arriba, y entera en el uno.
+        let levels = [0.0, 0.5, 1.0, 2.0, 3.0, 3.9].map(at);
+        assert!(levels[0] < 0.001 && levels.windows(2).all(|two| two[1] > two[0]), "{levels:?}");
+        assert!((at(4.05) - 0.5).abs() < 0.01 && (at(7.0) - 0.5).abs() < 1e-4, "{}", at(4.05));
+        let clicks = onsets(&rig.right);
+        let first = clicks[0];
+        assert!((0..=2 * FADE).contains(&(first - rig.engine.latency() as i64)), "{first}");
+        let every: Vec<_> = (0..i64::from(count) + 4).map(|n| first + n * BEAT).collect();
+        assert_eq!(clicks[..every.len()], every);
+    }
+}
+
+#[test]
+fn every_beat_of_the_swell_is_counted() {
+    let mut rig = swelling(song(1, 16), 4);
+    rig.engine.set_marking(Marking { every: 4, ..Marking::default() });
+    rig.until_position(SECTION + 2 * BAR);
+    let clicks = onsets(&rig.right);
+    let since: Vec<_> = clicks.iter().map(|at| (at - clicks[0]) / BEAT).collect();
+    assert_eq!(since, [0, 1, 2, 3, 4, 8]);
+}
+
+#[test]
+fn it_enters_as_usual_when_there_is_nothing_to_swell() {
+    let silent = |rig: &Rig, beats: i64| {
+        let end = rig.engine.latency() + ((beats * BEAT) - 2 * FADE) as usize;
+        rig.left[..end].iter().all(|sample| *sample == 0.0)
+    };
+    // La primera parte no tiene nada antes.
+    let mut rig = swelling(song(1, 16), 4);
+    rig.engine.stop(0, Rest::Start);
+    rig.blocks(200);
+    rig.left.clear();
+    rig.engine.play(4);
+    rig.until_position(BAR);
+    assert!(silent(&rig, 4));
+    // Lo de antes iba a otro tempo: contar encima confundiría.
+    let mut slower = song(1, 16);
+    slower.beats.retain(|beat| beat.frame >= SECTION || beat.frame % (2 * BEAT) == 0);
+    let mut rig = swelling(slower, 4);
+    rig.until_position(SECTION + BAR);
+    assert!(silent(&rig, 4));
+    // Sin cuenta entra ya, y entera.
+    let mut rig = swelling(song(1, 16), 0);
+    rig.until_position(SECTION + BAR);
+    assert!((rig.left[rig.engine.latency() + 2 * FADE as usize] - 0.5).abs() < 1e-4);
+    // La habían dejado baja: sigue baja.
+    let mut rig = swelling(song(1, 16), 4);
+    rig.until_position(SECTION + BAR);
+    rig.engine.lower_band(true, 0);
+    rig.blocks(20);
+    rig.engine.enter(SECTION, 4, true);
+    rig.until_position(SECTION + BAR);
+    assert!(rig.engine.status().lowered);
+}
+
+#[test]
+fn a_swell_that_is_not_ready_does_not_delay_the_entrance() {
+    let mut rig = Rig::new(song(1, 16), |_, _, _| 0.5);
+    rig.engine.set_click(0.0, Route::STEREO);
+    rig.engine.set_swell(true);
+    rig.blocks(40);
+    rig.left.clear();
+    // Se lee, pero tarda medio compás.
+    rig.feed.delay = (2 * BEAT / 128) as u32;
+    rig.engine.enter(SECTION, 4, false);
+    rig.until_position(SECTION + BAR);
+    let first = rig.left.iter().position(|sample| *sample != 0.0).unwrap() as i64;
+    let late = first - rig.engine.latency() as i64 - 4 * BEAT + FADE;
+    assert!((0..FADE).contains(&late), "{late}");
+    assert_eq!(rig.engine.status().dropouts, 0);
+}
+
+#[test]
+fn during_the_swell_it_can_be_stopped_or_sent_somewhere_else() {
+    let mut rig = swelling(song(1, 16), 4);
+    rig.until(|engine| engine.status().position > SECTION - 2 * BEAT);
+    rig.engine.jump(3 * SECTION, When::Now);
+    let status = rig.engine.status();
+    assert_eq!((status.phase, status.entry), (Phase::CountIn, 3 * SECTION));
+    assert!((0..BEAT).contains(&(status.position - 3 * SECTION + 2 * BEAT)));
+    rig.until(|engine| engine.status().phase == Phase::Playing);
+    let status = rig.engine.status();
+    assert!((0..=128).contains(&(status.position - 3 * SECTION)), "{status:?}");
+
+    let mut rig = swelling(song(1, 16), 4);
+    rig.until(|engine| engine.status().position > SECTION - 2 * BEAT);
+    // Terminar de a poco es para la música: una cuenta se calla ahí.
+    rig.engine.stop(FADE_OUT, Rest::Here);
+    rig.blocks(10);
+    let status = rig.engine.status();
+    assert_eq!((status.phase, status.position, status.lowered), (Phase::Stopped, SECTION, false));
+}
+
+#[test]
+fn what_was_asked_before_the_pause_waits_for_the_swell() {
+    let mut rig = silent_click(Rig::new(song(1, 16), frame_number));
+    rig.engine.set_swell(true);
+    rig.play();
+    rig.until_position(BAR + 1000);
+    rig.engine.jump(2 * SECTION, When::SectionEnd);
+    pause_and_return(&mut rig, BAR, true);
+    assert_eq!(rig.engine.status().queued, Some(2 * SECTION));
+    rig.until_position(BAR + BEAT);
+    assert_eq!(rig.engine.status().pending.map(|next| next.target), Some(2 * SECTION));
 }
 
 /// Para las canciones que solo tienen tempo y acordes.

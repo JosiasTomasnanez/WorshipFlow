@@ -3,7 +3,7 @@ import type { Song } from "../song/demo";
 import { Segments } from "../ui/segments";
 import { Switch } from "../ui/switch";
 import { bars } from "../ui/time";
-import { type Click, COUNTS, type Pattern, patterns, samePattern } from "./click";
+import { type Click, COUNTS, type Pattern, patterns, samePattern, swells } from "./click";
 
 const NAMES: Record<Sound, string> = {
   beep: "Bip",
@@ -67,6 +67,15 @@ export function ClickSettings({ song, click, onChange, loaded }: ClickSettingsPr
           value={String(click.count)}
           onChange={(count) => onChange({ ...click, count: Number(count) })}
         />
+        <div className="mt-3">
+          <Switch
+            label="La banda entra de a poco"
+            detail="Al empezar por el medio de la canción, mientras cuenta ya se oye el compás de antes, cada vez más fuerte."
+            on={swells(click)}
+            disabled={click.count === 0}
+            onChange={(swell) => onChange({ ...click, swell })}
+          />
+        </div>
       </div>
     </div>
   );

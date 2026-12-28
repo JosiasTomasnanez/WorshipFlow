@@ -68,6 +68,11 @@ export const LIVE_HELP: readonly Help[] = [
     known: "Reordenar en Vivo",
   },
   {
+    name: "Empezar por el medio",
+    does: "Con la música parada, tocá una parte y después «Empezar»: entra contando. Si prendés «La banda entra de a poco», acá arriba en «Click», mientras cuenta ya se oye el compás de antes, cada vez más fuerte.",
+    known: "Pre-roll",
+  },
+  {
     name: "Una vez más",
     does: "La parte se hace otra vez y después sigue. Es lo mismo que tocarla en el mapa.",
     known: "Loop en Vivo",
@@ -92,7 +97,7 @@ export const LIVE_HELP: readonly Help[] = [
   },
   {
     name: "Voz guía",
-    does: "Un compás antes de cada parte dice cuál viene y cuenta: «Coro, dos, tres, cuatro». Si saltan, repiten o cambian el orden, anuncia la que viene de verdad. Se prende y se apaga acá arriba, y su volumen es «Guía» en la mezcla. En el inicio, «Voz guía» es para grabarla con la voz de ustedes.",
+    does: "Un compás antes de cada parte dice cuál viene y cuenta: «Coro, dos, tres, cuatro». Si saltan, repiten o cambian el orden, anuncia la que viene de verdad. Acá arriba se prende y se apaga, o se deja que solo la nombre, sin contar. Para que en una sola parte vaya distinto, está en «Orden», «Sonido». Su volumen es «Guía» en la mezcla. En el inicio, «Voz guía» es para grabarla con la voz de ustedes.",
     known: "Guide Cues",
   },
   {

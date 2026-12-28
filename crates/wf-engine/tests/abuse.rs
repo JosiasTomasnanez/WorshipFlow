@@ -7,7 +7,8 @@ use std::cell::Cell;
 
 use common::{frame_number, noise, song, Dice, Rig, BAR, BEAT, RATE, SECTION};
 use wf_engine::{
-    Beat, Engine, Marking, Pace, Phase, Rest, Role, Route, Section, Song, Sound, Speech, When,
+    Beat, Engine, Marking, Pace, Phase, Rest, Role, Route, Section, Song, Sound, Speech, Telling,
+    When,
 };
 
 thread_local! {
@@ -40,7 +41,7 @@ static WATCHER: Watcher = Watcher;
 fn random_order(engine: &mut Engine, dice: &mut Dice, length: i64) {
     let place = i64::from(dice.roll(length.max(1) as u32 + 1000)) - 500;
     let when = [When::Now, When::Beat, When::Bar, When::SectionEnd][dice.roll(4) as usize];
-    match dice.roll(20) {
+    match dice.roll(22) {
         0..=3 => engine.jump(place, when),
         4 | 5 => engine.play(dice.roll(9)),
         6 => engine.stop(dice.roll(20_000), Rest::Start),
@@ -58,6 +59,8 @@ fn random_order(engine: &mut Engine, dice: &mut Dice, length: i64) {
         15 => engine.return_band(),
         17 => engine.try_click(),
         18 => engine.follow_shades(dice.roll(3) > 0),
+        19 => engine.set_swell(dice.roll(3) > 0),
+        20 => engine.set_telling(tellings(dice).unwrap_or_default()),
         16 => engine.set_marking(Marking {
             sound: Sound::ALL[dice.roll(4) as usize],
             accent: dice.roll(2) == 0,
@@ -66,6 +69,10 @@ fn random_order(engine: &mut Engine, dice: &mut Dice, length: i64) {
         }),
         _ => engine.set_master(dice.roll(125) as f32 / 100.0, dice.roll(125) as f32 / 100.0),
     }
+}
+
+fn tellings(dice: &mut Dice) -> Option<Telling> {
+    [None, Some(Telling::Count), Some(Telling::Name), Some(Telling::Nothing)][dice.roll(4) as usize]
 }
 
 /// Dieciséis compases con partes que se adelantan al compás, una que se repite sola y una sin click.
@@ -79,6 +86,7 @@ fn eager(stems: usize) -> Song {
     song.sections[3].quiet = true;
     for (at, section) in song.sections.iter_mut().enumerate() {
         section.name = Some(6 + at);
+        section.tell = [None, Some(Telling::Name), Some(Telling::Nothing), None][at];
         section.shade = at.checked_sub(1);
         section.flows = at % 2 == 0;
         section.from = (at != 2).then_some((3 - at as i64) * SECTION);
@@ -143,6 +151,7 @@ fn random_orders_never_break_the_engine() {
                     hold: dice.roll(3) == 0,
                     quiet: dice.roll(3) == 0,
                     name: (dice.roll(3) > 0).then_some(dice.roll(9) as usize),
+                    tell: tellings(&mut dice),
                     shade: (dice.roll(3) > 0).then_some(dice.roll(5) as usize),
                     flows: dice.roll(2) == 0,
                     tail: dice.roll(4) == 0,

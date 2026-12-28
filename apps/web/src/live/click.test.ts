@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { forgetClick, PLAIN, patterns, sameMarking, saveClick, savedClick } from "./click";
+import { forgetClick, PLAIN, patterns, sameMarking, saveClick, savedClick, swells } from "./click";
 
 const store = new Map<string, string>();
 vi.stubGlobal("localStorage", {
@@ -45,13 +45,25 @@ describe("lo que se guarda", () => {
   });
 
   it("el sonido y la cuenta valen para todas, y los golpes solo para esa canción", () => {
-    const mine = { sound: "wood", accent: false, count: 2, every: 1, split: 2 } as const;
+    const entering = { count: 2, swell: true, spoken: false } as const;
+    const mine = { sound: "wood", accent: false, every: 1, split: 2, ...entering } as const;
     saveClick(song, mine);
     expect(savedClick(song)).toEqual(mine);
     expect(savedClick(meter(6, 8, "otra"))).toEqual({ ...mine, split: 1 });
     // Volver a lo de siempre no deja nada guardado de más.
     saveClick(song, { ...mine, split: 1 });
     expect([...store.keys()]).toEqual(["click"]);
+  });
+
+  it("sin cuenta no hay debajo de qué subir, y al volver a contar sube de nuevo", () => {
+    const mine = { ...PLAIN, swell: true };
+    expect([swells(PLAIN), swells(mine), swells({ ...mine, count: 0 })]).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    saveClick(song, { ...mine, count: 0 });
+    expect(savedClick(song).swell).toBe(true);
   });
 
   it("si le cambian el compás a la canción, lo que no sirve más se olvida", () => {

@@ -21,4 +21,4 @@ pub use limiter::Limiter;
 pub use mixer::{Role, Route};
 pub use song::{Beat, Section, Song, When};
 pub use timecode::Pace;
-pub use voice::Speech;
+pub use voice::{Speech, Telling};

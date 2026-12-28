@@ -188,7 +188,8 @@ export function arrange(song: Song, { parts, order }: Arrangement): Song {
     const part = partOf(item) as number;
     const usual = section === source.sections.at(-1) ? null : part + 1;
     const turns = partOf(order[place + 1]) !== usual || timeline.sections[part]?.turns;
-    entries.push({ start: at, early, ...(turns && TURNS), ...(gains && { gains }) });
+    const tell = scene?.guide && { tell: scene.guide };
+    entries.push({ start: at, early, ...(turns && TURNS), ...(gains && { gains }), ...tell });
     at += end - start;
     next = end;
   }

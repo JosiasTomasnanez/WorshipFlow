@@ -159,6 +159,18 @@ describe("la canción armada en otro orden", () => {
     expect(encodeGains(song.timeline)).toHaveLength(0);
   });
 
+  it("y cómo se anuncia cada una, si no va como las demás", () => {
+    const sections = [
+      { start: 0, early: 0 },
+      { start: 1000, early: 0, tell: "count" as const },
+      { start: 2000, early: 0, tell: "name" as const, turns: true },
+      { start: 3000, early: 0, tell: "nothing" as const, hold: true },
+      { start: 4000, early: 0 },
+    ];
+    const marks = encodeMarks({ ...song.timeline, beats: [], sections });
+    expect([...marks].filter((_, at) => at % 8 === 4)).toEqual([0, 16, 32 + 4, 48 + 1, 8]);
+  });
+
   it("y dicen con qué palabra se anuncia cada parte, y si después viene otra cosa", () => {
     const sections = [
       { start: 0, early: 0, turns: true },

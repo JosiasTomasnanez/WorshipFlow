@@ -115,6 +115,16 @@ export abstract class Deck {
     this.send({ type: "returnBand" });
   }
 
+  /** Si la voz guía cuenta además de nombrar la parte que viene. */
+  setCounting(on: boolean) {
+    this.send({ type: "counting", on });
+  }
+
+  /** Si al empezar por el medio la banda sube de a poco debajo de la cuenta. Va antes de empezar. */
+  setSwell(on: boolean) {
+    this.send({ type: "swell", on });
+  }
+
   /** Le hace caso a lo que cambia en cada parte, o deja todo como en la mezcla. */
   followScenes(on: boolean) {
     this.send({ type: "scenes", on });

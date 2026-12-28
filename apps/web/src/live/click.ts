@@ -7,10 +7,22 @@ import { recall, remember } from "../ui/memory";
 export interface Click extends Marking {
   /** Compases de cuenta. */
   count: number;
+  /** Al empezar por el medio de la canción, la banda sube de a poco debajo de la cuenta. */
+  swell: boolean;
+  /** La voz guía cuenta: «Coro, dos, tres, cuatro». Si no, solo nombra la parte. */
+  spoken: boolean;
 }
 
 /** De fábrica: un bip en cada golpe, y un compás de cuenta. */
-export const PLAIN: Click = { sound: "beep", accent: true, every: 1, split: 1, count: 1 };
+export const PLAIN: Click = {
+  sound: "beep",
+  accent: true,
+  every: 1,
+  split: 1,
+  count: 1,
+  swell: false,
+  spoken: true,
+};
 
 export const COUNTS = [0, 1, 2] as const;
 
@@ -47,12 +59,15 @@ export const samePattern = (one: Omit<Pattern, "name">, other: Omit<Pattern, "na
 export const sameMarking = (one: Marking, other: Marking) =>
   one.sound === other.sound && one.accent === other.accent && samePattern(one, other);
 
+/** Sin cuenta no hay debajo de qué subir: se entra ya. */
+export const swells = ({ swell, count }: Pick<Click, "swell" | "count">) => swell && count > 0;
+
 export const CLICK = "click";
 
-/** Cómo suena y cuánto cuenta vale para todas las canciones: es de quien toca. Qué golpes marca, no. */
+/** Cómo suena y cómo se cuenta vale para todas las canciones: es de quien toca. Qué golpes marca, no. */
 export function saveClick(song: Pick<Song, "id">, click: Click) {
-  const { sound, accent, count, every, split } = click;
-  remember(CLICK, { sound, accent, count });
+  const { sound, accent, count, swell, spoken, every, split } = click;
+  remember(CLICK, { sound, accent, count, swell, spoken });
   remember(`${CLICK} ${song.id}`, samePattern(click, PLAIN) ? null : { every, split });
 }
 
@@ -66,6 +81,8 @@ export function savedClick(song: Pick<Song, "id" | "beatsPerBar" | "beatUnit">):
     sound: SOUNDS.find((sound) => sound === all.sound) ?? PLAIN.sound,
     accent: all.accent !== false,
     count: COUNTS.find((count) => count === all.count) ?? PLAIN.count,
+    swell: all.swell === true,
+    spoken: all.spoken !== false,
     every: found.every,
     split: found.split,
   };
