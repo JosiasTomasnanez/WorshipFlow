@@ -510,6 +510,8 @@ await step("Conectar una carpeta de Drive", async () => {
   // Que Google diga que no, o que no haya internet, el navegador lo anota como un error de la página.
   const before = errors.length;
   await page.goto(`${PAGE}#carpeta`);
+  await photo("drive");
+  await button(/^Conectar/).click();
   const [link, key] = [/^El enlace de la carpeta/, "La llave de Google"].map((name) =>
     page.getByRole("textbox", { name }),
   );

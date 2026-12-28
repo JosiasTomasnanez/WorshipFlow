@@ -55,6 +55,10 @@ const RESOURCE = /^[\w-]{0,120}$/;
 const LONGEST_NAME = 200;
 export const isKey = (text: string) => KEY.test(text);
 
+/** La de la app, si quien la compila le puso una: así nadie tiene que conseguirla. Vacía si no. */
+const BUILT: unknown = import.meta.env.VITE_DRIVE_KEY;
+export const OWN_KEY = typeof BUILT === "string" && isKey(BUILT) ? BUILT : "";
+
 const folderOf = (value: unknown): Folder | null => {
   if (typeof value !== "object" || value === null) return null;
   const { id, resource, key, name } = value as Record<string, unknown>;

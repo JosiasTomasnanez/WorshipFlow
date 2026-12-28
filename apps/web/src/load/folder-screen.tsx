@@ -1,13 +1,15 @@
-import { CircleHelp, CloudDownload, RefreshCw, Send, Unlink } from "lucide-react";
+import { CircleHelp, CloudDownload, Link2, RefreshCw, Send, Unlink } from "lucide-react";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { BackLink } from "../ui/back-link";
 import { Button } from "../ui/button";
 import { CheckRow } from "../ui/check-row";
+import { isApple } from "../ui/device";
 import { PANEL, Page, Title } from "../ui/page";
 import { shareText } from "../ui/share";
 import { Sheet } from "../ui/sheet";
 import { ON_DESK, shell } from "../ui/shell";
 import { sizeText } from "../ui/size-text";
+import type { Chosen } from "./collect";
 import { told } from "./compose";
 import {
   DriveError,
@@ -16,12 +18,14 @@ import {
   invitation,
   isKey,
   look,
+  OWN_KEY,
   readInvitation,
   readPasted,
   savedFolder,
   saveFolder,
 } from "./drive";
 import { Loading } from "./load-screen";
+import { Pick } from "./pick";
 import { UNREACHED } from "./reasons";
 import { distant, forgetNews, useInside } from "./use-folder";
 import { useLoader } from "./use-loader";
@@ -32,18 +36,30 @@ const PASTED = shell !== null || ON_DESK;
 /** Las canciones que están en una carpeta de Drive, para todos los equipos. `id` es el repertorio en el que van. */
 export function FolderScreen({ id }: { id: string }) {
   const [folder, setFolder] = useState(savedFolder);
+  const [connecting, setConnecting] = useState(false);
   const loader = useLoader(id);
   const setlist = id && `#repertorio/${id}`;
   const back = <BackLink href={`#cargar${id && `/${id}`}`}>Cargar una canción</BackLink>;
   const connect = (next: Folder | null) => {
     saveFolder(next);
     forgetNews();
+    setConnecting(false);
     setFolder(next);
   };
   if (loader.state.step !== "choose") {
     return <Loading loader={loader} setlist={setlist} back={back} from="drive" />;
   }
-  if (!folder) return <Connect onConnect={connect} back={back} />;
+  if (!folder && !connecting) {
+    return <Start onChoose={loader.start} onConnect={() => setConnecting(true)} back={back} />;
+  }
+  if (!folder) {
+    const start = (
+      <BackLink href={`#carpeta${id && `/${id}`}`} onClick={() => setConnecting(false)}>
+        Canciones de Drive
+      </BackLink>
+    );
+    return <Connect onConnect={connect} back={start} />;
+  }
   return (
     <Contents
       folder={folder}
@@ -101,9 +117,79 @@ interface ConnectProps {
   back: ReactNode;
 }
 
+/** Hay varias maneras de elegir de Drive, y cada equipo tiene la suya. */
+const STEPS = {
+  android: [
+    "Tocá «Elegir en Drive». Se abre la ventana del celu para elegir archivos.",
+    "Arriba a la izquierda, tocá las tres rayitas y elegí Drive. Después entrá a la carpeta.",
+    "Mantené apretada la primera canción, tocá las demás y después «Seleccionar».",
+  ],
+  apple: [
+    "Tocá «Elegir en Drive» y después «Seleccionar archivos».",
+    "En «Explorar», elegí Drive. Tiene que estar instalada la app de Drive.",
+    "Entrá a la carpeta, marcá las canciones y tocá «Abrir».",
+  ],
+  computer: [
+    "Abrí la carpeta en drive.google.com, tocá su nombre y elegí «Descargar».",
+    "Drive la baja en uno o varios ZIP.",
+    "Elegilos acá todos juntos, así como vinieron.",
+  ],
+};
+function wayHere(): keyof typeof STEPS {
+  if (matchMedia("(hover: hover) and (pointer: fine)").matches) return "computer";
+  return isApple(navigator.userAgent, navigator.maxTouchPoints) ? "apple" : "android";
+}
+
+interface StartProps {
+  onChoose: (chosen: Promise<readonly Chosen[]>) => void;
+  onConnect: () => void;
+  back: ReactNode;
+}
+
+/** Sin nada para configurar: cualquiera que pueda ver la carpeta en Drive ya puede traer las canciones. */
+function Start({ onChoose, onConnect, back }: StartProps) {
+  const [way] = useState(wayHere);
+  const id = useId();
+  return (
+    <Page back={back}>
+      <Title>Canciones de Drive</Title>
+      <section aria-label="Elegirlas" className={`grid gap-5 sm:max-w-xl ${PANEL}`}>
+        <ol className="grid list-decimal gap-2.5 pl-5 text-lg leading-snug marker:font-semibold marker:text-soft">
+          {STEPS[way].map((step) => (
+            <li key={step} className="text-pretty">
+              {step}
+            </li>
+          ))}
+        </ol>
+        <Pick id={id} icon={CloudDownload} main onPick={onChoose}>
+          {way === "computer" ? "Elegir los ZIP" : "Elegir en Drive"}
+        </Pick>
+        <p className="text-[0.9375rem] leading-snug text-soft text-pretty">
+          Las que ya están en este equipo no se cargan de nuevo: podés elegirlas todas siempre.
+        </p>
+      </section>
+      <section aria-label="Dejarla conectada" className={`grid gap-4 sm:max-w-xl ${PANEL}`}>
+        <div>
+          <h2 className="text-xl leading-tight font-semibold tracking-tight">
+            Dejarla conectada, si querés
+          </h2>
+          <p className="mt-1.5 text-[0.9375rem] leading-snug text-soft text-pretty">
+            Así la app avisa sola cuando hay canciones nuevas, y las trae con un toque.
+            {!OWN_KEY &&
+              " No hace falta para usar Drive: la prepara una sola persona, y los demás entran con su invitación."}
+          </p>
+        </div>
+        <Button icon={Link2} onClick={onConnect} className="min-h-12! text-base!">
+          {OWN_KEY ? "Conectar la carpeta" : "Conectarla o usar una invitación"}
+        </Button>
+      </section>
+    </Page>
+  );
+}
+
 function Connect({ onConnect, back }: ConnectProps) {
   const [text, setText] = useState("");
-  const [key, setKey] = useState("");
+  const [key, setKey] = useState(OWN_KEY);
   const [trouble, setTrouble] = useState("");
   const [asking, setAsking] = useState(false);
   const [help, setHelp] = useState(false);
@@ -133,8 +219,8 @@ function Connect({ onConnect, back }: ConnectProps) {
     <Page back={back}>
       <Title>Carpeta de Drive</Title>
       <p className="-mt-2 max-w-prose text-lg text-soft text-pretty flat:mt-0 flat:text-base">
-        Poné los ZIP de las canciones en una carpeta de Google Drive. Se la conecta una sola vez, y
-        desde cada equipo traés las que faltan con un toque.
+        Se la conecta una sola vez, y desde cada equipo traés las que faltan con un toque. Si te
+        mandaron una invitación, pegala entera y listo.
       </p>
       <form onSubmit={connect} className="grid gap-5 sm:max-w-xl">
         <Field
@@ -153,7 +239,7 @@ function Connect({ onConnect, back }: ConnectProps) {
                 : ""
           }
         />
-        {!invited && (
+        {!invited && !OWN_KEY && (
           <div className="grid gap-3">
             <Field
               label="La llave de Google"

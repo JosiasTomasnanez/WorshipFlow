@@ -99,6 +99,8 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
+          # Opcional: con ella, para conectar una carpeta de Drive alcanza con el enlace.
+          VITE_DRIVE_KEY: ${{ secrets.DRIVE_KEY }}
           VITE_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/tree/${{ github.sha }}
       - uses: actions/upload-artifact@v7
         with:
@@ -243,6 +245,7 @@ jobs:
       - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;36.0.0" >/dev/null || true
       - run: scripts/build-apk.sh
         env:
+          VITE_DRIVE_KEY: ${{ secrets.DRIVE_KEY }}
           VITE_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/tree/${{ github.sha }}
       # La clave la ve solamente este paso.
       - run: scripts/sign-apk.sh
@@ -323,6 +326,7 @@ jobs:
       - run: npm ci
       - run: scripts/build-desk.sh
         env:
+          VITE_DRIVE_KEY: ${{ secrets.DRIVE_KEY }}
           VITE_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}/tree/${{ github.sha }}
       - run: npx vitest run --project compu
       - run: npx playwright install --with-deps chromium
