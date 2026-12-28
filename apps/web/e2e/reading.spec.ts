@@ -24,6 +24,16 @@ test("cada uno elige qué lee, y los demás siguen viendo lo suyo", async ({ pag
   await expect(theirs.getByText("pecado,", { exact: true })).toBeVisible();
   await expect(theirs.getByText("D7", { exact: true })).toHaveCount(0);
 
+  // Y se anota algo, que vale para todos los que se llaman así.
+  await unfold(button(singer, "Mi pantalla"));
+  await button(singer, "Escribir mis notas").click();
+  const note = singer.getByRole("textbox", { name: "Tu nota en Verso 1" });
+  await note.fill("entro con segunda voz");
+  await note.press("Enter");
+  await button(singer, "Cerrar").click();
+  await expect(theirs.getByText("entro con segunda voz")).toBeVisible();
+  await expect(page.getByText("entro con segunda voz")).toHaveCount(0);
+
   // El que dirige no se enteró. Elige los acordes solos, y en números.
   await expect(sheet.getByText("D7", { exact: true })).toBeVisible();
   await unfold(button(page, /^En la cruz/));

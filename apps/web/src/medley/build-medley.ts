@@ -2,6 +2,7 @@ import { Explained } from "../audio/explain";
 import { checkRoom } from "../audio/room";
 import { keepFiles } from "../audio/storage";
 import { Team } from "../audio/team";
+import { evenNew } from "../live/evenness";
 import { inheritMix } from "../live/mix";
 import type { TrackProgress } from "../load/load-song";
 import type { Stage } from "../load/use-builder";
@@ -134,6 +135,7 @@ async function build({ title, medley: chosen }: Written, options: BuildOptions) 
     const { recording, outlines } = compose({ id, title, credits, medley, plan, joined, before });
     await addSong(recording, outlines);
     if (!before) inheritMix(id, plan.slots);
+    evenNew(recording, outlines);
     return recording;
   } finally {
     team.stop();

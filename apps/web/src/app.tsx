@@ -26,6 +26,7 @@ import { SetlistsScreen } from "./setlist/setlists-screen";
 import { workshop } from "./song/workshop";
 import { SplitScreen } from "./split/split-screen";
 import { splitter, useIsSplitting } from "./split/splitter";
+import { TunerScreen } from "./tuner/tuner-screen";
 import { passage } from "./ui/passage";
 import { placeOf } from "./ui/place";
 import { useWakeLock } from "./ui/use-wake-lock";
@@ -60,6 +61,7 @@ const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   salidas: OutputsScreen,
   avisos: SignalsScreen,
   voz: VoiceScreen,
+  afinador: TunerScreen,
   copia: BackupScreen,
   pasar: PassScreen,
   prueba: CheckScreen,

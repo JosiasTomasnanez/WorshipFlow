@@ -27,6 +27,8 @@ export type Voice = "song" | "app";
 
 export interface Mix {
   master: number;
+  /** Lo que se sube o se baja esta canción entera, para que suene pareja con las demás. En 1, como se grabó. */
+  trim: number;
   voice: Voice;
   /** El click, el pad, la voz guía y cada familia de instrumentos. */
   groups: readonly Channel[];
@@ -45,6 +47,8 @@ export const isSpreadOut = ({ outputs }: Pick<Mix, "outputs">) => outputs > 2;
 
 /** Hasta dónde sube una perilla: unos 4 decibeles por encima de lo grabado. */
 export const LOUDEST = 1.25;
+/** Hasta dónde se sube o se baja una canción entera: seis decibeles para cada lado. */
+export const TRIMS = { least: 0.7, most: 1.4 };
 /** El click y el pad los genera la app, bastante fuertes. */
 const OWN_LEVEL = 0.85;
 
@@ -118,6 +122,7 @@ export function freshMix(
   }));
   return {
     master: 1,
+    trim: 1,
     voice,
     scenes: true,
     outputs,
@@ -160,7 +165,12 @@ export function resetLevels(mix: Mix, song: Song): Mix {
       ...one,
       route: from.find((other) => other.id === one.id)?.route ?? one.route,
     }));
-  return { ...rest, groups: keep(groups, mix.groups), tracks: keep(tracks, mix.tracks) };
+  return {
+    ...rest,
+    trim: mix.trim,
+    groups: keep(groups, mix.groups),
+    tracks: keep(tracks, mix.tracks),
+  };
 }
 
 /**
@@ -193,6 +203,7 @@ export interface Output {
 /** Con `rescue` el pad suena aunque esté callado en la mezcla: es lo único que queda. */
 export function levels(mix: Mix, stems: number, rescue = false): Levels {
   const { master, groups, tracks } = mix;
+  const whole = loudness(mix.trim);
   const alone = [...groups, ...tracks].some((one) => one.solo);
   const own = (id: string): Output => {
     const found = groups.find((group) => group.id === id) as Channel;
@@ -217,7 +228,10 @@ export function levels(mix: Mix, stems: number, rescue = false): Levels {
     const left = track.original || (alone && !isGuide(group.id));
     const silent = track.muted || group.muted || (left && !solo);
     result.stems[stem] = {
-      gain: silent ? 0 : loudness(track.level) * loudness(group.level),
+      // Lo que orienta a los músicos no depende de qué tan fuerte se grabó la canción.
+      gain: silent
+        ? 0
+        : loudness(track.level) * loudness(group.level) * (isGuide(group.id) ? 1 : whole),
       // La original es para los músicos: va por donde ellos oyen el click.
       route: track.original ? result.click.route : track.route,
     };
@@ -386,7 +400,7 @@ function without(saved: unknown, place: string): Saved {
  *
  * Lo que está solo no se guarda: al volver parecería que falta la banda.
  */
-export function saveMix(song: Song, { master, voice, groups, tracks, outputs }: Mix) {
+export function saveMix(song: Song, { master, trim, voice, groups, tracks, outputs }: Mix) {
   const all = channelsOf(MIX);
   const place = placeOf(outputs);
   // Lo que ahora no está en la mezcla queda guardado: la voz de la canción, si anuncia la de la app.
@@ -407,7 +421,14 @@ export function saveMix(song: Song, { master, voice, groups, tracks, outputs }: 
   }
   remember(MIX, { master, channels: all });
   const chosen = isGuided(song) && voice === "app";
-  remember(`${MIX} ${song.id}`, { channels: own, ...(chosen && { voice }) });
+  remember(`${MIX} ${song.id}`, { channels: own, trim, ...(chosen && { voice }) });
+}
+
+/** La canción entera, más fuerte o más baja. Una que ya tiene la suya se queda con esa. */
+export function evenOut(id: string, trim: number) {
+  const saved = recall(`${MIX} ${id}`);
+  const before = isRecord(saved) ? saved : {};
+  if (!isTrim(before.trim)) remember(`${MIX} ${id}`, { channels: {}, ...before, trim });
 }
 
 /**
@@ -470,8 +491,10 @@ export function savedMix(song: Song, voice = savedVoice(song), outputs = inUse()
     return restore(track, own[track.id], sideOf(own[track.id]) ?? family?.route);
   });
   const general = recall(MIX);
+  const saved = recall(`${MIX} ${song.id}`);
   return {
     ...mix,
+    trim: isRecord(saved) && isTrim(saved.trim) ? saved.trim : mix.trim,
     master: isRecord(general) && isLevel(general.master) ? general.master : mix.master,
     groups: groups.map((group) => follow(group, tracks)),
     tracks,
@@ -497,6 +520,8 @@ export const forgetMix = (id: string) => remember(`${MIX} ${id}`, null);
 const isRecord = (value: unknown): value is Saved => typeof value === "object" && value !== null;
 const isLevel = (value: unknown): value is number =>
   typeof value === "number" && value >= 0 && value <= LOUDEST;
+const isTrim = (value: unknown): value is number =>
+  typeof value === "number" && value >= TRIMS.least && value <= TRIMS.most;
 
 function routeIn(saved: unknown, outputs: number, taken: Taken): Route | undefined {
   const found = isRecord(saved) && saved[placeOf(outputs)];

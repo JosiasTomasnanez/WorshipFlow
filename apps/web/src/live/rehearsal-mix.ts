@@ -43,5 +43,5 @@ export function rehearsalMix(song: Song): Mix {
     return { ...group, level: usual.level, muted: usual.muted, route: STEREO };
   });
   const nobody: Mine = { kinds: [], share: "all" };
-  return withMine({ ...fresh, groups }, nobody, savedMine());
+  return withMine({ ...fresh, trim: kept.trim, groups }, nobody, savedMine());
 }

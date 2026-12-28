@@ -3,6 +3,7 @@ import { type Notation, spell } from "../song/chords";
 import { lasting, type Section, type Song } from "../song/demo";
 import { tonic } from "../song/key";
 import { described, type Manner } from "../song/manner";
+import type { Notes } from "../song/notes";
 import type { Reading } from "../song/reading";
 import { Button } from "../ui/button";
 import { ReadingChoice } from "../ui/reading-choice";
@@ -16,9 +17,11 @@ import { HelpList } from "./help-list";
 import { listedKeys, SONG_KEYS } from "./keys";
 import type { Mix } from "./mix";
 import { MIX_HELP } from "./mix-help";
+import { NotesPart } from "./notes-part";
 import type { PadPlan } from "./pad-plan";
 import { PadSounds } from "./pad-sound";
 import { sceneWords } from "./scene-panel";
+import { SongVolume } from "./song-volume";
 import { VoiceSettings } from "./voice-settings";
 
 const VIEW_KEYS = [
@@ -66,6 +69,8 @@ interface SongSheetProps {
   onNotation: (notation: Notation) => void;
   reading: Reading;
   onReading: (reading: Reading) => void;
+  notes: Notes;
+  onNotes: (notes: Notes) => void;
   /** Deja los volúmenes como vienen de fábrica. */
   onReset: () => void;
   onClose: () => void;
@@ -88,7 +93,7 @@ export function SongSheet(props: SongSheetProps) {
   } = props;
   const { onAdjust, click, onClickChange, onClickHear, mix, onMix, voiceless } = props;
   const { padPlan, onPadPlan, loaded, notation, onNotation, onReset, onClose } = props;
-  const { reading, onReading } = props;
+  const { reading, onReading, notes, onNotes } = props;
   const [reset, setReset] = useState(false);
   const lost = tonic(song.key) === null;
   const how = typeof order === "string" ? order : order ? "Armado por ustedes" : "Como se grabó";
@@ -208,14 +213,19 @@ export function SongSheet(props: SongSheetProps) {
             />
           </Part>
 
+          <Part title="Mis notas">
+            <NotesPart song={song} notes={notes} onNotes={onNotes} />
+          </Part>
+
           <Part title="Mezcla">
+            {!moment && <SongVolume id={song.id} mix={mix} onMix={onMix} />}
             <Button
               disabled={reset}
               onClick={() => {
                 onReset();
                 setReset(true);
               }}
-              className="w-full min-h-12! text-base!"
+              className="mt-4 w-full min-h-12! text-base!"
             >
               {reset ? "Listo: volumen original" : "Volver a los volúmenes originales"}
             </Button>

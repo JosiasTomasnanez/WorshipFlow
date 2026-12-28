@@ -69,7 +69,7 @@ export function Preview({ section, heading, notation, fill }: PreviewProps) {
       <Heading name={section.name} tone={toneOf(section)}>
         {heading}
       </Heading>
-      <HintStrip hint={section.hint} />
+      <HintStrip {...section} />
       <Content section={section} notation={notation} />
     </div>
   );

@@ -34,13 +34,15 @@ export interface Mic {
 }
 
 interface Listening {
+  /** Tal como suena, sin sacarle el ruido: para oír un instrumento y no una voz. */
+  natural?: boolean;
   onSound(samples: Float32Array): void;
   /** Dejó de andar: lo desenchufaron, o el sistema se lo dio a otra app. */
   onLost(): void;
 }
 
 /** Hay que llamarla desde el toque en un botón. En un iPhone, antes hay que avisarle al sistema que se va a grabar. */
-export async function openMic({ onSound, onLost }: Listening): Promise<Mic> {
+export async function openMic({ onSound, onLost, natural = false }: Listening): Promise<Mic> {
   if (!navigator.mediaDevices?.getUserMedia) throw new MicError("unable");
   const session = (navigator as { audioSession?: { type: string } }).audioSession;
   if (session) session.type = "play-and-record";
@@ -57,7 +59,7 @@ export async function openMic({ onSound, onLost }: Listening): Promise<Mic> {
   try {
     void context.resume();
     // Lo que emparejan las llamadas le cambia la voz: solo se le saca el ruido.
-    const wanted = { echoCancellation: false, autoGainControl: false, noiseSuppression: true };
+    const wanted = { echoCancellation: false, autoGainControl: false, noiseSuppression: !natural };
     stream = await navigator.mediaDevices.getUserMedia({ audio: { ...wanted, channelCount: 1 } });
     await context.audioWorklet.addModule(workletUrl);
     const ear = new AudioWorkletNode(context, "mic", {

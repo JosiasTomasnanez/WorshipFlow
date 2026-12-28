@@ -11,6 +11,7 @@ import { NoSong } from "../no-song";
 import { forgetUnfinished } from "../song/arrangements";
 import { savedNotation } from "../song/chords";
 import { removeSong } from "../song/library";
+import { forgetNotes } from "../song/notes";
 import { type Recording, UNTITLED } from "../song/recording";
 import { using } from "../song/setlist";
 import { wholeOf } from "../song/split";
@@ -201,6 +202,7 @@ function Adjust({ loaded, from }: AdjustProps) {
             forgetMix(id);
             forgetClick(id);
             forgetPadPlan(id);
+            forgetNotes(id);
             forgetUnfinished(id);
             // En la lista ya no está, y con «atrás» no se puede volver a ella.
             location.replace("#inicio");

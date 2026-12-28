@@ -2,6 +2,7 @@ import type { BandTrack } from "../audio/media-host";
 import { checkRoom } from "../audio/room";
 import { keepFiles } from "../audio/storage";
 import { Team } from "../audio/team";
+import { evenNew } from "../live/evenness";
 import type { TrackProgress } from "../load/load-song";
 import { addSong, LOADING, nextTrack, outlinesOf, sweep, trackFile } from "../song/library";
 import { pack, type Recording } from "../song/recording";
@@ -101,6 +102,7 @@ async function build(written: Written, options: BuildOptions): Promise<Recording
   async function save() {
     const { recording, outlines } = compose({ id, title, credits, score, played, fades, before });
     await addSong(recording, outlines);
+    evenNew(recording, outlines);
     return recording;
   }
 }

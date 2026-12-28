@@ -6,6 +6,7 @@ import {
   CloudDownload,
   Footprints,
   Gauge,
+  Guitar,
   Info,
   Lightbulb,
   ListChecks,
@@ -52,6 +53,7 @@ const OTHERS = [
   { href: "#antes", icon: ListChecks, tone: "ready", title: "Antes de tocar" },
   { href: FOLDER, icon: CloudDownload, tone: "verse", title: "Carpeta de Drive" },
   { href: "#voz", icon: Mic, tone: "chorus", title: "Voz guía" },
+  { href: "#afinador", icon: Guitar, tone: "interlude", title: "Afinador" },
   { href: "#pedales", icon: Footprints, tone: "bridge", title: "Pedales y teclas" },
   // En un celu no hay más que dos: se llega igual desde «Antes de tocar», si el equipo dice tener más.
   ...(matchMedia("(any-pointer: fine)").matches

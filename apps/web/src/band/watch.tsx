@@ -13,10 +13,12 @@ import { NextUp } from "../live/next-up";
 import { DEEDS } from "../live/pedals";
 import { SongMap } from "../live/song-map";
 import { REMOTE_PANELS, TopBar } from "../live/top-bar";
+import { useNotes } from "../live/use-notes";
 import { turn as turnOf } from "../song/arrangement";
 import { type Notation, savedNotation, saveNotation } from "../song/chords";
 import type { Section, Song } from "../song/demo";
 import { raised } from "../song/key";
+import { noted, savedNotes } from "../song/notes";
 import { dressed, type Reading, savedReading, saveReading } from "../song/reading";
 import { toneOf } from "../song/tone";
 import { BackLink } from "../ui/back-link";
@@ -106,6 +108,7 @@ export function Watch({ follower, onLeave }: WatchProps) {
             reading={reading}
             onReading={changeReading}
             capo={null}
+            notes={null}
             onLeave={onLeave}
             onClose={() => show(null)}
           />
@@ -159,10 +162,11 @@ function Followed(props: FollowedProps) {
   const { may } = follower.you;
   const mix = follower.mix.of(turn.song);
   const [fret, setFret] = useState(() => capoFor(real));
+  const { shown: shownSong, notes, onNotes } = useNotes(real);
   /** Como la quiere leer: con cejilla, sin acordes, en números. */
   const song = useMemo(
-    () => dressed(fingered(real, fret), reading, notation, raised(real.key, -fret)),
-    [real, fret, reading, notation],
+    () => dressed(fingered(shownSong, fret), reading, notation, raised(real.key, -fret)),
+    [shownSong, real, fret, reading, notation],
   );
   const [view, setView] = useState(() => follower.view());
   useFrame(() => {
@@ -177,7 +181,8 @@ function Followed(props: FollowedProps) {
     if (!next) return next;
     const own = capoFor(next.song);
     const key = raised(next.song.key, -own);
-    return { ...next, song: dressed(fingered(next.song, own), reading, notation, key) };
+    const annotated = noted(next.song, savedNotes(next.song.id));
+    return { ...next, song: dressed(fingered(annotated, own), reading, notation, key) };
   }, [lineup, turn, reading, notation]);
   const around: Around | null = lineup
     ? { lineup, program: follower.list, coming, onList: () => show("list") }
@@ -265,7 +270,7 @@ function Followed(props: FollowedProps) {
             />
           ) : (
             <>
-              <HintStrip hint={section.hint} />
+              <HintStrip {...section} />
               <Chart
                 key={section.start}
                 section={section}
@@ -315,6 +320,7 @@ function Followed(props: FollowedProps) {
                 }
               : null
           }
+          notes={{ song: real, notes, onNotes }}
           onLeave={onLeave}
           onClose={() => show(null)}
         />

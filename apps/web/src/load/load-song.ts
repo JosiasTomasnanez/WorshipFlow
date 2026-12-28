@@ -3,6 +3,7 @@ import { type Media, MediaError } from "../audio/media";
 import { checkRoom } from "../audio/room";
 import { keepFiles, removeFile } from "../audio/storage";
 import { Team } from "../audio/team";
+import { evenNew } from "../live/evenness";
 import type { Heard } from "../song/heard";
 import { addSong, LOADING, sweep, trackFile } from "../song/library";
 import {
@@ -181,6 +182,7 @@ async function load(
     const recording = understood(composed, called);
     signal?.throwIfAborted();
     await addSong(recording, outlines);
+    evenNew(recording, outlines);
     return recording;
   } catch (error) {
     team.stop();

@@ -1,19 +1,34 @@
-import { Megaphone, Mic } from "lucide-react";
+import { Megaphone, Mic, PencilLine } from "lucide-react";
 import { useState } from "react";
+import type { Section } from "../song/demo";
 import { HINTS, hintAs } from "../song/hints";
 import { LONGEST_HINT } from "../song/scene";
 import { Button } from "../ui/button";
 import { Name } from "../ui/name";
 import { Sheet } from "../ui/sheet";
 
-/** Lo que tienen que tener en cuenta los que tocan en esta parte, arriba de la letra. */
-export const HintStrip = ({ hint }: { hint: string | undefined }) =>
-  hint && (
-    <p className="flex h-10 shrink-0 items-center gap-2 bg-bright/14 px-4 text-lg leading-none font-semibold text-bright tight:h-8 tight:text-base low:h-8 low:text-base desk:h-13 desk:gap-3 desk:px-6.5 desk:text-2xl">
-      <Megaphone aria-hidden className="size-[1.1em] shrink-0" />
-      <span className="sr-only">Indicación:</span>
-      <Name>{hint}</Name>
-    </p>
+/**
+ * Lo que hay que tener en cuenta en esta parte, arriba de la letra: lo que les indicaron a todos, y lo que se anotó
+ * quien mira. Van en el mismo renglón, para no sacarle lugar a la letra.
+ */
+export const HintStrip = ({ hint, note }: Pick<Section, "hint" | "note">) =>
+  (hint || note) && (
+    <div className="flex h-10 shrink-0 items-center gap-4 bg-bright/14 px-4 text-lg leading-none font-semibold text-bright tight:h-8 tight:text-base low:h-8 low:text-base desk:h-13 desk:gap-6 desk:px-6.5 desk:text-2xl">
+      {hint && (
+        <p className="flex h-full min-w-0 flex-1 items-center gap-2 desk:gap-3">
+          <Megaphone aria-hidden className="size-[1.1em] shrink-0" />
+          <span className="sr-only">Indicación:</span>
+          <Name>{hint}</Name>
+        </p>
+      )}
+      {note && (
+        <p className="flex h-full min-w-0 flex-1 items-center gap-2 text-ink desk:gap-3">
+          <PencilLine aria-hidden className="size-[1em] shrink-0 text-soft" />
+          <span className="sr-only">Tu nota:</span>
+          <Name>{note}</Name>
+        </p>
+      )}
+    </div>
   );
 
 interface HintSheetProps {

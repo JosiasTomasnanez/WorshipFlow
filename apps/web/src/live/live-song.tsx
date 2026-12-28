@@ -11,6 +11,7 @@ import type { Arrangements } from "../song/arrangements";
 import type { Section, Song } from "../song/demo";
 import type { Manner } from "../song/manner";
 import { momentText } from "../song/moment";
+import { noted, savedNotes } from "../song/notes";
 import { dressed } from "../song/reading";
 import { toneOf } from "../song/tone";
 import { Button } from "../ui/button";
@@ -42,6 +43,7 @@ import { SongSheet } from "./song-sheet";
 import { PAUSE_FADE, type Stage } from "./stage";
 import { type Panel, PanelTabs, TopBar } from "./top-bar";
 import type { Desk } from "./use-desk";
+import { useNotes } from "./use-notes";
 import { type Occasion, useOrders } from "./use-orders";
 import { type OnPress, useOwnMidi, usePresses } from "./use-presses";
 import { placeAmong, useSignals } from "./use-signals";
@@ -129,10 +131,11 @@ export function LiveSong(props: LiveSongProps) {
   const moment = row?.moment;
   const coming = lineup ? comingIn(lineup, program) : null;
   /** Lo mismo, como lo quiere leer quien toca: sin acordes, o en números. */
-  const read = useMemo(() => dressed(song, reading, notation), [song, reading, notation]);
+  const { shown, notes, onNotes } = useNotes(song);
+  const read = useMemo(() => dressed(shown, reading, notation), [shown, reading, notation]);
   const comingSong = coming?.song;
   const comingRead = useMemo(
-    () => comingSong && dressed(comingSong, reading, notation),
+    () => comingSong && dressed(noted(comingSong, savedNotes(comingSong.id)), reading, notation),
     [comingSong, reading, notation],
   );
   const after = coming && { ...coming, song: comingRead ?? coming.song };
@@ -203,6 +206,7 @@ export function LiveSong(props: LiveSongProps) {
     rehearsed.current = null;
   }, [stage]);
   const section = song.sections[view.section] as Section;
+  const readSection = read.sections[view.section] as Section;
   const wishes = useWishes();
   const tabs = tab && (
     <>
@@ -316,10 +320,10 @@ export function LiveSong(props: LiveSongProps) {
                 )}
                 {panel === "chart" && !section.endless && (
                   <>
-                    <HintStrip hint={section.hint} />
+                    <HintStrip {...readSection} />
                     <Chart
                       key={section.start}
-                      section={read.sections[view.section] as Section}
+                      section={readSection}
                       notation={notation}
                       line={place ? view.line : undefined}
                       bar={place ? view.bar : undefined}
@@ -402,6 +406,8 @@ export function LiveSong(props: LiveSongProps) {
             listed={lineup !== undefined}
             order={called ?? song !== whole}
             quiet={quiet}
+            notes={notes}
+            onNotes={onNotes}
             onArrange={() => orders.arrange(which)}
             onOrder={() => {
               setTab(null);

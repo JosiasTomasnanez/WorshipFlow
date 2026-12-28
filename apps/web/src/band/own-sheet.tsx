@@ -1,9 +1,11 @@
-import { LogOut } from "lucide-react";
-import type { ReactNode } from "react";
+import { Guitar, LogOut } from "lucide-react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { LongText, SOURCE } from "../about";
 import { Field } from "../adjust/field";
+import { NotesPart } from "../live/notes-part";
 import { type Notation, spell } from "../song/chords";
 import type { Reading } from "../song/reading";
+import { Tuner } from "../tuner/tuner";
 import { Button } from "../ui/button";
 import { ReadingChoice } from "../ui/reading-choice";
 import { Segments } from "../ui/segments";
@@ -27,6 +29,8 @@ interface OwnSheetProps {
   onReading: (reading: Reading) => void;
   /** En qué traste va la cejilla, si la canción tiene acordes. `key` es el tono en el que suena. */
   capo: { fret: number; key: string; shape: string; onChange: (fret: number) => void } | null;
+  /** Lo que se anotó en cada parte, si hay una canción. */
+  notes: ComponentProps<typeof NotesPart> | null;
   /** Adentro de la app, para dejar de mirar. */
   onLeave: (() => void) | undefined;
   onClose: () => void;
@@ -40,8 +44,9 @@ const FRET_NAMES = Array.from({ length: FRETS + 1 }, (_, fret) => ({
 /** Lo que es de quien mira, y no cambia nada en las demás pantallas. */
 export function OwnSheet(props: OwnSheetProps) {
   const { follower, tabs, screen, onScreen, notation, onNotation, capo, onLeave, onClose } = props;
-  const { reading, onReading } = props;
+  const { reading, onReading, notes } = props;
   const { may, wishes } = follower.you;
+  const [tuning, setTuning] = useState(false);
   return (
     <Sheet
       title="Mi pantalla"
@@ -97,6 +102,12 @@ export function OwnSheet(props: OwnSheetProps) {
             </Part>
           )}
 
+          {screen === "band" && notes && (
+            <Part title="Mis notas">
+              <NotesPart {...notes} />
+            </Part>
+          )}
+
           {screen === "band" && (
             <Part title="Manejar la música">
               {may ? (
@@ -119,6 +130,23 @@ export function OwnSheet(props: OwnSheetProps) {
                     {wishes ? "Ya no hace falta" : "Pedir para manejar"}
                   </Button>
                 </>
+              )}
+            </Part>
+          )}
+
+          {/* En el navegador, por el wifi, no dejan usar el micrófono: ahí no aparece. */}
+          {screen === "band" && navigator.mediaDevices && (
+            <Part title="Afinador">
+              {tuning ? (
+                <Tuner notation={notation} />
+              ) : (
+                <Button
+                  icon={Guitar}
+                  onClick={() => setTuning(true)}
+                  className="w-full min-h-12! text-base!"
+                >
+                  Afinar mi instrumento
+                </Button>
               )}
             </Part>
           )}

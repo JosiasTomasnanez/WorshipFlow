@@ -15,6 +15,11 @@ const song = (id: string, title: string) => ({
     { bar: 0, name: LONG, kind: "verse", early: 0 },
     { bar: 4, name: GLUED, kind: "chorus", early: 0 },
   ],
+  // La indicación más larga que se puede escribir, y una sin dónde cortarla.
+  order: [
+    { part: 0, hint: LONG.slice(0, 40).trim() },
+    { part: 1, hint: GLUED.slice(0, 40) },
+  ],
 });
 /** Vino entera, y se está separando: su aviso está en el inicio. */
 const WHOLE = {
@@ -30,6 +35,7 @@ const setlist = {
 };
 const SCREENS = [
   ...["inicio", "repertorios", "repertorio/lista", "vivo/lista", "antes/lista", "copia"],
+  ...["afinador", "carpeta", "voz"],
   ...["cargar", "cargar/repertorio/lista", "medley/nuevo", "salidas", "avisos"],
   ...["ajustar/entera", "separar/entera"],
   ...["larga", "pegada"].flatMap((id) =>
@@ -47,6 +53,14 @@ test("con nombres larguísimos nada se sale de la pantalla", async ({ page }) =>
   await page.evaluate(
     (title) => localStorage.setItem("separando", JSON.stringify([{ id: "entera", title }])),
     LONG,
+  );
+  await page.evaluate(
+    (notes) => {
+      for (const id of ["larga", "pegada"]) {
+        localStorage.setItem(`mis notas ${id}`, JSON.stringify(notes));
+      }
+    },
+    { [LONG]: GLUED.slice(0, 60), [GLUED]: LONG.slice(0, 60) },
   );
   await page.goto("/");
   await expect(page.getByRole("list", { name: "Separando" })).toBeVisible();
