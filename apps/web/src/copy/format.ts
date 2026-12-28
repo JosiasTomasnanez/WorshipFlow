@@ -21,7 +21,7 @@ import {
   toSong,
   WAVE,
 } from "../song/recording";
-import { type Item, isStaged, lessOf, partOf, sceneOf } from "../song/scene";
+import { hintOf, type Item, isStaged, lessOf, partOf, sceneOf } from "../song/scene";
 import { type Piece, type Row, type Score, type Style, type Turn, toBand } from "../song/score";
 import {
   type Between,
@@ -42,9 +42,11 @@ import { type Check, either, flag, list, maybe, number, oneOf, shape, text, whol
 export const INDEX = "worshipflow.json";
 const APP = "worshipflow";
 /**
- * Se sube cuando una app de antes ya no lo entendería: desde esta una parte puede terminar antes, o cambiar de a poco.
+ * Se sube cuando una app de antes ya no lo entendería: desde esta una parte puede llevar una indicación.
  */
-const VERSION = 4;
+const VERSION = 5;
+/** Con partes que terminan antes, o que cambian de a poco. */
+const DETAILED = 4;
 /** Con la voz guía que grabaron. */
 const VOICED = 3;
 /** Con cambios de sonido en alguna parte. */
@@ -96,14 +98,15 @@ export function written({ songs, setlists, voice, made }: Copy): string {
   const items = songs.flatMap(({ recording: { order, others = [] } }) =>
     [order ?? [], ...others.map((one) => one.order)].flat(),
   );
-  const isNew = (item: Item) => lessOf(item) || sceneOf(item)?.from || sceneOf(item)?.over;
-  const version = items.some(isNew)
-    ? VERSION
-    : voice
-      ? VOICED
-      : items.some((item) => sceneOf(item))
-        ? STAGED
-        : PLAIN;
+  const detailed = (item: Item) => lessOf(item) || sceneOf(item)?.from || sceneOf(item)?.over;
+  // La más vieja que alcance: así la abren también las apps que todavía no se actualizaron.
+  const needs: [boolean, number][] = [
+    [items.some((item) => hintOf(item) !== undefined), VERSION],
+    [items.some(detailed), DETAILED],
+    [voice !== undefined, VOICED],
+    [items.some((item) => sceneOf(item) !== undefined), STAGED],
+  ];
+  const version = needs.find(([needed]) => needed)?.[1] ?? PLAIN;
   return JSON.stringify({ app: APP, version, made, songs, setlists, voice });
 }
 

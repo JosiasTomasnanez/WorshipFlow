@@ -157,6 +157,7 @@ fn random_orders_never_break_the_engine() {
                     hold: dice.roll(3) == 0,
                     quiet: dice.roll(3) == 0,
                     name: (dice.roll(3) > 0).then_some(dice.roll(9) as usize),
+                    hint: (dice.roll(3) > 0).then_some(dice.roll(9) as usize),
                     tell: tellings(&mut dice),
                     shade: (dice.roll(3) > 0).then_some(dice.roll(5) as usize),
                     late: mark(&mut dice) / 4,

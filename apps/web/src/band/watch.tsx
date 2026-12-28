@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } fr
 import { Chart, Peek } from "../live/chart";
 import { Counter } from "../live/counter";
 import { EndlessPanel } from "../live/endless-panel";
+import { HintStrip } from "../live/hint";
 import { callFor, keyFor, songFor } from "../live/keys";
 import { type Around, comingIn, type Lineup } from "../live/lineup";
 import { ListSheet } from "../live/list-sheet";
@@ -245,6 +246,7 @@ function Followed(props: FollowedProps) {
             />
           ) : (
             <>
+              <HintStrip hint={section.hint} />
               <Chart
                 key={section.start}
                 section={section}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { built } from "../audio/rig";
 import { demoSong } from "../song/demo";
+import { HINTS, hintAs } from "../song/hints";
 import { plainName, spokenAs } from "./names";
 import { speechOf, unpack, type Voice } from "./speech";
 
@@ -31,6 +32,22 @@ describe("lo que dice la voz en una canción", () => {
     expect(speech.words.map((word) => [...new Set(word)])).toEqual([[1], [2], [3], [4], [5]]);
   });
 
+  it("dice también la indicación de cada parte, si es de las que sabe", () => {
+    const soft = { ...voice, words: { ...voice.words, suave: [650, 100] as const } };
+    const song = named("Coro", "Coro", "Coro");
+    const hints = ["Suave", "Segunda voz", undefined];
+    const sections = (song.sections as readonly object[]).map((one, at) => ({
+      ...one,
+      hint: hints[at],
+    }));
+    const speech = speechOf([{ voice: soft, sound }], 2000, {
+      ...song,
+      sections: sections as never,
+    });
+    expect(speech.names).toEqual([3, 3, 3]);
+    expect(speech.hints).toEqual([4, null, null]);
+  });
+
   it("sin ningún nombre conocido, igual cuenta", () => {
     const speech = speechOf([{ voice, sound }], 2000, named("Vamp"));
     expect(speech).toMatchObject({ numbers: 3, names: [null] });
@@ -58,5 +75,6 @@ describe("la voz que va con la app", () => {
     ];
     expect(names.map((name) => spokenAs(name, has))).toEqual(names.map(plainName));
     expect(spokenAs("Click y pad", has)).toBe("pad");
+    expect(HINTS.map((hint) => hintAs(hint, has))).toEqual(HINTS.map(plainName));
   });
 });

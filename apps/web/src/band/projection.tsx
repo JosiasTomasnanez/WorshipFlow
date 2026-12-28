@@ -151,6 +151,7 @@ function Slides({ follower, song, choir, dark }: SlidesProps) {
           className={`shrink-0 text-center text-[max(1.375rem,5vh)] leading-tight font-bold tracking-tight text-bright ${dark || at === "title" ? "invisible" : ""}`}
         >
           {here?.name}
+          {here?.hint && <span className="font-medium text-white/85">{` · ${here.hint}`}</span>}
         </p>
       )}
       <div

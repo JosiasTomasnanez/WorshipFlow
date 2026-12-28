@@ -28,6 +28,8 @@ export interface Section {
   endless?: Endless;
   /** Lo que cambia solo mientras suena. */
   scene?: Scene;
+  /** Lo que tienen que tener en cuenta los que tocan. */
+  hint?: string;
   /** Primer y último cuadro (sin incluirlo). */
   start: number;
   end: number;

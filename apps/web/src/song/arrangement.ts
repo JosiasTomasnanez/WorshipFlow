@@ -1,7 +1,7 @@
 import type { Beat, Cut, Entry } from "../audio/protocol";
 import type { Line, Section, SectionKind, Song } from "./demo";
 import { type Endless, endlessPart } from "./endless";
-import { gainsOf, type Item, lessOf, partOf, type Scene, sceneOf } from "./scene";
+import { gainsOf, hintOf, type Item, lessOf, partOf, type Scene, sceneOf } from "./scene";
 import type { Color } from "./tone";
 
 export type { Item } from "./scene";
@@ -239,7 +239,12 @@ export function arrange(song: Song, { parts, order }: Arrangement): Song {
     }
     const scene = sceneOf(item);
     gains = gainsOf(source.stems, scene);
-    sections.push({ ...section, start: at, end: at + end - start, ...(scene && { scene }) });
+    const hint = hintOf(item);
+    sections.push({
+      ...{ ...section, start: at, end: at + end - start },
+      ...(scene && { scene }),
+      ...(hint && { hint }),
+    });
     const part = partOf(item) as number;
     const entire = source.sections[part] as Section;
     bar = (entire.end - entire.start) / entire.bars;

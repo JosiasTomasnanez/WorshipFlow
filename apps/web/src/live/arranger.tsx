@@ -5,6 +5,7 @@ import {
   CheckCheck,
   CopyCheck,
   ListOrdered,
+  Megaphone,
   Merge,
   PencilLine,
   Play,
@@ -41,6 +42,7 @@ import {
   type Draft,
   drop,
   earlier,
+  hinted,
   join,
   move,
   partAt,
@@ -50,13 +52,14 @@ import {
   stage as staged,
 } from "../song/draft";
 import { passing } from "../song/endless";
-import { lessOf, partOf, sceneOf } from "../song/scene";
+import { hintOf, lessOf, partOf, sceneOf } from "../song/scene";
 import { colorsIn, toneOf } from "../song/tone";
 import { Name } from "../ui/name";
 import { Tabs } from "../ui/tabs";
 import { barsAndBeats, beats, minutes } from "../ui/time";
 import { TouchButton } from "../ui/touch-button";
 import { EndlessTiles } from "./endless-tiles";
+import { HintSheet } from "./hint";
 import { LiveButton } from "./live-button";
 import type { View } from "./look";
 import { Nudge } from "./nudge";
@@ -137,6 +140,7 @@ export function Arranger(props: ArrangerProps) {
     [saved, ...(left ? [left] : [])].map((one) => ({ ...one, chosen: 0, bar: 0 })),
   );
   const [naming, setNaming] = useState(false);
+  const [hinting, setHinting] = useState(false);
   const [question, setQuestion] = useState<Question | null>(null);
   /** En el sonido, si se ve cada pista por separado. */
   const [each, setEach] = useState(false);
@@ -170,6 +174,7 @@ export function Arranger(props: ArrangerProps) {
   const { name, early } = here;
   const item = order[chosen];
   const scene = sceneOf(item) ?? {};
+  const hint = hintOf(item);
   /** La elegida, con todo lo que tiene grabado. */
   const whole = source.sections[partOf(item) ?? -1];
 
@@ -408,12 +413,34 @@ export function Arranger(props: ArrangerProps) {
             onPick={order.length < LONGEST ? (what) => edit(add(draft, what)) : undefined}
           />
           {whole && (
-            <Length
-              song={source}
-              section={whole}
-              less={lessOf(item)}
-              onChange={(less) => edit(shorten(draft, less))}
-            />
+            <div
+              data-tone={toneOf(whole)}
+              className="mt-4 flex flex-col gap-2.5 border-t border-line pt-3.5"
+            >
+              <Length
+                song={source}
+                section={whole}
+                less={lessOf(item)}
+                onChange={(less) => edit(shorten(draft, less))}
+              />
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div className="min-w-0 flex-1 text-sm leading-tight font-semibold desk:text-base">
+                  Indicación
+                  <p className="font-normal text-soft">para la banda</p>
+                </div>
+                <TouchButton
+                  means="indicación"
+                  onTap={() => {
+                    stop();
+                    setHinting(true);
+                  }}
+                  className={`key flex min-h-11 w-60 shrink-0 items-center justify-center gap-2 rounded-xl px-3 text-sm leading-tight font-semibold min-[400px]:w-64 desk:w-96 desk:text-base ${hint ? "text-bright" : ""}`}
+                >
+                  <Megaphone aria-hidden className="size-4.5 shrink-0" />
+                  <Name>{hint ?? "Agregar"}</Name>
+                </TouchButton>
+              </div>
+            </div>
           )}
         </Panel>
       )}
@@ -564,6 +591,14 @@ export function Arranger(props: ArrangerProps) {
           />
         </div>
       )}
+      {hinting && whole && (
+        <HintSheet
+          name={whole.name}
+          hint={hint ?? ""}
+          onHint={(next) => edit(hinted(draft, next))}
+          onClose={() => setHinting(false)}
+        />
+      )}
       {naming && (
         <PartName
           name={name}
@@ -588,16 +623,14 @@ function Length({ song, section, less, onChange }: LengthProps) {
   const { bars, beats, most } = lengthOf(song, section, less);
   const now = Math.min(less, most);
   return (
-    <div data-tone={toneOf(section)} className="mt-4 border-t border-line pt-3.5">
-      <Nudge
-        value={barsAndBeats(bars, beats)}
-        less={{ name: "Un golpe menos", onClick: now < most ? () => onChange(now + 1) : undefined }}
-        more={{ name: "Un golpe más", onClick: now > 0 ? () => onChange(now - 1) : undefined }}
-      >
-        <Name className="text-bright">{section.name}</Name>
-        <p className="font-normal text-soft">dura</p>
-      </Nudge>
-    </div>
+    <Nudge
+      value={barsAndBeats(bars, beats)}
+      less={{ name: "Un golpe menos", onClick: now < most ? () => onChange(now + 1) : undefined }}
+      more={{ name: "Un golpe más", onClick: now > 0 ? () => onChange(now - 1) : undefined }}
+    >
+      <Name className="text-bright">{section.name}</Name>
+      <p className="font-normal text-soft">dura</p>
+    </Nudge>
   );
 }
 

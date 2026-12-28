@@ -1,3 +1,4 @@
+import { Megaphone } from "lucide-react";
 import { useEffect } from "react";
 import { type Notation, plain, type Syllable, spell, words } from "../song/chords";
 import type { Section, Song } from "../song/demo";
@@ -51,13 +52,15 @@ function useFollow(content: string, step: number, options: FitOptions) {
  * sigue va entero al lado, y en una más baja le sacaría lugar a la letra.
  */
 export function Peek(props: PeekProps) {
-  const { tone, when, name, first } = ahead(props);
+  const { tone, when, name, first, hint } = ahead(props);
   return (
     <p
       data-tone={tone}
       className="flex h-9 shrink-0 items-center gap-[0.4em] border-t border-line px-4 text-[0.9375rem] leading-none whitespace-nowrap low:hidden tall:hidden desk:hidden"
     >
-      <span className="sr-only">{`${when} ${name}${first && `: ${first}`}`}</span>
+      <span className="sr-only">
+        {`${when} ${name}${hint ? `. Indicación: ${hint}` : first && `: ${first}`}`}
+      </span>
       <span aria-hidden className="shrink-0 text-soft">
         {when}
       </span>
@@ -65,9 +68,20 @@ export function Peek(props: PeekProps) {
       <span aria-hidden data-name className="min-w-0 truncate pb-px font-semibold text-bright">
         {name}
       </span>
-      <span aria-hidden className="min-w-0 flex-1 truncate pb-px text-ink/75">
-        {first}
-      </span>
+      {/* La indicación importa más que las primeras palabras: hay que saberla antes de llegar. */}
+      {hint ? (
+        <span
+          aria-hidden
+          className="flex min-w-0 flex-1 items-center gap-[0.35em] font-semibold text-bright"
+        >
+          <Megaphone className="size-[1.05em] shrink-0" />
+          <span className="truncate pb-px">{hint}</span>
+        </span>
+      ) : (
+        <span aria-hidden className="min-w-0 flex-1 truncate pb-px text-ink/75">
+          {first}
+        </span>
+      )}
     </p>
   );
 }
@@ -80,15 +94,24 @@ interface PeekProps {
   notation: Notation;
 }
 
-function ahead({ song, view, coming, notation }: PeekProps) {
+/** Lo que se dice de la que viene. */
+interface Peeked {
+  tone: string;
+  when: string;
+  name: string;
+  first: string;
+  hint?: string | undefined;
+}
+
+function ahead({ song, view, coming, notation }: PeekProps): Peeked {
   const { next, queued, section, repeating } = view;
   const part = next === null ? undefined : song.sections[next];
   if (part) {
-    const { name, lines, endless } = part;
+    const { name, lines, endless, hint } = part;
     const when = queued?.section === section ? "Otra vez" : repeating ? "Después" : "Sigue";
     const [line] = lines;
     const first = line ? plain(line.text) : endless ? "sin final" : bars(part.bars);
-    return { tone: toneOf(part), when, name, first };
+    return { tone: toneOf(part), when, name, first, hint };
   }
   if (!coming) return { tone: "ending", when: "Después", name: "termina", first: "" };
   const [first] = coming.song.sections;

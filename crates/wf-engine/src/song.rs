@@ -30,6 +30,8 @@ pub struct Section {
     pub quiet: bool,
     /// Con qué palabra la anuncia la voz.
     pub name: Option<usize>,
+    /// Con qué palabra se dice la indicación para los que tocan: «Suave», «Entra la batería».
+    pub hint: Option<usize>,
     /// Cómo se la anuncia, si en esta eligieron otra cosa que en el resto.
     pub tell: Option<Telling>,
     /// Qué fila dice cuánto se oye cada pista. Sin fila, como en la mezcla.
@@ -57,6 +59,7 @@ impl Section {
             hold: false,
             quiet: false,
             name: None,
+            hint: None,
             tell: None,
             shade: None,
             late: 0,

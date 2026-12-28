@@ -132,9 +132,9 @@ describe("la canción armada en otro orden", () => {
     expect(rig.status()).toMatchObject({ phase: "playing", pending: null, dropouts: 0 });
   });
 
-  /** Lo que dice cada parte en ese lugar, de los diez números que van de cada una. */
+  /** Lo que dice cada parte en ese lugar, de los once números que van de cada una. */
   const each = (marks: Int32Array, place: number) =>
-    [...marks].filter((_, at) => at % 10 === place);
+    [...marks].filter((_, at) => at % 11 === place);
 
   it("las marcas van al cuadro más cercano sin perder cuál es el primer golpe", () => {
     const beats = [0, 1000.5, 2000.6].map((frame, n) => ({ frame, downbeat: n < 2 }));
@@ -144,8 +144,8 @@ describe("la canción armada en otro orden", () => {
     ];
     expect([...encodeMarks({ ...song.timeline, beats, sections })]).toEqual([
       ...[1, 1001 * 2 + 1, 2001 * 2],
-      ...[1001, 100, 1001, 2 ** 31 - 1, 0, -1, -1, 1001, 0, 0],
-      ...[2001, 0, 2500, 2901, 3 + 8, -1, -1, NOWHERE, 0, 0],
+      ...[1001, 100, 1001, 2 ** 31 - 1, 0, -1, -1, 1001, 0, 0, -1],
+      ...[2001, 0, 2500, 2901, 3 + 8, -1, -1, NOWHERE, 0, 0, -1],
     ]);
   });
 
@@ -195,11 +195,12 @@ describe("la canción armada en otro orden", () => {
       { start: 2000, early: 0 },
     ];
     // La última marca no es una parte: es lo que queda sonando.
-    const marks = encodeMarks({ ...song.timeline, beats: [], sections }, [7, null]);
+    const words = { names: [7, null], hints: [null, 9] };
+    const marks = encodeMarks({ ...song.timeline, beats: [], sections }, words);
     expect([...marks]).toEqual([
-      ...[0, 0, 0, 2 ** 31 - 1, 4, 7, -1, 0, 0, 0],
-      ...[1000, 0, 1000, 2 ** 31 - 1, 0, -1, -1, 1000, 0, 0],
-      ...[2000, 0, 2000, 2 ** 31 - 1, 8, -1, -1, 2000, 0, 0],
+      ...[0, 0, 0, 2 ** 31 - 1, 4, 7, -1, 0, 0, 0, -1],
+      ...[1000, 0, 1000, 2 ** 31 - 1, 0, -1, -1, 1000, 0, 0, 9],
+      ...[2000, 0, 2000, 2 ** 31 - 1, 8, -1, -1, 2000, 0, 0, -1],
     ]);
   });
 

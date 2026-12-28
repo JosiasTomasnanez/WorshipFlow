@@ -23,6 +23,7 @@ import { Counter } from "./counter";
 import { CutNotice } from "./cut-notice";
 import { DetailTabs, useWishes } from "./detail-tabs";
 import { EndlessPanel } from "./endless-panel";
+import { HintStrip } from "./hint";
 import { callFor, songFor } from "./keys";
 import { type Around, comingIn, type Lineup } from "./lineup";
 import { look, QUIET, STILL, type View } from "./look";
@@ -306,6 +307,7 @@ export function LiveSong(props: LiveSongProps) {
                 )}
                 {panel === "chart" && !section.endless && (
                   <>
+                    <HintStrip hint={section.hint} />
                     <Chart
                       key={section.start}
                       section={section}

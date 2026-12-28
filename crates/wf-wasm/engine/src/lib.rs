@@ -50,7 +50,7 @@ const SIDES: usize = 2;
 const OWN: usize = 2;
 const NONE: i32 = -1;
 /// Cuántos números lleva cada sección en [`marks`].
-const SECTION_WORDS: usize = 10;
+const SECTION_WORDS: usize = 11;
 /// Cómo se anuncia una parte, si no va como las demás.
 const TELLINGS: [Option<Telling>; 4] =
     [None, Some(Telling::Count), Some(Telling::Name), Some(Telling::Nothing)];
@@ -77,12 +77,13 @@ fn with<T: Default>(action: impl FnOnce(&mut Player) -> T) -> T {
 }
 
 /// Reserva lugar para escribir las marcas de la canción antes de llamar a [`load`]: primero los
-/// golpes (el cuadro por dos, más uno si es el primero del compás) y después, de a diez números, cada
+/// golpes (el cuadro por dos, más uno si es el primero del compás) y después, de a once números, cada
 /// sección: dónde empieza, cuánto se adelanta, adónde vuelve al repetirse, desde dónde, los avisos sumados
 /// (uno si se repite sola, dos si va sin click, cuatro si después no viene lo mismo que en la grabación, ocho si
-/// es lo que queda sonando después de la última, y dieciséis por el lugar en [`TELLINGS`]), con qué palabra se la anuncia, qué fila de [`shades`] le toca, en
-/// qué cuadro de la grabación empieza (el número más chico de todos, si no está grabada), cuántos cuadros después pasa a
-/// oírse así y cuánto tarda. En los demás, un número negativo es que no hay.
+/// es lo que queda sonando después de la última, y dieciséis por el lugar en [`TELLINGS`]), con qué palabra se la
+/// anuncia, qué fila de [`shades`] le toca, en qué cuadro de la grabación empieza (el número más chico de todos, si no
+/// está grabada), cuántos cuadros después pasa a oírse así, cuánto tarda, y con qué palabra se dice su indicación. En
+/// los demás, un número negativo es que no hay.
 #[no_mangle]
 pub extern "C" fn marks(count: u32) -> *mut i32 {
     MARKS.with_borrow_mut(|marks| {
@@ -131,6 +132,7 @@ pub extern "C" fn load(
                 flows: section[4] & 4 == 0,
                 tail: section[4] & 8 != 0,
                 name: usize::try_from(section[5]).ok(),
+                hint: usize::try_from(section[10]).ok(),
                 tell: TELLINGS[(section[4] >> 4 & 3) as usize],
                 shade: usize::try_from(section[6]).ok(),
                 late: section[8].into(),

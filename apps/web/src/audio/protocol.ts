@@ -298,6 +298,8 @@ export interface Speech {
   lead: number;
   /** Con cuál se anuncia cada parte, en el orden de la canción. */
   names: readonly (number | null)[];
+  /** Con cuál se dice la indicación de cada una, un compás antes que el nombre. */
+  hints?: readonly (number | null)[];
 }
 
 /** Desde el cuadro `at`, la canción suena como lo que está grabado desde `from`. */
@@ -348,7 +350,10 @@ const TELL = 16;
  * Las marcas de la canción, como las lee `load` del lado de Rust. Con muchos tempos caen entre dos
  * cuadros: van al más cercano, que es lo mismo que hace `Deck.jump`.
  */
-export function encodeMarks(timeline: Timeline, names: Speech["names"] = []): Int32Array {
+export function encodeMarks(
+  timeline: Timeline,
+  { names = [], hints = [] }: Partial<Pick<Speech, "names" | "hints">> = {},
+): Int32Array {
   const { beats, sections } = timeline;
   const rows = rowsOf(sections);
   return Int32Array.from([
@@ -368,6 +373,7 @@ export function encodeMarks(timeline: Timeline, names: Speech["names"] = []): In
       recordedAt(timeline, index),
       Math.round(is.late ?? 0),
       Math.round(is.over ?? 0),
+      hints[index] ?? NONE,
     ]),
   ]);
 }

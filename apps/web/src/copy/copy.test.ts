@@ -158,6 +158,17 @@ describe("el archivo para llevar una canción a otro equipo", () => {
     }
   });
 
+  it("y con una indicación para los que tocan, aunque sea lo único distinto", () => {
+    const order = [0, { part: 1, hint: "Suave" }, { part: 1, less: 2, hint: "Entra la batería" }];
+    const changed = { ...copy, songs: [{ ...song, recording: { ...recording, order } }] };
+    expect(JSON.parse(written(changed)).version).toBe(5);
+    expect(readCopy(written(changed))).toEqual(changed);
+    for (const hint of ["", 3, "x".repeat(41), null]) {
+      const wrong = { ...recording, order: [{ part: 1, hint: hint as string }] };
+      expect(withSong(wrong), `${hint}`).toThrow("copia: damaged");
+    }
+  });
+
   it("la voz guía va sola, y una app de antes avisa que no la entiende", () => {
     const samples = Int16Array.from([0, 1, -1, 32_767, -32_768]);
     // Un pedazo de otro más grande: tienen que ir solo los suyos.
@@ -189,7 +200,7 @@ describe("el archivo para llevar una canción a otro equipo", () => {
     expect(() => readCopy("null")).toThrow(damaged);
     expect(read({ app: "otra" })).toThrow(damaged);
     expect(read({ songs: undefined })).toThrow(damaged);
-    expect(read({ version: 5 })).toThrow("copia: newer");
+    expect(read({ version: 6 })).toThrow("copia: newer");
     // Con ese nombre interno se escribiría en cualquier lado.
     expect(withSong({ id: "../otra" })).toThrow(damaged);
     expect(withSong({ title: 3 as unknown as string })).toThrow(damaged);

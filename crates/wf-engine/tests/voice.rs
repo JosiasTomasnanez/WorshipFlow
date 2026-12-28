@@ -558,3 +558,39 @@ fn the_voice_goes_where_it_is_sent() {
     assert_eq!(rig.engine.voice_level(0), 0.0);
     assert!(rig.engine.voice_level(1) > 0.0);
 }
+
+#[test]
+fn a_hint_is_said_one_bar_before_the_name() {
+    // La indicación usa la palabra D, y dura dos golpes. La parte que viene es la B.
+    let hinted = |length: i64| {
+        let mut song = song(1, 8);
+        song.sections[1].hint = Some(NUMBERS + 3);
+        let mut rig = talking(song, BEAT * 9 / 10);
+        let mut words = speech(BEAT * 9 / 10);
+        words.words[NUMBERS + 3] = vec![(NUMBERS + 4) as f32 * LEVEL; (LEAD + length) as usize];
+        rig.engine.set_speech(words);
+        rig
+    };
+    let mut rig = hinted(BEAT * 2);
+    rig.play();
+    rig.until_position(SECTION + BAR);
+    let beat = SECTION / BEAT;
+    let expected = [vec![(beat - 8, 'D')], bar(beat, 'B').to_vec()].concat();
+    assert_eq!(said_from(&rig, FADE), expected);
+    // Si no entra antes del nombre, no se dice: taparía la cuenta.
+    let mut rig = hinted(BEAT * 9 / 2);
+    rig.play();
+    rig.until_position(SECTION + BAR);
+    assert_eq!(said_from(&rig, FADE), bar(beat, 'B'));
+}
+
+#[test]
+fn a_part_without_a_voice_has_no_hint_either() {
+    let mut song = song(1, 8);
+    song.sections[1].hint = Some(NUMBERS + 3);
+    song.sections[1].tell = Some(Telling::Nothing);
+    let mut rig = talking(song, BEAT * 9 / 10);
+    rig.play();
+    rig.until_position(SECTION + BAR);
+    assert_eq!(said_from(&rig, FADE), []);
+}

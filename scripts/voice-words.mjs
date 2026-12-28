@@ -32,6 +32,22 @@ const PARTS = {
   click: ["klˈik", 0],
   pad: ["pˈad", 0],
 };
+/** Las indicaciones para los que tocan. Tienen que ser las de `apps/web/src/song/hints.ts`. */
+const HINTS = {
+  suave: "swˈaβe",
+  fuerte: "fwˈeɾte",
+  "va subiendo": "bˌa suβjˈendo",
+  todos: "tˈoðos",
+  "solo voces": "sˌolo βˈoses",
+  "solo piano": "sˌolo pjˈano",
+  "solo bateria": "sˌolo βateɾˈia",
+  // «Sin batería» se oye «batería»: justo lo contrario.
+  "sale la bateria": "sˈale la bateɾˈia",
+  "entra la bateria": "ˈentɾa la bateɾˈia",
+  "entra la banda": "ˈentɾa la βˈanda",
+  "corte al final": "kˈoɾte al finˈal",
+  "ultima vez": "ˈultima βˈes",
+};
 /** Las que nadie nombró: «Parte 1», «Parte 2». */
 const UNNAMED = "pˈaɾte";
 
@@ -53,6 +69,7 @@ export const PHRASES = [
     ...numbered(name, sounds, most),
   ]),
   ...numbered("parte", UNNAMED, NUMBERS.length),
+  ...Object.entries(HINTS).map(([key, sounds]) => ({ key, sounds, speed: 0.92 })),
 ];
 
 /**

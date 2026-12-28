@@ -17,7 +17,16 @@ const LICENSE = "apps/web/src/audio/wasm/voice.txt";
 
 const MODEL = "kokoro-multi-lang-v1_0";
 const SOURCE = `https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/${MODEL}.tar.bz2`;
-const HASH = "60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4";
+/**
+ * Lo que se usa del modelo, y cómo tiene que venir. No se mira el paquete entero: a veces lo suben de nuevo porque
+ * cambió algo de otro idioma, y lo de acá sigue igual.
+ */
+const FILES = {
+  "model.onnx": "b40f62b166ac8164b0627ef48a0b358eda0985e272fb03ef5252e7206305da11",
+  "voices.bin": "1c5a5b983d3d50d8586d437a51f3faa2da7919ce76a013c081e65671a3447c29",
+  "tokens.txt": "6ebb6bb288f20f3ae8d004d3c2ca27697da27c037d75e81a60e2a6a663f95425",
+  LICENSE: "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+};
 /** «Dora», una mujer que habla en español. Con la banda encima se le entiende más que a las otras. */
 const SPEAKER = 28;
 
@@ -36,13 +45,16 @@ function run(command, args, input) {
 /** Baja el modelo y deja en `folder` los archivos que hacen falta. */
 async function download(folder) {
   const answer = await fetch(SOURCE);
-  const packed = Buffer.from(await answer.arrayBuffer());
-  if (hash(packed) !== HASH) throw new Error(`${SOURCE}: ${answer.status}, llegó otra cosa`);
-  const file = path.join(folder, "modelo.tar.bz2");
-  writeFileSync(file, packed);
-  const wanted = ["model.onnx", "voices.bin", "tokens.txt", "LICENSE"];
-  run("tar", ["-xjf", file, "-C", folder, ...wanted.map((name) => `${MODEL}/${name}`)]);
-  return (name) => path.join(folder, MODEL, name);
+  if (!answer.ok) throw new Error(`${SOURCE}: ${answer.status}`);
+  const packed = path.join(folder, "modelo.tar.bz2");
+  writeFileSync(packed, Buffer.from(await answer.arrayBuffer()));
+  const wanted = Object.keys(FILES).map((name) => `${MODEL}/${name}`);
+  run("tar", ["-xjf", packed, "-C", folder, ...wanted]);
+  const file = (name) => path.join(folder, MODEL, name);
+  for (const [name, expected] of Object.entries(FILES)) {
+    if (hash(readFileSync(file(name))) !== expected) throw new Error(`${name}: llegó otra cosa`);
+  }
+  return file;
 }
 
 async function speak(file) {

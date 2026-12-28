@@ -4,6 +4,7 @@ import { SOUNDING } from "../song/endless";
 import { toneOf } from "../song/tone";
 import { beats } from "../ui/time";
 import { Lyrics } from "./chart";
+import { HintStrip } from "./hint";
 import { arrival, type Coming, facts } from "./lineup";
 import type { View } from "./look";
 
@@ -68,6 +69,7 @@ export function Preview({ section, heading, notation, fill }: PreviewProps) {
       <Heading name={section.name} tone={toneOf(section)}>
         {heading}
       </Heading>
+      <HintStrip hint={section.hint} />
       <Content section={section} notation={notation} />
     </div>
   );

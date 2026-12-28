@@ -7,11 +7,13 @@ import {
   type Part,
 } from "./arrangement";
 import {
+  hintOf,
   inPieces,
   lessOf,
   partOf,
   type Scene,
   sceneOf,
+  withHint,
   withLess,
   withPart,
   withScene,
@@ -110,6 +112,15 @@ export function shorten(draft: Draft, less: number): Draft {
   };
 }
 
+/** Lo que tienen que tener en cuenta los que tocan cuando llega la parte elegida. */
+export function hinted(draft: Draft, hint: string): Draft {
+  const { order, chosen } = draft;
+  return {
+    ...draft,
+    order: order.map((item, at) => (at === chosen ? withHint(item, hint) : item)),
+  };
+}
+
 // Los cortes
 
 /** Desde el compás elegido empieza otra parte. En el orden van las dos, así nada cambia de lugar. */
@@ -151,7 +162,10 @@ export function join(draft: Draft): Draft {
       const part = partOf(item) ?? -1;
       // Lo que la segunda terminaba antes, ahora lo termina la que quedó.
       const joined = part === first && partOf(order[at + 1]) === second;
-      if (joined) return withLess(item, lessOf(order[at + 1]));
+      if (joined) {
+        const hint = hintOf(item) ?? hintOf(order[at + 1]) ?? "";
+        return withHint(withLess(item, lessOf(order[at + 1])), hint);
+      }
       return part >= second ? withPart(item, part - 1) : item;
     }),
     chosen: kept.findLastIndex((at) => at <= chosen),

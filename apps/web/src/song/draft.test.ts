@@ -9,6 +9,7 @@ import {
   type Draft,
   drop,
   earlier,
+  hinted,
   join,
   move,
   partAt,
@@ -159,6 +160,40 @@ describe("terminar antes", () => {
     const halves = cut(before);
     expect(halves.order).toEqual([CHORUS, { part: CHORUS + 1, less: 3 }, 8]);
     expect(join(halves).order).toEqual(before.order);
+  });
+});
+
+describe("la indicación para los que tocan", () => {
+  const draft = (order: Item[], chosen: number): Draft => ({ ...start, order, chosen });
+  const quiet = { tracks: { bass: 0 } };
+
+  it("es de ese lugar del orden, y sin ella vuelve a ser una parte común", () => {
+    const once = hinted(draft([CHORUS, VERSE, CHORUS], 2), "  Entra   la batería ");
+    expect(once.order).toEqual([CHORUS, VERSE, { part: CHORUS, hint: "Entra la batería" }]);
+    expect(hinted(once, "").order).toEqual([CHORUS, VERSE, CHORUS]);
+    expect(hinted(draft(["pad"], 0), "Suave").order).toEqual(["pad"]);
+  });
+
+  it("no se pierde al cambiar otra cosa, ni se copia a los demás", () => {
+    const once = shorten(stage(hinted(draft([CHORUS, CHORUS], 0), "Suave"), quiet), 2);
+    expect(once.order[0]).toEqual({ part: CHORUS, scene: quiet, less: 2, hint: "Suave" });
+    expect(stageAlike(once).order[1]).toEqual({ part: CHORUS, scene: quiet });
+  });
+
+  it("al cortar va en la primera mitad, y al unir queda", () => {
+    const soft = { part: CHORUS, hint: "Suave" };
+    const before: Draft = { ...start, order: [soft, 7], chosen: 0, bar: 16 };
+    const halves = cut(before);
+    expect(halves.order).toEqual([soft, CHORUS + 1, 8]);
+    expect(join(halves).order).toEqual(before.order);
+    const second = hinted({ ...halves, order: [CHORUS, CHORUS + 1, 8], chosen: 1 }, "Suave");
+    expect(join(second).order).toEqual(before.order);
+  });
+
+  it("llega a la parte armada, y no a las otras que se llaman igual", () => {
+    const order = [{ part: CHORUS, hint: "Suave" }, CHORUS];
+    const { sections } = arrange(demoSong("full"), { parts: start.parts, order });
+    expect(sections.map(({ hint }) => hint)).toEqual(["Suave", undefined]);
   });
 });
 

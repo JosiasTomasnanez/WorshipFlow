@@ -200,7 +200,7 @@ export class EngineHost {
     this.#life++;
     const instance = new WebAssembly.Instance(this.#module, { feed: this.#feed() });
     this.#engine = instance.exports as EngineExports;
-    const marks = encodeMarks(timeline, speech?.names);
+    const marks = encodeMarks(timeline, speech);
     const at = this.#engine.marks(marks.length);
     new Int32Array(this.#engine.memory.buffer, at, marks.length).set(marks);
     const gains = encodeGains(timeline);

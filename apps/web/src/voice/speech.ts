@@ -2,6 +2,7 @@ import { download } from "../audio/download";
 import type { Speech } from "../audio/protocol";
 import voiceUrl from "../audio/wasm/voice.pack?url";
 import type { Song } from "../song/demo";
+import { hintAs } from "../song/hints";
 import { spokenAs } from "./names";
 import { bound, ownFor, ownWords } from "./own";
 
@@ -58,15 +59,23 @@ export function speechOf(
   for (let n = 1; n <= Math.max(COUNTED, beatsPerBar) && has(String(n)); n++) say(String(n));
   const numbers = words.length;
   const places = new Map<string, number>();
-  const names = sections.map(({ name }) => {
-    const word = ownFor(name, has) ?? spokenAs(name, has);
+  const placeOf = (word: string | null) => {
     if (word === null) return null;
     if (!places.has(word)) places.set(word, say(word) - 1);
     return places.get(word) as number;
-  });
+  };
+  const names = sections.map(({ name }) => placeOf(ownFor(name, has) ?? spokenAs(name, has)));
+  const hints = sections.map(({ hint }) => placeOf(hintAs(hint, has)));
   // Todas empiezan igual de antes: a las grabadas las acomoda lo mismo que a las de la app.
   const [{ voice }] = speakers;
-  return { words, numbers, ends, lead: Math.round((voice.lead * sampleRate) / voice.rate), names };
+  return {
+    words,
+    numbers,
+    ends,
+    lead: Math.round((voice.lead * sampleRate) / voice.rate),
+    names,
+    hints,
+  };
 }
 
 /** La voz de la app, para cada salida de audio que se usó. Se abre una sola vez. */

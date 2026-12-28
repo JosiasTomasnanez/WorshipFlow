@@ -58,10 +58,7 @@ impl Count {
     pub fn cue(self, rate: f32) -> Cue {
         let Self { left, interval, per_bar } = self;
         let step = self.step(rate);
-        let numbers = per_bar / step;
-        // Con solo dos números no hay tiempo de decir el nombre y contar: se avisa un compás antes.
-        let bars = if numbers > 2 { 1 } else { 2 };
-        if interval <= 0 || left < 1 || left > bars * per_bar {
+        if interval <= 0 || left < 1 || left > self.told(rate) {
             return Cue::Nothing;
         }
         let gone = per_bar - left;
@@ -70,6 +67,20 @@ impl Count {
             Ok(gone) if gone % step as usize == 0 => Cue::Number(gone / step as usize),
             Ok(_) => Cue::Nothing,
         }
+    }
+
+    /// Cuántos golpes antes se empieza a avisar.
+    fn told(self, rate: f32) -> i64 {
+        // Con solo dos números no hay tiempo de decir el nombre y contar: se avisa un compás antes.
+        let numbers = self.per_bar / self.step(rate);
+        self.per_bar * if numbers > 2 { 1 } else { 2 }
+    }
+
+    /// Cuántos golpes hay para decir otra cosa antes del nombre, si ya se está en el compás de antes. Con menos, no
+    /// se entendería a quién le habla.
+    pub fn spare(self, rate: f32) -> Option<i64> {
+        let spare = self.left - self.told(rate);
+        (1..=self.per_bar).contains(&spare).then_some(spare)
     }
 
     /// Cada cuántos golpes se cuenta.

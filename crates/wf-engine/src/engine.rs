@@ -220,6 +220,8 @@ pub struct Engine {
     told: Option<i64>,
     /// Por dónde se entra a lo último que se anunció.
     announced: Option<i64>,
+    /// Lo mismo, para la indicación.
+    hinted: Option<i64>,
     /// El código de tiempo para las luces.
     code: Option<Timecode>,
     limiters: Box<[Limiter]>,
@@ -284,6 +286,7 @@ impl Engine {
             voice_strip: Strip::new(outputs),
             told: None,
             announced: None,
+            hinted: None,
             code: None,
             limiters: (0..outputs).map(|_| Limiter::new(sample_rate, CEILING)).collect(),
             levels: vec![0.0; outputs].into(),
@@ -1057,7 +1060,7 @@ impl Engine {
             self.told = None;
         }
         if self.position >= self.entry {
-            self.announced = None;
+            (self.announced, self.hinted) = (None, None);
         }
     }
 
@@ -1116,7 +1119,7 @@ impl Engine {
             self.click.silence();
             self.voice.silence();
         }
-        (self.told, self.announced) = (None, None);
+        (self.told, self.announced, self.hinted) = (None, None, None);
         self.phase = Phase::Stopped;
         (self.position, self.entry) = (position, position);
         self.fading = false;
@@ -1188,6 +1191,7 @@ impl Engine {
         if telling == Telling::Nothing {
             return;
         }
+        self.hint(count, target);
         let cue = match count.cue(self.rate) {
             // La cuenta puede durar más que lo que se avisa tocando: el nombre va al empezar.
             Cue::Nothing if self.is_counting_in() => Cue::Name,
@@ -1205,6 +1209,17 @@ impl Engine {
         }
         if let (Cue::Number(number), Telling::Count) = (cue, telling) {
             self.voice.count(number);
+        }
+    }
+
+    /// La indicación de la parte que viene va antes que el nombre, si entra entera: después ya empieza la cuenta.
+    fn hint(&mut self, count: Count, target: i64) {
+        let Some(spare) = count.spare(self.rate).filter(|_| !self.is_counting_in()) else { return };
+        let part = self.song.section_at(target).map(|at| self.song.sections[at]);
+        let Some(word) = part.and_then(|part| part.hint) else { return };
+        if self.hinted != Some(target) && self.voice.length(word) <= spare * count.interval {
+            self.hinted = Some(target);
+            self.voice.say(word);
         }
     }
 
