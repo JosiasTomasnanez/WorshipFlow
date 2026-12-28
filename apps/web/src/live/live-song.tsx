@@ -407,6 +407,7 @@ export function LiveSong(props: LiveSongProps) {
             onAdjust={adjust ? () => leave(adjust) : undefined}
             click={click}
             onClickChange={setClick}
+            onClickHear={() => stage?.hearClick()}
             mix={mix}
             onMix={setMix}
             voiceless={stage !== null && !stage.speaks}

@@ -51,6 +51,8 @@ interface SongSheetProps {
   onAdjust?: (() => void) | undefined;
   click: Click;
   onClickChange: (click: Click) => void;
+  /** Hace oír el click, si no suena nada. */
+  onClickHear: () => void;
   mix: Mix;
   onMix: (mix: Mix) => void;
   /** La app no pudo traer su voz para anunciar las partes. */
@@ -81,7 +83,7 @@ export function SongSheet(props: SongSheetProps) {
     manner,
     onManner,
   } = props;
-  const { onAdjust, click, onClickChange, mix, onMix, voiceless } = props;
+  const { onAdjust, click, onClickChange, onClickHear, mix, onMix, voiceless } = props;
   const { padPlan, onPadPlan, loaded, notation, onNotation, onReset, onClose } = props;
   const [reset, setReset] = useState(false);
   const lost = tonic(song.key) === null;
@@ -138,7 +140,13 @@ export function SongSheet(props: SongSheetProps) {
           )}
 
           <Part title="Click">
-            <ClickSettings song={song} click={click} onChange={onClickChange} loaded={loaded} />
+            <ClickSettings
+              song={song}
+              click={click}
+              onChange={onClickChange}
+              onHear={onClickHear}
+              loaded={loaded}
+            />
           </Part>
 
           {!moment && (

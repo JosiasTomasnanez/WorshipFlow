@@ -1,36 +1,29 @@
-import { SOUNDS, type Sound } from "../audio/protocol";
 import type { Song } from "../song/demo";
 import { Segments } from "../ui/segments";
 import { Switch } from "../ui/switch";
 import { bars } from "../ui/time";
 import { type Click, COUNTS, type Pattern, patterns, samePattern, swells } from "./click";
-
-const NAMES: Record<Sound, string> = {
-  beep: "Bip",
-  wood: "Madera",
-  cowbell: "Cencerro",
-  sticks: "Baquetas",
-};
+import { ClickSounds } from "./click-sounds";
 
 interface ClickSettingsProps {
   song: Song;
   click: Click;
   onChange: (click: Click) => void;
+  /** Con todo parado, hace oír cómo quedó. */
+  onHear: () => void;
   loaded: boolean;
 }
 
 /** El click a gusto. Se puede cambiar tocando, y con todo parado se lo oye al elegir. */
-export function ClickSettings({ song, click, onChange, loaded }: ClickSettingsProps) {
+export function ClickSettings({ song, click, onChange, onHear, loaded }: ClickSettingsProps) {
   const all = patterns(song);
   const current = all.find((one) => samePattern(one, click)) as Pattern;
   return (
     <div className="space-y-4">
-      <Segments
-        label="Sonido del click"
-        options={SOUNDS.map((value) => ({ value, name: NAMES[value] }))}
-        value={click.sound}
+      <ClickSounds
+        sound={click.sound}
         onChange={(sound) => onChange({ ...click, sound })}
-        className="*:px-1"
+        onHear={onHear}
       />
       <div>
         <Segments

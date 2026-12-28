@@ -4,6 +4,7 @@ import type { Song } from "../song/demo";
 import type { Click } from "./click";
 import type { View } from "./look";
 import type { Mix } from "./mix";
+import { equipClick, releaseClick } from "./own-click";
 import type { PadPlan } from "./pad-plan";
 import { Stage } from "./stage";
 import { codeFor } from "./timecode";
@@ -78,6 +79,8 @@ export class Opened {
       const deck = await load(context, song, { onProgress, signal, aside });
       if (signal.aborted) return deck.close();
       this.#deck = deck;
+      await equipClick(deck);
+      if (signal.aborted) return;
       // Se cayó del todo: queda el aviso, con el botón para cargarla de nuevo.
       deck.onFail = fail;
       const { mix, click, padPlan, hour } = knobs();
@@ -93,6 +96,7 @@ export class Opened {
   /** Suelta los archivos y la memoria: la que sigue los puede necesitar. */
   close() {
     this.#leaving.abort();
+    if (this.#deck) releaseClick(this.#deck);
     this.#deck?.close();
     this.#deck = null;
     this.stage = null;

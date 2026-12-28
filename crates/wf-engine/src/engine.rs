@@ -431,6 +431,12 @@ impl Engine {
         self.trial = None;
     }
 
+    /// Dónde escribir un golpe del click propio, el primero del compás o los demás. `None` si no entra. No pide
+    /// memoria: se lo puede cambiar tocando.
+    pub fn own_click(&mut self, first: bool, length: usize) -> Option<&mut [f32]> {
+        self.click.own(first, length)
+    }
+
     /// Con todo parado, hace sonar un compás de click, para oír cómo quedó. No mueve nada.
     pub fn try_click(&mut self) {
         let from = self.place();

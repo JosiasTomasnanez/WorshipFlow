@@ -68,6 +68,11 @@ export const LIVE_HELP: readonly Help[] = [
     known: "Reordenar en Vivo",
   },
   {
+    name: "Click propio",
+    does: "Acá arriba, en «Click», tocá «Uno propio» y elegí un sonido corto: un golpe en la mesa grabado con el celu sirve. La app lo recorta sola. El primero del compás puede ser otro.",
+    known: "Custom Click",
+  },
+  {
     name: "Empezar por el medio",
     does: "Con la música parada, tocá una parte y después «Empezar»: entra contando. Si prendés «La banda entra de a poco», acá arriba en «Click», mientras cuenta ya se oye el compás de antes, cada vez más fuerte.",
     known: "Pre-roll",

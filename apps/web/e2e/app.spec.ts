@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { toInt16, wave } from "../src/voice/own";
 import {
   box,
   button,
@@ -11,8 +12,9 @@ import {
   test,
   unfold,
 } from "./help";
-import { heard, listen } from "./listen";
+import { heard, listen, loudest } from "./listen";
 import { bare, broken, cut, lyrics, SIZES } from "./looks";
+import { RATE } from "./multitrack";
 import { publish } from "./publish";
 
 /** Los hilos que leen las pistas. Un Chrome viejo pone en la misma lista al que las hace sonar. */
@@ -328,6 +330,63 @@ test("el click a gusto: cómo suena, cuánto cuenta y su volumen", async ({ page
   await button(page, "Mezcla").click();
   const click = page.getByRole("slider", { name: "Click", exact: true });
   await expect(click).toHaveAttribute("aria-valuenow", "65");
+});
+
+/** Un golpe de `pitch` hertz después de un rato en silencio, como lo grabaría un celular. */
+const tap = (name: string, pitch: number) => {
+  const samples = Float32Array.from({ length: RATE }, (_, n) =>
+    n < RATE / 3
+      ? 0
+      : 0.2 * Math.exp((RATE / 3 - n) / 3000) * Math.sin((2 * Math.PI * pitch * n) / RATE),
+  );
+  return { name, mimeType: "audio/wav", buffer: Buffer.from(wave(toInt16(samples), RATE)) };
+};
+
+test("un click propio: se elige un archivo, se lo oye, y otro día sigue estando", async ({
+  page,
+}) => {
+  await listen(page);
+  await page.goto("/#pianista");
+  await load(page);
+  await button(page, "En la cruz").click();
+  const sounds = page.getByRole("group", { name: "Sonido del click" });
+  await expect(sounds.getByRole("button")).toHaveCount(12);
+  const own = page.getByLabel("Uno propio");
+  // Lo que no sirve se dice, y no cambia nada.
+  await own.setInputFiles({
+    name: "nota.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("hola"),
+  });
+  await expect(page.getByRole("alert")).toContainText("no es un sonido");
+  await expect(button(page, "Bip")).toHaveAttribute("aria-pressed", "true");
+
+  // Se oye apenas se lo elige. El primero del compás es el mismo, más agudo.
+  const TAPS = { propio: 700, bip: 1174.7, otro: 2000 };
+  await own.setInputFiles(tap("Tapa.wav", TAPS.propio));
+  await expect.poll(() => loudest(page, TAPS), { intervals: [30] }).toBe("propio");
+  await expect(button(page, "Uno propio")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Tapa", { exact: true })).toBeVisible();
+  await expect(page.getByText("El mismo, más agudo")).toBeVisible();
+  await expect(page.getByRole("alert")).toBeHidden();
+  await page.getByLabel("Elegir otro para el primero").setInputFiles(tap("Vaso.wav", TAPS.otro));
+  await expect.poll(() => loudest(page, TAPS), { intervals: [30] }).toBe("otro");
+  await expect(page.getByText("Vaso", { exact: true })).toBeVisible();
+  await button(page, "Cerrar").click();
+
+  await page.waitForTimeout(3000);
+  await page.reload();
+  await load(page);
+  await button(page, "Empezar").click();
+  await expect.poll(() => loudest(page, TAPS), { intervals: [30] }).toBe("otro");
+  await expect.poll(() => loudest(page, TAPS), { intervals: [30] }).toBe("propio");
+
+  // Sin él vuelve el de siempre, también sonando.
+  await button(page, "En la cruz").click();
+  await button(page, "Sacar el sonido propio").click();
+  await expect(button(page, "Bip")).toHaveAttribute("aria-pressed", "true");
+  await expect(own).toBeAttached();
+  await expect(page.getByText("Tapa", { exact: true })).toBeHidden();
 });
 
 test("se arma otro orden, queda guardado y va pasando solo", async ({ page }) => {

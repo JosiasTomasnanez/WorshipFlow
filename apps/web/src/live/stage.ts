@@ -778,6 +778,11 @@ export class Stage {
     if (before.spoken !== click.spoken || swells(before) !== swells(click)) this.#count();
     if (sameMarking(before, click)) return;
     this.#mark();
+    this.hearClick();
+  }
+
+  /** Un compás de click, para oír cómo quedó. Sonando no hace falta: ya se lo está oyendo. */
+  hearClick() {
     if (!this.#onStage) return;
     const { mode } = this.view();
     if (mode === "waiting" || mode === "paused") this.#deck.tryClick();

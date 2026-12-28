@@ -67,6 +67,7 @@ const deck = {
   setClick: vi.fn(),
   setVoice: vi.fn(),
   setMarking: vi.fn(),
+  setStrokes: vi.fn(),
   tryClick: vi.fn(),
   returnBand: vi.fn(),
   status: () => current,

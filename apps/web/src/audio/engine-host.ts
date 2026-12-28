@@ -73,6 +73,7 @@ interface EngineExports extends WebAssembly.Exports {
   set_click(gain: number, left: number, right: number): void;
   set_voice(gain: number, left: number, right: number): void;
   set_marking(sound: number, accent: number, every: number, split: number): void;
+  own_click(first: number, length: number): number;
   set_timecode(channel: number, pace: number, gain: number, hour: number): void;
   try_click(): void;
 }
@@ -80,7 +81,10 @@ interface EngineExports extends WebAssembly.Exports {
 /** Lo que queda como se lo dejó. Hay que reponerlo si se levanta otro motor. */
 const SETTINGS: ReadonlySet<Command["type"]> = new Set([
   ...(["click", "marking", "master", "voice", "scenes", "counting", "swell", "timecode"] as const),
+  "strokes",
 ]);
+
+const SILENT = new Float32Array(0);
 
 /** Hoy todos los navegadores piden de a 128 cuadros, pero la norma permite que cambie. */
 const MAX_FRAMES = 2048;
@@ -269,6 +273,14 @@ export class EngineHost {
       case "marking": {
         const { sound, accent, every, split } = command.marking;
         return engine.set_marking(SOUNDS.indexOf(sound), Number(accent), every, split);
+      }
+      case "strokes": {
+        const { first, beat } = command.strokes ?? { first: SILENT, beat: SILENT };
+        for (const [index, stroke] of [beat, first].entries()) {
+          const at = engine.own_click(index, stroke.length);
+          if (at !== 0) this.#floats.set(stroke, at >> 2);
+        }
+        return;
       }
       case "tryClick":
         return engine.try_click();

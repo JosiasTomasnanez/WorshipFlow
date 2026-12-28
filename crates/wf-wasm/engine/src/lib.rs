@@ -345,6 +345,17 @@ pub extern "C" fn set_marking(sound: u32, accent: u32, every: u32, split: u32) {
     with(|player| player.engine.set_marking(marking));
 }
 
+/// Dónde escribir los `length` cuadros de un golpe del click propio: el primero del compás, o los demás. Nulo si es
+/// más largo de lo que entra. Con cero, ese sonido deja de estar.
+#[no_mangle]
+pub extern "C" fn own_click(first: u32, length: u32) -> *mut f32 {
+    PLAYER.with_borrow_mut(|player| {
+        let place =
+            player.as_mut().and_then(|player| player.engine.own_click(first != 0, length as usize));
+        place.map_or(std::ptr::null_mut(), <[f32]>::as_mut_ptr)
+    })
+}
+
 /// El código de tiempo para las luces, por el canal `channel`. Con un número negativo no va por ninguno. `pace` es el
 /// lugar en [`Pace::ALL`], y `hour` la hora a la que empieza la canción.
 #[no_mangle]

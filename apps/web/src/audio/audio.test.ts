@@ -29,6 +29,7 @@ import {
 } from "./protocol";
 import { BLOCK, instruments, Mail, MemoryFile, mediaModule, Rig, RUN_UP, renderDemo } from "./rig";
 import { storageError } from "./storage";
+import { energy, higher, strokeIn } from "./strokes";
 
 const LEFT: Route = { left: 0, right: 0 };
 /** Lo que dice una parte que no está grabada. */
@@ -476,7 +477,38 @@ describe("el click", () => {
       return bar.reduce((loudest, sample) => Math.max(loudest, sample), 0);
     });
     expect(Math.min(...heard)).toBeGreaterThan(0.2);
-    expect(new Set(heard).size).toBe(SOUNDS.length);
+    // El propio, mientras no traigan ninguno, es el de siempre.
+    expect(new Set(heard).size).toBe(SOUNDS.length - 1);
+  });
+
+  it("con uno propio suena ese, tan fuerte como los demás, y otro motor también lo tiene", () => {
+    const { sampleRate } = song.timeline;
+    const tone = Float32Array.from({ length: sampleRate }, (_, n) =>
+      n < 9000 ? 0 : Math.exp((9000 - n) / 700) * Math.sin(n / 6),
+    );
+    const beat = strokeIn(tone, sampleRate) as Float32Array;
+    const strokes = { beat, first: higher(beat) };
+    const bar = (rig: Rig) => {
+      rig.run({ type: "tryClick" });
+      return Float32Array.from(rig.record(2 * BAR));
+    };
+    const rig = clicking();
+    rig.run({ type: "jump", target: VERSE, when: "now" });
+    rig.blocks(20);
+    const usual = bar(rig);
+    // Todavía no llegó: suena el de siempre.
+    rig.run(mark({ sound: "own" }));
+    expect(bar(rig)).toEqual(usual);
+    rig.run({ type: "strokes", strokes });
+    const own = bar(rig);
+    expect(own).not.toEqual(usual);
+    const louder = 10 * Math.log10(energy(own, sampleRate) / energy(usual, sampleRate));
+    expect(louder).toBeCloseTo(0, 0);
+    crash(rig);
+    rig.blocks(20);
+    expect(bar(rig)).toEqual(own);
+    rig.run({ type: "strokes", strokes: null });
+    expect(bar(rig)).toEqual(usual);
   });
 
   it("se cambia sonando, y otro motor lo sigue haciendo igual", () => {

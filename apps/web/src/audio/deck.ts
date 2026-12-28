@@ -13,6 +13,7 @@ import {
   type Timeline,
   type When,
 } from "./protocol";
+import type { Strokes } from "./strokes";
 
 /** Cuánto pueden diferir las dos maneras de saber qué se está oyendo, en segundos. */
 const SLACK = 0.02;
@@ -167,6 +168,11 @@ export abstract class Deck {
   /** Cómo suena el click y qué golpes marca. Se puede cambiar sonando. */
   setMarking(marking: Marking) {
     this.send({ type: "marking", marking });
+  }
+
+  /** Con qué suena el click propio. */
+  setStrokes(strokes: Strokes | null) {
+    this.send({ type: "strokes", strokes });
   }
 
   /** Con todo parado, hace oír un compás de click. No mueve la canción. */

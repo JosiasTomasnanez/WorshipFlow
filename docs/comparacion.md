@@ -37,7 +37,7 @@ mano. Lo que dice
 | Recortar el principio o el final, y apagar solo al terminar | Ya está: **Principio y final**, al revisar la canción. Lo busca sola y se corrige arrastrando las puntas. Si se la corta antes, termina con un golpe o se va de a poco |
 | Cambiar el tono y el tempo | Ya está: **Tono y tempo**. Queda para siempre o solo en un repertorio, y la app prepara las pistas antes, para no hacerlo tocando. La letra, los acordes y el pad cambian con ella |
 | Tap tempo | Ya está, al revisar la canción |
-| Sonido del click, subdivisiones y acentos | Ya está. El volumen también se cambia tocando, sin salir de la letra |
+| Sonido del click, subdivisiones y acentos | Ya está: once sonidos, y uno propio sacado de cualquier grabación corta. La app lo corta justo en el golpe y lo deja tan fuerte como los demás. El volumen también se cambia tocando, sin salir de la letra |
 | Partes de click o pad sin final, hasta que se las suelte | Ya está, y también con los dos juntos. Del pad solo se sale con una cuenta, para entrar todos a la vez |
 | Cómo se comporta el pad en cada canción | Ya está. Puede acompañar toda la canción o quedar sonando al terminar |
 | Voz guía que anuncia lo que viene, también si cambia el orden | Sí: la de la app, la que trae la canción o una grabada por ustedes, palabra por palabra. Puede contar hasta entrar o solo nombrar la parte, en toda la canción o en una, y callarse en la que se elija |
@@ -77,7 +77,6 @@ Salió de mirar sus pantallas una por una. Está ordenado por lo que más se not
 
 | En Playback | Acá |
 | --- | --- |
-| Once sonidos de click, y uno propio | Cuatro |
 | Mover los volúmenes con las perillas de un controlador MIDI | Con un controlador se maneja la canción, no la mezcla |
 | Avisos MIDI puestos a mano en cualquier punto, por ejemplo para cambiar el sonido de un teclado o de una pedalera | Salen solos de la letra y de las partes. A mano, no |
 | Automatizar en cualquier punto de la canción, de golpe o de a poco | Al empezar cada parte |

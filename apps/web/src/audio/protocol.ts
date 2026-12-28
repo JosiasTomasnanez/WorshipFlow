@@ -5,6 +5,8 @@
  * casillero lo escribe uno solo, y el que cambia último es el que le avisa al otro.
  */
 
+import type { Strokes } from "./strokes";
+
 /** Dos platos: uno suena mientras el otro prepara el próximo salto. */
 export const DECKS = 2;
 
@@ -184,6 +186,8 @@ export type Command =
   | { type: "stem"; stem: number; gain: number; route: Route }
   | { type: "click"; gain: number; route: Route }
   | { type: "marking"; marking: Marking }
+  /** El click propio. Sin ninguno, en su lugar suena el de siempre. */
+  | { type: "strokes"; strokes: Strokes | null }
   /** Con todo parado, un compás de click para oír cómo quedó. */
   | { type: "tryClick" }
   /** El volumen general de la banda, y el de lo que orienta a los músicos. */
@@ -219,7 +223,10 @@ export const ROLES = ["band", "guide", "cues"] as const;
 export type Role = (typeof ROLES)[number];
 
 /** Cómo suena el click. El orden es el que espera el motor. */
-export const SOUNDS = ["beep", "wood", "cowbell", "sticks"] as const;
+export const SOUNDS = [
+  ...(["beep", "soft", "digital", "wood", "sticks", "rim"] as const),
+  ...(["claves", "cowbell", "bell", "clap", "shaker", "own"] as const),
+] as const;
 export type Sound = (typeof SOUNDS)[number];
 
 /** Cuántas veces por segundo se dice la hora. El orden es el que espera el motor. */

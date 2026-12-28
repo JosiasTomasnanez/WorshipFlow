@@ -41,7 +41,7 @@ static WATCHER: Watcher = Watcher;
 fn random_order(engine: &mut Engine, dice: &mut Dice, length: i64) {
     let place = i64::from(dice.roll(length.max(1) as u32 + 1000)) - 500;
     let when = [When::Now, When::Beat, When::Bar, When::SectionEnd][dice.roll(4) as usize];
-    match dice.roll(22) {
+    match dice.roll(23) {
         0..=3 => engine.jump(place, when),
         4 | 5 => engine.play(dice.roll(9)),
         6 => engine.stop(dice.roll(20_000), Rest::Start),
@@ -61,8 +61,13 @@ fn random_order(engine: &mut Engine, dice: &mut Dice, length: i64) {
         18 => engine.follow_shades(dice.roll(3) > 0),
         19 => engine.set_swell(dice.roll(3) > 0),
         20 => engine.set_telling(tellings(dice).unwrap_or_default()),
+        21 => {
+            if let Some(place) = engine.own_click(dice.roll(2) == 0, dice.roll(30_000) as usize) {
+                place.fill(0.5);
+            }
+        }
         16 => engine.set_marking(Marking {
-            sound: Sound::ALL[dice.roll(4) as usize],
+            sound: Sound::ALL[dice.roll(12) as usize],
             accent: dice.roll(2) == 0,
             every: dice.roll(8),
             split: dice.roll(8),

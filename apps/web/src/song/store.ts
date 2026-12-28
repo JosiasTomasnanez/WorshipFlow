@@ -9,6 +9,8 @@ const STORES = {
   repertorios: { keyPath: "id" },
   /** Las palabras de la voz guía que grabó el equipo. */
   voz: { keyPath: "id" },
+  /** El click propio. */
+  golpes: { keyPath: "id" },
 } satisfies Record<string, IDBObjectStoreParameters>;
 
 export type Store = keyof typeof STORES;
@@ -97,7 +99,7 @@ export class Shelf<T extends { id: string }> {
   #writes = 0;
   /** El último cambio que se pidió. El que sigue lo espera. */
   #last: Promise<unknown> = Promise.resolve();
-  readonly #watchers: (() => void)[] = [];
+  readonly #watchers = new Set<() => void>();
 
   constructor(store: Store, sorted: (all: readonly T[]) => readonly T[]) {
     this.#store = store;
@@ -120,9 +122,10 @@ export class Shelf<T extends { id: string }> {
     return (await read<T | undefined>(this.#store, (all) => all.get(id))) ?? null;
   }
 
-  /** Se entera de cada cosa que se guarde o se borre. */
-  watch(watcher: () => void) {
-    this.#watchers.push(watcher);
+  /** Se entera de cada cosa que se guarde o se borre, hasta que llame a lo que devuelve. */
+  watch(watcher: () => void): () => void {
+    this.#watchers.add(watcher);
+    return () => this.#watchers.delete(watcher);
   }
 
   /** Cambia el que esté guardado en ese momento. Así, lo que se tocó en otro lado mientras tanto no se pierde. */
